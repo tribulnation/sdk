@@ -100,11 +100,12 @@ The default is `'rest'` until the WebSocket path has been checked with live orde
   as KuCoin asks), so the first order of a session always uses REST. A login failure
   as an order is about to go also falls back to REST: nothing was sent.
 - Once a frame may have been sent, it is never sent again. A placement left without a
-  reply (the connection dropped, or 10 s passed) is looked up once over REST by its
+  reply (the connection dropped, or 2 s passed) is looked up once over REST by its
   `clientOid`: found, it is returned (or `OrderRejected` if it already ended unfilled);
   not found, `NetworkError` is raised, as REST does, since it may still arrive. A cancel
-  left without a reply is sent again over REST (a second cancel of a gone order raises
-  `OrderNotFound`). The connection is then closed, and later orders use REST until a
+  left without a reply (dropped, or 1 s passed) is sent again over REST (a second cancel
+  of a gone order raises `OrderNotFound`). The connection is then aborted at once, with
+  no close handshake a stalled peer could hold up, and later orders use REST until a
   fresh one is up.
 - Batch placement and cancels, `cancel_open_orders`, `query_order`, `open_orders` and the
   `MARKET` read-back stay on REST. There is no native amend: `replace_order` cancels

@@ -15,7 +15,10 @@ The transport is chosen per client (`OrderTransport`). With `'ws'`:
 3. A failure after the frame may have been sent never re-sends it. A placement raises
    `Unacknowledged`, which `NativeMarket.place_order` reconciles by its client order ID
    over REST; a cancel, which is idempotent, is retried once over REST. Either way the
-   connection is closed, so the next order uses REST until a fresh one is up.
+   connection is aborted at once, so the next order uses REST until a fresh one is up.
+4. A reply is awaited for at most `CANCEL_DEADLINE` (cancel) or `PLACE_DEADLINE`
+   (placement), far below typed-kucoin's 10 s connection timeout, so a socket that went
+   silent while still counting as open costs about a second before REST takes over.
 
 References:
   - [UTA WebSocket Add Order](https://www.kucoin.com/docs-new/3470344w0)
@@ -62,6 +65,12 @@ DEFAULT_TRANSPORT: OrderTransport = 'rest'
 RECONNECT_PAUSE = 5.0
 """Seconds to wait before connecting again after a drop or a failed attempt; KuCoin asks
 clients to wait 3-5 s."""
+CANCEL_DEADLINE = 1.0
+"""Seconds a cancel waits for its socket reply before it is re-sent over REST (REST p50 is
+about 16 ms from the colo VM, so a second only passes when the socket is stalled)."""
+PLACE_DEADLINE = 2.0
+"""Seconds a placement waits for its socket reply before it counts as `Unacknowledged` and
+is looked up over REST."""
 
 
 class Frame(TypedDict, Generic[Data]):
@@ -185,13 +194,37 @@ class OrderSockets:
       else:
         return conn
 
+  async def reply(
+    self, ws: Callable[[], Awaitable[Frame[Data]]], *, deadline: float
+  ) -> Frame[Data]:
+    """Send over the socket and wait at most `deadline` seconds for the reply.
+
+    Raises:
+      NetworkError: No reply in time, or the connection failed; the outcome is unknown.
+    """
+    try:
+      return await asyncio.wait_for(self.call(ws), deadline)
+    except TimeoutError as exc:
+      raise NetworkError(
+        f'No KuCoin trade WebSocket reply within {deadline:g}s; the outcome is unknown.'
+      ) from exc
+
   async def drop(self, conn: TradeSocketClient):
-    """Close a connection that lost a reply, so later orders use REST until a fresh
-    one is up; calls still waiting on it fail with `NetworkError`."""
+    """Abort a connection that lost a reply, so later orders use REST until a fresh
+    one is up; calls still waiting on it fail with `NetworkError`.
+
+    The TCP connection is aborted rather than closed with a handshake: a stalled or
+    black-holed peer would hold a graceful close for websockets' `close_timeout` (10 s),
+    and the REST retry waits on this.
+    """
     future = conn.conn.ctx_future
     if future.done() and not future.cancelled() and future.exception() is None:
+      ctx = future.result()
       try:
-        await future.result().ws.close()
+        ctx.ws.transport.abort()
+        # Detaches the connection and fails its pending replies; typed_core leaves the
+        # exc_info parameters unannotated.
+        await conn.conn.close(ctx)  # pyright: ignore[reportUnknownMemberType]
       except Exception as exc:
         logger.warning('Closing the KuCoin trade WebSocket failed: %r', exc)
 
@@ -210,7 +243,7 @@ class OrderSockets:
     """
     if (conn := await self.opened(line)) is not None:
       try:
-        return stamped(await self.call(ws))
+        return stamped(await self.reply(ws, deadline=PLACE_DEADLINE))
       except NetworkError as exc:
         await self.drop(conn)
         raise Unacknowledged(*exc.args) from exc
@@ -231,7 +264,7 @@ class OrderSockets:
     """
     if (conn := await self.opened(line)) is not None:
       try:
-        return stamped(await self.call(ws))
+        return stamped(await self.reply(ws, deadline=CANCEL_DEADLINE))
       except NetworkError as exc:
         logger.warning(
           'KuCoin %s WebSocket cancel unanswered, resending over REST: %r', line, exc

@@ -11,7 +11,8 @@ import json
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+import time
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 import websockets
@@ -54,7 +55,8 @@ class FakeFuture:
   """A settled `ctx_future` whose connection is up or down."""
 
   def __init__(self, conn: 'FakeConn'):
-    self.ctx = SimpleNamespace(alive=conn.up, ws=SimpleNamespace(close=conn.close))
+    transport = SimpleNamespace(abort=conn.abort)
+    self.ctx = SimpleNamespace(alive=conn.up, ws=SimpleNamespace(transport=transport))
 
   def done(self) -> bool:
     """Always settled."""
@@ -79,9 +81,10 @@ class FakeConn:
     self.up = up
     self.fail = fail
     self.opens = 0
+    self.abort = Mock()
     self.close = AsyncMock(side_effect=self.closed)
 
-  async def closed(self):
+  async def closed(self, ctx: object):
     """Closing the socket takes the connection down."""
     self.up = False
 
@@ -385,7 +388,8 @@ async def test_unanswered_order_is_found_by_its_client_id_and_never_resent():
     'client_oid': 'mine',
   }
   assert fake.rest.place.await_count == 0 and fake.ws.order.await_count == 1
-  assert fake.uta_conn.close.await_count == 1 and not fake.uta_conn.up
+  assert fake.uta_conn.abort.call_count == 1 and fake.uta_conn.close.await_count == 1
+  assert not fake.uta_conn.up
 
 
 async def test_unanswered_order_not_found_stays_unknown():
@@ -426,6 +430,41 @@ async def test_unanswered_cancel_is_resent_over_rest():
   assert ack == {'tradeType': 'FUTURES', 'orderId': 'o1'}
   assert fake.rest.cancel.await_args.kwargs == {'symbol': 'XBTUSDTM', 'order_id': 'o1'}
   assert fake.uta_conn.close.await_count == 1
+
+
+async def silent(*args: object, **kwargs: object):
+  """A socket call whose reply never comes."""
+  await asyncio.sleep(3600)
+
+
+async def test_silent_socket_cancel_goes_to_rest_after_the_deadline(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """A cancel on a socket that still looks open but never answers is re-sent over REST
+  after `CANCEL_DEADLINE`, not typed-kucoin's 10 s reply timeout."""
+  monkeypatch.setattr(transport, 'CANCEL_DEADLINE', 0.05)
+  fake = Fake()
+  fake.ws.cancel.side_effect = silent
+  start = time.monotonic()
+  ack = await fake.uta_perp().cancel_order('o1')
+  assert time.monotonic() - start < 1
+  assert ack == {'tradeType': 'FUTURES', 'orderId': 'o1'}
+  assert fake.rest.cancel.await_count == 1 and fake.uta_conn.abort.call_count == 1
+
+
+async def test_silent_socket_order_is_looked_up_after_the_deadline(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """A placement that gets no reply within `PLACE_DEADLINE` is looked up over REST and
+  never re-sent."""
+  monkeypatch.setattr(transport, 'PLACE_DEADLINE', 0.05)
+  fake = Fake()
+  fake.ws.order.side_effect = silent
+  start = time.monotonic()
+  response = await fake.uta_perp().place_order(POST_ONLY)
+  assert time.monotonic() - start < 1
+  assert response.id == 'o1' and fake.rest.detail.await_count == 1
+  assert fake.rest.place.await_count == 0 and fake.uta_conn.abort.call_count == 1
 
 
 async def test_resent_cancel_of_a_gone_order_reports_not_found():
@@ -536,12 +575,16 @@ UTA_ORDER_REPLY: Row = {
 
 class Host:
   """A fake `wsapi.kucoin.com/v2/private`: welcomes any `op: auth`, answers `uta.order`,
-  or drops the connection on the next order when `drop` is set."""
+  drops the connection on the next order when `drop` is set, or stops reading (a stalled,
+  black-holed peer) when `stall` is set."""
 
   def __init__(self):
     self.connections = 0
     self.orders: list[Row] = []
     self.drop = False
+    self.stall = False
+    self.released = asyncio.Event()
+    """Set to let a stalled connection end."""
 
   async def handle(self, ws: Any):
     """Run one connection."""
@@ -556,6 +599,12 @@ class Host:
         if self.drop:
           self.drop = False
           await ws.close()
+          return
+        if self.stall:
+          self.stall = False
+          ws.transport.pause_reading()
+          await self.released.wait()
+          ws.transport.abort()
           return
         await ws.send(json.dumps({**UTA_ORDER_REPLY, 'id': msg['id']}))
 
@@ -606,5 +655,53 @@ async def test_real_socket_connects_reconciles_a_drop_and_reconnects(
       fifth = await market.place_order(POST_ONLY)
       assert fifth.id == 'w1' and host.connections == 2 and len(host.orders) == 3
   finally:
+    server.close()
+    await server.wait_closed()
+
+
+async def test_real_stalled_socket_is_aborted_without_a_close_handshake(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """A peer that stops reading after an order: the deadline passes, the connection is
+  aborted at once (a graceful close would wait websockets' 10 s `close_timeout`), and the
+  order is looked up over REST."""
+  monkeypatch.setattr(transport, 'RECONNECT_PAUSE', 0.0)
+  monkeypatch.setattr(transport, 'PLACE_DEADLINE', 0.2)
+  host = Host()
+  server = await websockets.serve(host.handle, '127.0.0.1', 0)
+  port = list(server.sockets)[0].getsockname()[1]
+  client = KuCoin.new(api_key='k', api_secret='s', api_passphrase='p')
+  client.uta_trade_ws_client = TradeSocketClient.new(
+    mode='uta',
+    credentials=client.default_client.credentials,
+    url=f'ws://127.0.0.1:{port}',
+  )
+  rest = SimpleNamespace(
+    place=AsyncMock(return_value={'tradeType': 'FUTURES', 'orderId': 'r1'}),
+    detail=AsyncMock(return_value=uta_order(orderId='w2')),
+  )
+  vars(client)['uta'] = SimpleNamespace(orders=rest)
+  shared = Shared(
+    client=client,
+    perp={'XBTUSDTM': contract()},
+    mode='unified',
+    order_transport='ws',
+  )
+  market = UtaPerpMarket(
+    shared=shared, symbol='XBTUSDTM', contract_multiplier=MULTIPLIER
+  )
+  try:
+    async with shared:
+      await market.place_order(POST_ONLY)
+      await shared.sockets.opening['uta']
+      host.stall = True
+      start = time.monotonic()
+      stalled = await market.place_order(POST_ONLY)
+      assert time.monotonic() - start < 2
+      assert stalled.id == 'w2' and rest.detail.await_count == 1
+      assert len(host.orders) == 1 and rest.place.await_count == 1
+      assert not alive(client.uta_trade_ws_client)
+  finally:
+    host.released.set()
     server.close()
     await server.wait_closed()
