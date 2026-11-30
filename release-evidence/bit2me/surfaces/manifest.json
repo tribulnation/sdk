@@ -253,8 +253,8 @@
         "version": "0.5.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "6b2e26f597dc4574564690c4381727b026bbb2f56ffa0acfa4370c52324b9e6d",
-        "metadata_sha256": "76339803b0d4e4abf81c4e839a236a4d590a309f69ce6f39650a7898240df776",
+        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
       "typed-bit2me": {
@@ -263,9 +263,9 @@
         "version": "0.6.0"
       },
       "typed-core": {
-        "files_sha256": "5e821631bbe73355d9ffb6b03b019b84c2e0ba1a5ad1c63655080e26e45be4f7",
-        "metadata_sha256": "65301dc5a235515c744a094fea0503e266c0b35e9b4f26c1766ae236fbbf9387",
-        "version": "0.14.0"
+        "files_sha256": "c4df634549630e13ef190b541adb85bba73272b893134cca498deca9880144d8",
+        "metadata_sha256": "7c55b5ce27d8a3e005812336b477b8ea0e8ea8aa8536b514ab2bb0c5932671d3",
+        "version": "0.15.0"
       },
       "typer": {
         "files_sha256": "a3d0d5ca6adb4d1ff98fa8f5140a04a8c45abf6c41fae56cb55dd3920980dd8d",
@@ -290,7 +290,7 @@
     },
     "python": "3.12",
     "schema_version": 2,
-    "source_sha256": "74cb4e25c9ed1f7058f63bfc88a2f18bed8ad8e0d8303aa8dc0cb58b8b991b46",
+    "source_sha256": "20e1b7c1ee80c045d37764fa5206a22c1811d333fddca95eb2acb411e47bbd33",
     "venue": "bit2me"
   },
   "before": {
@@ -547,8 +547,8 @@
         "version": "0.5.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "6b2e26f597dc4574564690c4381727b026bbb2f56ffa0acfa4370c52324b9e6d",
-        "metadata_sha256": "76339803b0d4e4abf81c4e839a236a4d590a309f69ce6f39650a7898240df776",
+        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
       "typed-bit2me": {
@@ -557,9 +557,9 @@
         "version": "0.6.0"
       },
       "typed-core": {
-        "files_sha256": "5e821631bbe73355d9ffb6b03b019b84c2e0ba1a5ad1c63655080e26e45be4f7",
-        "metadata_sha256": "65301dc5a235515c744a094fea0503e266c0b35e9b4f26c1766ae236fbbf9387",
-        "version": "0.14.0"
+        "files_sha256": "c4df634549630e13ef190b541adb85bba73272b893134cca498deca9880144d8",
+        "metadata_sha256": "7c55b5ce27d8a3e005812336b477b8ea0e8ea8aa8536b514ab2bb0c5932671d3",
+        "version": "0.15.0"
       },
       "typer": {
         "files_sha256": "a3d0d5ca6adb4d1ff98fa8f5140a04a8c45abf6c41fae56cb55dd3920980dd8d",
@@ -584,12 +584,12 @@
     },
     "python": "3.12",
     "schema_version": 2,
-    "source_sha256": "74cb4e25c9ed1f7058f63bfc88a2f18bed8ad8e0d8303aa8dc0cb58b8b991b46",
+    "source_sha256": "20e1b7c1ee80c045d37764fa5206a22c1811d333fddca95eb2acb411e47bbd33",
     "venue": "bit2me"
   },
-  "finished": "2026-11-28T10:47:59.571193Z",
+  "finished": "2026-11-30T11:51:40.013521Z",
   "results_sha256": "6494825522267038712637e971f3a31e530d7ee90d4ca0d42ef0fa7f40e070c0",
   "schema_version": 2,
-  "started": "2026-11-28T10:47:46.589773Z",
-  "summary_sha256": "fa9b46daabe2b968af44d580b7a3519362692a4e6007a6a9ebb3f9726d58580f"
+  "started": "2026-11-30T11:51:26.150796Z",
+  "summary_sha256": "8eaa7528444559cdb229b133b23c0283135a556f5c87835592ff6ccb8fe076d3"
 }

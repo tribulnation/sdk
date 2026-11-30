@@ -86,7 +86,7 @@ sqltypes==0.1.11
 tornado==6.6.1
 traitlets==5.16.1
 tribulnation-catalogue==0.5.0
-typed-core==0.14.0
+typed-core==0.15.0
 typed-dydx==3.8.0
 typer==0.29.3
 typing-extensions==4.16.0
