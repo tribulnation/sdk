@@ -5,6 +5,7 @@ import os
 from typed_kucoin import KuCoin
 from tribulnation.sdk.market import TradingVenue
 from .common import Mode, Public, Shared
+from .transport import OrderTransport, env_transport
 from .exchanges import (
   LinearPerpExchange,
   SpotExchange,
@@ -28,6 +29,7 @@ class KucoinMarket(Public, TradingVenue):
     validate: bool = True,
     account_id: str | None = None,
     mode: Mode | None = None,
+    order_transport: OrderTransport | None = None,
   ):
     """Create the venue over one client.
 
@@ -51,9 +53,17 @@ class KucoinMarket(Public, TradingVenue):
         trade, with one `GET /api/ua/v2/account/mode`, and caches it for the client's
         life; a public client is Classic without a request. Public market data is the
         same in both modes.
+      order_transport: How `place_order`, `cancel_order` and `replace_order` reach
+        KuCoin: `'rest'`, or `'ws'` for the trade WebSocket (`uta.order`/`uta.cancel`
+        on a UTA, `futures.order`/`futures.cancel` and `spot.sync_order`/
+        `spot.sync_cancel` on Classic), falling back to REST whenever the socket is not
+        logged in, and adding KuCoin's gateway `inTime`/`outTime` to the answers. `None`
+        reads `KUCOIN_ORDER_TRANSPORT`, defaulting to `'rest'`. Batch placement and
+        cancels, cancel-all and every read stay on REST.
 
     Raises:
       AuthError: `public` is `False` and a credential is neither passed nor set.
+      ValueError: `KUCOIN_ORDER_TRANSPORT` is neither `rest` nor `ws`.
     """
     if public is None:
       public = not (
@@ -68,7 +78,12 @@ class KucoinMarket(Public, TradingVenue):
       public=public,
       validate=validate,
     )
-    return cls(shared=Shared(client=client, account_id=account_id, mode=mode))
+    transport = order_transport if order_transport is not None else env_transport()
+    return cls(
+      shared=Shared(
+        client=client, account_id=account_id, mode=mode, order_transport=transport
+      )
+    )
 
   async def exchanges(self) -> list[TradingVenue.ExchangeDescription]:
     """Expose explicit product identities for spot and linear perpetuals, named after

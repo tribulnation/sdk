@@ -5,10 +5,12 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing_extensions import Any, AsyncIterator, Awaitable, Sequence, cast
 
+from typed_core.validation import validator
 from typed_kucoin.schemas import (
   FuturesAddOrderLimit,
   FuturesAddOrderMarket,
   FuturesBatchCancelResult,
+  FuturesOrder,
   FuturesOrderEvent,
 )
 from tribulnation.sdk.core import (
@@ -67,6 +69,8 @@ FILL_TYPES = frozenset({'trade', 'liquid', 'adl'})
 """Fill classifications that change the position; `settlement` and `cancel` rows do not."""
 BATCH_CANCEL = 10
 """Most orders one batch cancel takes."""
+FUTURES_ORDER = validator(FuturesOrder)
+"""Validator of one futures order row, applied after the `data: null` check."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -223,7 +227,8 @@ class LinearPerpMarket(NativeMarket, PerpMarket):
       return order_leverage(await self.leverage(ttl=timedelta(seconds=0)))
 
   async def submit(self, order: NativeOrder) -> OrderResponse:
-    """Place one cross-margin order; an IOC is read back once for what it filled.
+    """Place one cross-margin order (`futures.order` on the trade WebSocket, or REST);
+    an IOC is read back once for what it filled.
 
     KuCoin acknowledges futures orders before matching them. An IOC read back as done
     with nothing filled is refused; a read that fails or finds it still open leaves
@@ -235,7 +240,11 @@ class LinearPerpMarket(NativeMarket, PerpMarket):
       multiplier=self.multiplier,
       leverage=await self.order_leverage(),
     )
-    ack = await self.shared.call(lambda: self.client.futures.orders.add(request))
+    ack = await self.shared.sockets.place(
+      'classic',
+      ws=lambda: self.client.streams.trade_ws.futures_order(request),
+      rest=lambda: self.client.futures.orders.add(request),
+    )
     response = OrderResponse(id=ack['orderId'], details=ack)
     if order.time_in_force == 'IOC':
       try:
@@ -285,8 +294,15 @@ class LinearPerpMarket(NativeMarket, PerpMarket):
     return [batch_placed(r) for r in rows]
 
   def cancel(self, id: str) -> Awaitable[object]:
-    """Cancel by order ID; KuCoin processes it asynchronously."""
-    return self.client.futures.orders.cancel_by_order_id(id)
+    """Cancel by order ID (`futures.cancel` on the trade WebSocket, or REST); KuCoin
+    processes it asynchronously."""
+    return self.shared.sockets.cancel(
+      'classic',
+      ws=lambda: self.client.streams.trade_ws.futures_cancel(
+        symbol=self.symbol, order_id=id
+      ),
+      rest=lambda: self.client.futures.orders.cancel_by_order_id(id),
+    )
 
   async def cancel_orders(
     self, ids: Sequence[str], *, settings: Settings = {}
@@ -312,6 +328,17 @@ class LinearPerpMarket(NativeMarket, PerpMarket):
     row = await self.shared.call(lambda: self.client.futures.orders.get_by_order_id(id))
     if row['symbol'] == self.symbol:
       return perp_order_state(row, self.multiplier)
+
+  async def fetch_client_order(self, client_oid: str) -> OrderState | None:
+    """Read one order of this contract by client order ID; KuCoin may answer an unknown
+    one with `data: null`, read unvalidated first for that reason."""
+    raw = await self.shared.call(
+      lambda: self.client.futures.orders.get_by_client_oid(client_oid, validate=False)
+    )
+    if (data := cast(object, raw)) is not None:
+      row = FUTURES_ORDER.python(data)
+      if row['symbol'] == self.symbol:
+        return perp_order_state(row, self.multiplier)
 
   async def open_orders(self) -> Sequence[OrderState]:
     """Read this contract's active orders, every page."""

@@ -38,6 +38,7 @@ from tribulnation.sdk.core import (
 )
 from tribulnation.sdk.market import Book
 from ..core import Mixin
+from .transport import DEFAULT_TRANSPORT, OrderSockets, OrderTransport
 
 U = TypeVar('U')
 Scope = Literal['spot', 'perp']
@@ -100,6 +101,20 @@ class Shared(Mixin):
   """Account-wide reads shared between markets and concurrent callers (ADR 0054)."""
   leverages: dict[str, int] = field(default_factory=dict[str, int])
   """Last cross leverage read or set per perpetual, sent with each order."""
+  order_transport: OrderTransport = DEFAULT_TRANSPORT
+  """How orders and cancels are sent: REST, or the trade WebSocket with REST fallback."""
+
+  @cached_property
+  def sockets(self) -> OrderSockets:
+    """The account's order-entry connections, shared by every market."""
+    return OrderSockets(
+      client=self.client, call=self.call, transport=self.order_transport
+    )
+
+  def resources(self) -> Iterable[AsyncContextManager[object]]:
+    """The client, then the order sockets' background connects, stopped first on exit."""
+    yield from super().resources()
+    yield self.sockets
 
   @cached_property
   def futures_api(self) -> Account:
