@@ -253,7 +253,7 @@
         "version": "0.5.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "files_sha256": "4fa94dae355184cd9ae2709171842e78c678e2fc0c8878bc6fa576620e1dec22",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -289,8 +289,8 @@
       }
     },
     "python": "3.12",
-    "schema_version": 2,
-    "source_sha256": "20e1b7c1ee80c045d37764fa5206a22c1811d333fddca95eb2acb411e47bbd33",
+    "schema_version": 3,
+    "source_sha256": "af90363ef23bad1a063ee65f0c3957e4d57c21c738ed3614c38dab084e84b064",
     "venue": "bit2me"
   },
   "before": {
@@ -547,7 +547,7 @@
         "version": "0.5.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "files_sha256": "4fa94dae355184cd9ae2709171842e78c678e2fc0c8878bc6fa576620e1dec22",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -583,13 +583,13 @@
       }
     },
     "python": "3.12",
-    "schema_version": 2,
-    "source_sha256": "20e1b7c1ee80c045d37764fa5206a22c1811d333fddca95eb2acb411e47bbd33",
+    "schema_version": 3,
+    "source_sha256": "af90363ef23bad1a063ee65f0c3957e4d57c21c738ed3614c38dab084e84b064",
     "venue": "bit2me"
   },
-  "finished": "2026-11-30T11:51:44.245157Z",
-  "results_sha256": "495b0cbfaa5a1bd84a57e71b37dfaeef8566193b5535fc1882d505a68245d19b",
-  "schema_version": 2,
-  "started": "2026-11-30T11:51:40.987567Z",
-  "summary_sha256": "ecfc814767625b2204bc072da156238629824970d73d7175506c47e0e2028511"
+  "finished": "2026-11-30T13:29:05.183121Z",
+  "results_sha256": "20b6c55dbce9019d7e2b9e2dd54d912db0787584bd833186fca53a4b2be84b79",
+  "schema_version": 3,
+  "started": "2026-11-30T13:29:01.043312Z",
+  "summary_sha256": "8a2e72eb9ad77af27cdf090a968397f236e23b0ef66f798b761cdda4be1b8f4f"
 }

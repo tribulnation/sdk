@@ -268,7 +268,7 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "files_sha256": "9aaa901c1483943014bb78643fa6c1539f76d6f7e98fd3dc9f99bcce5b7c3af3",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -304,8 +304,8 @@
       }
     },
     "python": "3.12",
-    "schema_version": 2,
-    "source_sha256": "c3f30b997cad22231c05e093a55b8fed5c64447283aecf0d5da0e7ea19877cba",
+    "schema_version": 3,
+    "source_sha256": "e32e7a71c1adb16407d5946688cf4f6cf61c9bdf089d5d1efd7a2f41d137f8b5",
     "venue": "coinbase"
   },
   "before": {
@@ -577,7 +577,7 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "files_sha256": "9aaa901c1483943014bb78643fa6c1539f76d6f7e98fd3dc9f99bcce5b7c3af3",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -613,13 +613,13 @@
       }
     },
     "python": "3.12",
-    "schema_version": 2,
-    "source_sha256": "c3f30b997cad22231c05e093a55b8fed5c64447283aecf0d5da0e7ea19877cba",
+    "schema_version": 3,
+    "source_sha256": "e32e7a71c1adb16407d5946688cf4f6cf61c9bdf089d5d1efd7a2f41d137f8b5",
     "venue": "coinbase"
   },
-  "finished": "2026-11-30T11:51:54.172049Z",
+  "finished": "2026-11-30T13:29:58.233320Z",
   "results_sha256": "389780a7ac5b845ac36f2b175eec5bed29407ca53f2399803edd14a2823537d9",
-  "schema_version": 2,
-  "started": "2026-11-30T11:51:45.304246Z",
-  "summary_sha256": "6bf073cce84b18ce1ce0b81843d8b031e4be233e2c38c873b5d5c800c031b0e6"
+  "schema_version": 3,
+  "started": "2026-11-30T13:29:49.578449Z",
+  "summary_sha256": "5a60ae9910be6ef08b36ee7952f584ba252cf5e24992fbd3d87c8bf9faca80f1"
 }

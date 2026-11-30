@@ -278,7 +278,7 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "files_sha256": "190346ed0fcdf64d35fe150c3bc3963d59a116a27270a2443eba6f7894e06021",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -314,8 +314,8 @@
       }
     },
     "python": "3.12",
-    "schema_version": 2,
-    "source_sha256": "ca1c8f6a524ad2ae89e04a9fcecb494c52ec3daa4e4fad97b87f75c93fb93595",
+    "schema_version": 3,
+    "source_sha256": "65d38f1a01d9fe294dca5dd8f376a1867da1222f5d9aa974e42cd8e6e12042cd",
     "venue": "margin-trade"
   },
   "before": {
@@ -597,7 +597,7 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "files_sha256": "190346ed0fcdf64d35fe150c3bc3963d59a116a27270a2443eba6f7894e06021",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -633,13 +633,13 @@
       }
     },
     "python": "3.12",
-    "schema_version": 2,
-    "source_sha256": "ca1c8f6a524ad2ae89e04a9fcecb494c52ec3daa4e4fad97b87f75c93fb93595",
+    "schema_version": 3,
+    "source_sha256": "65d38f1a01d9fe294dca5dd8f376a1867da1222f5d9aa974e42cd8e6e12042cd",
     "venue": "margin-trade"
   },
-  "finished": "2026-11-30T11:54:09.357625Z",
-  "results_sha256": "990944aab54ca7d3b836d2b91a7ddd2bd8d72e92561514f2811c689e2c2a76e2",
-  "schema_version": 2,
-  "started": "2026-11-30T11:53:58.314476Z",
-  "summary_sha256": "bb7db32d8b53f7dc446bea4e8ec85549a19174a56ea84ea6a81cceea64bb505c"
+  "finished": "2026-11-30T13:32:20.058907Z",
+  "results_sha256": "509a57800e26add72e024da1d11f5b7e239e84620958f55f1359ba81a11cf155",
+  "schema_version": 3,
+  "started": "2026-11-30T13:32:07.039970Z",
+  "summary_sha256": "f16247b0acee2cf7f44c78cf176eb8d4b22955c4bd8fb33007bfa2581535b0a8"
 }

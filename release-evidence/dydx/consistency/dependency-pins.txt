@@ -26,8 +26,8 @@ googleapis-common-protos==1.76.0
 griffe==2.4.1
 griffecli==2.4.1
 griffelib==2.4.1
-grpcio==1.85.4
-grpcio-status==1.85.4
+grpcio==1.86.0
+grpcio-status==1.86.0
 grpclib==0.4.9
 h11==0.16.0
 h2==4.4.1

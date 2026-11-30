@@ -143,14 +143,14 @@
         "version": "2.4.1"
       },
       "grpcio": {
-        "files_sha256": "73a7c0cce89d489d5aff35539546b924bfac12a7aa15c25c95eec1356223569c",
-        "metadata_sha256": "a7b5bcbe828291f502b4c0e04f6444ea11a8b20c0d23ffbd1f5eacb66053afac",
-        "version": "1.85.4"
+        "files_sha256": "5478a640804597d98b848bb2b4988b714d8ec82b03320ab922b26f0dbb85f8be",
+        "metadata_sha256": "23d930fc8506e88120f86ffc3315670911d8082b4192d93c5f74e31b2e5f50f1",
+        "version": "1.86.0"
       },
       "grpcio-status": {
-        "files_sha256": "c6265189efbd48f57f2002d45f4c842836567e22706a7b3339dd9e242bf1709e",
-        "metadata_sha256": "fd4233063a7d5cedb97c31b9691bc7fc763587edf8121c75651777ab89b1d59e",
-        "version": "1.85.4"
+        "files_sha256": "66116e55f403fdb321bff15541f23ebba42ff2d536faa40d69beab815ecff9fb",
+        "metadata_sha256": "77f7d2c2372bf05393a837278666267d72af56c3dee7e902810cb53438f4b3fd",
+        "version": "1.86.0"
       },
       "grpclib": {
         "files_sha256": "043013d004b0ebc36bce4b89106b63e9c8e8091cd65a46d4b062ada044084916",
@@ -453,7 +453,7 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "files_sha256": "45ea191c43abb71252cb783af7bd88f632dc39e37ecb7b8f962c04793450c6f8",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -499,8 +499,8 @@
       }
     },
     "python": "3.12",
-    "schema_version": 2,
-    "source_sha256": "4a776242fc354efd467399a1b5738a2ff6d8cb9c9fdcebfdb3eaf66579efd03f",
+    "schema_version": 3,
+    "source_sha256": "78326d979a75e797f53fa732fe227787d5a9d5c06007c33ed1024c2055c16f09",
     "venue": "dydx"
   },
   "before": {
@@ -647,14 +647,14 @@
         "version": "2.4.1"
       },
       "grpcio": {
-        "files_sha256": "73a7c0cce89d489d5aff35539546b924bfac12a7aa15c25c95eec1356223569c",
-        "metadata_sha256": "a7b5bcbe828291f502b4c0e04f6444ea11a8b20c0d23ffbd1f5eacb66053afac",
-        "version": "1.85.4"
+        "files_sha256": "5478a640804597d98b848bb2b4988b714d8ec82b03320ab922b26f0dbb85f8be",
+        "metadata_sha256": "23d930fc8506e88120f86ffc3315670911d8082b4192d93c5f74e31b2e5f50f1",
+        "version": "1.86.0"
       },
       "grpcio-status": {
-        "files_sha256": "c6265189efbd48f57f2002d45f4c842836567e22706a7b3339dd9e242bf1709e",
-        "metadata_sha256": "fd4233063a7d5cedb97c31b9691bc7fc763587edf8121c75651777ab89b1d59e",
-        "version": "1.85.4"
+        "files_sha256": "66116e55f403fdb321bff15541f23ebba42ff2d536faa40d69beab815ecff9fb",
+        "metadata_sha256": "77f7d2c2372bf05393a837278666267d72af56c3dee7e902810cb53438f4b3fd",
+        "version": "1.86.0"
       },
       "grpclib": {
         "files_sha256": "043013d004b0ebc36bce4b89106b63e9c8e8091cd65a46d4b062ada044084916",
@@ -957,7 +957,7 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "de025854afc9ee6f43b8133af93ac0d9e658a01639670026d4f8dce7684f4b85",
+        "files_sha256": "45ea191c43abb71252cb783af7bd88f632dc39e37ecb7b8f962c04793450c6f8",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -1003,13 +1003,13 @@
       }
     },
     "python": "3.12",
-    "schema_version": 2,
-    "source_sha256": "4a776242fc354efd467399a1b5738a2ff6d8cb9c9fdcebfdb3eaf66579efd03f",
+    "schema_version": 3,
+    "source_sha256": "78326d979a75e797f53fa732fe227787d5a9d5c06007c33ed1024c2055c16f09",
     "venue": "dydx"
   },
-  "finished": "2026-11-30T12:01:32.728598Z",
+  "finished": "2026-11-30T13:30:49.401289Z",
   "results_sha256": "ed6fa50185f0052c000378754c79de396f8ee1a506d348be90b14f33cbbabfc0",
-  "schema_version": 2,
-  "started": "2026-11-30T12:00:40.254145Z",
-  "summary_sha256": "afe7ab24ca486c878e27e05d61b31f75b5b86983c1caf9541a11aaae34963d1f"
+  "schema_version": 3,
+  "started": "2026-11-30T13:29:59.010724Z",
+  "summary_sha256": "403f0779b8bb7b33530dd6e06cf5883947bbf40b81f6e05c1dfd768a419b9faf"
 }
