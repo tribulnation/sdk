@@ -36,6 +36,7 @@ from .candles import CANDLE_INTERVALS
 from .common import OrderEvent, Public, Scope
 from .fills import connect_orders
 from .orders import NativeOrder, native_order, random_client_oid
+from .transport import Unacknowledged
 
 TRADES_WINDOW = timedelta(days=7)
 """The widest `startAt`/`endAt` span either fills endpoint accepts."""
@@ -101,11 +102,16 @@ class NativeMarket(Public, Market):
 
   @abstractmethod
   def cancel(self, id: str) -> Awaitable[object]:
-    """Cancel one native order by its KuCoin order ID."""
+    """Cancel one native order by its KuCoin order ID, raising translated errors."""
 
   @abstractmethod
   def fetch_order(self, id: str) -> Awaitable[OrderState | None]:
     """Read one native order of this symbol, `None` when it belongs to another."""
+
+  @abstractmethod
+  def fetch_client_order(self, client_oid: str) -> Awaitable[OrderState | None]:
+    """Read one order of this symbol by its client order ID over REST; `None` when it
+    belongs to another symbol. A missing order may raise instead."""
 
   @abstractmethod
   def event_trade(self, event: OrderEvent) -> Trade | None:
@@ -148,6 +154,12 @@ class NativeMarket(Public, Market):
     The order is validated against `rules()` first; nothing is rounded. Without a
     `client_order_id`, a random one is sent.
 
+    Over the trade WebSocket (`order_transport='ws'`), `details` also carries KuCoin's
+    gateway receive and send times (`inTime`, `outTime`). When the frame was sent but no
+    reply came, the order is looked up once by its client order ID: found, it is
+    returned (or refused when it already ended with nothing filled); not found, the
+    `NetworkError` is raised, since the order may still arrive. It is never sent twice.
+
     Raises:
       ValueError: The order is off the tick or step grid, below the minimum size or
         notional, above the maximum, or (perpetuals) not a whole number of contracts.
@@ -155,14 +167,39 @@ class NativeMarket(Public, Market):
         with nothing filled (a crossing post-only or an unmatched IOC, where KuCoin
         reports the outcome at placement).
       PositionLimitExceeded: The refusal says the position limit is reached.
+      NetworkError: KuCoin could not be reached, or the order may rest without an answer.
     """
     native = native_order(order, await self.rules())
     try:
       return await self.submit(native)
+    except Unacknowledged as exc:
+      return await self.reconcile(native, exc)
     except Error as exc:
       if refused(exc):
         raise refusal(exc) from exc
       raise
+
+  async def reconcile(self, order: NativeOrder, exc: Unacknowledged) -> OrderResponse:
+    """The order an unanswered placement created, found by its client order ID.
+
+    Raises:
+      OrderRejected: The order exists but already ended with nothing filled.
+      Unacknowledged: `exc`, when the lookup finds nothing or fails.
+    """
+    try:
+      state = await self.fetch_client_order(order.client_oid)
+    except Error:
+      state = None
+    if state is None:
+      raise exc
+    elif not state.active and state.filled_qty == 0:
+      raise OrderRejected(f'Order {state.id} ended with nothing filled', state.details)
+    else:
+      return OrderResponse(
+        id=state.id,
+        details=state.details,
+        filled_qty=None if state.active else abs(state.filled_qty),
+      )
 
   async def place_orders(
     self, orders: Sequence[Order], *, settings: Settings = {}
@@ -182,11 +219,14 @@ class NativeMarket(Public, Market):
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel one order and return KuCoin's acknowledgement.
 
+    Over the trade WebSocket the acknowledgement also carries `inTime` and `outTime`; a
+    cancel sent without a reply is sent again over REST.
+
     Raises:
       OrderNotFound: KuCoin answered that the order does not exist or already finished.
     """
     try:
-      return await self.shared.call(lambda: self.cancel(id))
+      return await self.cancel(id)
     except Error as exc:
       if not_found(exc):
         raise OrderNotFound(*exc.args) from exc

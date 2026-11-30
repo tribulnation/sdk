@@ -81,6 +81,36 @@ in both modes; account reads, orders and fills follow the mode (see
 - `RateLimited` carries KuCoin's `gw-ratelimit-reset`: `tribulnation.kucoin.retry_after(exc)`
   returns it as a `timedelta` (with typed-kucoin releases that attach it).
 
+## Order transport (trade WebSocket)
+
+`place_order`, `cancel_order` and `replace_order` can go over KuCoin's trade WebSocket
+(`wss://wsapi.kucoin.com`) instead of REST: `KucoinMarket.new(..., order_transport='ws')`,
+or `KUCOIN_ORDER_TRANSPORT=ws` in the environment (the account config needs no change).
+The default is `'rest'` until the WebSocket path has been checked with live orders.
+
+- A UTA sends `uta.order`/`uta.cancel` on `/v2/private`; Classic sends `futures.order`/
+  `futures.cancel` and `spot.sync_order`/`spot.sync_cancel` on `/v1/private`. The bodies
+  are the REST ones, so every rule above holds; the socket shares the REST order quota.
+- One connection per account serves every market; concurrent orders share it.
+- Answers keep the REST fields and add KuCoin's gateway receive and send times,
+  `inTime` and `outTime` (aware datetimes, to the microsecond), to `OrderResponse.details` and the
+  cancel acknowledgement. REST answers have neither.
+- The socket is used only when it is already logged in. Otherwise the order goes over
+  REST and the socket connects in the background (5 s after a drop or failed attempt,
+  as KuCoin asks), so the first order of a session always uses REST. A login failure
+  as an order is about to go also falls back to REST: nothing was sent.
+- Once a frame may have been sent, it is never sent again. A placement left without a
+  reply (the connection dropped, or 2 s passed) is looked up once over REST by its
+  `clientOid`: found, it is returned (or `OrderRejected` if it already ended unfilled);
+  not found, `NetworkError` is raised, as REST does, since it may still arrive. A cancel
+  left without a reply (dropped, or 1 s passed) is sent again over REST (a second cancel
+  of a gone order raises `OrderNotFound`). The connection is then aborted at once, with
+  no close handshake a stalled peer could hold up, and later orders use REST until a
+  fresh one is up.
+- Batch placement and cancels, `cancel_open_orders`, `query_order`, `open_orders` and the
+  `MARKET` read-back stay on REST. There is no native amend: `replace_order` cancels
+  then places, both over the socket.
+
 ## Positions, collateral and leverage
 
 - Perpetuals are one-way on cross margin. Orders send `marginMode=CROSS` and the

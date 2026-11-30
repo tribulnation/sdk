@@ -84,7 +84,8 @@ class UtaOrders(NativeMarket):
     return unified.fees(rows, self.symbol)
 
   async def submit(self, order: NativeOrder) -> OrderResponse:
-    """Place one order; an IOC is read back once for what it filled.
+    """Place one order (`uta.order` on the trade WebSocket, or REST); an IOC is read
+    back once for what it filled.
 
     UTA acknowledges an order before matching it, on spot as on futures. An IOC read
     back as done with nothing filled is refused; a read that fails or finds it still
@@ -94,7 +95,11 @@ class UtaOrders(NativeMarket):
     request = unified.order_request(
       self.symbol, order, trade_type=self.trade_type, multiplier=self.multiplier
     )
-    ack = await self.shared.call(lambda: self.client.uta.orders.place(request))
+    ack = await self.shared.sockets.place(
+      'uta',
+      ws=lambda: self.client.streams.uta_trade.order(request),
+      rest=lambda: self.client.uta.orders.place(request),
+    )
     response = OrderResponse(id=ack['orderId'], details=ack)
     if order.time_in_force == 'IOC':
       try:
@@ -118,9 +123,15 @@ class UtaOrders(NativeMarket):
     return await NativeMarket.place_batch(self, orders)
 
   def cancel(self, id: str) -> Awaitable[object]:
-    """Cancel by order ID."""
-    return self.client.uta.orders.cancel(
-      self.trade_type, symbol=self.symbol, order_id=id
+    """Cancel by order ID (`uta.cancel` on the trade WebSocket, or REST)."""
+    return self.shared.sockets.cancel(
+      'uta',
+      ws=lambda: self.client.streams.uta_trade.cancel(
+        self.trade_type, symbol=self.symbol, order_id=id
+      ),
+      rest=lambda: self.client.uta.orders.cancel(
+        self.trade_type, symbol=self.symbol, order_id=id
+      ),
     )
 
   async def cancel_orders(
@@ -163,6 +174,16 @@ class UtaOrders(NativeMarket):
     row = await self.shared.call(
       lambda: self.client.uta.orders.detail(
         self.trade_type, symbol=self.symbol, order_id=id
+      )
+    )
+    if row['symbol'] == self.symbol:
+      return unified.order_state(row, self.multiplier)
+
+  async def fetch_client_order(self, client_oid: str) -> OrderState | None:
+    """Read one order of this symbol by client order ID."""
+    row = await self.shared.call(
+      lambda: self.client.uta.orders.detail(
+        self.trade_type, symbol=self.symbol, client_oid=client_oid
       )
     )
     if row['symbol'] == self.symbol:

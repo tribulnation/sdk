@@ -124,9 +124,13 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
     )
 
   async def submit(self, order: NativeOrder) -> OrderResponse:
-    """Place synchronously (`/hf/orders/sync`), so the answer carries the fill state."""
-    row = await self.shared.call(
-      lambda: self.client.spot.orders_hf.add_sync(spot_request(self.symbol, order))
+    """Place synchronously (`spot.sync_order` on the trade WebSocket, or
+    `/hf/orders/sync`), so the answer carries the fill state."""
+    request = spot_request(self.symbol, order)
+    row = await self.shared.sockets.place(
+      'classic',
+      ws=lambda: self.client.streams.trade_ws.spot_sync_order(request),
+      rest=lambda: self.client.spot.orders_hf.add_sync(request),
     )
     if dead(row['status'], row['dealSize']):
       raise OrderRejected(f'Order {row["orderId"]} ended with nothing filled', row)
@@ -166,9 +170,16 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
     return [batch_result(r) for r in rows]
 
   def cancel(self, id: str) -> Awaitable[object]:
-    """Cancel synchronously, so the answer is final."""
-    return self.client.spot.orders_hf.cancel_by_order_id_sync(
-      order_id=id, symbol=self.symbol
+    """Cancel synchronously (`spot.sync_cancel` on the trade WebSocket, or REST), so
+    the answer is final."""
+    return self.shared.sockets.cancel(
+      'classic',
+      ws=lambda: self.client.streams.trade_ws.spot_sync_cancel(
+        symbol=self.symbol, order_id=id
+      ),
+      rest=lambda: self.client.spot.orders_hf.cancel_by_order_id_sync(
+        order_id=id, symbol=self.symbol
+      ),
     )
 
   async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
@@ -187,6 +198,19 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
     raw = await self.shared.call(
       lambda: self.client.spot.orders_hf.get_by_order_id(
         order_id=id, symbol=self.symbol, validate=False
+      )
+    )
+    if (data := cast(object, raw)) is not None:
+      row = HF_ORDER.python(data)
+      if row['symbol'] == self.symbol:
+        return spot_order_state(row)
+
+  async def fetch_client_order(self, client_oid: str) -> OrderState | None:
+    """Read one HF order of this pair by client order ID; an unknown one is answered
+    with `data: null`, as in `fetch_order`."""
+    raw = await self.shared.call(
+      lambda: self.client.spot.orders_hf.get_by_client_oid(
+        client_oid=client_oid, symbol=self.symbol, validate=False
       )
     )
     if (data := cast(object, raw)) is not None:
