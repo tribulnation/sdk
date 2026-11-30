@@ -124,6 +124,10 @@ class Fake:
   placed: dict[str, Any] = field(
     default_factory=lambda: order(id=BUY_ID, side='BUY', status='NEW')
   )
+  replace_error: Exception | None = None
+  """Raised, once, by the next `replace_limit` or `replace_limit_batch`."""
+  replaced: list[dict[str, Any]] | None = None
+  """`replace_limit_batch`'s answer; by default every entry succeeded."""
 
   def raise_error(self):
     """Raise the configured error, once."""
@@ -150,6 +154,24 @@ class Fake:
       fake.calls.append(('place_limit', kwargs))
       fake.raise_error()
       return fake.placed
+
+    def replace_failure():
+      """Raise the configured replace error, once."""
+      if fake.replace_error is not None:
+        error, fake.replace_error = fake.replace_error, None
+        raise error
+
+    async def replace_limit(order_id: str, **kwargs: Any) -> Any:
+      fake.calls.append(('replace_limit', {'order_id': order_id, **kwargs}))
+      replace_failure()
+      return {}
+
+    async def replace_limit_batch(instrument: str, *, orders: Any) -> Any:
+      fake.calls.append(('replace_limit_batch', (instrument, orders)))
+      replace_failure()
+      if fake.replaced is not None:
+        return fake.replaced
+      return [{'orderId': o['orderId'], 'success': True} for o in orders]
 
     async def cancel(order_id: str) -> Any:
       fake.calls.append(('cancel', order_id))
@@ -203,6 +225,8 @@ class Fake:
         ),
         orders=SimpleNamespace(
           place_limit=place_limit,
+          replace_limit=replace_limit,
+          replace_limit_batch=replace_limit_batch,
           cancel=cancel,
           cancel_by_instrument=cancel_by_instrument,
           get=get,
