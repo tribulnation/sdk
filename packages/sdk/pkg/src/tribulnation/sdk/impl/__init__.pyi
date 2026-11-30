@@ -18,6 +18,7 @@ from .accounts import (
   Evedex,
   Evm,
 )
+from . import accounts
 from .market import MarketSDK
 from .earn import EarnSDK
 from .wallet import WalletSDK
@@ -46,4 +47,5 @@ __all__ = [
   'EarnSDK',
   'WalletSDK',
   'ReportSDK',
+  'accounts',
 ]
