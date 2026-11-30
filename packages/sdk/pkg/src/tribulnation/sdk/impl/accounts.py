@@ -519,6 +519,10 @@ class Kucoin(VenueAccount):
   mode: _Literal['classic', 'unified'] | None = None
   """`'classic'` or `'unified'` (UTA). `None` lets the Market surface detect it once, on
   the first account read or trade. Needs `tribulnation-kucoin>=0.9.0` when set."""
+  order_transport: _Literal['rest', 'ws'] | None = None
+  """How orders and cancels reach KuCoin: `'rest'`, or `'ws'` for the trade WebSocket
+  with REST as the fallback whenever it is not logged in. `None` reads
+  `KUCOIN_ORDER_TRANSPORT`, defaulting to `'rest'`. Needs `tribulnation-kucoin>=0.10.0`."""
 
   @property
   def resolved_api_key(self) -> str | None:
