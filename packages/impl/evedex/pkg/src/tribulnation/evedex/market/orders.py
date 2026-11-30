@@ -119,22 +119,16 @@ async def place_order(
   return OrderResponse(id=placed['id'], details=placed)
 
 
-def amendable(current: OrderState, order: Order) -> bool:
-  """Whether a native replace of `current` rests exactly `order`.
+def amendable(id: str, order: Order) -> bool:
+  """Whether `order` can amend order `id` in place: a `LIMIT` (the venue's replace
+  keeps the time in force) naming no client order id but `id` (the id is kept).
 
-  It must be a `LIMIT` on `current`'s side (the venue's replace keeps both the side
-  and the time in force), name no other client order id (the id is kept), and
-  `current` must have filled nothing yet: whether the venue's `quantity` is the
-  order's new total or what rests from now on is unverified, and both agree only
-  for an unfilled order.
+  The caller guarantees what this cannot see without a lookup: `order` is on `id`'s
+  side (the venue's quantity is unsigned and the side is kept) and `id` has filled
+  nothing (whether the venue's `quantity` is the new total or what rests from now on
+  is unverified; both agree only for an unfilled order).
   """
-  client_id = order.get('client_order_id')
-  return (
-    order['type'] == 'LIMIT'
-    and (to_decimal(order['qty']) > 0) == (current.qty > 0)
-    and client_id in (None, current.id)
-    and current.filled_qty == 0
-  )
+  return order['type'] == 'LIMIT' and order.get('client_order_id') in (None, id)
 
 
 def gone(id: str) -> OrderNotFound:
@@ -148,7 +142,8 @@ async def replace_order(
   """Amend resting limit order `id` in place (`replace_limit`) to `order`'s price and
   size: one signed request, with `id` kept.
 
-  The caller checks `amendable` first. The venue answers `{}`, so `filled_qty` is
+  The caller checks `amendable` first, and guarantees `order` is on `id`'s side and
+  `id` has filled nothing. The venue answers `{}`, so `filled_qty` is
   `None` and `details` is that answer.
 
   Raises:
@@ -181,7 +176,7 @@ async def replace_orders(
   """Amend resting limit orders of one instrument in place, up to `MAX_BATCH_REPLACE`
   per `replace_limit_batch` request; one result per entry, in order.
 
-  The caller checks `amendable` for each. An entry the venue reports failed with
+  The caller checks `amendable` for each, with its preconditions. An entry the venue reports failed with
   `Order not found` is `OrderNotFound`; any other failure is an `ApiError`, its order
   possibly still resting at its old terms. An error of a whole request is every one of
   its entries' result; an entry the venue's answer leaves out is an `ApiError`.
@@ -229,14 +224,12 @@ async def replace_many(
   *,
   default: Callable[[str, Order], Awaitable[OrderResponse]],
 ) -> list[OrderResponse | Exception]:
-  """Replace several resting orders of instrument `name`: one result per entry, in
-  order, the response or its error.
+  """Replace several resting orders of instrument `name`, with no lookup: one result
+  per entry, in order, the response or its error.
 
   `POST_ONLY` entries (`NotImplementedError`) and entries failing `checked`
-  (`ValueError`) are refused before any request; the others' ids are looked up
-  concurrently. One no longer resting is `OrderNotFound`, the `amendable` ones go
-  through `replace_orders`, and the rest through `default` (cancel then place). A
-  failed lookup is its entry's result.
+  (`ValueError`) are refused before any request; the `amendable` ones go through
+  `replace_orders`, and the rest through `default` (cancel then place).
   """
 
   async def attempt(call: Callable[[], Awaitable[T]]) -> T | Exception:
@@ -250,31 +243,17 @@ async def replace_many(
   if isinstance(instrument, Exception):
     return [instrument] * len(entries)
   results: dict[int, OrderResponse | Exception] = {}
-  valid: list[int] = []
-  for i, (_, order) in enumerate(entries):
+  native: list[int] = []
+  others: list[int] = []
+  for i, (id, order) in enumerate(entries):
     if order['type'] == 'POST_ONLY':
       results[i] = NotImplementedError(POST_ONLY_REFUSED)
     else:
       try:
         checked(instrument, order)
-        valid.append(i)
+        (native if amendable(id, order) else others).append(i)
       except ValueError as exc:
         results[i] = exc
-  states = await asyncio.gather(
-    *[attempt(lambda id=entries[i][0]: query_order(shared, name, id)) for i in valid]
-  )
-  native: list[int] = []
-  others: list[int] = []
-  for i, state in zip(valid, states):
-    id, order = entries[i]
-    if isinstance(state, Exception):
-      results[i] = state
-    elif state is None or not state.active:
-      results[i] = gone(id)
-    elif amendable(state, order):
-      native.append(i)
-    else:
-      others.append(i)
   if native:
     amended = await attempt(
       lambda: replace_orders(shared, instrument, [entries[i] for i in native])

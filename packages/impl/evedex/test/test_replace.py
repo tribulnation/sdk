@@ -51,44 +51,26 @@ async def test_the_own_id_as_client_order_id_still_amends(fake: Fake):
 @pytest.mark.parametrize(
   'replacement',
   [
-    {'type': 'LIMIT', 'qty': '6', 'price': '0.95'},
     {'type': 'MARKET', 'qty': '-6', 'price': '0.95'},
     {**MOVE, 'client_order_id': BUY_ID},
   ],
-  ids=['other side', 'market', 'new client id'],
+  ids=['market', 'new client id'],
 )
 async def test_what_an_amend_cannot_express_is_cancelled_then_placed(
   fake: Fake, replacement: Order
 ):
-  """The other side, an IOC and a new id take the SDK default; the id is the new order's."""
+  """An IOC and a new id take the SDK default; the id is the new order's."""
   fake.orders = [RESTING]
   response = await market(fake).replace_order(SELL_ID, replacement)
   assert sent(fake) == ['cancel', 'place_limit']
   assert response.id == BUY_ID
 
 
-async def test_a_partly_filled_order_is_cancelled_then_placed(fake: Fake):
-  """Whether the venue's quantity counts the filled part is unverified: no amend."""
-  fake.orders = [order(id=SELL_ID, status='PARTIALLY_FILLED', unFilledQuantity=2)]
-  response = await market(fake).replace_order(SELL_ID, MOVE)
-  assert sent(fake) == ['cancel', 'place_limit'] and response.id == BUY_ID
-
-
-@pytest.mark.parametrize('status', ['FILLED', 'CANCELLED'])
-async def test_an_order_no_longer_resting_is_not_found(fake: Fake, status: str):
-  """Nothing is sent, nothing placed."""
-  fake.orders = [order(id=SELL_ID, status=status)]
-  with pytest.raises(OrderNotFound):
-    await market(fake).replace_order(SELL_ID, MOVE)
-  assert sent(fake) == []
-
-
-async def test_an_unknown_order_is_not_found(fake: Fake):
-  """`order_not_found_error` at the lookup."""
-  fake.error = refusal(404, 'order_not_found_error')
-  with pytest.raises(OrderNotFound):
-    await market(fake).replace_order(SELL_ID, MOVE)
-  assert sent(fake) == []
+async def test_an_amend_looks_nothing_up(fake: Fake):
+  """No `orders.get` before the amend: same side and no fill are the caller's
+  preconditions."""
+  await market(fake).replace_order(SELL_ID, MOVE)
+  assert [name for name, _ in fake.calls] == ['replace_limit']
 
 
 async def test_an_order_gone_by_the_amend_is_not_found(fake: Fake):
@@ -119,15 +101,9 @@ async def test_invalid_replacements_send_nothing(fake: Fake):
 
 
 async def test_batch_replaces_amend_together_and_report_each_entry(fake: Fake):
-  """Amendable entries go in one `replace_limit_batch`; the others get their own
-  result, in input order."""
+  """Amendable entries go in one `replace_limit_batch` with no lookup; the others get
+  their own result, in input order."""
   ids = [f'00483:{n:026x}' for n in range(5)]
-  fake.orders = [
-    order(id=ids[0], status='NEW', unFilledQuantity=Decimal('6')),
-    order(id=ids[1], status='NEW', unFilledQuantity=Decimal('6')),
-    order(id=ids[2], status='FILLED'),
-    order(id=ids[3], status='PARTIALLY_FILLED', unFilledQuantity=Decimal('2')),
-  ]
   fake.replaced = [
     {'orderId': ids[0], 'success': True},
     {'orderId': ids[1], 'success': False, 'failReason': 'Order not found'},
@@ -136,20 +112,24 @@ async def test_batch_replaces_amend_together_and_report_each_entry(fake: Fake):
     [
       (ids[0], MOVE),
       (ids[1], MOVE),
-      (ids[2], MOVE),
-      (ids[3], MOVE),
+      (ids[2], {'type': 'MARKET', 'qty': '-6', 'price': '0.95'}),
+      (ids[3], {**MOVE, 'price': '0.95001'}),
       (ids[4], {'type': 'POST_ONLY', 'qty': '-6', 'price': '0.95'}),
     ]
   )
   [(_, (instrument, items))] = [c for c in fake.calls if c[0] == 'replace_limit_batch']
   assert instrument == 'XRPUSD' and [i['orderId'] for i in items] == ids[:2]
   assert items[0]['quantity'] == Decimal('6')
-  ok, missing, filled, partial, post = results
+  ok, missing, ioc, off_grid, post = results
   assert isinstance(ok, OrderResponse) and ok.id == ids[0]
-  assert isinstance(missing, OrderNotFound) and isinstance(filled, OrderNotFound)
-  assert isinstance(partial, OrderResponse) and partial.id == BUY_ID
-  assert isinstance(post, NotImplementedError)
-  assert sent(fake) == ['replace_limit_batch', 'cancel', 'place_limit']
+  assert isinstance(missing, OrderNotFound)
+  assert isinstance(ioc, OrderResponse) and ioc.id == BUY_ID
+  assert isinstance(off_grid, ValueError) and isinstance(post, NotImplementedError)
+  assert [name for name, _ in fake.calls] == [
+    'replace_limit_batch',
+    'cancel',
+    'place_limit',
+  ]
 
 
 async def test_batch_failures_other_than_not_found_are_api_errors(fake: Fake):

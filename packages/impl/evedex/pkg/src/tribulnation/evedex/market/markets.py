@@ -226,25 +226,26 @@ class EvedexPerpMarket(Public, PerpMarket):
   ) -> OrderResponse:
     """Replace resting order `id` with `order`, natively where the venue can.
 
-    `id` is first looked up (`orders.get`, a light request outside the venue's 30
-    heavy requests per minute). A `LIMIT` on `id`'s side, with no other client order
-    id, replacing an order with nothing filled, amends `id` in place
-    (`replace_limit`): one heavy request, and the response's id is `id` itself. Any
-    other replacement (a `MARKET` order, the other side, a new client order id, or a
-    partly filled `id`) takes the SDK default, cancel then place, whose id is the new
-    order's. Nothing is ever placed for an order that no longer rests, and a failed
-    native replace never falls back to cancel then place.
+    A `LIMIT` naming no other client order id amends `id` in place
+    (`replace_limit`): one heavy request, no lookup, and the response's id is `id`
+    itself. A `MARKET` order or a new client order id takes the SDK default, cancel
+    then place, whose id is the new order's. A failed amend never falls back to
+    cancel then place.
 
-    A fill racing the amend is kept: the amended order rests `order`'s size from then
-    on, or less if the venue's quantity is the order's total (unverified).
+    Preconditions of the amend, which the venue does not check and this method does
+    not look up: `order` is on `id`'s side (the venue keeps the side and takes an
+    unsigned quantity), and `id` has filled nothing (whether the venue's `quantity`
+    is the new total or what rests from now on is unverified). A fill racing the
+    amend is kept: the order rests `order`'s size from then on, or less if the
+    venue's quantity is the order's total.
 
     Raises:
       NotImplementedError: A `POST_ONLY` order, refused before anything is sent; `id`
         still rests.
-      OrderNotFound: `id` no longer rests (filled, cancelled or unknown), at the
-        lookup or by the venue's answer to the amend; nothing was placed.
       ValueError: Zero size, non-positive or off-grid price or size, or a client
         order id that is not a venue order id; nothing was sent.
+      OrderNotFound: The venue does not know `id` (`order_not_found_error`: filled,
+        cancelled or unknown); nothing was placed.
       BadRequest: The venue refused the amend; `id` may still rest at its old price
         and size (look it up to know).
       ApiError: Any other venue error, or the default's (see `Market.replace_order`).
@@ -254,10 +255,7 @@ class EvedexPerpMarket(Public, PerpMarket):
       raise NotImplementedError(orders.POST_ONLY_REFUSED)
     row = await self.shared.instrument(self.name)
     orders.checked(row, order)
-    current = await self.query_order(id)
-    if current is None or not current.active:
-      raise orders.gone(id)
-    elif orders.amendable(current, order):
+    if orders.amendable(id, order):
       return await orders.replace_order(self.shared, row, id, order)
     else:
       return await super().replace_order(id, order, settings=settings)
@@ -268,8 +266,8 @@ class EvedexPerpMarket(Public, PerpMarket):
     """Replace several resting orders, each as `replace_order` does: one result per
     `(id, order)`, the response or its error, in order.
 
-    Invalid entries are refused before anything is sent and the other ids looked up
-    concurrently; the entries that can be amended in place go
+    Invalid entries are refused before anything is sent and nothing is looked up;
+    the entries that can be amended in place (with `replace_order`'s preconditions) go
     in one `replace_limit_batch` request per 50 (an `Order not found` failure is
     `OrderNotFound`, any other an `ApiError`, its order possibly still resting), and the
     others are cancelled, then placed.

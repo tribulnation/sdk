@@ -80,15 +80,16 @@ balance cannot be funded through the API.
   `random_client_order_id()` generates one. Fills report the order id as both
   `order_id` and `client_order_id`.
 - A refused placement raises `OrderRejected`; cancelling an unknown id raises
-  `OrderNotFound`. `replace_order` first looks the order up (a light request). A
-  `LIMIT` on the same side, replacing an order with nothing filled, amends it in place
-  with the venue's `replace_limit`: one heavy request instead of two, and the order
-  keeps its id. Anything else (`MARKET`, the other side, a new `client_order_id`, a
-  partly filled order) cancels, then places, under a new id. An order that no longer
-  rests raises `OrderNotFound` and nothing is placed; a refused amend raises the
-  venue's error without cancelling or placing, the order possibly still resting at its
-  old terms. `replace_orders` amends in one `replace_limit_batch` request per 50
-  orders. `cancel_open_orders` is the venue's mass cancel of the market.
+  `OrderNotFound`. `replace_order` amends a `LIMIT`
+  replacement in place with the venue's `replace_limit`, with no lookup: one heavy
+  request instead of two, and the order keeps its id. The caller must guarantee the
+  replacement is on the order's side and the order has filled nothing: the venue keeps
+  the side, and whether its quantity counts the filled part is unverified. A `MARKET`
+  replacement or a new `client_order_id` cancels, then places, under a new id. An
+  order that no longer rests raises `OrderNotFound` and nothing is placed; a refused
+  amend raises the venue's error without cancelling or placing, the order possibly
+  still resting at its old terms. `replace_orders` amends in one
+  `replace_limit_batch` request per 50 orders. `cancel_open_orders` is the venue's mass cancel of the market.
 - `trades_history` reads each page's order sides in one request and the fills' fees
   with one request per order. `trades_stream` fills carry no fee, and their `id` is the
   venue's execution id while `trades_history` reports the fill's own id: the same fill
