@@ -37,6 +37,7 @@ from ..core import (
   tradable,
 )
 from . import account, books, history, orders
+from .orders import replace_many
 from .common import Public, signed
 
 log = logging.getLogger(__name__)
@@ -223,15 +224,64 @@ class EvedexPerpMarket(Public, PerpMarket):
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}
   ) -> OrderResponse:
-    """Cancel `id`, then place `order` (the SDK default; the venue's `replace_limit` is
-    not mapped). A `POST_ONLY` replacement is refused before `id` is cancelled.
+    """Replace resting order `id` with `order`, natively where the venue can.
+
+    `id` is first looked up (`orders.get`, a light request outside the venue's 30
+    heavy requests per minute). A `LIMIT` on `id`'s side, with no other client order
+    id, replacing an order with nothing filled, amends `id` in place
+    (`replace_limit`): one heavy request, and the response's id is `id` itself. Any
+    other replacement (a `MARKET` order, the other side, a new client order id, or a
+    partly filled `id`) takes the SDK default, cancel then place, whose id is the new
+    order's. Nothing is ever placed for an order that no longer rests, and a failed
+    native replace never falls back to cancel then place.
+
+    A fill racing the amend is kept: the amended order rests `order`'s size from then
+    on, or less if the venue's quantity is the order's total (unverified).
 
     Raises:
-      NotImplementedError: A `POST_ONLY` order; `id` still rests.
+      NotImplementedError: A `POST_ONLY` order, refused before anything is sent; `id`
+        still rests.
+      OrderNotFound: `id` no longer rests (filled, cancelled or unknown), at the
+        lookup or by the venue's answer to the amend; nothing was placed.
+      ValueError: Zero size, non-positive or off-grid price or size, or a client
+        order id that is not a venue order id; nothing was sent.
+      BadRequest: The venue refused the amend; `id` may still rest at its old price
+        and size (look it up to know).
+      ApiError: Any other venue error, or the default's (see `Market.replace_order`).
+      NetworkError: The venue could not be reached; `id` may rest at either terms.
     """
     if order['type'] == 'POST_ONLY':
       raise NotImplementedError(orders.POST_ONLY_REFUSED)
-    return await super().replace_order(id, order, settings=settings)
+    row = await self.shared.instrument(self.name)
+    orders.checked(row, order)
+    current = await self.query_order(id)
+    if current is None or not current.active:
+      raise orders.gone(id)
+    elif orders.amendable(current, order):
+      return await orders.replace_order(self.shared, row, id, order)
+    else:
+      return await super().replace_order(id, order, settings=settings)
+
+  async def replace_orders(
+    self, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}
+  ) -> Sequence[OrderResponse | Exception]:
+    """Replace several resting orders, each as `replace_order` does: one result per
+    `(id, order)`, the response or its error, in order.
+
+    Invalid entries are refused before anything is sent and the other ids looked up
+    concurrently; the entries that can be amended in place go
+    in one `replace_limit_batch` request per 50 (an `Order not found` failure is
+    `OrderNotFound`, any other an `ApiError`, its order possibly still resting), and the
+    others are cancelled, then placed.
+    """
+
+    async def default(id: str, order: Order) -> OrderResponse:
+      """Cancel then place, as the SDK default does."""
+      return await super(EvedexPerpMarket, self).replace_order(
+        id, order, settings=settings
+      )
+
+    return await replace_many(self.shared, self.name, orders, default=default)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by id.
