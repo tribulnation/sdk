@@ -1,5 +1,5 @@
 # Local SDK evidence: risex
 
-Run completed: 2026-11-30T11:54:36.990650+00:00
+Run completed: 2026-11-30T12:44:37.347882+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.

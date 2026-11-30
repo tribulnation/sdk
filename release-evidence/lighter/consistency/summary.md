@@ -1,5 +1,5 @@
 # Local SDK evidence: lighter
 
-Run completed: 2026-11-30T11:53:38.765112+00:00
+Run completed: 2026-11-30T12:44:12.016395+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
