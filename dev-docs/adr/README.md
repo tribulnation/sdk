@@ -55,7 +55,7 @@ not a changelog or a substitute for API documentation and tests.
 | [0030](0030-mexc-bulk-stats-omit-missing-index.md) | MEXC bulk stats omit markets without an index | Accepted |
 | [0031](0031-coinbase-drop-intx.md) | Drop Coinbase INTX perpetuals ahead of their Advanced Trade retirement | Accepted |
 | [0032](0032-sdk-gateway.md) | SDK-owned gateway and lazy tn command | Proposed; implemented, not release-verified |
-| [0033](0033-change-scoped-release-evidence.md) | Change-scoped venue release evidence | Accepted; amends 0003, 0013 and 0032; amended by 0034 |
+| [0033](0033-change-scoped-release-evidence.md) | Change-scoped venue release evidence | Accepted; amends 0003, 0013 and 0032; amended by 0034 and 0074 |
 | [0034](0034-offline-evidence-maintenance.md) | Offline evidence maintenance without repeated live qualification | Accepted; amends 0033 |
 | [0035](0035-funding-cash-flow-sign.md) | Funding payments use received-positive account cash flows | Accepted; supersedes the sign decision in 0024 |
 | [0036](0036-no-implicit-accounts.md) | SDK roots have no implicit accounts | Accepted |
@@ -95,3 +95,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0071](0071-depth-levels-upper-bound.md) | Depth `levels` is an upper bound, served at a venue's maximum rather than refused | Proposed; amends 0019 and 0021; implemented, not release-verified |
 | [0072](0072-public-only-release-qualification.md) | Public-only release qualification | Accepted; implemented, not release-verified; amends 0042 |
 | [0073](0073-spot-margin-market-kind.md) | Spot margin is a market kind, with borrow interest as its carry | Proposed; amends 0051 and 0056; implemented for Bitget, not release-verified |
+| [0074](0074-venue-scoped-sdk-modules.md) | Per-venue SDK account and factory modules count only for their venue | Accepted; amends 0033; implemented, not release-verified |

@@ -71,6 +71,16 @@ def add(root: Path, name: str):
       ['binance', 'mexc'],
     ),
     ('requirements.txt', ['binance', 'mexc']),
+    ('packages/sdk/pkg/src/tribulnation/sdk/impl/accounts/mexc.py', ['mexc']),
+    ('packages/sdk/pkg/src/tribulnation/sdk/impl/factories/binance.py', ['binance']),
+    ('packages/sdk/pkg/src/tribulnation/sdk/impl/factories/kucoin.py', []),
+    ('packages/sdk/pkg/src/tribulnation/sdk/impl/accounts/__init__.py', []),
+    ('packages/sdk/pkg/src/tribulnation/sdk/impl/dispatch/market.py', []),
+    (
+      'packages/sdk/pkg/src/tribulnation/sdk/impl/accounts/base.py',
+      ['binance', 'mexc'],
+    ),
+    ('packages/sdk/pkg/src/tribulnation/sdk/impl/market.py', ['binance', 'mexc']),
   ],
 )
 def test_release_impact(history: Path, name: str, expected: list[str]):
@@ -226,3 +236,14 @@ def test_impl_release_cannot_use_its_candidate_tag_as_baseline(history: Path):
   add(history, 'packages/impl/binance/pkg/src/adapter.py')
   subprocess.run(['git', '-C', str(history), 'tag', 'binance-v1.1'], check=True)
   assert affected_venues(history, 'binance', ['binance']) == ['binance']
+
+
+def test_moving_shared_code_into_a_venue_module_requires_every_venue(history: Path):
+  """Deleting a shared file is relevant to every venue, even if its code moved."""
+  add(history, 'packages/sdk/pkg/src/tribulnation/sdk/impl/accounts.py')
+  subprocess.run(['git', '-C', str(history), 'tag', 'sdk-v1.1'], check=True)
+  project = history / 'packages/sdk/pkg/pyproject.toml'
+  project.write_text(project.read_text().replace('1.1', '1.2'))
+  (history / 'packages/sdk/pkg/src/tribulnation/sdk/impl/accounts.py').unlink()
+  add(history, 'packages/sdk/pkg/src/tribulnation/sdk/impl/accounts/mexc.py')
+  assert affected_venues(history, 'sdk', ['binance', 'mexc']) == ['binance', 'mexc']

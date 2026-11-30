@@ -190,7 +190,9 @@ sdk-dev results release sdk --catalogue /tmp/sdk-release-catalogue/data
 
 1. Releases require reports for venues affected since the previous published
    package tag. Shared SDK or live qualification changes affect all declared venues;
-   adapter changes affect that adapter. Gateway-only and version-only changes
+   adapter changes, and the SDK's per-venue account and factory modules, affect that
+   venue ([ADR 0074](adr/0074-venue-scoped-sdk-modules.md)). Gateway-only, SDK
+   wiring-only and version-only changes
    require no live evidence, including no seven-day freshness check. First releases
    require every venue in scope. Already-published adapter releases can advance
    their venue’s baseline (ADR 0034). Market implementations additionally require market
@@ -325,3 +327,23 @@ versions must still match the checkout. Old reports remain untouched;
 do not edit their manifests. Schema-2 reports are needed when relevant behavior
 changes next require qualification, not merely to migrate the verifier. See
 [ADR 0034](adr/0034-offline-evidence-maintenance.md).
+
+Schema-3 fingerprints also scope the SDK's per-venue modules
+([ADR 0074](adr/0074-venue-scoped-sdk-modules.md)):
+
+1. `tribulnation/sdk/impl/accounts/<venue>.py` and
+   `tribulnation/sdk/impl/factories/<venue>.py` count only for that venue (module
+   names use `_` for `-`, so `margin_trade` is `margin-trade`; `ethereum` holds
+   `Evm`). Put a venue's account class and its Market, Earn, Wallet and Report
+   factories there, never in shared files.
+2. `impl/accounts/__init__.py`, `impl/factories/__init__.py` and `impl/dispatch/*.py`
+   are wiring and count for no venue. They may hold only imports, the `Account`
+   union, and per-venue methods that delegate to a factory module and are matched by
+   `account.venue`. `packages/sdk-dev/test/test_venue_scope_structure.py` enforces
+   that shape and that venue modules import no other venue.
+3. `impl/accounts/base.py`, the SDK classes in `impl/market.py`, `impl/earn.py`,
+   `impl/wallet.py` and `impl/report.py`, and anything else under the SDK source
+   remain shared.
+4. Schema-2 reports are rejected. The release that first ships this layout deletes
+   the shared `impl/accounts.py`, so it needs fresh schema-3 evidence for every
+   venue. Later venue-module-only changes need only that venue's evidence.

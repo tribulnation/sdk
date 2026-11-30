@@ -11,6 +11,14 @@ from packaging.utils import canonicalize_name
 
 GATEWAY_SOURCE = 'packages/sdk/pkg/src/tribulnation/sdk/gateway/'
 GATEWAY_TEST = 'packages/sdk/test/gateway/'
+SDK_IMPL = 'packages/sdk/pkg/src/tribulnation/sdk/impl/'
+VENUE_MODULE_DIRS = (f'{SDK_IMPL}accounts/', f'{SDK_IMPL}factories/')
+"""Each `.py` module here is one venue's code, named after its package (ADR 0074)."""
+SHARED_MODULES = {f'{SDK_IMPL}accounts/base.py'}
+"""Code in the venue-module directories that every venue shares."""
+WIRING = {f'{SDK_IMPL}accounts/__init__.py', f'{SDK_IMPL}factories/__init__.py'}
+WIRING_DIR = f'{SDK_IMPL}dispatch/'
+"""Imports, the `Account` union and venue dispatch only; a structural test enforces it."""
 SHARED = {
   'registry.toml',
   'pytest.ini',
@@ -42,10 +50,38 @@ def sdk_requirement(raw: str) -> bool:
   )
 
 
+def wiring(name: str) -> bool:
+  """Whether a path is SDK wiring (imports, union, dispatch) outside every venue."""
+  return name in WIRING or (
+    name.startswith(WIRING_DIR)
+    and name.endswith('.py')
+    and '/' not in name.removeprefix(WIRING_DIR)
+  )
+
+
+def venue_module(name: str) -> str | None:
+  """The module name of a per-venue SDK account or factory module, if `name` is one."""
+  for directory in VENUE_MODULE_DIRS:
+    module = name.removeprefix(directory)
+    if (
+      module != name
+      and name not in SHARED_MODULES | WIRING
+      and module.endswith('.py')
+      and '/' not in module
+    ):
+      return module.removesuffix('.py')
+
+
 def relevant_path(name: str, venue: str) -> bool:
-  """Include shared SDK and qualification inputs plus the selected adapter."""
-  if name.startswith((GATEWAY_SOURCE, GATEWAY_TEST)):
+  """Include shared SDK and qualification inputs plus the selected adapter.
+
+  A per-venue SDK account or factory module counts for its venue only, and SDK
+  wiring for no venue (ADR 0074).
+  """
+  if name.startswith((GATEWAY_SOURCE, GATEWAY_TEST)) or wiring(name):
     return False
+  if (module := venue_module(name)) is not None:
+    return module == venue.replace('-', '_')
   if name.startswith('packages/sdk-dev/test/') or name in {
     f'packages/sdk-dev/pkg/src/{path}' for path in OFFLINE_SOURCES
   }:
