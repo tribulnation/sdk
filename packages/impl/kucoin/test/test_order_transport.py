@@ -556,7 +556,8 @@ async def test_exit_stops_a_background_connect():
   await fake.uta_perp().place_order(POST_ONLY)
   task = sockets.opening['uta']
   assert not task.done()
-  await sockets.__aexit__(None, None, None)
+  async with sockets.closing():
+    pass
   assert task.cancelled() and not sockets.opening and fake.uta_conn.opens == 0
 
 

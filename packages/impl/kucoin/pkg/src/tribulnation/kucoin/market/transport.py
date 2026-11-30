@@ -28,17 +28,18 @@ References:
 import asyncio
 import logging
 import os
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing_extensions import (
   Any,
+  AsyncIterator,
   Awaitable,
   Callable,
   Generic,
   Literal,
   Mapping,
   Protocol,
-  Self,
   TypedDict,
   TypeVar,
   cast,
@@ -272,14 +273,15 @@ class OrderSockets:
         await self.drop(conn)
     return await self.call(rest)
 
-  async def __aenter__(self) -> Self:
-    """Nothing to acquire: connections open on demand."""
-    return self
-
-  async def __aexit__(self, *exc_info: object):
-    """Stop background connects; the typed client closes the connections themselves."""
-    tasks = [t for t in self.opening.values() if not t.done()]
-    for task in tasks:
-      task.cancel()
-    await asyncio.gather(*tasks, return_exceptions=True)
-    self.opening.clear()
+  @asynccontextmanager
+  async def closing(self) -> AsyncIterator[None]:
+    """On exit, stop background connects; the typed client closes the connections
+    themselves."""
+    try:
+      yield
+    finally:
+      tasks = [t for t in self.opening.values() if not t.done()]
+      for task in tasks:
+        task.cancel()
+      await asyncio.gather(*tasks, return_exceptions=True)
+      self.opening.clear()

@@ -31,10 +31,12 @@ from typed_kucoin.uta.account.balance import UtaAccountBalance
 from typed_kucoin.uta.account.overview import UtaAccountOverview
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
+  ManagedResource,
   OverflowPolicy,
   SharedReads,
   SkippingView,
   Subscription,
+  exception_wrapper,
 )
 from tribulnation.sdk.market import Book
 from ..core import Mixin
@@ -114,7 +116,11 @@ class Shared(Mixin):
   def resources(self) -> Iterable[AsyncContextManager[object]]:
     """The client, then the order sockets' background connects, stopped first on exit."""
     yield from super().resources()
-    yield self.sockets
+    yield ManagedResource(
+      resource=self.sockets.closing(),
+      wrap_enter=exception_wrapper(),
+      wrap_exit=exception_wrapper(),
+    )
 
   @cached_property
   def futures_api(self) -> Account:
