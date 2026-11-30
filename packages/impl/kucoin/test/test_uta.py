@@ -197,6 +197,22 @@ async def test_market_sdk_passes_the_mode(monkeypatch: pytest.MonkeyPatch):
   assert isinstance(auto, KucoinMarket) and auto.shared.mode is None
 
 
+async def test_market_sdk_passes_the_order_transport(monkeypatch: pytest.MonkeyPatch):
+  """`accounts.Kucoin(order_transport=...)` beats `KUCOIN_ORDER_TRANSPORT`; unset, the
+  variable decides."""
+  monkeypatch.setenv('KUCOIN_API_KEY', 'key')
+  monkeypatch.setenv('KUCOIN_API_SECRET', 'secret')
+  monkeypatch.setenv('KUCOIN_API_PASSPHRASE', 'phrase')
+  monkeypatch.setenv('KUCOIN_ORDER_TRANSPORT', 'rest')
+  sdk = MarketSDK(
+    {'ws': accounts.Kucoin(order_transport='ws'), 'env': accounts.Kucoin()}
+  )
+  ws = await sdk.venue('ws')
+  env = await sdk.venue('env')
+  assert isinstance(ws, KucoinMarket) and ws.shared.sockets.transport == 'ws'
+  assert isinstance(env, KucoinMarket) and env.shared.sockets.transport == 'rest'
+
+
 # --- placement -----------------------------------------------------------------------
 
 

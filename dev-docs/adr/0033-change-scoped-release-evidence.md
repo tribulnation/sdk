@@ -10,6 +10,9 @@
 Amended by [ADR 0034](0034-offline-evidence-maintenance.md): verifier-only changes
 and this schema migration require offline checks, not fresh live qualification.
 Already-published adapter releases may advance each venue’s baseline.
+Amended by [ADR 0074](0074-venue-scoped-sdk-modules.md): per-venue SDK account and
+factory modules affect only their venue, SDK wiring affects none, and fingerprints
+use schema version 3.
 
 ## Context
 

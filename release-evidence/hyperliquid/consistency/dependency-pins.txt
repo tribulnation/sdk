@@ -55,7 +55,7 @@ python-dotenv==1.2.4
 pyyaml==6.0.4
 pyzmq==27.3.0
 referencing==0.37.0
-regex==2026.11.25
+regex==2026.11.30
 rich==15.0.0
 rlp==5.0.0
 rpds-py==2026.9.1
@@ -67,7 +67,7 @@ toolz==1.2.0
 tornado==6.6.1
 traitlets==5.16.1
 tribulnation-catalogue==0.5.0
-typed-core==0.14.0
+typed-core==0.15.0
 typed-hyperliquid==2.6.0
 typer==0.29.3
 typing-extensions==4.16.0

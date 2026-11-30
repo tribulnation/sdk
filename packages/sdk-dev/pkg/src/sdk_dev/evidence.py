@@ -59,7 +59,7 @@ class Dependency(FrozenModel):
 class Snapshot(FrozenModel):
   """Relevant candidate, installed dependency, interpreter and Catalogue inputs."""
 
-  schema_version: int = Field(default=2, ge=2, le=2)
+  schema_version: int = Field(default=3, ge=3, le=3)
   venue: str = Field(pattern=r'^[a-z][a-z0-9_-]*$')
   python: str = Field(pattern=r'^\d+\.\d+$')
   source_sha256: str = Field(pattern=r'^[a-f0-9]{64}$')
@@ -70,7 +70,7 @@ class Snapshot(FrozenModel):
 class Manifest(FrozenModel):
   """Inputs and timestamps binding a completed run to its public results."""
 
-  schema_version: int = Field(default=2, ge=2, le=2)
+  schema_version: int = Field(default=3, ge=3, le=3)
   before: Snapshot
   after: Snapshot
   started: datetime
@@ -234,9 +234,19 @@ def verify_imports(dist: metadata.Distribution, source: Path, files: dict[str, P
 
 
 def dependency(
-  dist: metadata.Distribution, *, candidate: Path | None = None
+  dist: metadata.Distribution,
+  *,
+  candidate: Path | None = None,
+  venue: str | None = None,
 ) -> Dependency:
-  """Hash actual installed code; editable and wheel source layouts normalize alike."""
+  """Hash actual installed code; editable and wheel source layouts normalize alike.
+
+  Args:
+    dist: The installed distribution.
+    candidate: The checkout package it must be installed from, if a candidate.
+    venue: The venue being qualified; a candidate SDK's per-venue modules count only
+      for it. Defaults to the candidate's own venue.
+  """
   editable = editable_root(dist)
   if editable is not None:
     source = editable / 'src'
@@ -283,9 +293,9 @@ def dependency(
       if name == 'sdk-dev'
       else f'packages/impl/{name.removeprefix("tribulnation-")}/pkg/src/'
     )
-    venue = name.removeprefix('tribulnation-')
+    scope = venue or name.removeprefix('tribulnation-')
     files = {
-      key: path for key, path in files.items() if relevant_path(prefix + key, venue)
+      key: path for key, path in files.items() if relevant_path(prefix + key, scope)
     }
     identity.pop('version')
     if sdk:
@@ -369,7 +379,7 @@ def installed_dependencies(root: Path, venue: str) -> dict[str, Dependency]:
           f'Candidate package requirements differ from installed metadata: {name}'
         )
     if name not in result:
-      result[name] = dependency(dist, candidate=packages.get(name))
+      result[name] = dependency(dist, candidate=packages.get(name), venue=venue)
     for raw in dist.requires or ():
       if name == 'tribulnation-sdk' and not sdk_requirement(raw):
         continue

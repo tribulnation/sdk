@@ -1,6 +1,6 @@
 # Local SDK evidence: mexc
 
-Run completed: 2026-11-28T10:59:57.552648+00:00
+Run completed: 2026-11-30T13:32:03.726735+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
 

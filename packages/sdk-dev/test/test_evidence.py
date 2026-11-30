@@ -473,3 +473,40 @@ def test_offline_plumbing_does_not_drift_source_or_installed_hashes(
     evidence.dependency(metadata.Distribution.at(info), candidate=package) != before
   )
   assert evidence.capture(root, 'binance', catalogue) != snapshot
+
+
+def test_venue_modules_count_for_their_venue_in_both_hashes(
+  candidate: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+  """Another venue's SDK module or SDK wiring drifts neither fingerprint layer."""
+  root, catalogue = candidate
+  package = root / 'packages/sdk/pkg'
+  impl = package / 'src/tribulnation/sdk/impl'
+  for name in ('accounts/__init__.py', 'accounts/binance.py', 'accounts/mexc.py'):
+    (impl / name).parent.mkdir(parents=True, exist_ok=True)
+    (impl / name).write_text('VALUE = 1\n')
+  (impl / 'dispatch').mkdir()
+  (impl / 'dispatch/market.py').write_text('VALUE = 1\n')
+  info = tmp_path / 'tribulnation_sdk-1.dist-info'
+  info.mkdir()
+  (info / 'METADATA').write_text('Name: tribulnation-sdk\nVersion: 1\n')
+  (info / 'direct_url.json').write_text(
+    json.dumps({'url': package.as_uri(), 'dir_info': {'editable': True}})
+  )
+  monkeypatch.setattr(evidence, 'verify_imports', Mock())
+
+  def installed() -> evidence.Dependency:
+    """Hash the installed candidate SDK for the qualified venue."""
+    return evidence.dependency(
+      metadata.Distribution.at(info), candidate=package, venue='binance'
+    )
+
+  before = installed()
+  snapshot = evidence.capture(root, 'binance', catalogue)
+  for name in ('accounts/__init__.py', 'accounts/mexc.py', 'dispatch/market.py'):
+    (impl / name).write_text('VALUE = 2\n')
+  assert installed() == before
+  assert evidence.capture(root, 'binance', catalogue) == snapshot
+  (impl / 'accounts/binance.py').write_text('VALUE = 2\n')
+  assert installed() != before
+  assert evidence.capture(root, 'binance', catalogue) != snapshot
