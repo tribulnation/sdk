@@ -16,3 +16,5 @@ Changed:
 Unchanged: batch placement and cancels, cancel-all, reads, and the REST order path, which is still the default. There is still no native amend.
 
 The WebSocket order path is unit-tested against fake connections and a local fake host only. No order has been placed over it live.
+
+Release qualification on 2026-11-30 passed the read suites (private UTA account) and market consistency with typed-kucoin 0.7.0. Committed evidence under `release-evidence/kucoin/` matches pinned Catalogue `e3ad9fbd6cd49fb84855c3d3fccbe9f1936a13f1`; offline release verification passes.
