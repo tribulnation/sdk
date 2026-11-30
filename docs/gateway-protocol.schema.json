@@ -1822,7 +1822,7 @@
     },
     "Fees": {
       "title": "Fees",
-      "description": "Combined rates as fractions of notional, excluding optional payment discounts.\n\n  Includes applicable side, tax, special and market adjustments. Negative rates\n  are rebates. These are current rates, not a guarantee about a future fill or\n  fee-asset rounding/conversion. Unknown schedules are not representable here.",
+      "description": "Combined rates as fractions of notional, excluding optional payment discounts.\n\nIncludes applicable side, tax, special and market adjustments. Negative rates\nare rebates. These are current rates, not a guarantee about a future fill or\nfee-asset rounding/conversion. Unknown schedules are not representable here.",
       "type": "object",
       "properties": {
         "maker_buy": {
@@ -2076,7 +2076,7 @@
     },
     "Ticker": {
       "title": "Ticker",
-      "description": "A market's top-of-book and last-trade snapshot.\n\n  Deliberately excludes 24h open/high/low/change: they are derivable from a\n  sampled series, and storing them freezes the venue's windowing choices.",
+      "description": "A market's top-of-book and last-trade snapshot.\n\nDeliberately excludes 24h open/high/low/change: they are derivable from a\nsampled series, and storing them freezes the venue's windowing choices.",
       "type": "object",
       "properties": {
         "last": {
@@ -2592,7 +2592,7 @@
     },
     "RemainingPositionLimit": {
       "title": "RemainingPositionLimit",
-      "description": "How much more position the venue's position limits let the account open on a market, per direction.\n\n  Notional in quote units, at the venue's mark price: how far a long (or short)\n  position may still grow, beyond closing whatever is open in the other direction,\n  under a static maximum position, leverage-dependent tiers and market-wide\n  open-interest caps. Closing is never limited. `None` means the venue publishes no\n  limit the SDK reads: unknown, treated as unlimited. Free collateral is a separate\n  bound (`available_notional`, `Collateral.free_collateral`).\n\n  It holds at the account's current leverage: a tiered limit moves when leverage\n  does. Near a market-wide open-interest cap it is racy, as other accounts take the\n  same room.",
+      "description": "How much more position the venue's position limits let the account open on a market, per direction.\n\nNotional in quote units, at the venue's mark price: how far a long (or short)\nposition may still grow, beyond closing whatever is open in the other direction,\nunder a static maximum position, leverage-dependent tiers and market-wide\nopen-interest caps. Closing is never limited. `None` means the venue publishes no\nlimit the SDK reads: unknown, treated as unlimited. Free collateral is a separate\nbound (`available_notional`, `Collateral.free_collateral`).\n\nIt holds at the account's current leverage: a tiered limit moves when leverage\ndoes. Near a market-wide open-interest cap it is racy, as other accounts take the\nsame room.",
       "type": "object",
       "properties": {
         "long": {
@@ -2986,7 +2986,7 @@
     },
     "PerpPositionResp": {
       "title": "PerpPositionResp",
-      "description": "Perpetual position.\n\n  A gateway predating `liquidation_price` omits it, which decodes as `None`; a client\n  predating it ignores it (ADR 0068).",
+      "description": "Perpetual position.\n\nA gateway predating `liquidation_price` omits it, which decodes as `None`; a client\npredating it ignores it (ADR 0068).",
       "type": "object",
       "properties": {
         "tag": {
@@ -3537,7 +3537,7 @@
     },
     "SpotRules": {
       "title": "SpotRules",
-      "description": "Spot rules, which also name the pair's assets (ADR 0051).\n\n  Perpetual rules do not: a contract's denomination need not be its collateral.",
+      "description": "Spot rules, which also name the pair's assets (ADR 0051).\n\nPerpetual rules do not: a contract's denomination need not be its collateral.",
       "type": "object",
       "properties": {
         "fee_asset": {

@@ -32,7 +32,7 @@ classifiers = [
 gateway = "tribulnation.sdk.gateway.cli:app"
 
 [project.optional-dependencies]
-gateway = ["aiohttp>=3.12,<4", "msgspec>=0.19,<1", "python-dotenv>=1,<2"]
+gateway = ["aiohttp>=3.12,<4", "msgspec>=0.23,<1", "python-dotenv>=1,<2"]
 aster = ["tribulnation-aster>=0.16.1"]
 extended = ["tribulnation-extended>=0.5.2"]
 lighter = ["tribulnation-lighter>=0.15.1"]
