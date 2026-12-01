@@ -86,7 +86,8 @@ balance cannot be funded through the API.
   replacement is on the order's side and the order has filled nothing: the venue keeps
   the side, and whether its quantity counts the filled part is unverified. A `MARKET`
   replacement or a new `client_order_id` cancels, then places, under a new id. An
-  order that no longer rests raises `OrderNotFound` and nothing is placed; a refused
+  order that no longer rests raises `OrderNotFound` and nothing is placed (seen on demo
+  for a cancelled and a fully filled order, 2026-12-01); a refused
   amend raises the venue's error without cancelling or placing, the order possibly
   still resting at its old terms. `replace_orders` amends in one
   `replace_limit_batch` request per 50 orders. `cancel_open_orders` is the venue's mass cancel of the market.
