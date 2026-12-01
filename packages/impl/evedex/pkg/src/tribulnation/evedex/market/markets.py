@@ -200,37 +200,30 @@ class EvedexPerpMarket(Public, PerpMarket):
     self, order: Order, *, settings: Settings = {}
   ) -> OrderResponse:
     """Sign and send a limit order at the account's leverage on the market: `LIMIT`
-    rests until cancelled, `MARKET` is an immediate-or-cancel limit at `price`.
-    `POST_ONLY` is not supported: the venue refuses `postOnly`.
+    rests until cancelled (or `settings['evedex']['time_in_force']`), `MARKET` is an
+    immediate-or-cancel limit at `price`. See `orders.place_order`.
 
     `client_order_id` becomes the order's id, so it must be a venue order id
-    (`random_client_order_id()`). `filled_qty` is `None`: the venue accepts orders
-    before executing them. The leverage is the last positions answer read, of any age
-    (`account.ANY_AGE`), so an order is one request once one is stored.
-
-    Raises:
-      NotImplementedError: A `POST_ONLY` order.
-      AuthError: The client has no wallet key.
-      ValueError: Zero size, non-positive or off-grid price or size, or a client order
-        id that is not a venue order id.
-      OrderRejected: The venue refused the order: nothing rests.
+    (`random_client_order_id()`). The leverage is the last positions answer read, of
+    any age (`account.ANY_AGE`), so an order is one request once one is stored.
     """
     row, leverage = await asyncio.gather(
       self.shared.instrument(self.name),
       account.leverage(self.shared, self.name, ttl=account.ANY_AGE),
     )
-    return await orders.place_order(self.shared, row, order, leverage=leverage)
+    return await orders.place_order(
+      self.shared, row, order, leverage=leverage, settings=settings.get('evedex', {})
+    )
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}
   ) -> OrderResponse:
     """Replace resting order `id` with `order`, natively where the venue can.
 
-    A `LIMIT` naming no other client order id amends `id` in place
-    (`replace_limit`): one heavy request, no lookup, and the response's id is `id`
-    itself. A `MARKET` order or a new client order id takes the SDK default, cancel
-    then place, whose id is the new order's. A failed amend never falls back to
-    cancel then place.
+    A `LIMIT` naming no other client order id, nor a time in force but `GTC`, amends
+    `id` in place (`replace_limit`): one heavy request, no lookup, and the response's
+    id is `id` itself. Any other order takes the SDK default, cancel then place, whose
+    id is the new order's. A failed amend never falls back to cancel then place.
 
     Preconditions of the amend, which the venue does not check and this method does
     not look up: `order` is on `id`'s side (the venue keeps the side and takes an
@@ -255,7 +248,7 @@ class EvedexPerpMarket(Public, PerpMarket):
       raise NotImplementedError(orders.POST_ONLY_REFUSED)
     row = await self.shared.instrument(self.name)
     orders.checked(row, order)
-    if orders.amendable(id, order):
+    if orders.amendable(id, order, settings.get('evedex', {})):
       return await orders.replace_order(self.shared, row, id, order)
     else:
       return await super().replace_order(id, order, settings=settings)
@@ -279,7 +272,8 @@ class EvedexPerpMarket(Public, PerpMarket):
         id, order, settings=settings
       )
 
-    return await replace_many(self.shared, self.name, orders, default=default)
+    evedex = settings.get('evedex', {})
+    return await replace_many(self.shared, self.name, orders, default, evedex)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by id.

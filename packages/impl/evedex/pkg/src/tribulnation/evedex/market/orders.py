@@ -3,7 +3,15 @@
 The SDK order id is the venue's order id, `DDDDD:<26 hex>`, which the placing client
 chooses: `place_order` sends the order's `client_order_id` as that id, or a fresh one.
 Placement is asynchronous on the venue: the reply's `NEW` means the order was accepted,
-not that it executed.
+not that it executed, and for 0.1 to 0.2 s after it a lookup of the order answers
+`order_not_found_error` (demo, 2026-12-01), so `query_order` looks a just-placed order
+up again until it shows (`core.UNSEEN_FOR`).
+
+A `LIMIT` order is good-till-cancelled unless `settings['evedex']['time_in_force']`
+says otherwise, despite the venue's docs saying the API cannot change it: on demo
+(2026-12-01) an `IOC` limit priced away from the book went `NEW`, then `CANCELLED`
+within 0.4 s with nothing resting, one a tick above the best bid ended `CANCELLED` too,
+and a crossing one filled at the best ask, bounded by its limit.
 
 A native replace (`replace_limit`) amends a resting limit order in place: it keeps its
 id, its side and its time in force, and takes a new price and quantity (mainnet,
@@ -16,13 +24,13 @@ import asyncio
 
 from typing_extensions import Any, Awaitable, Callable, Sequence, TypeVar
 from typed_evedex.exchange.market.instruments import InstrumentInfo
-from typed_evedex.schemas import NewOrder
+from typed_evedex.schemas import NewOrder, OrderDetails
 from tribulnation.sdk.core import ApiError, BadRequest, OrderNotFound, OrderRejected
 from tribulnation.sdk.market import Order, OrderResponse, OrderState
 from tribulnation.sdk.util import to_decimal
 
 from ..core import ORDER_ID, Shared, venue_label
-from .common import parse_order
+from .common import FINAL, Settings, parse_order, signed
 
 POST_ONLY_REFUSED = (
   'EVEDEX refuses post-only orders (`post_only_not_allowed_error` on mainnet and demo, '
@@ -33,6 +41,8 @@ NOT_FOUND = 'order_not_found_error'
 T = TypeVar('T')
 MAX_BATCH_REPLACE = 50
 """Replacements one `replace_limit_batch` request takes."""
+LOOKUP_RETRY = 0.05
+"""Seconds between lookups of a just-placed order the venue does not know yet."""
 
 
 def on_grid(*, value: Decimal, step: Decimal, what: str, name: str):
@@ -71,27 +81,45 @@ def checked(instrument: InstrumentInfo, order: Order) -> tuple[Decimal, Decimal]
   return qty, price
 
 
+def placement_fill(placed: NewOrder) -> Decimal | None:
+  """What an order filled, signed, when the placement reply already shows it done
+  executing; `None` while it may still fill (`INTENTION`, `NEW`, `PARTIALLY_FILLED`)."""
+  if placed['status'] in FINAL:
+    return signed(placed['side'], placed['quantity'] - placed['unFilledQuantity'])
+
+
 async def place_order(
-  shared: Shared, instrument: InstrumentInfo, order: Order, *, leverage: int
+  shared: Shared,
+  instrument: InstrumentInfo,
+  order: Order,
+  *,
+  leverage: int,
+  settings: Settings = {},
 ) -> OrderResponse:
   """Sign and send one limit order at the account's leverage on the instrument.
 
-  `LIMIT` is good-till-cancelled and `MARKET` an immediate-or-cancel limit at `price`
-  (the venue's own market order is sized in USD and bounded only by the instrument's
-  slippage limit); a non-crossing IOC limit ends `CANCELLED`, nothing resting (mainnet,
-  2026-11-19). The venue reports no execution at placement, so `filled_qty` is `None`.
+  `LIMIT` is good-till-cancelled, or `settings['time_in_force']`, and `MARKET` an
+  immediate-or-cancel limit at `price` (the venue's own market order is sized in USD and
+  bounded only by the instrument's slippage limit); a non-crossing IOC limit ends
+  `CANCELLED`, nothing resting (mainnet, 2026-11-19; demo, 2026-12-01). The venue
+  executes orders after accepting them, so `filled_qty` is `None` unless the reply
+  already shows the order done (`FILLED`, `CANCELLED` or `EXPIRED`).
 
   Raises:
     NotImplementedError: A `POST_ONLY` order: EVEDEX refuses `postOnly` with
       `post_only_not_allowed_error` (mainnet and demo, 2026-11-19).
     AuthError: The client has no wallet key.
-    ValueError: See `checked`.
-    OrderRejected: The venue refused the order: nothing rests. The stored positions
-      answer is dropped, in case the leverage signed was stale.
+    ValueError: See `checked`; or `time_in_force` is set on a `MARKET` order.
+    OrderRejected: The venue refused the order, or its reply shows it done with
+      nothing filled: nothing rests. On a refusal the stored positions answer is
+      dropped, in case the leverage signed was stale.
   """
   kind = order['type']
   if kind == 'POST_ONLY':
     raise NotImplementedError(POST_ONLY_REFUSED)
+  time_in_force = settings.get('time_in_force')
+  if time_in_force is not None and kind != 'LIMIT':
+    raise ValueError(f'EVEDEX time_in_force applies to LIMIT orders only, not {kind}')
   qty, price = checked(instrument, order)
   shared.require_wallet()
   client_id = order.get('client_order_id')
@@ -104,7 +132,7 @@ async def place_order(
       leverage=leverage,
       quantity=abs(qty),
       limit_price=price,
-      time_in_force='IOC' if kind == 'MARKET' else None,
+      time_in_force='IOC' if kind == 'MARKET' else time_in_force,
       id=client_id,
     )
 
@@ -116,19 +144,28 @@ async def place_order(
   if placed['status'] in ('REJECTED', 'ERROR'):
     shared.reads.forget(('positions',))
     raise OrderRejected(placed['status'], placed.get('rejectedReason'), placed)
-  return OrderResponse(id=placed['id'], details=placed)
+  shared.placements.placed(placed['id'])
+  filled = placement_fill(placed)
+  if filled == 0:
+    raise OrderRejected(f'EVEDEX order {placed["id"]} ended {placed["status"]}', placed)
+  return OrderResponse(id=placed['id'], details=placed, filled_qty=filled)
 
 
-def amendable(id: str, order: Order) -> bool:
-  """Whether `order` can amend order `id` in place: a `LIMIT` (the venue's replace
-  keeps the time in force) naming no client order id but `id` (the id is kept).
+def amendable(id: str, order: Order, settings: Settings = {}) -> bool:
+  """Whether `order` can amend order `id` in place: a `LIMIT` asking no time in force
+  but good-till-cancelled (the venue's replace keeps the order's) and naming no client
+  order id but `id` (the id is kept).
 
   The caller guarantees what this cannot see without a lookup: `order` is on `id`'s
   side (the venue's quantity is unsigned and the side is kept) and `id` has filled
   nothing (whether the venue's `quantity` is the new total or what rests from now on
   is unverified; both agree only for an unfilled order).
   """
-  return order['type'] == 'LIMIT' and order.get('client_order_id') in (None, id)
+  return (
+    order['type'] == 'LIMIT'
+    and settings.get('time_in_force', 'GTC') == 'GTC'
+    and order.get('client_order_id') in (None, id)
+  )
 
 
 def gone(id: str) -> OrderNotFound:
@@ -221,14 +258,15 @@ async def replace_many(
   shared: Shared,
   name: str,
   entries: Sequence[tuple[str, Order]],
-  *,
   default: Callable[[str, Order], Awaitable[OrderResponse]],
+  settings: Settings = {},
 ) -> list[OrderResponse | Exception]:
   """Replace several resting orders of instrument `name`, with no lookup: one result
   per entry, in order, the response or its error.
 
   `POST_ONLY` entries (`NotImplementedError`) and entries failing `checked`
-  (`ValueError`) are refused before any request; the `amendable` ones go through
+  (`ValueError`) are refused before any request; the `amendable` ones (under
+  `settings`) go through
   `replace_orders`, and the rest through `default` (cancel then place).
   """
 
@@ -251,7 +289,7 @@ async def replace_many(
     else:
       try:
         checked(instrument, order)
-        (native if amendable(id, order) else others).append(i)
+        (native if amendable(id, order, settings) else others).append(i)
       except ValueError as exc:
         results[i] = exc
   if native:
@@ -297,18 +335,34 @@ async def cancel_open_orders(shared: Shared, instrument: str) -> Any:
   )
 
 
+async def fetch_order(shared: Shared, id: str) -> OrderDetails | None:
+  """The venue's record of order `id`; `None` when the venue does not know it.
+
+  An order this client placed less than `core.UNSEEN_FOR` ago is looked up again every
+  `LOOKUP_RETRY` until the venue knows it or that time has passed: the venue answers
+  `order_not_found_error` for a moment after accepting an order.
+  """
+  while True:
+    try:
+      return await shared.call(lambda: shared.client.exchange.orders.get(id))
+    except BadRequest as exc:
+      if venue_label(exc) != NOT_FOUND:
+        raise
+      elif shared.placements.unseen(id):
+        await asyncio.sleep(LOOKUP_RETRY)
+      else:
+        break
+
+
 async def query_order(shared: Shared, instrument: str, id: str) -> OrderState | None:
   """Look an order up by id, open or closed; `None` when the venue does not know it or
-  it belongs to another instrument."""
+  it belongs to another instrument. A just-placed order is waited for (`fetch_order`).
+  An immediate-or-cancel order ends `CANCELLED` (or `FILLED`), inactive, with what it
+  filled in `filled_qty`."""
   shared.require_account()
-  try:
-    found = await shared.call(lambda: shared.client.exchange.orders.get(id))
-  except BadRequest as exc:
-    if venue_label(exc) != NOT_FOUND:
-      raise
-  else:
-    if found['instrument'] == instrument:
-      return parse_order(found)
+  found = await fetch_order(shared, id)
+  if found is not None and found['instrument'] == instrument:
+    return parse_order(found)
 
 
 async def open_orders(shared: Shared, instrument: str) -> Sequence[OrderState]:

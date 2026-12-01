@@ -46,6 +46,15 @@ balance cannot be funded through the API.
   `DDDDD:<26 hex>` (days since 2025-07-24, then random hex), chosen by the client that
   places the order.
 
+## Settings
+
+`place_order`, `replace_order` and `replace_orders` read `settings['evedex']`, typed by
+the `Settings` TypedDict (`market/common.py`); other venues' keys are ignored.
+
+| Key | Type | Applies to | Meaning |
+| --- | --- | --- | --- |
+| `time_in_force` | `'GTC' \| 'IOC' \| 'FOK' \| 'DAY'` | `LIMIT` orders | Send the order with this time in force instead of good-till-cancelled. |
+
 ## Semantics
 
 - `depth` and `depth_stream` serve the whole aggregated book, at most 100 levels a side,
@@ -75,7 +84,21 @@ balance cannot be funded through the API.
   refuses post-only orders, so `place_order` and `replace_order` raise
   `NotImplementedError` before sending anything. Off-grid prices and sizes raise
   `ValueError` before signing. The venue executes orders asynchronously after accepting
-  them, so `filled_qty` is `None`.
+  them, so `filled_qty` is `None` unless the reply already shows the order done.
+- `settings={'evedex': {'time_in_force': 'IOC'}}` sends a `LIMIT` order
+  immediate-or-cancel, although the venue's docs say the API cannot change the time in
+  force. On demo (2026-12-01) an IOC limit priced away from the book went `NEW`, then
+  `CANCELLED` within 0.4 s with nothing resting; one a tick above the best bid ended
+  `CANCELLED` too; a crossing one filled at the best ask, bounded by its limit. Whether
+  the part beyond the levels within the limit is cancelled was not observed. `FOK` and
+  `DAY` are sent as given, unverified. Set on `MARKET` (already an IOC limit) it raises
+  `ValueError` before signing. A reply that shows the order done with nothing filled
+  raises `OrderRejected`; one done with a fill reports it in `filled_qty`.
+- For 0.1 to 0.2 s after accepting an order the venue answers a lookup of it with
+  `order_not_found_error` (demo, 2026-12-01). `query_order` of an order this client placed
+  less than a second ago asks again every 50 ms until the venue knows it, so a
+  just-placed order does not read as unknown. An immediate-or-cancel order then reads
+  inactive (`CANCELLED` or `FILLED`), with what it filled in `filled_qty`.
 - `client_order_id` is sent as the order's own id, so it must have the venue's form;
   `random_client_order_id()` generates one. Fills report the order id as both
   `order_id` and `client_order_id`.
@@ -89,7 +112,8 @@ balance cannot be funded through the API.
   order that no longer rests raises `OrderNotFound` and nothing is placed (seen on demo
   for a cancelled and a fully filled order, 2026-12-01); a refused
   amend raises the venue's error without cancelling or placing, the order possibly
-  still resting at its old terms. `replace_orders` amends in one
+  still resting at its old terms. The amend keeps the order's time in force, so a
+  replacement with a `time_in_force` other than `GTC` cancels, then places. `replace_orders` amends in one
   `replace_limit_batch` request per 50 orders. `cancel_open_orders` is the venue's mass cancel of the market.
 - `trades_history` reads each page's order sides in one request and the fills' fees
   with one request per order. `trades_stream` fills carry no fee, and their `id` is the
