@@ -1,6 +1,6 @@
 # Local SDK evidence: evedex
 
-Run completed: 2026-11-30T13:30:19.787536+00:00
+Run completed: 2026-12-01T12:43:31.797066+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
 
