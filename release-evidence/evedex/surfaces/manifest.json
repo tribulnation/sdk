@@ -338,12 +338,12 @@
         "version": "0.5.0"
       },
       "tribulnation-evedex": {
-        "files_sha256": "1bf9b0542a0596eed8eefd87c4776ff6d9ab12789ffecc94e15016918d005ed7",
+        "files_sha256": "93010b25765aebeaef9e2eeee86c59f8b35d0a5cad477539ad4f655c9a6064f5",
         "metadata_sha256": "44e7b0530619ff790d204780a13573d4ad912aaafc5892d6e1a1956d51b0ab85",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "50574fec0d1752f4a2e21f5166cbbe3b59c431347f61cee6e15509da33ca632b",
+        "files_sha256": "5bd115d1101c6f3023dc7f8bf26dad528d5615d5f78bb5ec3d47742bd0f77aa8",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -380,7 +380,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "320d91527e597feafc9123eec2f46d93abef621e0da107403a7288056dbc7a15",
+    "source_sha256": "00d4f8560addea768b4e29f91971cf2d222632c3ab8b107c2fef2ca751d5d03f",
     "venue": "evedex"
   },
   "before": {
@@ -722,12 +722,12 @@
         "version": "0.5.0"
       },
       "tribulnation-evedex": {
-        "files_sha256": "1bf9b0542a0596eed8eefd87c4776ff6d9ab12789ffecc94e15016918d005ed7",
+        "files_sha256": "93010b25765aebeaef9e2eeee86c59f8b35d0a5cad477539ad4f655c9a6064f5",
         "metadata_sha256": "44e7b0530619ff790d204780a13573d4ad912aaafc5892d6e1a1956d51b0ab85",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "50574fec0d1752f4a2e21f5166cbbe3b59c431347f61cee6e15509da33ca632b",
+        "files_sha256": "5bd115d1101c6f3023dc7f8bf26dad528d5615d5f78bb5ec3d47742bd0f77aa8",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -764,12 +764,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "320d91527e597feafc9123eec2f46d93abef621e0da107403a7288056dbc7a15",
+    "source_sha256": "00d4f8560addea768b4e29f91971cf2d222632c3ab8b107c2fef2ca751d5d03f",
     "venue": "evedex"
   },
-  "finished": "2026-12-01T12:43:31.797066Z",
+  "finished": "2026-12-01T18:02:08.398589Z",
   "results_sha256": "b6b60ebdb4ff4aaa718259cee9be9ce84038d0ab29883f310fa609d74582482a",
   "schema_version": 3,
-  "started": "2026-12-01T12:43:26.784297Z",
-  "summary_sha256": "a9316704e3c51d7d3e8adf814d8841d812330ed53e454cbfaf731c03cb942cb6"
+  "started": "2026-12-01T18:02:02.607659Z",
+  "summary_sha256": "e3943e1af6486fe63af9f177e7bb4d39316c787f9b169d4eda910b9de53afbd1"
 }
