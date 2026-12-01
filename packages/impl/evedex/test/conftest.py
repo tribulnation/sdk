@@ -124,6 +124,9 @@ class Fake:
   placed: dict[str, Any] = field(
     default_factory=lambda: order(id=BUY_ID, side='BUY', status='NEW')
   )
+  unseen: int = 0
+  """How many next `orders.get` calls answer `order_not_found_error`, as the venue does
+  for a moment after accepting an order."""
   replace_error: Exception | None = None
   """Raised, once, by the next `replace_limit` or `replace_limit_batch`."""
   replaced: list[dict[str, Any]] | None = None
@@ -185,6 +188,9 @@ class Fake:
     async def get(order_id: str) -> Any:
       fake.calls.append(('get', order_id))
       fake.raise_error()
+      if fake.unseen > 0:
+        fake.unseen -= 1
+        raise refusal(404, 'order_not_found_error')
       return next(o for o in fake.orders if o['id'] == order_id)
 
     async def opened() -> Any:

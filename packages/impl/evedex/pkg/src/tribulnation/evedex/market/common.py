@@ -1,9 +1,15 @@
-"""Shared base object and the venue-row parsers the market objects share."""
+"""Shared base object, venue settings and the venue-row parsers the market objects share."""
 
 from dataclasses import dataclass
 from decimal import Decimal
 
-from typing_extensions import AsyncContextManager, Iterable, Literal, Sequence
+from typing_extensions import (
+  AsyncContextManager,
+  Iterable,
+  Literal,
+  Sequence,
+  TypedDict,
+)
 from typed_evedex.exchange.fills import AccountFill
 from typed_evedex.exchange.orders.fills import OrderFillFee
 from typed_evedex.exchange.orders.opened import OpenOrder
@@ -14,9 +20,25 @@ from tribulnation.sdk.market import OrderState, Trade
 
 from ..core import Shared, VenueId
 
+
+class Settings(TypedDict, total=False):
+  """EVEDEX order settings, under `settings['evedex']`."""
+
+  time_in_force: Literal['GTC', 'IOC', 'FOK', 'DAY']
+  """The time in force a `LIMIT` order is sent with, instead of good-till-cancelled.
+  `IOC` fills what it can at the limit price or better and cancels the rest: on demo
+  (2026-12-01) one priced away from the book and one a tick above the best bid ended
+  `CANCELLED` within half a second with nothing resting, and a crossing one filled at
+  the best ask. `FOK` and `DAY` are sent as given, unverified on the venue. `MARKET` and
+  `POST_ONLY` orders raise `ValueError` when it is set."""
+
+
 ACTIVE = frozenset({'INTENTION', 'NEW', 'PARTIALLY_FILLED'})
 """Order statuses still able to fill: accepted (`INTENTION`, processing is asynchronous)
 or resting on the book."""
+FINAL = frozenset({'FILLED', 'CANCELLED', 'EXPIRED'})
+"""Statuses of an order done executing that the venue accepted: whatever it filled is
+in `quantity - unFilledQuantity`."""
 
 
 @dataclass(frozen=True, kw_only=True)

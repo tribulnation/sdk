@@ -5,6 +5,7 @@ from datetime import timedelta
 from functools import cached_property
 import asyncio
 import re
+import time
 
 from typing_extensions import (
   AsyncContextManager,
@@ -52,6 +53,12 @@ ORDER_ID = re.compile(r'^\d{5}:[0-9a-f]{26}$')
 """A v2 order id, `DDDDD:<26 hex>`: days since 2025-07-24, then random hex."""
 
 
+UNSEEN_FOR = 1.0
+"""Seconds after placement during which a lookup may not find the order yet: the venue
+answered `order_not_found_error` for 0.1 to 0.2 s after accepting an order (demo,
+2026-12-01)."""
+
+
 def random_client_order_id() -> str:
   """A fresh order id the venue accepts as the order's own id (`DDDDD:<26 hex>`)."""
   return order_id()
@@ -86,6 +93,26 @@ def venue_label(exc: BadRequest) -> str | None:
         return label
 
 
+@dataclass
+class Placements:
+  """When this client placed its recent orders, by id: the venue may not know them yet."""
+
+  at: dict[str, float] = field(default_factory=dict[str, float])
+  """Monotonic placement time of each order placed less than `UNSEEN_FOR` ago."""
+
+  def placed(self, id: str):
+    """Record order `id` as just placed, forgetting the ones older than `UNSEEN_FOR`."""
+    now = time.monotonic()
+    self.at = {k: t for k, t in self.at.items() if now - t < UNSEEN_FOR}
+    self.at[id] = now
+
+  def unseen(self, id: str) -> bool:
+    """Whether order `id` was placed less than `UNSEEN_FOR` ago, so the venue may not
+    know it yet."""
+    at = self.at.get(id)
+    return at is not None and time.monotonic() - at < UNSEEN_FOR
+
+
 @dataclass(frozen=True, kw_only=True)
 class Shared(SDK):
   """Own one client for one account; cache instruments and share reads and streams."""
@@ -109,6 +136,8 @@ class Shared(SDK):
   opened."""
   reads: SharedReads = field(default_factory=SharedReads)
   """Account reads shared between markets and concurrent callers."""
+  placements: Placements = field(default_factory=Placements)
+  """Orders placed lately, which a lookup waits for (`UNSEEN_FOR`)."""
 
   @classmethod
   def new(
