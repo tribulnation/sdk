@@ -705,14 +705,14 @@ def test_endpoints_build_an_owned_node_chain_client():
   shared = Exchange.new(
     address=ADDRESS,
     public=True,
-    full_node_grpc='20.222.23.181:9090',
-    full_node_rpc='http://20.222.23.181:26657/',
+    full_node_grpc='203.0.113.10:9090',
+    full_node_rpc='http://203.0.113.10:26657/',
   ).shared
   node = shared.full_node
   assert node is not None
   grpc: GrpcClient = node.grpc_client
-  assert (grpc.host, grpc.port, grpc.ssl) == ('20.222.23.181', 9090, False)
-  assert node.comet_client.base_url == 'http://20.222.23.181:26657'
+  assert (grpc.host, grpc.port, grpc.ssl) == ('203.0.113.10', 9090, False)
+  assert node.comet_client.base_url == 'http://203.0.113.10:26657'
   assert len(list(shared.resources())) == 2
   half = Exchange.new(address=ADDRESS, public=True, full_node_grpc='h:1').shared
   assert half.full_node is None and len(list(half.resources())) == 1

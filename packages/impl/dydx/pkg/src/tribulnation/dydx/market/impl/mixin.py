@@ -310,21 +310,49 @@ class Shared(SDK):
 
 FULL_NODE_GRPC_PORT = 9090
 """Default gRPC port of a dYdX full node."""
+TLS_GRPC_PORT = 443
+"""Default gRPC port of a TLS (`https://`) endpoint."""
+
+
+def grpc_client(endpoint: str) -> GrpcClient:
+  """A gRPC transport for a configured endpoint.
+
+  `https://host[:port]` (or `grpcs://`) connects over TLS, the port defaulting to 443;
+  `host[:port]` (or `http://`, `grpc://`) connects in plaintext, the port defaulting
+  to 9090. A trailing `/` is ignored.
+
+  Args:
+    endpoint: The endpoint, e.g. `'10.0.0.1:9090'` or `'https://grpc.example.com'`.
+  """
+  scheme, sep, rest = endpoint.partition('://')
+  if not sep:
+    scheme, rest = '', endpoint
+  match scheme.lower():
+    case 'https' | 'grpcs':
+      ssl, default_port = True, TLS_GRPC_PORT
+    case '' | 'http' | 'grpc':
+      ssl, default_port = False, FULL_NODE_GRPC_PORT
+    case _:
+      raise ValueError(f'Unsupported gRPC endpoint scheme {scheme!r} in {endpoint!r}')
+  rest = rest.rstrip('/')
+  if '/' in rest or not rest:
+    raise ValueError(f'A gRPC endpoint is `[scheme://]host[:port]`, got {endpoint!r}')
+  host, sep, port = rest.rpartition(':')
+  if not sep or not port.isdigit():
+    host, port = rest, str(default_port)
+  return GrpcClient(host=host, port=int(port), ssl=ssl)
 
 
 def full_node_chain(*, grpc: str, rpc: str) -> Chain:
   """A chain client of one full node.
 
   Args:
-    grpc: Plaintext gRPC `host:port`; the port defaults to 9090.
+    grpc: gRPC endpoint: `host[:port]` in plaintext (port 9090 by default) or
+      `https://host[:port]` over TLS (port 443 by default); see `grpc_client`.
     rpc: CometBFT RPC URL.
   """
-  host, sep, port = grpc.rpartition(':')
-  if not sep or not port.isdigit():
-    host, port = grpc, str(FULL_NODE_GRPC_PORT)
   return Chain.new(
-    GrpcClient(host=host, port=int(port), ssl=False),
-    chain_comet_client=CometClient(base_url=rpc.rstrip('/')),
+    grpc_client(grpc), chain_comet_client=CometClient(base_url=rpc.rstrip('/'))
   )
 
 
@@ -371,8 +399,9 @@ class ExchangeMixin(SDK):
       parent_subaccount: Parent subaccount number.
       account_id: Root SDK account key, the first segment of every ID; defaults to
         the venue ID.
-      full_node_grpc: `host:port` of a full node's gRPC streaming endpoint, for the
-        `'node'` and `'fastest'` trades sources (with `full_node_rpc`).
+      full_node_grpc: A full node's gRPC streaming endpoint, `host[:port]` (plaintext)
+        or `https://host[:port]` (TLS), for the `'node'` and `'fastest'` trades
+        sources (with `full_node_rpc`).
       full_node_rpc: The same node's CometBFT RPC URL, read for deleveraging fills.
       fill_source: Default `trades_source` of `trades_stream` (see `Settings`).
       fill_socket: Path of a local fill daemon's unix socket, for the `'socket'` and
@@ -381,9 +410,10 @@ class ExchangeMixin(SDK):
         overrides `mainnet`'s.
       indexer_ws_url: Indexer WebSocket URL (e.g. `wss://indexer.dydx.trade/v4/ws`);
         overrides `mainnet`'s.
-      validator_grpc: Plaintext gRPC `host:port` (port defaults to 9090) that chain
-        queries and order broadcasts use, instead of the default provider. Requires
-        `validator_rpc`.
+      validator_grpc: gRPC endpoint that chain queries and order broadcasts use,
+        instead of the default provider: `host[:port]` in plaintext (port 9090 by
+        default) or `https://host[:port]` over TLS (port 443 by default), as public
+        providers serve it. Requires `validator_rpc`.
       validator_rpc: The same node's CometBFT RPC URL. Requires `validator_grpc`.
     """
     indexer: IndexerOptions = {'validate': validate}

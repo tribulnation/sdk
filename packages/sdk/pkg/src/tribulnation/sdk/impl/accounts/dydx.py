@@ -43,11 +43,12 @@ class Dydx(VenueAccount):
   parent_subaccount: int = 0
   """dYdX parent subaccount number"""
   full_node_grpc: str | None = None
-  """`host:port` of a full node's plaintext gRPC streaming endpoint (`StreamOrderbookUpdates`,
-  started with `--grpc-streaming-enabled`), e.g. `'20.222.23.181:9090'`. Needed by the
+  """A full node's gRPC streaming endpoint (`StreamOrderbookUpdates`, started with
+  `--grpc-streaming-enabled`): `host[:port]` in plaintext, e.g. `'203.0.113.10:9090'`,
+  or `https://host[:port]` over TLS. Needed by the
   `trades_source` settings `'node'` and `'fastest'`. May be a `$ENV_VAR`."""
   full_node_rpc: str | None = None
-  """The same node's CometBFT RPC URL, e.g. `'http://20.222.23.181:26657'`; read for
+  """The same node's CometBFT RPC URL, e.g. `'http://203.0.113.10:26657'`; read for
   deleveraging fills (`block_results`). Needed alongside `full_node_grpc`. May be a
   `$ENV_VAR`."""
   fill_source: DydxFillSource | None = None
@@ -65,9 +66,11 @@ class Dydx(VenueAccount):
   """Indexer WebSocket URL, e.g. `'ws://127.0.0.1:8080/v4/ws'`; unset uses the
   network's (`wss://indexer.dydx.trade/v4/ws`). May be a `$ENV_VAR`."""
   validator_grpc: str | None = None
-  """Plaintext gRPC `host:port` (port defaults to 9090) used for chain queries and
-  order broadcasts, instead of the default provider. Set with `validator_rpc`. May be
-  a `$ENV_VAR`."""
+  """gRPC endpoint used for chain queries and order broadcasts, instead of the default
+  provider: `host[:port]` in plaintext (port 9090 by default) or `https://host[:port]`
+  over TLS (port 443 by default), e.g.
+  `'https://dydx-grpc.publicnode.com'`. Set with `validator_rpc`. May be a
+  `$ENV_VAR`."""
   validator_rpc: str | None = None
   """The same node's CometBFT RPC URL. Set with `validator_grpc`. May be a
   `$ENV_VAR`."""

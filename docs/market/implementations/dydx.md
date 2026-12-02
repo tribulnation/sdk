@@ -30,8 +30,8 @@ when only `mnemonic` is given, the address is derived from it at construction ti
 `parent_subaccount` picks the parent subaccount (see below).
 
 `full_node_grpc` and `full_node_rpc` (both optional, `None` by default, `$ENV_VAR` allowed)
-point at a full node you run: its plaintext gRPC streaming endpoint (`host:port`, e.g.
-`'20.222.23.181:9090'`) and its CometBFT RPC URL (e.g. `'http://20.222.23.181:26657'`).
+point at a full node you run: its gRPC streaming endpoint (`host:port` in plaintext, e.g.
+`'203.0.113.10:9090'`, or `https://host[:port]` over TLS) and its CometBFT RPC URL (e.g. `'http://203.0.113.10:26657'`).
 They are only read by the [node fill sources](#fill-sources), which need both.
 
 `fill_socket` (optional, `$ENV_VAR` allowed) is the unix socket of a fill daemon on the
@@ -40,9 +40,20 @@ account's default `trades_source`; unset keeps `'indexer'`, and a per-call
 `trades_source` overrides it. Both are only passed to the dYdX package when set.
 
 `indexer_rest_url` and `indexer_ws_url` (optional, `$ENV_VAR` allowed) override the
-indexer's HTTP and WebSocket URLs. `validator_grpc` (plaintext `host:port`) and
-`validator_rpc` (CometBFT RPC URL), set together, replace the default chain provider for
-chain queries and order broadcasts. Unset, all four follow `venue`.
+indexer's HTTP and WebSocket URLs. `validator_grpc` and `validator_rpc` (CometBFT RPC
+URL), set together, replace the default chain provider for chain queries and order
+broadcasts. `validator_grpc` is `host[:port]` for plaintext gRPC (port 9090 by default)
+or `https://host[:port]` for TLS (port 443 by default), which public providers require;
+`full_node_grpc` takes the same forms. Unset, all four follow `venue`.
+
+```toml
+[accounts.dydx]
+venue = "dydx"
+address = "$DYDX_ADDRESS"
+mnemonic = "$DYDX_MNEMONIC"
+validator_grpc = "https://dydx-grpc.publicnode.com"
+validator_rpc = "https://dydx-rpc.publicnode.com"
+```
 
 ## Exchange & ID conventions
 

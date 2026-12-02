@@ -183,3 +183,28 @@ def test_dydx_validator_needs_both_endpoints():
 
   with pytest.raises(ValueError, match='validator_grpc'):
     DydxMarket.new(public=True, address='dydx1x', validator_grpc='127.0.0.1:9090')
+
+
+async def test_dydx_tls_validator(monkeypatch: pytest.MonkeyPatch):
+  """An `https://` validator from the account config (here via `$ENV_VAR`) dials TLS
+  on port 443."""
+  monkeypatch.delenv('SDK_TEST_MISSING', raising=False)
+  monkeypatch.setenv('SDK_TEST_DYDX_GRPC', 'https://grpc.example.com')
+  from tribulnation.dydx import DydxMarket
+  from tribulnation.sdk.impl import accounts
+
+  sdk = MarketSDK(
+    accounts={
+      'dydx': accounts.Dydx(
+        public=True,
+        address=MISSING,
+        validator_grpc='$SDK_TEST_DYDX_GRPC',
+        validator_rpc='https://rpc.example.com',
+      )
+    }
+  )
+  dydx = await sdk.venue('dydx')
+  assert isinstance(dydx, DydxMarket)
+  grpc = dydx.client.chain_grpc_client
+  assert (grpc.host, grpc.port, grpc.ssl) == ('grpc.example.com', 443, True)
+  assert dydx.client.node.chain.grpc_client is grpc
