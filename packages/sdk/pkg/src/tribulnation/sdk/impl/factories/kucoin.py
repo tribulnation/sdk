@@ -15,13 +15,15 @@ def market(account: Kucoin, id: str) -> 'TradingVenue':
   """Build KuCoin's spot and linear perpetual Market surface: public data with a
   `public` account, account reads and trading with the API key, on a Classic account
   or a Unified Trading Account (`account.mode`, detected when unset), sending orders
-  over `account.order_transport`."""
+  over `account.order_transport`, to the account's dedicated `hosts` where set."""
   try:
     from tribulnation.kucoin import KucoinMarket
   except ImportError as e:
     raise ImportError('Install tribulnation-kucoin to use this venue.') from e
   if account.public:
-    return KucoinMarket.new(validate=account.validate, account_id=id, public=True)
+    return KucoinMarket.new(
+      validate=account.validate, account_id=id, public=True, hosts=account.hosts
+    )
   else:
     return KucoinMarket.new(
       account.resolved_api_key,
@@ -32,6 +34,7 @@ def market(account: Kucoin, id: str) -> 'TradingVenue':
       account_id=id,
       mode=account.mode,
       order_transport=account.order_transport,
+      hosts=account.hosts,
     )
 
 
@@ -47,6 +50,7 @@ def earn(account: Kucoin) -> 'Earn':
     account.resolved_api_passphrase,
     public=account.public,
     validate=account.validate,
+    hosts=account.hosts,
   )
 
 
@@ -62,6 +66,7 @@ def wallet(account: Kucoin) -> 'Wallet':
     account.resolved_api_passphrase,
     public=account.public,
     validate=account.validate,
+    hosts=account.hosts,
   )
 
 
@@ -77,4 +82,5 @@ def report(account: Kucoin, id: str) -> 'Report':
     account.resolved_api_passphrase,
     public=account.public,
     validate=account.validate,
+    hosts=account.hosts,
   )

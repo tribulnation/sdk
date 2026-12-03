@@ -43,6 +43,24 @@ in both modes; account reads, orders and fills follow the mode (see
 [Unified Trading Account](#unified-trading-account)). Setting `mode` needs
 `tribulnation-kucoin>=0.9.0`.
 
+`hosts` replaces the public hostname of individual connections, for the dedicated hosts
+KuCoin assigns a colocated account:
+
+```toml
+[accounts.kucoin]
+venue = "kucoin"
+hosts = { rest = "spot.example.com", futures_rest = "futures.example.com", futures_ws = "futures-ws.example.com" }
+```
+
+The connections are `rest`, `futures_rest` and `broker_rest` (the REST base URLs),
+`spot_ws` and `futures_ws` (the Classic WebSockets, which keep their token and path),
+`uta_private_ws` (the UTA private push) and `trade_ws` and `uta_trade_ws` (Classic and UTA
+order entry). Values are bare hostnames; unlisted connections keep their public host and
+an unknown connection fails when the accounts load. Every surface built from the account
+(Market, Earn, Wallet, Report) uses them. Unset, the client reads `KUCOIN_HOSTS`
+(`connection=hostname` pairs separated by commas). Needs the tribulnation-kucoin release
+that adds `hosts`, over a typed-kucoin release with host overrides.
+
 ## Exchange & ID conventions
 
 - Exchanges are `spot` and `perp`, with native symbols: `kucoin:spot:BTC-USDT`,

@@ -6,6 +6,21 @@ from dataclasses import dataclass
 from .base import VenueAccount, resolve_env_var
 
 
+KucoinConnection = Literal[
+  'rest',
+  'futures_rest',
+  'broker_rest',
+  'spot_ws',
+  'futures_ws',
+  'uta_private_ws',
+  'trade_ws',
+  'uta_trade_ws',
+]
+"""A KuCoin connection whose host an account can override, as typed-kucoin names it:
+the spot, futures and broker REST base URLs, the Classic spot and futures WebSockets,
+the UTA private push, and Classic and UTA order entry."""
+
+
 @dataclass(frozen=True)
 class Kucoin(VenueAccount):
   """Kucoin account, Classic or Unified Trading Account (UTA).
@@ -27,6 +42,13 @@ class Kucoin(VenueAccount):
   """How orders and cancels reach KuCoin: `'rest'`, or `'ws'` for the trade WebSocket
   with REST as the fallback whenever it is not logged in. `None` reads
   `KUCOIN_ORDER_TRANSPORT`, defaulting to `'rest'`. Needs `tribulnation-kucoin>=0.10.0`."""
+  hosts: dict[KucoinConnection, str] | None = None
+  """Dedicated hostnames (no scheme, no path) per connection, e.g. the ones KuCoin
+  assigns a colocated account: `{'rest': ..., 'futures_rest': ..., 'futures_ws': ...}`.
+  Every surface built from the account uses them; other connections keep their public
+  host. `None` keeps the public hosts, or `KUCOIN_HOSTS` with a typed-kucoin release that
+  reads it. Needs the tribulnation-kucoin release that adds `hosts`, over a typed-kucoin
+  release with host overrides."""
 
   @property
   def resolved_api_key(self) -> str | None:
