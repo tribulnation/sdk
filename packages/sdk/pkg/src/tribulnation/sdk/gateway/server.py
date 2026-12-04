@@ -12,6 +12,7 @@ from aiohttp import web
 from aiohttp.client_exceptions import ClientConnectionResetError
 
 from tribulnation.sdk.gateway.diagnostics import memory_snapshot
+from tribulnation.sdk.gateway.stream_failures import StreamFailureLog
 from tribulnation.sdk import TradingMarkets, Market, PerpMarket
 from tribulnation.sdk.market import (
   Book,
@@ -42,6 +43,7 @@ class Gateway:
   _market_locks: defaultdict[str, asyncio.Lock] = field(
     default_factory=lambda: defaultdict(asyncio.Lock)
   )
+  _failures: StreamFailureLog = field(default_factory=lambda: StreamFailureLog(log))
 
   async def _market(self, market_id: str) -> Market:
     """Resolve and cache a market for this gateway."""
@@ -235,7 +237,7 @@ class Gateway:
     except asyncio.CancelledError:
       cancelled = True
     except Exception as e:
-      log.exception('stream failed [%s]', msg.id[:8])
+      self._failures.failed(msg.id[:8], e)
       end_sent = await send_end(e)
     finally:
       sub_tasks.pop(msg.id, None)
@@ -516,8 +518,11 @@ def gateway_app(sdk: TradingMarkets) -> web.Application:
 
   async def sdk_lifetime(app: web.Application):
     """Enter before serving and exit after request and stream cleanup."""
-    async with sdk:
-      yield
+    try:
+      async with sdk:
+        yield
+    finally:
+      gateway._failures.close()
 
   app = web.Application()
   app.cleanup_ctx.append(sdk_lifetime)
