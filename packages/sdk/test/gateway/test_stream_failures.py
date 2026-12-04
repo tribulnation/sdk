@@ -2,16 +2,19 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing_extensions import Any, cast
+from dataclasses import dataclass
+from typing_extensions import Any, AsyncContextManager, cast
 import asyncio
 import logging
 
+from aiohttp import web
 import pytest
 
-from tribulnation.sdk import Market
+from tribulnation.sdk import Market, TradingMarkets
 from tribulnation.sdk.core.exc import NetworkError
 from tribulnation.sdk.gateway import codec
-from tribulnation.sdk.gateway.server import Gateway, log as server_log
+from tribulnation.sdk.gateway import server
+from tribulnation.sdk.gateway.server import Gateway, gateway_app, log as server_log
 from tribulnation.sdk.gateway.stream_failures import StreamFailureLog, root_cause
 from tribulnation.sdk.market import Book
 
@@ -34,8 +37,9 @@ class FakeWebSocket:
 class FailingMarket:
   """A market whose depth stream fails, like a subscription on a dropped venue socket."""
 
-  def __init__(self, root: BaseException):
+  def __init__(self, root: BaseException, *, cleanup_bug: bool = False):
     self.root = root
+    self.cleanup_bug = cleanup_bug
 
   @asynccontextmanager
   async def depth_stream(self, **kwargs: Any):
@@ -43,9 +47,13 @@ class FailingMarket:
 
     async def gen() -> AsyncIterator[Book]:
       try:
-        raise self.root
-      except Exception as e:
-        raise NetworkError('socket closed') from e
+        try:
+          raise self.root
+        except Exception as e:
+          raise NetworkError('socket closed') from e
+      finally:
+        if self.cleanup_bug:
+          {}['subscription']
       yield  # pragma: no cover
 
     yield gen()
@@ -54,7 +62,7 @@ class FailingMarket:
 class FailingGateway(Gateway):
   """Serves one `FailingMarket` per market id."""
 
-  def __init__(self, markets: dict[str, FailingMarket], *, window: float = 5.0):
+  def __init__(self, markets: dict[str, FailingMarket], *, window: float = 3600.0):
     super().__init__(cast(Any, None))
     self.failing = markets
     self._failures = StreamFailureLog(server_log, window=window)
@@ -94,6 +102,14 @@ def ends(ws: FakeWebSocket) -> list[codec.EndMsg]:
   return [m for m in ws.sent if isinstance(m, codec.EndMsg)]
 
 
+def wrapped(root: BaseException) -> NetworkError:
+  """`NetworkError` raised from `root`, the way the SDK wraps a venue error."""
+  try:
+    raise NetworkError('socket closed') from root
+  except NetworkError as e:
+    return e
+
+
 def test_root_cause_follows_cause_and_context():
   root = ConnectionError('closed')
   try:
@@ -107,9 +123,19 @@ def test_root_cause_follows_cause_and_context():
     except RuntimeError as outer:
       assert root_cause(outer) is root
   try:
-    raise ValueError('hidden') from None
+    try:
+      raise root
+    except ConnectionError:
+      raise ValueError('hidden') from None
   except ValueError as e:
+    assert e.__context__ is root
     assert root_cause(e) is e
+
+
+def test_root_cause_stops_on_a_cycle():
+  a, b = ValueError('a'), ValueError('b')
+  a.__context__, b.__context__ = b, a
+  assert root_cause(a) is b
 
 
 @pytest.mark.asyncio
@@ -118,16 +144,16 @@ async def test_shared_cause_logs_one_traceback_and_one_summary(
 ):
   caplog.set_level(logging.DEBUG, logger=LOGGER)
   root = ConnectionError('venue socket closed')
-  gateway = FailingGateway({'m': FailingMarket(root)}, window=0.05)
+  gateway = FailingGateway({'m': FailingMarket(root)})
   ws = FakeWebSocket()
 
   await fail_streams(gateway, ws, ['m'] * 300)
 
   assert len(tracebacks(caplog)) == 1
   assert summaries(caplog) == []
-  await asyncio.sleep(0.1)
+  gateway._failures.close()
   [summary] = summaries(caplog)
-  assert summary.message.startswith('299 more streams failed')
+  assert summary.message.startswith('299 more streams failed with NetworkError')
   assert 'ConnectionError: venue socket closed' in summary.message
   assert 's0000001' in summary.message and summary.message.endswith(', ...')
   folded = [
@@ -144,6 +170,45 @@ async def test_shared_cause_logs_one_traceback_and_one_summary(
 
 
 @pytest.mark.asyncio
+async def test_window_end_logs_the_summary(caplog: pytest.LogCaptureFixture):
+  failures = StreamFailureLog(server_log, window=0.05)
+  root = ConnectionError('closed')
+  for i in range(3):
+    failures.failed(f's{i}', wrapped(root))
+
+  assert summaries(caplog) == []
+  await asyncio.sleep(0.1)
+  [summary] = summaries(caplog)
+  assert summary.message.startswith('2 more streams failed with NetworkError')
+  assert failures.bursts == {}
+
+
+@pytest.mark.asyncio
+async def test_other_error_while_handling_shared_cause_keeps_its_traceback(
+  caplog: pytest.LogCaptureFixture,
+):
+  root = ConnectionError('venue socket closed')
+  gateway = FailingGateway(
+    {'ok': FailingMarket(root), 'bug': FailingMarket(root, cleanup_bug=True)}
+  )
+  ws = FakeWebSocket()
+
+  await fail_streams(gateway, ws, ['ok', 'bug', 'ok'])
+  gateway._failures.close()
+
+  [first, bug] = tracebacks(caplog)
+  assert first.exc_info and first.exc_info[0] is NetworkError
+  assert bug.exc_info and bug.exc_info[0] is KeyError
+  [summary] = summaries(caplog)
+  assert summary.message.startswith('1 more streams failed with NetworkError')
+  assert sorted(str(m.exc) for m in ends(ws)) == [
+    'KeyError',
+    'NetworkError',
+    'NetworkError',
+  ]
+
+
+@pytest.mark.asyncio
 async def test_two_causes_each_log_a_traceback(caplog: pytest.LogCaptureFixture):
   a = FailingMarket(ConnectionError('socket a closed'))
   b = FailingMarket(ConnectionError('socket b closed'))
@@ -155,8 +220,8 @@ async def test_two_causes_each_log_a_traceback(caplog: pytest.LogCaptureFixture)
 
   assert len(tracebacks(caplog)) == 2
   assert sorted(r.message.split(' (')[0] for r in summaries(caplog)) == [
-    '49 more streams failed with the same cause as [s0000000]',
-    '49 more streams failed with the same cause as [s0000001]',
+    '49 more streams failed with NetworkError, same cause as [s0000000]',
+    '49 more streams failed with NetworkError, same cause as [s0000001]',
   ]
   assert len(ends(ws)) == 100
 
@@ -198,7 +263,7 @@ async def test_failures_far_apart_each_log_a_traceback(
 
 @pytest.mark.asyncio
 async def test_tracked_causes_are_bounded(caplog: pytest.LogCaptureFixture):
-  failures = StreamFailureLog(server_log, max_bursts=4)
+  failures = StreamFailureLog(server_log, window=3600.0, max_bursts=4)
   roots = [ConnectionError(str(i)) for i in range(10)]
 
   for i, root in enumerate(roots):
@@ -211,4 +276,47 @@ async def test_tracked_causes_are_bounded(caplog: pytest.LogCaptureFixture):
   # The four tracked causes fold their repeat; the six untracked ones log it in full.
   assert len(tracebacks(caplog)) == 16
   assert len(summaries(caplog)) == 4
+  assert failures.bursts == {}
+
+
+@dataclass
+class NoVenuesSDK(TradingMarkets):
+  """An SDK with no venues and no resources."""
+
+  async def venues(self) -> list[str]:
+    """List no venues."""
+    return []
+
+  async def venue(self, id: str, /) -> Any:
+    """Reject venue access."""
+    raise NotImplementedError
+
+  def resources(self) -> list[AsyncContextManager[object]]:
+    """Own nothing."""
+    return []
+
+
+@pytest.mark.asyncio
+async def test_app_cleanup_logs_pending_summaries(
+  caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+):
+  logs: list[StreamFailureLog] = []
+
+  def make(log: logging.Logger) -> StreamFailureLog:
+    """Build the gateway's failure log with a long window and keep it."""
+    logs.append(StreamFailureLog(log, window=3600.0))
+    return logs[-1]
+
+  monkeypatch.setattr(server, 'StreamFailureLog', make)
+  runner = web.AppRunner(gateway_app(NoVenuesSDK()))
+  await runner.setup()
+  [failures] = logs
+  root = ConnectionError('closed')
+  failures.failed('s0', wrapped(root))
+  failures.failed('s1', wrapped(root))
+  assert summaries(caplog) == []
+
+  await runner.cleanup()
+
+  assert len(summaries(caplog)) == 1
   assert failures.bursts == {}
