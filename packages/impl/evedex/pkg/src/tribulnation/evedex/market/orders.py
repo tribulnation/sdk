@@ -113,6 +113,9 @@ async def place_order(
     OrderRejected: The venue refused the order, or its reply shows it done with
       nothing filled: nothing rests. On a refusal the stored positions answer is
       dropped, in case the leverage signed was stale.
+    RateLimited: The venue refused the request for its rate limit (`core.translate`);
+      not an `OrderRejected`. Whether the order was placed is not known: look it up
+      by its client order id, when one was given.
   """
   kind = order['type']
   if kind == 'POST_ONLY':
@@ -188,6 +191,8 @@ async def replace_order(
     ValueError: See `checked`; nothing is sent.
     OrderNotFound: The venue does not know `id` (`order_not_found_error`): it filled
       or was cancelled; nothing rests in its place.
+    RateLimited: The venue refused the request for its rate limit; `id` may still rest
+      at its old price and size.
     BadRequest: Any other refusal; `id` may still rest at its old price and size.
   """
   qty, price = checked(instrument, order)
@@ -313,6 +318,8 @@ async def cancel_order(shared: Shared, id: str) -> Any:
   Raises:
     AuthError: The client is public.
     OrderNotFound: The venue does not know the id.
+    RateLimited: The venue refused the request for its rate limit; the order may
+      still rest.
   """
   shared.require_account()
   try:

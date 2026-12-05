@@ -17,7 +17,11 @@ from typing_extensions import (
   TypeVar,
   cast,
 )
-from typed_evedex import BadRequest as ClientBadRequest, Evedex
+from typed_evedex import (
+  ApiError as ClientApiError,
+  BadRequest as ClientBadRequest,
+  Evedex,
+)
 from typed_evedex.core import order_id
 from typed_evedex.exchange.market.instruments import InstrumentInfo
 from typed_evedex.schemas import Instrument
@@ -26,10 +30,13 @@ from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
   AuthError,
   BadRequest,
+  Error,
   ManagedResource,
+  RateLimited,
   SharedReads,
   Subscription,
   exception_wrapper,
+  translate_exception,
 )
 from tribulnation.sdk.market import Book
 
@@ -37,7 +44,33 @@ T = TypeVar('T')
 VenueId = Literal['evedex']
 """EVEDEX's venue ID: the production exchange (evedex.com)."""
 
-wrap_exceptions = exception_wrapper()
+TOO_MANY_REQUESTS = 111
+"""The Centrifugo command error code of a command refused for the server's rate limit
+(centrifugal.dev/docs/server/codes)."""
+
+
+def rate_limited(exc: ClientApiError) -> bool:
+  """Whether a client API error is the venue's rate limit: HTTP `429`, or a Centrifugo
+  command error `TOO_MANY_REQUESTS`."""
+  status: object = exc.args[0] if exc.args else None
+  if isinstance(status, dict):
+    return cast(dict[str, object], status).get('code') == TOO_MANY_REQUESTS
+  else:
+    return status == 429
+
+
+def translate(exc: Exception) -> Error | None:
+  """Map one `typed_evedex` exception onto its SDK equivalent: every rate-limit refusal
+  is `RateLimited` (`rate_limited`), the rest as `translate_exception` maps them. A
+  rate-limit signal wins over the client's own exception subclass."""
+  if isinstance(exc, ClientApiError) and rate_limited(exc):
+    return RateLimited(*exc.args)
+  else:
+    return translate_exception(exc)
+
+
+wrap_exceptions = exception_wrapper(translate)
+"""Decorate a function so EVEDEX client failures surface as SDK exceptions."""
 
 COLLATERAL = 'usdt'
 """The one collateral coin, as the venue writes it: margin, PnL, trading fees and

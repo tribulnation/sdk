@@ -1,3 +1,16 @@
+# Unreleased
+
+Changed:
+
+1. Every EVEDEX rate-limit refusal is `RateLimited`: an HTTP `429` (as before, now
+   also from a client that raises it as a plain `ApiError`) and a WebSocket command
+   refused with Centrifugo code `111` (too many requests), which was a plain
+   `ApiError`. Placements, amends, cancels, lookups, reads and stream subscriptions all
+   go through the same translation (`core.translate`). A rate-limited placement is
+   never `OrderRejected` and a rate-limited cancel never `OrderNotFound`; the order
+   methods' docstrings now list `RateLimited`. Unit-tested (`test_rate_limits.py`);
+   not observed against the venue.
+
 # tribulnation-evedex 0.1.3
 
 Requires SDK >=4.1.0 and typed-evedex >=0.1.0 (unchanged).
