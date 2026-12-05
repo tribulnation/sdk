@@ -1,6 +1,6 @@
 # Local SDK evidence: binance
 
-Run completed: 2026-11-30T14:06:27.114894+00:00
+Run completed: 2026-12-04T17:23:04.254669+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
 

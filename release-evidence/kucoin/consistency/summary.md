@@ -1,5 +1,5 @@
 # Local SDK evidence: kucoin
 
-Run completed: 2026-11-30T13:31:46.661910+00:00
+Run completed: 2026-12-04T17:27:00.859853+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
