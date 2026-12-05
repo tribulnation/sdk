@@ -31,7 +31,6 @@ from tribulnation.sdk.market import (
 
 from ..core import (
   COLLATERAL,
-  DEFAULT_LEVERAGE,
   FUNDING_SETTLEMENT,
   random_client_order_id,
   tradable,
@@ -204,18 +203,17 @@ class EvedexPerpMarket(Public, PerpMarket):
     immediate-or-cancel limit at `price`. See `orders.place_order`.
 
     `client_order_id` becomes the order's id, so it must be a venue order id
-    (`random_client_order_id()`). The leverage is the last positions answer read, of
-    any age (`account.ANY_AGE`), so an order is one request once one is stored.
+    (`random_client_order_id()`). The leverage is the one `set_leverage` set, else the
+    last positions answer read, of any age (`account.order_leverage`), so an order is
+    one request once either is stored (the instrument record is cached).
 
     Raises:
       RateLimited: The venue refused the request for its rate limit; not an
         `OrderRejected`. Whether the order was placed is not known: look it up by its
         client order id, when one was given.
     """
-    row, leverage = await asyncio.gather(
-      self.shared.instrument(self.name),
-      account.leverage(self.shared, self.name, ttl=account.ANY_AGE),
-    )
+    row = await self.shared.instrument(self.name)
+    leverage = await account.order_leverage(self.shared, row)
     return await orders.place_order(
       self.shared, row, order, leverage=leverage, settings=settings.get('evedex', {})
     )
@@ -330,11 +328,24 @@ class EvedexPerpMarket(Public, PerpMarket):
     return f'{self.account_id}:{self.exchange_id}'
 
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
-    """The account's leverage setting on the market, 1 where never set."""
+    """The account's leverage setting on the market: the position record's; without
+    one, the value `set_leverage` set (what orders sign), else 1. A record set from
+    another client reads as that, while this client's orders keep signing its target."""
     return Decimal(await account.leverage(self.shared, self.name, ttl=ttl))
 
   async def set_leverage(self, leverage: Decimal):
     """Set the account's leverage on the market; the next `leverage()` reads it.
+
+    Every order signs a leverage, which a position the order opens takes, so the
+    value is also kept as the market's target: every later order of this client
+    (every market of the account shares it) signs it, whatever the position record
+    reads, and a market going flat or flipping cannot reopen at the venue's default
+    of 1. The target lives in this client's memory: set it again after the client
+    restarts (behind the engine's gateway, the gateway and its tasks restart
+    together), and change it through this client, not another one, whose change
+    this client's orders would sign back. A different target replacing one logs a
+    warning; one above the market's maximum, or named by an order's refusal, is
+    dropped with a warning.
 
     Raises:
       ValueError: `leverage` is not a positive whole number, or is above the market's
@@ -365,7 +376,7 @@ class EvedexPerpMarket(Public, PerpMarket):
       row,
       user=user,
       size=Decimal(0) if p is None else signed(p['side'], p['quantity']),
-      leverage=DEFAULT_LEVERAGE if p is None else p['leverage'],
+      leverage=account.setting(self.shared, p, self.name),
     )
 
   async def index(self, *, settings: Settings = {}) -> Decimal:

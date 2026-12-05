@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from tribulnation.evedex.core import ORDER_ID, random_client_order_id
+from tribulnation.evedex.market import account
 from tribulnation.evedex.market.markets import EvedexPerpMarket
 from tribulnation.sdk.core import AuthError, OrderNotFound, OrderRejected
 from tribulnation.sdk.market import Order
@@ -46,24 +47,30 @@ async def test_unset_leverage_is_the_venue_default(fake: Fake):
 
 
 async def test_orders_reuse_the_stored_leverage(fake: Fake):
-  """Only the first order reads the positions for its leverage; `set_leverage` and a
-  refusal drop the stored answer, so the next order reads the setting afresh."""
+  """Without a target, only the first order reads the positions for its leverage; a
+  refusal drops the stored answer, so the next order reads the setting afresh."""
   fake.positions = [position(leverage=3)]
   m = market(fake)
   buy: Order = {'type': 'LIMIT', 'qty': '6', 'price': '0.95'}
   await m.place_order(buy)
   await m.place_order(buy)
   assert fake.positions_reads == 1
-  await m.set_leverage(Decimal(2))
-  fake.positions = [position(leverage=2)]
-  await m.place_order(buy)
-  assert fake.positions_reads == 2 and placements(fake)[-1]['leverage'] == 2
   fake.error = refusal(400, 'mark_price_limit_exceeded_error')
   with pytest.raises(OrderRejected):
     await m.place_order(buy)
   fake.positions = [position(leverage=5)]
   await m.place_order(buy)
-  assert fake.positions_reads == 3 and placements(fake)[-1]['leverage'] == 5
+  assert fake.positions_reads == 2 and placements(fake)[-1]['leverage'] == 5
+
+
+async def test_set_leverage_drops_the_stored_read(fake: Fake):
+  """`leverage()` after `set_leverage` reads the new setting from the venue."""
+  fake.positions = [position(leverage=3)]
+  m = market(fake)
+  assert await m.leverage(ttl=account.ANY_AGE) == 3
+  await m.set_leverage(Decimal(2))
+  fake.positions = [position(leverage=2)]
+  assert await m.leverage(ttl=account.ANY_AGE) == 2
 
 
 async def test_client_order_ids_are_the_order_ids(fake: Fake):
@@ -175,3 +182,105 @@ async def test_rules_bound_prices_by_the_mark_band(fake: Fake):
   rules = await market(fake, keyed=False).rules()
   assert rules.rel_min_price == Decimal('0.7') and rules.rel_max_price == Decimal('1.3')
   assert rules.min_value == 5 and rules.details['minPrice'] == Decimal('0.1973')
+
+
+async def test_set_leverage_is_the_target_every_order_signs(fake: Fake):
+  """After `set_leverage`, orders sign the value set without reading positions, even
+  when the position record reads another leverage or is missing (a market gone flat
+  or flipped), so no order reopens a position at the venue's default of 1."""
+  fake.positions = [position(leverage=1)]
+  m = market(fake)
+  buy: Order = {'type': 'LIMIT', 'qty': '6', 'price': '0.95'}
+  await m.set_leverage(Decimal(5))
+  assert ('set_leverage', ('XRPUSD', 5)) in fake.calls
+  await m.place_order(buy)
+  fake.positions = []
+  await m.place_order(buy)
+  fake.error = refusal(400, 'mark_price_limit_exceeded_error')
+  with pytest.raises(OrderRejected):
+    await m.place_order(buy)
+  await m.place_order(buy)
+  assert fake.positions_reads == 0
+  assert [p['leverage'] for p in placements(fake)] == [5, 5, 5, 5]
+
+
+async def test_the_target_is_shared_by_markets_of_the_account(fake: Fake):
+  """A target set through one market object holds for another one on the same
+  instrument and account: they share `Shared`."""
+  shared = fake.shared()
+  await EvedexPerpMarket(shared=shared, name='XRPUSD').set_leverage(Decimal(3))
+  other = EvedexPerpMarket(shared=shared, name='XRPUSD')
+  await other.place_order({'type': 'LIMIT', 'qty': '6', 'price': '0.95'})
+  assert placements(fake)[-1]['leverage'] == 3
+
+
+async def test_a_refused_set_leverage_sets_no_target(fake: Fake):
+  """Above the instrument's maximum nothing is sent and orders keep signing the
+  record's leverage."""
+  fake.positions = [position(leverage=2)]
+  m = market(fake)
+  with pytest.raises(ValueError):
+    await m.set_leverage(Decimal(101))
+  await m.place_order({'type': 'LIMIT', 'qty': '6', 'price': '0.95'})
+  assert placements(fake)[-1]['leverage'] == 2
+  assert not any(name == 'set_leverage' for name, _ in fake.calls)
+
+
+async def test_leverage_reads_the_target_where_no_record_exists(fake: Fake):
+  """Flat with no record, `leverage()` reports the target orders sign, not the venue's
+  default of 1; a record reports the venue setting."""
+  fake.positions = []
+  m = market(fake)
+  await m.set_leverage(Decimal(5))
+  assert await m.leverage(ttl=account.ANY_AGE) == 5
+  fake.positions = [position(leverage=2)]
+  assert await m.leverage(ttl=None) == 2
+
+
+async def test_a_target_above_the_maximum_is_dropped(
+  fake: Fake, caplog: pytest.LogCaptureFixture
+):
+  """When the venue lowers the instrument's maximum below the target, orders sign the
+  record's leverage again and a warning says why."""
+  fake.positions = [position(leverage=2)]
+  m = market(fake)
+  await m.set_leverage(Decimal(5))
+  fake.instruments[0]['maxLeverage'] = 3
+  await m.place_order({'type': 'LIMIT', 'qty': '6', 'price': '0.95'})
+  assert placements(fake)[-1]['leverage'] == 2
+  assert 'above the maximum' in caplog.text
+
+
+async def test_a_refusal_naming_leverage_drops_the_target(
+  fake: Fake, caplog: pytest.LogCaptureFixture
+):
+  """An order refused over its leverage drops the target, so orders do not loop on
+  refusals; other refusals keep it."""
+  fake.positions = [position(leverage=2)]
+  m = market(fake)
+  buy: Order = {'type': 'LIMIT', 'qty': '6', 'price': '0.95'}
+  await m.set_leverage(Decimal(5))
+  fake.error = refusal(400, 'mark_price_limit_exceeded_error')
+  with pytest.raises(OrderRejected):
+    await m.place_order(buy)
+  await m.place_order(buy)
+  assert placements(fake)[-1]['leverage'] == 5
+  fake.error = refusal(400, 'leverage_limit_exceeded_error')
+  with pytest.raises(OrderRejected):
+    await m.place_order(buy)
+  await m.place_order(buy)
+  assert placements(fake)[-1]['leverage'] == 2
+  assert 'target dropped' in caplog.text
+
+
+async def test_replacing_a_different_target_warns(
+  fake: Fake, caplog: pytest.LogCaptureFixture
+):
+  """Two tasks setting different leverages on one instrument: the last one wins,
+  with a warning; setting the same value again is quiet."""
+  m = market(fake)
+  await m.set_leverage(Decimal(5))
+  await m.set_leverage(Decimal(5))
+  assert 'replaced' not in caplog.text
+  await m.set_leverage(Decimal(3))
+  assert 'leverage target 5 replaced by 3' in caplog.text
