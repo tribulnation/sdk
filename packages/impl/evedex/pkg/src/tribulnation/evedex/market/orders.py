@@ -114,7 +114,8 @@ async def place_order(
       nothing filled: nothing rests. On a refusal the stored positions answer is
       dropped, in case the leverage signed was stale.
     RateLimited: The venue refused the request for its rate limit (`core.translate`);
-      not an `OrderRejected`.
+      not an `OrderRejected`. Whether the order was placed is not known: look it up
+      by its client order id, when one was given.
   """
   kind = order['type']
   if kind == 'POST_ONLY':

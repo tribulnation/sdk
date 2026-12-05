@@ -63,11 +63,12 @@ async def test_a_rate_limited_amend_is_rate_limited(fake: Fake):
   assert [name for name, _ in fake.calls] == ['replace_limit']
 
 
-async def test_a_rate_limited_batch_amend_is_each_entry_s_result(fake: Fake):
+async def test_a_rate_limited_batch_amend_fails_every_entry(fake: Fake):
   """A `429` on `replace_limit_batch` is the `RateLimited` result of every entry."""
   fake.replace_error = too_many()
   results = await market(fake).replace_orders([(SELL_ID, MOVE), (SELL_ID, MOVE)])
-  assert all(isinstance(r, RateLimited) for r in results) and len(results) == 2
+  assert len(results) == 2
+  assert all(isinstance(r, RateLimited) for r in results)
 
 
 async def test_a_rate_limited_lookup_is_rate_limited(fake: Fake):

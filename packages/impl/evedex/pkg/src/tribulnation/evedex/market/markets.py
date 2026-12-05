@@ -209,7 +209,8 @@ class EvedexPerpMarket(Public, PerpMarket):
 
     Raises:
       RateLimited: The venue refused the request for its rate limit; not an
-        `OrderRejected`.
+        `OrderRejected`. Whether the order was placed is not known: look it up by its
+        client order id, when one was given.
     """
     row, leverage = await asyncio.gather(
       self.shared.instrument(self.name),

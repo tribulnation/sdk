@@ -61,7 +61,8 @@ def rate_limited(exc: ClientApiError) -> bool:
 
 def translate(exc: Exception) -> Error | None:
   """Map one `typed_evedex` exception onto its SDK equivalent: every rate-limit refusal
-  is `RateLimited` (`rate_limited`), the rest as `translate_exception` maps them."""
+  is `RateLimited` (`rate_limited`), the rest as `translate_exception` maps them. A
+  rate-limit signal wins over the client's own exception subclass."""
   if isinstance(exc, ClientApiError) and rate_limited(exc):
     return RateLimited(*exc.args)
   else:
