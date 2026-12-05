@@ -206,6 +206,10 @@ class EvedexPerpMarket(Public, PerpMarket):
     `client_order_id` becomes the order's id, so it must be a venue order id
     (`random_client_order_id()`). The leverage is the last positions answer read, of
     any age (`account.ANY_AGE`), so an order is one request once one is stored.
+
+    Raises:
+      RateLimited: The venue refused the request for its rate limit; not an
+        `OrderRejected`.
     """
     row, leverage = await asyncio.gather(
       self.shared.instrument(self.name),
@@ -239,6 +243,8 @@ class EvedexPerpMarket(Public, PerpMarket):
         order id that is not a venue order id; nothing was sent.
       OrderNotFound: The venue does not know `id` (`order_not_found_error`: filled,
         cancelled or unknown); nothing was placed.
+      RateLimited: The venue refused the amend for its rate limit; `id` may still rest
+        at its old price and size.
       BadRequest: The venue refused the amend; `id` may still rest at its old price
         and size (look it up to know).
       ApiError: Any other venue error, or the default's (see `Market.replace_order`).
@@ -280,6 +286,8 @@ class EvedexPerpMarket(Public, PerpMarket):
 
     Raises:
       OrderNotFound: The venue does not know the id.
+      RateLimited: The venue refused the request for its rate limit; the order may
+        still rest.
     """
     return await orders.cancel_order(self.shared, id)
 
