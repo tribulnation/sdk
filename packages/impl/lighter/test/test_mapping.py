@@ -15,8 +15,8 @@ from typed_lighter.schemas import AccountPosition, SimpleOrder, Trade as TradeRo
 from tribulnation.lighter.core import ClientIndexes, Shared
 from tribulnation.lighter.market import account, books, history
 from tribulnation.lighter.market.markets import LighterPerpMarket
-from tribulnation.lighter.market.common import parse_trade
-from tribulnation.sdk.market import Balance
+from tribulnation.lighter.market.common import Side, parse_trades
+from tribulnation.sdk.market import Balance, Trade
 
 ACCOUNT = 476
 TIME = datetime(2026, 9, 25, 13, 0, tzinfo=timezone.utc)
@@ -50,9 +50,9 @@ def test_perp_taker_fee_is_the_tick_on_usdc_notional():
     is_maker_ask=True,
     taker_fee=280,
   )
-  fee = history.perp_fee(row, ACCOUNT)
-  assert fee.asset == '3' and fee.amount == Decimal('0.007614068')
-  fill = parse_trade(row, ACCOUNT, fee)
+  [fill] = parse_trades(row, ACCOUNT, history.perp_fee)
+  assert fill.fee is not None
+  assert fill.fee.asset == '3' and fill.fee.amount == Decimal('0.007614068')
   assert fill.qty == Decimal('0.0100') and not fill.maker
 
 
@@ -66,21 +66,23 @@ def test_order_id_is_the_accounts_side_client_index():
     is_maker_ask=True,
     bid_client_id_str='1759000000000002',
   )
-  fee = history.perp_fee(sell, ACCOUNT)
-  assert parse_trade(sell, ACCOUNT, fee).order_id == '1759000000000001'
-  assert parse_trade(buy, ACCOUNT, fee).order_id == '1759000000000002'
-  assert parse_trade(sell, ACCOUNT, fee).client_order_id is None
+  [sold] = parse_trades(sell, ACCOUNT, history.perp_fee)
+  [bought] = parse_trades(buy, ACCOUNT, history.perp_fee)
+  assert sold.order_id == '1759000000000001'
+  assert bought.order_id == '1759000000000002'
+  assert sold.client_order_id is None
 
 
 def test_fills_of_orders_without_a_client_index_name_no_order():
   """Index 0 marks an order placed outside the SDK; many share it, so it names none."""
   buy = trade(ask_account_id=9, bid_account_id=ACCOUNT, is_maker_ask=True)
-  assert parse_trade(buy, ACCOUNT, history.perp_fee(buy, ACCOUNT)).order_id is None
+  [fill] = parse_trades(buy, ACCOUNT, history.perp_fee)
+  assert fill.order_id is None
 
 
-def spot_fee(t: TradeRow, account_index: int):
+def spot_fee(t: TradeRow, side: Side) -> Trade.Fee:
   """ETH/USDC: base asset 1, quote asset 3."""
-  return history.spot_fee(lambda _: 1, lambda _: 3)(t, account_index)
+  return history.spot_fee(lambda _: 1, lambda _: 3)(t, side)
 
 
 def test_spot_sell_pays_in_the_quote_asset():
@@ -88,9 +90,10 @@ def test_spot_sell_pays_in_the_quote_asset():
   row = trade(
     ask_account_id=ACCOUNT, bid_account_id=9, is_maker_ask=False, taker_fee=280
   )
-  fee = spot_fee(row, ACCOUNT)
+  fee = spot_fee(row, 'ask')
   assert (fee.asset, fee.amount) == ('3', Decimal('0.0035'))
-  assert parse_trade(row, ACCOUNT, fee).qty == Decimal('-0.0050')
+  [fill] = parse_trades(row, ACCOUNT, spot_fee)
+  assert fill.qty == Decimal('-0.0050') and fill.fee == fee
 
 
 def test_spot_maker_buy_pays_in_the_base_asset():
@@ -98,15 +101,64 @@ def test_spot_maker_buy_pays_in_the_base_asset():
   row = trade(
     ask_account_id=9, bid_account_id=ACCOUNT, is_maker_ask=False, maker_fee=40
   )
-  fee = spot_fee(row, ACCOUNT)
+  fee = spot_fee(row, 'bid')
   assert (fee.asset, fee.amount) == ('1', Decimal('2.000E-7'))
-  assert parse_trade(row, ACCOUNT, fee).maker
+  [fill] = parse_trades(row, ACCOUNT, spot_fee)
+  assert fill.maker
 
 
 def test_absent_fee_tick_is_zero():
   """The venue omits zero fee fields."""
   row = trade(ask_account_id=ACCOUNT, bid_account_id=9, is_maker_ask=True)
-  assert spot_fee(row, ACCOUNT).amount == 0
+  assert spot_fee(row, 'ask').amount == 0
+
+
+def test_self_trade_is_a_sell_and_a_buy_that_net_to_zero():
+  """An order crossing the account's own resting order is both of its fills: each
+  leg keeps its order, maker flag and fee, and a distinct id."""
+  row = trade(
+    ask_account_id=ACCOUNT,
+    bid_account_id=ACCOUNT,
+    is_maker_ask=True,
+    bid_client_id_str='1759000000000002',
+    maker_fee=40,
+    taker_fee=280,
+  )
+  sold, bought = parse_trades(row, ACCOUNT, history.perp_fee)
+  assert sold.qty + bought.qty == 0 and sold.qty == Decimal('-0.0050')
+  assert (sold.id, bought.id) == ('1:ask', '1:bid')
+  assert (sold.order_id, bought.order_id) == ('1759000000000001', '1759000000000002')
+  assert sold.maker and not bought.maker
+  assert sold.fee is not None and bought.fee is not None
+  assert (sold.fee.amount, bought.fee.amount) == (
+    Decimal('0.000500'),
+    Decimal('0.003500'),
+  )
+
+
+def test_spot_self_trade_legs_pay_in_their_received_assets():
+  """The sell leg receives USDC and the buy leg ETH, so their fees differ in asset."""
+  row = trade(
+    ask_account_id=ACCOUNT,
+    bid_account_id=ACCOUNT,
+    is_maker_ask=False,
+    maker_fee=40,
+    taker_fee=280,
+  )
+  sold, bought = parse_trades(row, ACCOUNT, spot_fee)
+  assert sold.fee is not None and bought.fee is not None
+  assert (sold.fee.asset, sold.fee.amount) == ('3', Decimal('0.0035'))
+  assert (bought.fee.asset, bought.fee.amount) == ('1', Decimal('2.000E-7'))
+
+
+def test_trade_of_other_accounts_has_no_fill_and_warns(
+  caplog: pytest.LogCaptureFixture,
+):
+  """A row neither side of which is the account yields nothing, but not silently."""
+  row = trade(ask_account_id=8, bid_account_id=9, is_maker_ask=True)
+  with caplog.at_level('WARNING'):
+    assert parse_trades(row, ACCOUNT, history.perp_fee) == []
+  assert 'neither of them account 476' in caplog.text
 
 
 def order(price: str, qty: str) -> SimpleOrder:

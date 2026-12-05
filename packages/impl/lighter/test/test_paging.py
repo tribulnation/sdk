@@ -100,6 +100,44 @@ async def test_trade_pages_retry_without_duplicates(shared: Shared):
   assert all(getattr(t, 'market_id') == '4095' for page in pages for t in page)
 
 
+async def test_exchange_wide_self_trade_is_both_fills(shared: Shared):
+  """A self-trade row read across markets becomes two `ExchangeTrade`s that net to zero."""
+  row: dict[str, Any] = {
+    'trade_id_str': '7',
+    'market_id': 4095,
+    'timestamp': END - HOUR,
+    'size': Decimal(1),
+    'price': Decimal(1),
+    'usd_amount': Decimal(1),
+    'ask_account_id': 476,
+    'bid_account_id': 476,
+    'ask_client_id_str': '100',
+    'bid_client_id_str': '101',
+    'is_maker_ask': True,
+  }
+
+  async def fetch(state: int) -> tuple[list[dict[str, Any]], None]:
+    """One page with the self-trade."""
+    return [row], None
+
+  def trades_paged(*args: Any, **kwargs: Any) -> PaginatedResponse[Any, int]:
+    """Walk the fixture page."""
+    return PaginatedResponse(0, fetch)
+
+  shared.client.api.account.orders.trades_paged = trades_paged  # type: ignore[method-assign]
+  [page] = [
+    page
+    async for page in history.trades_history(
+      shared, 'perp', None, END - 10 * HOUR, END, fee=history.perp_fee
+    )
+  ]
+  assert [(t.id, t.order_id, t.qty) for t in page] == [
+    ('7:ask', '100', Decimal(-1)),
+    ('7:bid', '101', Decimal(1)),
+  ]
+  assert all(getattr(t, 'market_id') == '4095' for t in page)
+
+
 async def test_funding_rates_are_signed_and_inclusive(shared: Shared):
   """`direction` signs the unsigned percent rate; both bounds are inclusive."""
   seen: dict[str, Any] = {}

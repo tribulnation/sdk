@@ -2,8 +2,15 @@
 
 from dataclasses import dataclass
 from decimal import Decimal
+import logging
 
-from typing_extensions import AsyncContextManager, Iterable, Literal, TypedDict
+from typing_extensions import (
+  AsyncContextManager,
+  Callable,
+  Iterable,
+  Literal,
+  TypedDict,
+)
 from typed_lighter.schemas import (
   Candle as CandleRow,
   Order as OrderRow,
@@ -51,6 +58,8 @@ class Settings(TypedDict, total=False):
   """
 
 
+log = logging.getLogger(__name__)
+
 ACTIVE_STATUSES = frozenset({'in-progress', 'pending', 'open'})
 """Order statuses of an order still live on the book (or awaiting its trigger)."""
 
@@ -89,32 +98,83 @@ def parse_order(o: OrderRow) -> OrderState:
   )
 
 
-def role(t: TradeRow, account: int) -> tuple[bool, bool, Decimal]:
-  """Whether `account` sold, whether it was the maker, and its fee rate."""
-  is_ask = t['ask_account_id'] == account
-  maker = t['is_maker_ask'] == is_ask
+Side = Literal['ask', 'bid']
+"""A side of a trade: `'ask'` sold, `'bid'` bought."""
+
+Fee = Callable[[TradeRow, Side], Trade.Fee]
+"""A market kind's fee rule: the fee of one side of a trade, in its asset."""
+
+
+def sides(t: TradeRow, account: int) -> list[Side]:
+  """The sides of a trade that `account` holds: both on a self-trade."""
+  held: list[Side] = []
+  if t['ask_account_id'] == account:
+    held.append('ask')
+  if t['bid_account_id'] == account:
+    held.append('bid')
+  return held
+
+
+def role(t: TradeRow, side: Side) -> tuple[bool, Decimal]:
+  """Whether `side` was the maker, and its fee rate."""
+  maker = t['is_maker_ask'] == (side == 'ask')
   tick = t.get('maker_fee', 0) if maker else t.get('taker_fee', 0)
-  return is_ask, maker, tick * FEE_TICK
+  return maker, tick * FEE_TICK
 
 
-def parse_trade(t: TradeRow, account: int, fee: Trade.Fee) -> Trade:
-  """The account's fill; `time` is the trade's block timestamp, the venue's own sort key.
+def parse_trades(t: TradeRow, account: int, fee: Fee) -> list[Trade]:
+  """The account's fills in a trade: two on a self-trade.
 
-  `order_id` is the client order index of the account's side, the SDK order id; orders
+  `time` is the trade's block timestamp, the venue's own sort key.
+
+  A self-trade (`account` is both the ask and the bid: an order crossing the account's
+  own resting order) is two fills that net to zero, a sell and a buy, each with its
+  order, maker flag and fee. Their ids are the trade id suffixed with `:ask` and `:bid`,
+  so both survive deduplication by id. Any other trade is one fill with the trade id.
+  A row where the account is on neither side has no fill and logs a warning: it is not
+  expected on the account's feeds, and a fill dropped silently is never accounted for.
+
+  `order_id` is the client order index of the fill's side, the SDK order id; orders
   placed without one (in the app, or liquidations) carry index 0 and give `None`. The
   venue has no free field for a caller's client order id, so `client_order_id` stays
   `None`.
   """
-  is_ask = t['ask_account_id'] == account
+  held = sides(t, account)
+  if not held:
+    log.warning(
+      'Lighter trade %s on market %s has ask account %s and bid account %s, '
+      'neither of them account %s: no fill reported',
+      t['trade_id_str'],
+      t['market_id'],
+      t['ask_account_id'],
+      t['bid_account_id'],
+      account,
+    )
+  self_trade = len(held) == 2
+  return [parse_side(t, side, fee, self_trade=self_trade) for side in held]
+
+
+def parse_side(t: TradeRow, side: Side, fee: Fee, *, self_trade: bool) -> Trade:
+  """One side of a trade as a fill: a sell for `'ask'`, a buy for `'bid'`.
+
+  Args:
+    t: The trade row.
+    side: The account's side.
+    fee: The market kind's fee rule.
+    self_trade: The account holds both sides; the id gets the side as a suffix.
+  """
+  is_ask = side == 'ask'
+  fill_id = f'{t["trade_id_str"]}:{side}' if self_trade else t['trade_id_str']
   client_index = t['ask_client_id_str'] if is_ask else t['bid_client_id_str']
+  maker, _ = role(t, side)
   return Trade(
-    id=t['trade_id_str'],
+    id=fill_id,
     order_id=client_index if client_index != '0' else None,
     price=t['price'],
     qty=-t['size'] if is_ask else t['size'],
     time=t['timestamp'],
-    maker=t['is_maker_ask'] == is_ask,
-    fee=fee,
+    maker=maker,
+    fee=fee(t, side),
     details=t,
   )
 
