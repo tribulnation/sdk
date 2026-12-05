@@ -220,14 +220,6 @@
       },
       {
         "code": "ok",
-        "id": "[\"catalogue_coverage\",\"perp\",\"BLAST\"]",
-        "missing_data": null,
-        "quotes": [],
-        "rfq": null,
-        "status": "pass"
-      },
-      {
-        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"BLUR\"]",
         "missing_data": null,
         "quotes": [],
@@ -1172,14 +1164,6 @@
       },
       {
         "code": "ok",
-        "id": "[\"catalogue_coverage\",\"perp\",\"TON\"]",
-        "missing_data": null,
-        "quotes": [],
-        "rfq": null,
-        "status": "pass"
-      },
-      {
-        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"TRB\"]",
         "missing_data": null,
         "quotes": [],
@@ -1340,6 +1324,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"XTEN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"YGG\"]",
         "missing_data": null,
         "quotes": [],
@@ -1396,7 +1388,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:AAPL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"io:ANTH\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:CRCL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:DRAM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1412,7 +1428,23 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:GOOGL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"io:GPRO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:INTC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1428,7 +1460,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:META\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:MU\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"io:NBIS\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:NVDA\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1452,7 +1508,23 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:SKHX\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"io:SNDK\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"io:XIAOMI\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1516,7 +1588,39 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"para:ANSEM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"para:ANTH\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"para:AVGO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"para:CIEN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"para:CIFR\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1541,6 +1645,22 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"para:CRWD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"para:DRV\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"para:GDX\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1612,6 +1732,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"para:SOFI\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"para:STX\"]",
         "missing_data": null,
         "quotes": [],
@@ -1668,7 +1796,63 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:AAPL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:AMAT\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:AMD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:AMZN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:ANT\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:ARM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:ASML\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:AVGO\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1692,6 +1876,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:BE\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:BMNR\"]",
         "missing_data": null,
         "quotes": [],
@@ -1708,7 +1900,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:BRENTOIL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:BX\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:CAMBRICON\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:CBRS\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1724,7 +1940,55 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:COIN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:COPPER\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:COST\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:CRCL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:CRWD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:CRWV\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:CVX\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1749,6 +2013,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:DKNG\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:DRAM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1788,7 +2060,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:EWY\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:EWZ\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:GBP\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:GEV\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1820,6 +2116,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:GOOGL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:HIMS\"]",
         "missing_data": null,
         "quotes": [],
@@ -1828,7 +2132,71 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:HO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:HOOD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:HYUNDAI\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:IBM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:ICE\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:INTC\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:IREN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:JIO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:JPY\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1860,6 +2228,22 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:LITE\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:LLY\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:LRCX\"]",
         "missing_data": null,
         "quotes": [],
@@ -1876,6 +2260,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:META\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:MINIMAX\"]",
         "missing_data": null,
         "quotes": [],
@@ -1884,7 +2276,79 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:MRNA\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:MRVL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:MSFT\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:MSTR\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:MU\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:MUU\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:NATGAS\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:NBIS\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:NET\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:NFLX\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1908,6 +2372,22 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:NVDA\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:ORCL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:OURA\"]",
         "missing_data": null,
         "quotes": [],
@@ -1924,7 +2404,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:PANW\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:PLATINUM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:PLTR\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:QCOM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1964,6 +2468,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SHAZ\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SHEIN\"]",
         "missing_data": null,
         "quotes": [],
@@ -1980,7 +2492,39 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SKHX\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SKHY\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SMH\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SMSN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SNDK\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1996,7 +2540,79 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SOFTBANK\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SOXL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:SPCX\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:STRC\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:TLT\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:TSLA\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:TSM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:TTWO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:TWST\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:UMC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2012,7 +2628,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:URNM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"xyz:USAR\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:WDC\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"xyz:XBI\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2084,7 +2724,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"BRIDGE/USDC:219\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"CATBAL/USDC:59\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"spot\",\"DRV/USDC:700\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"FEUSD/USDC:153\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2101,6 +2765,54 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"spot\",\"FLR/USDC:225\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"HAR/USDC:261\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"HFUN/USDC:1\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"HPENGU/USDC:184\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"HPL/USDC:335\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"HPL/USDH:294\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"HREKT/USDC:201\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2132,7 +2844,87 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"JEFF/USDC:4\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"KHYPE/USDC:336\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"KHYPE/USDH:250\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"spot\",\"KITE/USDC:310\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"KITTEN/USDC:240\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"KNTQ/USDC:334\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"KNTQ/USDH:254\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"LAUNCH/USDC:122\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"LIQD/USDC:132\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"LMTS/USDC:296\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"LSK/USDC:1060\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2148,6 +2940,38 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"MMOVE/USDC:251\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"NVDAX/USDC:702\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"PAIR/USDC:1118\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"PIP/USDC:85\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"spot\",\"PURR/USDC:0\"]",
         "missing_data": null,
         "quotes": [],
@@ -2156,7 +2980,71 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"QONE/USDC:284\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"SEDA/USDC:256\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"SL/USDC:1154\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"SLAY/USDC:215\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"SOON/USDC:270\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"spot\",\"STABLE/USDC:258\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"SWAP/USDC:242\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"SYN/USDC:720\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"THBILL/USDC:205\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2212,6 +3100,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"USDHL/USDC:180\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"spot\",\"USDT0/USDC:166\"]",
         "missing_data": null,
         "quotes": [],
@@ -2220,7 +3116,47 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"USDUC/USDC:302\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"USH/USDC:171\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"spot\",\"UXPL/USDC:210\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"WARS/USDC:367\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"WBRL/USDC:701\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"spot\",\"XAUM/USDC:715\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2453,14 +3389,6 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"BIO\"]",
-        "missing_data": null,
-        "quotes": [],
-        "rfq": null,
-        "status": "pass"
-      },
-      {
-        "code": "ok",
-        "id": "[\"catalogue_identity\",\"perp\",\"BLAST\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3412,14 +4340,6 @@
       },
       {
         "code": "ok",
-        "id": "[\"catalogue_identity\",\"perp\",\"TON\"]",
-        "missing_data": null,
-        "quotes": [],
-        "rfq": null,
-        "status": "pass"
-      },
-      {
-        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"TRB\"]",
         "missing_data": null,
         "quotes": [],
@@ -3580,6 +4500,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"XTEN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"YGG\"]",
         "missing_data": null,
         "quotes": [],
@@ -3636,7 +4564,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:AAPL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"io:ANTH\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:CRCL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:DRAM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3652,7 +4604,23 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:GOOGL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"io:GPRO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:INTC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3668,7 +4636,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:META\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:MU\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"io:NBIS\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:NVDA\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3692,7 +4684,23 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:SKHX\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"io:SNDK\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"io:XIAOMI\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3756,7 +4764,39 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"para:ANSEM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"para:ANTH\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"para:AVGO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"para:CIEN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"para:CIFR\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3781,6 +4821,22 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"para:CRWD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"para:DRV\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"para:GDX\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3852,6 +4908,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"para:SOFI\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"para:STX\"]",
         "missing_data": null,
         "quotes": [],
@@ -3908,7 +4972,63 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:AAPL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:AMAT\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:AMD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:AMZN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:ANT\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:ARM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:ASML\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:AVGO\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3932,6 +5052,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:BE\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:BMNR\"]",
         "missing_data": null,
         "quotes": [],
@@ -3948,7 +5076,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:BRENTOIL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:BX\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:CAMBRICON\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:CBRS\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3964,7 +5116,55 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:COIN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:COPPER\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:COST\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:CRCL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:CRWD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:CRWV\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:CVX\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3989,6 +5189,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:DKNG\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:DRAM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4028,7 +5236,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:EWY\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:EWZ\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:GBP\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:GEV\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4060,6 +5292,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:GOOGL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:HIMS\"]",
         "missing_data": null,
         "quotes": [],
@@ -4068,7 +5308,71 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:HO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:HOOD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:HYUNDAI\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:IBM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:ICE\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:INTC\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:IREN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:JIO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:JPY\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4100,6 +5404,22 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:LITE\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:LLY\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:LRCX\"]",
         "missing_data": null,
         "quotes": [],
@@ -4116,6 +5436,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:META\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:MINIMAX\"]",
         "missing_data": null,
         "quotes": [],
@@ -4124,7 +5452,79 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:MRNA\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:MRVL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:MSFT\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:MSTR\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:MU\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:MUU\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:NATGAS\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:NBIS\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:NET\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:NFLX\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4148,6 +5548,22 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:NVDA\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:ORCL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:OURA\"]",
         "missing_data": null,
         "quotes": [],
@@ -4164,7 +5580,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:PANW\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:PLATINUM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:PLTR\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:QCOM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4204,6 +5644,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:SHAZ\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:SHEIN\"]",
         "missing_data": null,
         "quotes": [],
@@ -4220,7 +5668,39 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:SKHX\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:SKHY\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:SMH\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:SMSN\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:SNDK\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4236,7 +5716,79 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:SOFTBANK\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:SOXL\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:SPCX\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:STRC\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:TLT\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:TSLA\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:TSM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:TTWO\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:TWST\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:UMC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4252,7 +5804,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:URNM\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"xyz:USAR\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:WDC\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"xyz:XBI\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4324,7 +5900,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"BRIDGE/USDC:219\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"CATBAL/USDC:59\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"spot\",\"DRV/USDC:700\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"FEUSD/USDC:153\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4341,6 +5941,54 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"spot\",\"FLR/USDC:225\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"HAR/USDC:261\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"HFUN/USDC:1\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"HPENGU/USDC:184\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"HPL/USDC:335\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"HPL/USDH:294\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"HREKT/USDC:201\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4372,7 +6020,87 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"JEFF/USDC:4\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"KHYPE/USDC:336\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"KHYPE/USDH:250\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"spot\",\"KITE/USDC:310\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"KITTEN/USDC:240\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"KNTQ/USDC:334\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"KNTQ/USDH:254\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"LAUNCH/USDC:122\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"LIQD/USDC:132\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"LMTS/USDC:296\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"LSK/USDC:1060\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4388,6 +6116,38 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"MMOVE/USDC:251\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"NVDAX/USDC:702\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"PAIR/USDC:1118\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"PIP/USDC:85\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"spot\",\"PURR/USDC:0\"]",
         "missing_data": null,
         "quotes": [],
@@ -4396,7 +6156,71 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"QONE/USDC:284\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"SEDA/USDC:256\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"SL/USDC:1154\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"SLAY/USDC:215\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"SOON/USDC:270\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"spot\",\"STABLE/USDC:258\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"SWAP/USDC:242\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"SYN/USDC:720\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"THBILL/USDC:205\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4452,6 +6276,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"USDHL/USDC:180\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"spot\",\"USDT0/USDC:166\"]",
         "missing_data": null,
         "quotes": [],
@@ -4460,7 +6292,47 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"USDUC/USDC:302\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"USH/USDC:171\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"spot\",\"UXPL/USDC:210\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"WARS/USDC:367\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"WBRL/USDC:701\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"spot\",\"XAUM/USDC:715\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4960,14 +6832,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.10083",
-            "after_bid": "0.10067",
-            "ask": "0.10083",
+            "after_ask": "0.086308",
+            "after_bid": "0.086205",
+            "ask": "0.086308",
             "attempt": 1,
-            "before_ask": "0.10083",
-            "before_bid": "0.10074",
-            "bid": "0.10067",
-            "elapsed_seconds": 2.818074367940426,
+            "before_ask": "0.086309",
+            "before_bid": "0.086205",
+            "bid": "0.086205",
+            "elapsed_seconds": 1.4103777399286628,
             "ticker_ids_match": true
           }
         ],
@@ -4980,14 +6852,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.016733",
-            "after_bid": "0.016716",
-            "ask": "0.016732",
+            "after_ask": "0.014306",
+            "after_bid": "0.014298",
+            "ask": "0.014306",
             "attempt": 1,
-            "before_ask": "0.016732",
-            "before_bid": "0.016709",
-            "bid": "0.016716",
-            "elapsed_seconds": 2.4197840741835535,
+            "before_ask": "0.014306",
+            "before_bid": "0.014298",
+            "bid": "0.014298",
+            "elapsed_seconds": 1.0332909510470927,
             "ticker_ids_match": true
           }
         ],
@@ -5000,14 +6872,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "92.928",
-            "after_bid": "92.892",
-            "ask": "92.928",
+            "after_ask": "86.781",
+            "after_bid": "86.774",
+            "ask": "86.781",
             "attempt": 1,
-            "before_ask": "92.939",
-            "before_bid": "92.938",
-            "bid": "92.892",
-            "elapsed_seconds": 1.5152945122681558,
+            "before_ask": "86.783",
+            "before_bid": "86.774",
+            "bid": "86.774",
+            "elapsed_seconds": 1.4053338407538831,
             "ticker_ids_match": true
           }
         ],
@@ -5020,14 +6892,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "59621.0",
-            "after_bid": "59620.0",
-            "ask": "59621.0",
+            "after_ask": "50534.0",
+            "after_bid": "50530.0",
+            "ask": "50534.0",
             "attempt": 1,
-            "before_ask": "59621.0",
-            "before_bid": "59620.0",
-            "bid": "59620.0",
-            "elapsed_seconds": 1.4561944510787725,
+            "before_ask": "50534.0",
+            "before_bid": "50533.0",
+            "bid": "50533.0",
+            "elapsed_seconds": 0.9536546058952808,
             "ticker_ids_match": true
           }
         ],
@@ -5047,7 +6919,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.1148085896857083,
+            "elapsed_seconds": 1.0031102802604437,
             "ticker_ids_match": true
           },
           {
@@ -5058,7 +6930,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.0415952713228762,
+            "elapsed_seconds": 0.9480491899885237,
             "ticker_ids_match": true
           },
           {
@@ -5069,7 +6941,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 0.9869027510285378,
+            "elapsed_seconds": 0.9679061314091086,
             "ticker_ids_match": true
           }
         ],
@@ -5154,14 +7026,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "357.65",
-            "after_bid": "357.53",
-            "ask": "357.65",
+            "after_ask": "348.07",
+            "after_bid": "348.0",
+            "ask": "348.07",
             "attempt": 1,
-            "before_ask": "357.65",
-            "before_bid": "357.53",
-            "bid": "357.53",
-            "elapsed_seconds": 1.0338824996724725,
+            "before_ask": "348.07",
+            "before_bid": "348.0",
+            "bid": "348.0",
+            "elapsed_seconds": 0.9645010540261865,
             "ticker_ids_match": true
           }
         ],
@@ -5181,7 +7053,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.059927225112915,
+            "elapsed_seconds": 0.9699746747501194,
             "ticker_ids_match": true
           },
           {
@@ -5192,7 +7064,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.0302172750234604,
+            "elapsed_seconds": 0.9721227060072124,
             "ticker_ids_match": true
           },
           {
@@ -5203,7 +7075,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 0.9918064880184829,
+            "elapsed_seconds": 0.9750739303417504,
             "ticker_ids_match": true
           }
         ],
@@ -5216,14 +7088,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "1713.2",
-            "after_bid": "1712.5",
-            "ask": "1713.2",
+            "after_ask": "2148.0",
+            "after_bid": "2147.6",
+            "ask": "2148.0",
             "attempt": 1,
-            "before_ask": "1713.1",
-            "before_bid": "1712.5",
-            "bid": "1712.5",
-            "elapsed_seconds": 1.0127055756747723,
+            "before_ask": "2147.9",
+            "before_bid": "2147.6",
+            "bid": "2147.6",
+            "elapsed_seconds": 0.9878918253816664,
             "ticker_ids_match": true
           }
         ],
@@ -5284,14 +7156,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "4.9653",
-            "after_bid": "4.9603",
-            "ask": "4.9633",
+            "after_ask": "5.0153",
+            "after_bid": "5.0125",
+            "ask": "5.0153",
             "attempt": 1,
-            "before_ask": "4.9633",
-            "before_bid": "4.9583",
-            "bid": "4.9583",
-            "elapsed_seconds": 1.0299938642419875,
+            "before_ask": "5.0153",
+            "before_bid": "5.0125",
+            "bid": "5.0125",
+            "elapsed_seconds": 0.974624325055629,
             "ticker_ids_match": true
           }
         ],
@@ -5304,14 +7176,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "4.7723",
-            "after_bid": "4.7676",
-            "ask": "4.7723",
+            "after_ask": "4.8249",
+            "after_bid": "4.8211",
+            "ask": "4.8249",
             "attempt": 1,
-            "before_ask": "4.7723",
-            "before_bid": "4.7676",
-            "bid": "4.7676",
-            "elapsed_seconds": 1.3745167762972414,
+            "before_ask": "4.8249",
+            "before_bid": "4.8211",
+            "bid": "4.8211",
+            "elapsed_seconds": 0.9411211051046848,
             "ticker_ids_match": true
           }
         ],
@@ -5324,14 +7196,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "5.3202",
-            "after_bid": "5.3169",
-            "ask": "5.3202",
+            "after_ask": "5.3665",
+            "after_bid": "5.362",
+            "ask": "5.3665",
             "attempt": 1,
-            "before_ask": "5.3202",
-            "before_bid": "5.3169",
-            "bid": "5.3169",
-            "elapsed_seconds": 1.2320518759079278,
+            "before_ask": "5.3665",
+            "before_bid": "5.362",
+            "bid": "5.362",
+            "elapsed_seconds": 0.9761919430457056,
             "ticker_ids_match": true
           }
         ],
@@ -5351,7 +7223,7 @@
             "before_ask": "363.06",
             "before_bid": "301.0",
             "bid": "301.0",
-            "elapsed_seconds": 1.9316386762075126,
+            "elapsed_seconds": 1.8351720250211656,
             "ticker_ids_match": true
           }
         ],
@@ -5371,7 +7243,7 @@
             "before_ask": null,
             "before_bid": "3.0",
             "bid": "3.0",
-            "elapsed_seconds": 1.9453995651565492,
+            "elapsed_seconds": 1.4263519048690796,
             "ticker_ids_match": true
           }
         ],
@@ -5384,14 +7256,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "107.54",
-            "after_bid": "85.0",
-            "ask": "107.54",
+            "after_ask": "100.0",
+            "after_bid": "78.1",
+            "ask": "100.0",
             "attempt": 1,
-            "before_ask": "107.54",
-            "before_bid": "85.0",
-            "bid": "85.0",
-            "elapsed_seconds": 1.9594957819208503,
+            "before_ask": "100.0",
+            "before_bid": "78.1",
+            "bid": "78.1",
+            "elapsed_seconds": 1.314391256775707,
             "ticker_ids_match": true
           }
         ],
@@ -5404,14 +7276,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "59584.0",
-            "after_bid": "59583.0",
-            "ask": "59584.0",
+            "after_ask": "50499.0",
+            "after_bid": "50494.0",
+            "ask": "50500.0",
             "attempt": 1,
-            "before_ask": "59584.0",
-            "before_bid": "59583.0",
-            "bid": "59583.0",
-            "elapsed_seconds": 1.933785614091903,
+            "before_ask": "50489.0",
+            "before_bid": "50488.0",
+            "bid": "50498.0",
+            "elapsed_seconds": 1.8516245549544692,
             "ticker_ids_match": true
           }
         ],
@@ -5419,46 +7291,12 @@
         "status": "pass"
       },
       {
-        "code": "empty_book",
+        "code": "delisted",
         "id": "[\"ticker_depth\",\"vntl\",\"vntl:ANTHROPIC\"]",
         "missing_data": null,
-        "quotes": [
-          {
-            "after_ask": null,
-            "after_bid": null,
-            "ask": null,
-            "attempt": 1,
-            "before_ask": null,
-            "before_bid": null,
-            "bid": null,
-            "elapsed_seconds": 0.9917210168205202,
-            "ticker_ids_match": true
-          },
-          {
-            "after_ask": null,
-            "after_bid": null,
-            "ask": null,
-            "attempt": 2,
-            "before_ask": null,
-            "before_bid": null,
-            "bid": null,
-            "elapsed_seconds": 1.037441071588546,
-            "ticker_ids_match": true
-          },
-          {
-            "after_ask": null,
-            "after_bid": null,
-            "ask": null,
-            "attempt": 3,
-            "before_ask": null,
-            "before_bid": null,
-            "bid": null,
-            "elapsed_seconds": 1.2813184391707182,
-            "ticker_ids_match": true
-          }
-        ],
+        "quotes": [],
         "rfq": null,
-        "status": "unavailable"
+        "status": "excluded"
       },
       {
         "code": "empty_book",
@@ -5473,7 +7311,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.2298828158527613,
+            "elapsed_seconds": 0.9601629511453211,
             "ticker_ids_match": true
           },
           {
@@ -5484,7 +7322,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.1222230726853013,
+            "elapsed_seconds": 0.9460030402988195,
             "ticker_ids_match": true
           },
           {
@@ -5495,7 +7333,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.1505183870904148,
+            "elapsed_seconds": 1.1432512421160936,
             "ticker_ids_match": true
           }
         ],
@@ -5515,7 +7353,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 0.9915330121293664,
+            "elapsed_seconds": 1.0779530433937907,
             "ticker_ids_match": true
           },
           {
@@ -5526,7 +7364,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.0967476181685925,
+            "elapsed_seconds": 2.1980933607555926,
             "ticker_ids_match": true
           },
           {
@@ -5537,7 +7375,7 @@
             "before_ask": null,
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.0211430680938065,
+            "elapsed_seconds": 1.013344175182283,
             "ticker_ids_match": true
           }
         ],
@@ -5550,14 +7388,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "42.425",
-            "after_bid": "42.408",
-            "ask": "42.426",
+            "after_ask": "40.301",
+            "after_bid": "40.275",
+            "ask": "40.301",
             "attempt": 1,
-            "before_ask": "42.434",
-            "before_bid": "42.406",
-            "bid": "42.406",
-            "elapsed_seconds": 1.6053478000685573,
+            "before_ask": "40.301",
+            "before_bid": "40.271",
+            "bid": "40.275",
+            "elapsed_seconds": 1.4202642850577831,
             "ticker_ids_match": true
           }
         ],
@@ -5570,14 +7408,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "357.4",
-            "after_bid": "357.39",
-            "ask": "357.4",
+            "after_ask": "347.97",
+            "after_bid": "347.95",
+            "ask": "347.97",
             "attempt": 1,
-            "before_ask": "357.4",
-            "before_bid": "357.39",
-            "bid": "357.39",
-            "elapsed_seconds": 1.5246998388320208,
+            "before_ask": "347.97",
+            "before_bid": "347.95",
+            "bid": "347.95",
+            "elapsed_seconds": 1.1655373349785805,
             "ticker_ids_match": true
           }
         ],
@@ -5585,46 +7423,12 @@
         "status": "pass"
       },
       {
-        "code": "empty_book",
+        "code": "delisted",
         "id": "[\"ticker_depth\",\"xyz\",\"xyz:ACN\"]",
         "missing_data": null,
-        "quotes": [
-          {
-            "after_ask": null,
-            "after_bid": null,
-            "ask": null,
-            "attempt": 1,
-            "before_ask": null,
-            "before_bid": null,
-            "bid": null,
-            "elapsed_seconds": 1.8640229497104883,
-            "ticker_ids_match": true
-          },
-          {
-            "after_ask": null,
-            "after_bid": null,
-            "ask": null,
-            "attempt": 2,
-            "before_ask": null,
-            "before_bid": null,
-            "bid": null,
-            "elapsed_seconds": 1.323660546913743,
-            "ticker_ids_match": true
-          },
-          {
-            "after_ask": null,
-            "after_bid": null,
-            "ask": null,
-            "attempt": 3,
-            "before_ask": null,
-            "before_bid": null,
-            "bid": null,
-            "elapsed_seconds": 1.5061198533512652,
-            "ticker_ids_match": true
-          }
-        ],
+        "quotes": [],
         "rfq": null,
-        "status": "unavailable"
+        "status": "excluded"
       },
       {
         "code": "ok",
@@ -5632,14 +7436,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "43.343",
-            "after_bid": "43.342",
-            "ask": "43.343",
+            "after_ask": "46.321",
+            "after_bid": "46.32",
+            "ask": "46.321",
             "attempt": 1,
-            "before_ask": "43.334",
-            "before_bid": "43.333",
-            "bid": "43.342",
-            "elapsed_seconds": 1.6893129511736333,
+            "before_ask": "46.321",
+            "before_bid": "46.319",
+            "bid": "46.32",
+            "elapsed_seconds": 0.9598253699950874,
             "ticker_ids_match": true
           }
         ],
@@ -6297,6 +8101,7 @@
           "HXMR/USDC:1193",
           "MONTRA/USDC:1194",
           "XBTC/USDC:1195",
+          "DIAM/USDC:1196",
           "CIGAR/USDC:1197",
           "EACCAT/USDC:1198"
         ]
@@ -6695,7 +8500,9 @@
           "xyz:SMCI",
           "xyz:SOXS",
           "xyz:TQQQ",
-          "xyz:RBLX"
+          "xyz:RBLX",
+          "xyz:WULF",
+          "xyz:COHR"
         ]
       },
       {

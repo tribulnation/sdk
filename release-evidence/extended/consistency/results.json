@@ -28,6 +28,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"AAL-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"AAOI-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -52,6 +60,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"ABNB-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"ADA-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -68,7 +84,47 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"ADI-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"AERO-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"AGT-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"AIA-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"AIGENSYN-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"AIOT-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -220,6 +276,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"ASTS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"ATOM-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -356,6 +420,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"BKNG-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"BMNR-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -389,6 +461,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"BTC-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"BTW-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -484,6 +564,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"COLLECT-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"COST-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -541,6 +629,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"DASH-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"DDOG-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -748,6 +844,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"FLNC-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"GALA-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -756,7 +860,23 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"GENIUS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"GEV_24_5-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"GFS-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -860,6 +980,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"HIVE-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"HONA-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -916,6 +1044,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"INTU-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"INX-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -941,6 +1077,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"IRYS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"ISRG-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1068,6 +1212,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"LIN-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"LINEA-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -1116,7 +1268,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"LYN-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"LYTE-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"MAGMA-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"MARA-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1244,6 +1420,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"NAORIS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"NBIS-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -1317,6 +1501,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"ONDO-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"ONG-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1596,7 +1788,23 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"REGN-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"RENDER-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"RIOT-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1637,6 +1845,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"SAHARA-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"SAMSUNG-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1717,6 +1933,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"SNPS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"SOFI-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1844,6 +2068,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"TEAM-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"TER_24_5-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -1916,6 +2148,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"TST-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"TTWO-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -1981,6 +2221,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"USAR-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"USDJPY-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2316,6 +2564,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"AAL-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"AAOI-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -2340,6 +2596,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"ABNB-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"ADA-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -2356,7 +2620,47 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"ADI-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"AERO-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"AGT-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"AIA-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"AIGENSYN-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"AIOT-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2508,6 +2812,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"ASTS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"ATOM-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -2644,6 +2956,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"BKNG-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"BMNR-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -2677,6 +2997,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"BTC-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"BTW-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -2772,6 +3100,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"COLLECT-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"COST-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -2829,6 +3165,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"DASH-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"DDOG-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3036,6 +3380,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"FLNC-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"GALA-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -3044,7 +3396,23 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"GENIUS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"GEV_24_5-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"GFS-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3148,6 +3516,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"HIVE-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"HONA-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -3204,6 +3580,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"INTU-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"INX-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -3229,6 +3613,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"IRYS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"ISRG-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3356,6 +3748,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"LIN-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"LINEA-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -3404,7 +3804,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"LYN-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"LYTE-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"MAGMA-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"MARA-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3532,6 +3956,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"NAORIS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"NBIS-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -3605,6 +4037,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"ONDO-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"ONG-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3884,7 +4324,23 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"REGN-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"RENDER-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"RIOT-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -3925,6 +4381,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"SAHARA-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"SAMSUNG-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4005,6 +4469,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"SNPS-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"SOFI-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4132,6 +4604,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"TEAM-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"TER_24_5-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -4204,6 +4684,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"TST-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"TTWO-USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -4269,6 +4757,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"USAR-USD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"USDJPY-USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -4640,36 +5136,36 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.002174",
-            "after_bid": "0.001986",
-            "ask": "0.002079",
+            "after_ask": "0.002068",
+            "after_bid": "0.001889",
+            "ask": "0.001979",
             "attempt": 1,
-            "before_ask": "0.002171",
-            "before_bid": "0.001986",
-            "bid": "0.002077",
-            "elapsed_seconds": 3.68645555479452,
+            "before_ask": "0.002068",
+            "before_bid": "0.001889",
+            "bid": "0.001976",
+            "elapsed_seconds": 3.2715161689557135,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "0.002174",
-            "after_bid": "0.001986",
-            "ask": "0.002079",
+            "after_ask": "0.002068",
+            "after_bid": "0.001889",
+            "ask": "0.001979",
             "attempt": 2,
-            "before_ask": "0.002174",
-            "before_bid": "0.001986",
-            "bid": "0.002077",
-            "elapsed_seconds": 3.9203980900347233,
+            "before_ask": "0.002068",
+            "before_bid": "0.001889",
+            "bid": "0.001976",
+            "elapsed_seconds": 3.6600581500679255,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "0.002174",
-            "after_bid": "0.001986",
-            "ask": "0.002079",
+            "after_ask": "0.002068",
+            "after_bid": "0.001889",
+            "ask": "0.001979",
             "attempt": 3,
-            "before_ask": "0.002174",
-            "before_bid": "0.001986",
-            "bid": "0.002077",
-            "elapsed_seconds": 3.607373279053718,
+            "before_ask": "0.002068",
+            "before_bid": "0.001889",
+            "bid": "0.001976",
+            "elapsed_seconds": 3.855578023009002,
             "ticker_ids_match": true
           }
         ],
@@ -4682,36 +5178,36 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.003656",
-            "after_bid": "0.003342",
-            "ask": "0.003503",
+            "after_ask": "0.003339",
+            "after_bid": "0.00305",
+            "ask": "0.003196",
             "attempt": 1,
-            "before_ask": "0.003656",
-            "before_bid": "0.003342",
-            "bid": "0.003501",
-            "elapsed_seconds": 5.340832612942904,
+            "before_ask": "0.003339",
+            "before_bid": "0.00305",
+            "bid": "0.003194",
+            "elapsed_seconds": 3.543739910237491,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "0.003656",
-            "after_bid": "0.003342",
-            "ask": "0.003504",
+            "after_ask": "0.003339",
+            "after_bid": "0.00305",
+            "ask": "0.003197",
             "attempt": 2,
-            "before_ask": "0.003656",
-            "before_bid": "0.003342",
-            "bid": "0.003501",
-            "elapsed_seconds": 5.117378599010408,
+            "before_ask": "0.003339",
+            "before_bid": "0.00305",
+            "bid": "0.003195",
+            "elapsed_seconds": 3.3049555751495063,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "0.003656",
-            "after_bid": "0.003342",
-            "ask": "0.003504",
+            "after_ask": "0.003339",
+            "after_bid": "0.00305",
+            "ask": "0.003196",
             "attempt": 3,
-            "before_ask": "0.003656",
-            "before_bid": "0.003342",
-            "bid": "0.003502",
-            "elapsed_seconds": 3.398425051011145,
+            "before_ask": "0.003339",
+            "before_bid": "0.00305",
+            "bid": "0.003194",
+            "elapsed_seconds": 3.405933970119804,
             "ticker_ids_match": true
           }
         ],
@@ -4724,36 +5220,36 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.003829",
-            "after_bid": "0.003647",
-            "ask": "0.003664",
+            "after_ask": "0.003504",
+            "after_bid": "0.00318",
+            "ask": "0.00335",
             "attempt": 1,
-            "before_ask": "0.003829",
-            "before_bid": "0.003647",
-            "bid": "0.003661",
-            "elapsed_seconds": 5.875767160207033,
+            "before_ask": "0.003504",
+            "before_bid": "0.00318",
+            "bid": "0.003348",
+            "elapsed_seconds": 3.8593831807374954,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "0.003829",
-            "after_bid": "0.003647",
-            "ask": "0.003661",
+            "after_ask": "0.003504",
+            "after_bid": "0.00318",
+            "ask": "0.003349",
             "attempt": 2,
-            "before_ask": "0.003829",
-            "before_bid": "0.003647",
-            "bid": "0.003659",
-            "elapsed_seconds": 4.583427628036588,
+            "before_ask": "0.003504",
+            "before_bid": "0.00318",
+            "bid": "0.003347",
+            "elapsed_seconds": 3.3969690981321037,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "0.003829",
-            "after_bid": "0.003647",
-            "ask": "0.003661",
+            "after_ask": "0.003504",
+            "after_bid": "0.00318",
+            "ask": "0.003349",
             "attempt": 3,
-            "before_ask": "0.003829",
-            "before_bid": "0.003647",
-            "bid": "0.003659",
-            "elapsed_seconds": 4.101258776150644,
+            "before_ask": "0.003504",
+            "before_bid": "0.00318",
+            "bid": "0.003347",
+            "elapsed_seconds": 3.097490031272173,
             "ticker_ids_match": true
           }
         ],
@@ -4766,14 +5262,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "59559",
-            "after_bid": "59558",
-            "ask": "59564",
+            "after_ask": "50514",
+            "after_bid": "50513",
+            "ask": "50497",
             "attempt": 1,
-            "before_ask": "59559",
-            "before_bid": "59558",
-            "bid": "59563",
-            "elapsed_seconds": 11.585437470115721,
+            "before_ask": "50514",
+            "before_bid": "50513",
+            "bid": "50496",
+            "elapsed_seconds": 1.106161005795002,
             "ticker_ids_match": true
           }
         ],
@@ -5095,6 +5591,7 @@
           "LTC-USD",
           "KAITO-USD",
           "POLYX-USD",
+          "XTEN-USD",
           "PONS-USD",
           "PLTR_24_5-USD",
           "CSCO_24_5-USD",
