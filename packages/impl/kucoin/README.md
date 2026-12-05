@@ -103,6 +103,9 @@ await market.cancel_order(order.id)
   `KUCOIN_ORDER_TRANSPORT=ws` (or `KucoinMarket.new(..., order_transport='ws')`).
   Answers then carry KuCoin's gateway `inTime`/`outTime`. Default `rest`; not yet
   checked with live orders.
+- Dedicated (colocation) hosts per connection: `KucoinMarket.new(..., hosts={'rest':
+  ..., 'futures_ws': ...})`, `accounts.Kucoin(hosts=...)`, or `KUCOIN_HOSTS` read by
+  typed-kucoin. Earn, Wallet and Report take `hosts` too.
 - See [the KuCoin Market page](../../../docs/market/implementations/kucoin.md) for
   collateral, leverage, fees, streams and history, and
   `scripts/live_trading.py` for the live check (not run in CI).

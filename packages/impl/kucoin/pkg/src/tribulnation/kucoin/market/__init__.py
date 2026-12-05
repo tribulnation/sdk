@@ -2,8 +2,8 @@
 
 import os
 
-from typed_kucoin import KuCoin
 from tribulnation.sdk.market import TradingVenue
+from ..core import Hosts, new_client
 from .common import Mode, Public, Shared
 from .transport import OrderTransport, env_transport
 from .exchanges import (
@@ -30,6 +30,7 @@ class KucoinMarket(Public, TradingVenue):
     account_id: str | None = None,
     mode: Mode | None = None,
     order_transport: OrderTransport | None = None,
+    hosts: Hosts | None = None,
   ):
     """Create the venue over one client.
 
@@ -60,6 +61,11 @@ class KucoinMarket(Public, TradingVenue):
         logged in, and adding KuCoin's gateway `inTime`/`outTime` to the answers. `None`
         reads `KUCOIN_ORDER_TRANSPORT`, defaulting to `'rest'`. Batch placement and
         cancels, cancel-all and every read stay on REST.
+      hosts: Dedicated hostnames per connection, e.g. the ones KuCoin assigns a
+        colocated account (`{'rest': ..., 'futures_rest': ..., 'futures_ws': ...}`);
+        the others keep their public host. `None` keeps the public hosts, or reads
+        `KUCOIN_HOSTS` with a typed-kucoin release that supports overrides. Setting it
+        needs such a release.
 
     Raises:
       AuthError: `public` is `False` and a credential is neither passed nor set.
@@ -71,12 +77,13 @@ class KucoinMarket(Public, TradingVenue):
         and (api_secret or os.environ.get('KUCOIN_API_SECRET'))
         and (api_passphrase or os.environ.get('KUCOIN_API_PASSPHRASE'))
       )
-    client = KuCoin.new(
-      api_key=api_key,
-      api_secret=api_secret,
-      api_passphrase=api_passphrase,
+    client = new_client(
+      api_key,
+      api_secret,
+      api_passphrase,
       public=public,
       validate=validate,
+      hosts=hosts,
     )
     transport = order_transport if order_transport is not None else env_transport()
     return cls(
