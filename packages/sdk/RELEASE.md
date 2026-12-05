@@ -1,32 +1,27 @@
-# tribulnation-sdk 4.5.0
+# tribulnation-sdk 4.5.1
 
-A minor release: a KuCoin account chooses how its orders reach KuCoin, so an engine
-config can set it per account, and each venue's account and factory code moves to its
-own module, so a change there needs only that venue's release evidence (ADR 0074). Nothing is removed; the `kucoin` extra rises to
-tribulnation-kucoin 0.10.0, released before it.
+A patch release: the gateway no longer stalls its event loop logging one traceback per
+stream when a venue connection that carries many subscriptions drops. Nothing is removed
+or renamed; adapters keep their current releases and floors.
 
-New:
+Fixed:
 
-1. `accounts.Kucoin.order_transport`: `'rest'`, `'ws'` (the trade WebSocket, with REST
-   as the fallback whenever it is not logged in) or `None` (the default), which reads
-   `KUCOIN_ORDER_TRANSPORT` and defaults to `'rest'`. Needs tribulnation-kucoin
-   >=0.10.0.
+1. The gateway logs stream failures that share one root exception (every stream of a
+   dropped websocket ends in the socket's stored close exception) once with their
+   traceback, then a single summary line with the count and the first stream ids, instead
+   of a full chained traceback per stream. 300 such failures went from 91 ms to 5 ms of
+   blocked event loop (from 1.39 s when the shared exception's traceback grows with each
+   re-raise). Unrelated failures, including a different error raised while a stream handles
+   the shared one, keep their own traceback. Every stream still sends its end message, and
+   pending summaries are flushed on shutdown (`gateway/stream_failures.py`).
 
 Changed:
 
-1. `MarketSDK` passes the account's `mode` and `order_transport` to KuCoin's Market
-   surface; both `None` keep the adapter's defaults (mode detected once, REST unless
-   the variable says otherwise).
-2. The `kucoin` extra rises to `tribulnation-kucoin>=0.10.0`: 0.9 releases take no
-   `order_transport`.
-3. `from tribulnation.sdk import accounts` works on its own: the lazy stub of
-   `tribulnation.sdk.impl` now declares the `accounts` submodule. Until 4.4.0 it only
-   resolved after another import had loaded it.
-4. Each venue's account classes live in `impl/accounts/<venue>.py` and its builders in
-   `impl/factories/<venue>.py`; `accounts/__init__.py` keeps the `Account` union and
-   re-exports every name, so `accounts.Kucoin(...)`, `TypeAdapter(dict[str, Account])`
-   and existing imports are unchanged. The per-venue `MarketSDK`/`EarnSDK`/`WalletSDK`/
-   `ReportSDK` methods stay, now one-line calls from `impl/dispatch/`.
-5. Release evidence uses fingerprint schema 3 (ADR 0074): schema-2 reports are rejected.
+1. `market.Settings` types an `evedex` entry (`tribulnation.evedex.market.common.Settings`),
+   e.g. `time_in_force` for EVEDEX limit orders, which needs tribulnation-evedex >=0.1.3.
+   The import is type-only; the `evedex` extra keeps its floor.
 
-The other adapters keep their current releases and floors.
+Note for margin.trade users: the venue stopped sending `startPosition` on fills, so
+`trades_history` failed validation with typed-margin-trade 0.1.2. Upgrade to
+typed-margin-trade 0.1.3 (`pip install -U typed-margin-trade`); the margin-trade adapter's
+floor rises in its next release.
