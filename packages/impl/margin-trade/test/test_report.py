@@ -23,14 +23,13 @@ T = datetime(2026, 10, 21, 15, 26, 37, tzinfo=timezone.utc)
 
 
 def fill(**changes: object) -> Fill:
-  """A testnet closing BTC fill, with `changes` applied."""
+  """A testnet closing BTC fill (without `startPosition`, which the venue no longer sends), with `changes` applied."""
   row: Fill = {
     'coin': 'BTC',
     'px': Decimal('84547.3'),
     'sz': Decimal('0.001'),
     'side': 'A',
     'time': T,
-    'startPosition': Decimal('0'),
     'dir': 'Close Long',
     'closedPnl': Decimal('-0.025554'),
     'oid': 38549396356,

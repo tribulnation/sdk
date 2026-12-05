@@ -1,11 +1,9 @@
-# tribulnation-margin-trade 0.4.1
+# tribulnation-margin-trade 0.4.2
 
-Requires SDK >=4.1.0 and typed-margin-trade >=0.1.1, unchanged.
+Requires SDK >=4.1.0 and typed-margin-trade >=0.1.3 (was >=0.1.1).
 
-README: logo header.
+Fixed:
 
-No code changes.
-
-Release qualification on 2026-11-19 passed the read suites and market consistency.
-Committed evidence under `release-evidence/margin-trade/` matches pinned Catalogue
-`e3ad9fbd6cd49fb84855c3d3fccbe9f1936a13f1`; offline release verification passes.
+1. The venue stopped sending `startPosition` on fills, so `trades_history` failed
+   validation with typed-margin-trade 0.1.2. typed-margin-trade 0.1.3 makes the field
+   optional; the adapter never read it. The report tests now use a fill without it.
