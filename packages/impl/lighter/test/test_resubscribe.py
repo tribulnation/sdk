@@ -112,7 +112,7 @@ def trade_row(trade_id: str) -> dict[str, Any]:
   }
 
 
-def no_fee(t: Any, account: int) -> Trade.Fee:
+def no_fee(t: Any, side: str) -> Trade.Fee:
   """A zero fee; fees are not under test."""
   return Trade.Fee(amount=Decimal(0), asset='3')
 

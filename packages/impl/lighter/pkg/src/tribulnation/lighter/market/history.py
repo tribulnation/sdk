@@ -28,7 +28,7 @@ from tribulnation.sdk.market.types.candles import EPOCH
 
 from .. import streams
 from ..core import FUNDING_INTERVAL, USDC, Shared, percent
-from .common import parse_candle, parse_trade, role
+from .common import Fee, Side, parse_candle, parse_trades, role
 
 TRADES_PAGE = 100
 """Trades per `trades` request."""
@@ -46,13 +46,10 @@ RESOLUTIONS: Mapping[CandleInterval, Literal['1m', '5m', '15m', '1h', '4h', '1d'
 """The venue's resolution for each contract interval."""
 CANDLE_INTERVALS = frozenset(RESOLUTIONS)
 
-Fee = Callable[[TradeRow, int], Trade.Fee]
-"""A market kind's fee rule: the account's fee on a trade, in its asset."""
 
-
-def perp_fee(t: TradeRow, account: int) -> Trade.Fee:
-  """Perpetual fees are the role's rate on the USDC notional."""
-  _, _, rate = role(t, account)
+def perp_fee(t: TradeRow, side: Side) -> Trade.Fee:
+  """Perpetual fees are the side's rate on the USDC notional."""
+  _, rate = role(t, side)
   return Trade.Fee(amount=t['usd_amount'] * rate, asset=str(USDC))
 
 
@@ -66,14 +63,15 @@ def spot_fee(
     quote_asset: The quote asset id of a market id.
   """
 
-  def fee(t: TradeRow, account: int) -> Trade.Fee:
-    """The role's rate on the amount received."""
-    is_ask, _, rate = role(t, account)
-    if is_ask:
+  def fee(t: TradeRow, side: Side) -> Trade.Fee:
+    """The side's rate on the amount received."""
+    _, rate = role(t, side)
+    if side == 'ask':
       return Trade.Fee(
         amount=t['size'] * t['price'] * rate, asset=str(quote_asset(t['market_id']))
       )
-    return Trade.Fee(amount=t['size'] * rate, asset=str(base_asset(t['market_id'])))
+    else:
+      return Trade.Fee(amount=t['size'] * rate, asset=str(base_asset(t['market_id'])))
 
   return fee
 
@@ -106,11 +104,11 @@ async def trades_history(
         if rows:
           yield rows
         return
-      trade = parse_trade(t, account, fee(t, account))
-      rows.append(
+      rows.extend(
         trade
         if market_id is not None
         else ExchangeTrade(**vars(trade), market_id=str(t['market_id']))
+        for trade in parse_trades(t, account, fee)
       )
     if rows:
       yield rows
@@ -139,7 +137,8 @@ def fills_subscription(shared: Shared, market_id: int, fee: Fee) -> Subscription
           if frame['type'] == 'subscribed/account_market':
             continue
           for t in frame['trades']:
-            yield parse_trade(t, account, fee(t, account))
+            for trade in parse_trades(t, account, fee):
+              yield trade
 
       return Subscription.Context(fills(), exception_wrapper()(stream.unsubscribe))
 
