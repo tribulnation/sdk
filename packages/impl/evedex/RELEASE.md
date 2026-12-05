@@ -1,15 +1,27 @@
-# Unreleased
+# tribulnation-evedex 0.1.4
+
+Requires SDK >=4.1.0 and typed-evedex >=0.1.0 (unchanged). A patch release that changes
+behaviour in two places.
 
 Changed:
 
-1. Every EVEDEX rate-limit refusal is `RateLimited`: an HTTP `429` (as before, now
+1. Every EVEDEX rate-limit refusal is `RateLimited` (#434): an HTTP `429` (as before, now
    also from a client that raises it as a plain `ApiError`) and a WebSocket command
-   refused with Centrifugo code `111` (too many requests), which was a plain
-   `ApiError`. Placements, amends, cancels, lookups, reads and stream subscriptions all
-   go through the same translation (`core.translate`). A rate-limited placement is
-   never `OrderRejected` and a rate-limited cancel never `OrderNotFound`; the order
-   methods' docstrings now list `RateLimited`. Unit-tested (`test_rate_limits.py`);
-   not observed against the venue.
+   refused with Centrifugo code `111` (too many requests), which was a plain `ApiError`.
+   Placements, amends, cancels, lookups, reads and stream subscriptions all go through
+   the same translation (`core.translate`). A rate-limited placement is never
+   `OrderRejected` and a rate-limited cancel never `OrderNotFound`, so its outcome is
+   unknown to the caller. The order methods' docstrings list `RateLimited`.
+   Unit-tested; not observed against the venue.
+2. `set_leverage` also stores the value as the instrument's leverage target, shared by
+   every market object of the account (#435, ADR 0075). Every later order on that
+   instrument signs the target, with no positions read and never the 1x default; before,
+   orders signed the last stored positions answer's leverage, or 1 without a record, so a
+   position set to 5x came back at 1x after going flat or flipping. `leverage()` and
+   `remaining_position_limit` report the position record's leverage, else the target,
+   else 1. A target above the instrument's `maxLeverage`, or after an order refusal that
+   names leverage, is dropped with a warning. The target lives in memory (in the gateway
+   behind one), so set it again after a restart.
 
 # tribulnation-evedex 0.1.3
 
