@@ -338,12 +338,12 @@
         "version": "0.6.0"
       },
       "tribulnation-lighter": {
-        "files_sha256": "55ecfec6122ea5dc8056f902d956eaead5ba6ac4365a7efb91d32693219a022d",
+        "files_sha256": "42672e6a429a85fea15a19966b56bde7ec3d2a0dc7a7c1d293d0e4f38a8cbd03",
         "metadata_sha256": "47a0e52b0727f88d49a07bc7ec819d9fd7c39ceff89d73e81ca78eea6b7ba701",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "4b1246765c1ecbaf767a4ff6137edb21670177f29201eb825ff98d395ff40658",
+        "files_sha256": "204e2ef7cb9b7019046b032e4cea0c9d3bbbe418334846a3b6368e4431ff5571",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -380,7 +380,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "09180bae0413505cd128b8b7f5f0837691c6cfc71db66fc32b6ba18146dd270b",
+    "source_sha256": "cb3585b44709bda445edb6ccf16ad1a5ea82eedbd6c26ffe11edbf1eff7000bf",
     "venue": "lighter"
   },
   "before": {
@@ -722,12 +722,12 @@
         "version": "0.6.0"
       },
       "tribulnation-lighter": {
-        "files_sha256": "55ecfec6122ea5dc8056f902d956eaead5ba6ac4365a7efb91d32693219a022d",
+        "files_sha256": "42672e6a429a85fea15a19966b56bde7ec3d2a0dc7a7c1d293d0e4f38a8cbd03",
         "metadata_sha256": "47a0e52b0727f88d49a07bc7ec819d9fd7c39ceff89d73e81ca78eea6b7ba701",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "4b1246765c1ecbaf767a4ff6137edb21670177f29201eb825ff98d395ff40658",
+        "files_sha256": "204e2ef7cb9b7019046b032e4cea0c9d3bbbe418334846a3b6368e4431ff5571",
         "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
         "version": "0"
       },
@@ -764,12 +764,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "09180bae0413505cd128b8b7f5f0837691c6cfc71db66fc32b6ba18146dd270b",
+    "source_sha256": "cb3585b44709bda445edb6ccf16ad1a5ea82eedbd6c26ffe11edbf1eff7000bf",
     "venue": "lighter"
   },
-  "finished": "2026-12-04T17:26:41.398520Z",
-  "results_sha256": "0bb423fa0dfa0fa152bdb498bef70bf600de3c439e8b6b5cb7bdbc0819bc795c",
+  "finished": "2026-12-05T18:12:29.919054Z",
+  "results_sha256": "a752d42b23541ee48f47c8b85f1201486e2bc7aa1860e949ce2b72a59a63caaf",
   "schema_version": 3,
-  "started": "2026-12-04T17:26:28.515048Z",
-  "summary_sha256": "e9d36a90f9fa2261d50f4087657123021829efa532fc331b12c939311c9dc46f"
+  "started": "2026-12-05T18:12:17.000572Z",
+  "summary_sha256": "c8a4fb6c79255e2d3d8103902d4c3d88ab7b7e9bfbd92849cda19d59e2dfdbfd"
 }
