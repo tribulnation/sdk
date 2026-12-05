@@ -174,7 +174,7 @@ chains = [r.observations[0] for r in [r async for r in history(None, None, SPOT_
 }
 
 # %% [markdown]
-# Realized PnL check: fold the testnet account's complete fill history per coin from flat (the venue's `startPosition` is `0` on every fill, closing ones included, so it cannot seed the fold) and compare each fill's price PnL with `closedPnl + fee`.
+# Realized PnL check: fold the testnet account's complete fill history per coin from flat (the venue's `startPosition` was `0` on every fill, closing ones included, and is no longer sent, so it cannot seed the fold) and compare each fill's price PnL with `closedPnl + fee`.
 
 # %%
 def fold_check(fills: list[Fill]) -> tuple[int, int, list[Any]]:
@@ -205,7 +205,7 @@ def fold_check(fills: list[Fill]) -> tuple[int, int, list[Any]]:
 
 
 mine = await testnet.info.user_fills_by_time(ADDRESS, start_time=datetime(2025, 1, 1, tzinfo=timezone.utc))
-fold_check(mine), {f['startPosition'] for f in mine}, {f['dir'] for f in mine}
+fold_check(mine), {f.get('startPosition') for f in mine}, {f['dir'] for f in mine}
 
 # %% [markdown]
 # ## Lifecycle
