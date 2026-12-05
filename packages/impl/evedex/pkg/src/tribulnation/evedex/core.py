@@ -171,6 +171,9 @@ class Shared(SDK):
   """Account reads shared between markets and concurrent callers."""
   placements: Placements = field(default_factory=Placements)
   """Orders placed lately, which a lookup waits for (`UNSEEN_FOR`)."""
+  leverage_targets: dict[str, int] = field(default_factory=dict[str, int])
+  """The leverage `set_leverage` last set on each instrument, by `name`: every later
+  order on it signs this one, never a stored read nor the venue's default."""
 
   @classmethod
   def new(

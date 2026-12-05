@@ -609,6 +609,19 @@ class MarginMarket(Market):
     the venue allows nothing else. It changes an account setting, so callers decide
     when; the SDK never calls it on its own.
 
+    Calling it once, e.g. when a strategy starts, is meant to be enough, but what
+    keeps the value depends on the venue:
+
+    1. Where the venue keeps the setting per market (e.g. Hyperliquid, Bitget,
+       Lighter), orders leave it alone; Aster lowers it only when the venue lowers
+       the market's maximum below it. A change made elsewhere (another client, the
+       venue's UI) stands; the SDK does not re-apply the value.
+    2. Where every order carries a leverage (e.g. EVEDEX, KuCoin perpetuals), the
+       market signs later orders with the value set, so its own orders never put the
+       market back at the venue's default. On EVEDEX the client holds that value,
+       so set it again after the client restarts; KuCoin replaces it with any later
+       `leverage()` read of the venue's setting.
+
     Margin-only, like `leverage()`. Unsupported implementations, and venues whose
     leverage is not a per-market setting, raise `NotImplementedError`.
 

@@ -21,6 +21,7 @@ id, its side and its time in force, and takes a new price and quantity (mainnet,
 
 from decimal import Decimal
 import asyncio
+import logging
 
 from typing_extensions import Any, Awaitable, Callable, Sequence, TypeVar
 from typed_evedex.exchange.market.instruments import InstrumentInfo
@@ -30,7 +31,10 @@ from tribulnation.sdk.market import Order, OrderResponse, OrderState
 from tribulnation.sdk.util import to_decimal
 
 from ..core import ORDER_ID, Shared, venue_label
+from . import account
 from .common import FINAL, Settings, parse_order, signed
+
+log = logging.getLogger(__name__)
 
 POST_ONLY_REFUSED = (
   'EVEDEX refuses post-only orders (`post_only_not_allowed_error` on mainnet and demo, '
@@ -112,7 +116,7 @@ async def place_order(
     ValueError: See `checked`; or `time_in_force` is set on a `MARKET` order.
     OrderRejected: The venue refused the order, or its reply shows it done with
       nothing filled: nothing rests. On a refusal the stored positions answer is
-      dropped, in case the leverage signed was stale.
+      dropped, in case the leverage signed was stale (see `refused`).
     RateLimited: The venue refused the request for its rate limit (`core.translate`);
       not an `OrderRejected`. Whether the order was placed is not known: look it up
       by its client order id, when one was given.
@@ -142,16 +146,35 @@ async def place_order(
   try:
     placed = await shared.call(send)
   except BadRequest as exc:
-    shared.reads.forget(('positions',))
+    refused(shared, instrument['name'], leverage, exc.args)
     raise OrderRejected(*exc.args) from exc
   if placed['status'] in ('REJECTED', 'ERROR'):
-    shared.reads.forget(('positions',))
+    refused(shared, instrument['name'], leverage, (placed.get('rejectedReason'),))
     raise OrderRejected(placed['status'], placed.get('rejectedReason'), placed)
   shared.placements.placed(placed['id'])
   filled = placement_fill(placed)
   if filled == 0:
     raise OrderRejected(f'EVEDEX order {placed["id"]} ended {placed["status"]}', placed)
   return OrderResponse(id=placed['id'], details=placed, filled_qty=filled)
+
+
+def refused(shared: Shared, name: str, leverage: int, reason: Sequence[Any]):
+  """Forget what a refused order may have signed wrongly: the stored positions answer,
+  and the instrument's leverage target when the refusal names leverage (e.g. the target
+  is above a leverage-tier limit the position grew into), logged so a refusal loop on
+  it is visible. The venue's leverage refusal codes are unverified: the match is on
+  the word `leverage` in the reason."""
+  shared.reads.forget(('positions',))
+  text = ' '.join(str(r) for r in reason).lower()
+  if 'leverage' in text and shared.leverage_targets.get(name) == leverage:
+    log.warning(
+      'EVEDEX %s: order at leverage %s refused (%s); target dropped, orders sign the '
+      'venue setting until set_leverage is called again',
+      name,
+      leverage,
+      text,
+    )
+    account.drop_target(shared, name)
 
 
 def amendable(id: str, order: Order, settings: Settings = {}) -> bool:

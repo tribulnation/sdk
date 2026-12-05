@@ -76,9 +76,12 @@ the `Settings` TypedDict (`market/common.py`); other venues' keys are ignored.
   longs pay. `funding_rates` and `funding_payments` are not supported: the venue
   publishes no rate history, and its account ledger's funding entries name no market.
 - Orders are limit orders, signed with the wallet, at the account's leverage on the
-  market. That leverage comes from the last positions read, of any age: only the first
-  order reads it, `set_leverage` and a refused order drop it, so a leverage changed by
-  hand on the venue is read again after the next refusal. `LIMIT` rests until cancelled, and `MARKET` is an immediate-or-cancel limit at
+  market. Every order carries a leverage, and a position the order opens takes it, so
+  once `set_leverage` has set one on a market, every later order of the client on it
+  signs that value: a market that goes flat or flips reopens at the leverage set, not at
+  the venue's default of 1. Without one, the leverage comes from the last positions
+  read, of any age: only the first order reads it and a refused order drops it, so a
+  leverage changed by hand on the venue is read again after the next refusal. `LIMIT` rests until cancelled, and `MARKET` is an immediate-or-cancel limit at
   `price` (the venue's own market order is sized in USD and bounded only by its slippage
   limit); one that cannot fill ends cancelled. `POST_ONLY` is not supported: EVEDEX
   refuses post-only orders, so `place_order` and `replace_order` raise
@@ -124,8 +127,14 @@ the `Settings` TypedDict (`market/common.py`); other venues' keys are ignored.
   equity is the trading balance plus unrealized PnL, free collateral the venue's
   available balance. `perp_position` reports no liquidation price (the venue publishes a
   bankruptcy price only).
-- `leverage()` is the market's setting, 1 where never set. `set_leverage` needs no
-  signature and takes whole numbers up to the market's maximum.
+- `leverage()` is the position record's setting; without a record, the value
+  `set_leverage` set in this client, else 1. `set_leverage` needs no signature and
+  takes whole numbers up to the market's maximum. The value it sets is kept in the
+  client's memory, not only on the venue: call it again after the client restarts, and
+  change it through the client whose orders trade the market, since its orders sign
+  the value back over a change made elsewhere. A target above the market's maximum, or
+  named by an order refusal mentioning leverage, is dropped with a warning. See
+  [ADR 0075](https://github.com/tribulnation/sdk/blob/main/dev-docs/adr/0075-evedex-leverage-target.md).
 - `remaining_position_limit` is the market's leverage-tier notional at the account's
   leverage, less the position held, at the mark. Accounts with their own leverage
   limits raise `NotImplementedError`.
