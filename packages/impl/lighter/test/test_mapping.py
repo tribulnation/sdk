@@ -136,10 +136,29 @@ def test_self_trade_is_a_sell_and_a_buy_that_net_to_zero():
   )
 
 
-def test_trade_of_other_accounts_has_no_fill():
-  """A row neither side of which is the account yields nothing."""
+def test_spot_self_trade_legs_pay_in_their_received_assets():
+  """The sell leg receives USDC and the buy leg ETH, so their fees differ in asset."""
+  row = trade(
+    ask_account_id=ACCOUNT,
+    bid_account_id=ACCOUNT,
+    is_maker_ask=False,
+    maker_fee=40,
+    taker_fee=280,
+  )
+  sold, bought = parse_trades(row, ACCOUNT, spot_fee)
+  assert sold.fee is not None and bought.fee is not None
+  assert (sold.fee.asset, sold.fee.amount) == ('3', Decimal('0.0035'))
+  assert (bought.fee.asset, bought.fee.amount) == ('1', Decimal('2.000E-7'))
+
+
+def test_trade_of_other_accounts_has_no_fill_and_warns(
+  caplog: pytest.LogCaptureFixture,
+):
+  """A row neither side of which is the account yields nothing, but not silently."""
   row = trade(ask_account_id=8, bid_account_id=9, is_maker_ask=True)
-  assert parse_trades(row, ACCOUNT, history.perp_fee) == []
+  with caplog.at_level('WARNING'):
+    assert parse_trades(row, ACCOUNT, history.perp_fee) == []
+  assert 'neither of them account 476' in caplog.text
 
 
 def order(price: str, qty: str) -> SimpleOrder:

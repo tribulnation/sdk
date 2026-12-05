@@ -21,6 +21,7 @@ from typed_lighter.streams import Streams
 
 from tribulnation.lighter.core import Shared
 from tribulnation.lighter.market import history
+from tribulnation.lighter.market.common import Side
 from tribulnation.sdk.core import BadRequest
 from tribulnation.sdk.market import Trade
 
@@ -97,11 +98,11 @@ def frame(kind: str, trades: list[dict[str, Any]]) -> dict[str, Any]:
   }
 
 
-def trade_row(trade_id: str) -> dict[str, Any]:
-  """A fill where the account is the bid."""
+def trade_row(trade_id: str, *, ask_account_id: int = 1) -> dict[str, Any]:
+  """A fill where the account is the bid (and the ask too, given its account)."""
   return {
     'trade_id_str': trade_id,
-    'ask_account_id': 1,
+    'ask_account_id': ask_account_id,
     'bid_account_id': ACCOUNT,
     'ask_client_id_str': '0',
     'bid_client_id_str': '7',
@@ -112,7 +113,7 @@ def trade_row(trade_id: str) -> dict[str, Any]:
   }
 
 
-def no_fee(t: Any, side: str) -> Trade.Fee:
+def no_fee(t: Any, side: Side) -> Trade.Fee:
   """A zero fee; fees are not under test."""
   return Trade.Fee(amount=Decimal(0), asset='3')
 
@@ -255,6 +256,26 @@ async def test_last_consumer_out_releases_the_channel(
   await asyncio.sleep(0.05)
   assert venue.subscribed == set()
   assert venue.refused == []
+
+
+async def test_stream_yields_both_legs_of_a_self_trade(
+  server: tuple[FakeLighter, Server], shared: Shared
+):
+  """A self-trade on the feed is the sell then the buy, back to back.
+
+  The frame is unvalidated, so its size is a JSON number the sell leg can negate.
+  """
+  venue, _ = server
+  async with stream(shared) as fills:
+    row = trade_row('self', ask_account_id=ACCOUNT) | {'size': 2}
+    await venue.conns[-1].send(json.dumps(frame('update', [row])))
+    reader = aiter(fills)
+    sold = await asyncio.wait_for(anext(reader), 1)
+    bought = await asyncio.wait_for(anext(reader), 1)
+  assert [(t.id, t.qty) for t in (sold, bought)] == [
+    ('self:ask', -2),
+    ('self:bid', 2),
+  ]
 
 
 async def test_other_refusals_still_raise(

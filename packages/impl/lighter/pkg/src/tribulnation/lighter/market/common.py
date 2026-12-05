@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from decimal import Decimal
+import logging
 
 from typing_extensions import (
   AsyncContextManager,
@@ -56,6 +57,8 @@ class Settings(TypedDict, total=False):
   to 1 level per side.
   """
 
+
+log = logging.getLogger(__name__)
 
 ACTIVE_STATUSES = frozenset({'in-progress', 'pending', 'open'})
 """Order statuses of an order still live on the book (or awaiting its trigger)."""
@@ -120,13 +123,16 @@ def role(t: TradeRow, side: Side) -> tuple[bool, Decimal]:
 
 
 def parse_trades(t: TradeRow, account: int, fee: Fee) -> list[Trade]:
-  """The account's fills in a trade; `time` is the trade's block timestamp, the venue's
-  own sort key.
+  """The account's fills in a trade: two on a self-trade.
+
+  `time` is the trade's block timestamp, the venue's own sort key.
 
   A self-trade (`account` is both the ask and the bid: an order crossing the account's
   own resting order) is two fills that net to zero, a sell and a buy, each with its
   order, maker flag and fee. Their ids are the trade id suffixed with `:ask` and `:bid`,
   so both survive deduplication by id. Any other trade is one fill with the trade id.
+  A row where the account is on neither side has no fill and logs a warning: it is not
+  expected on the account's feeds, and a fill dropped silently is never accounted for.
 
   `order_id` is the client order index of the fill's side, the SDK order id; orders
   placed without one (in the app, or liquidations) carry index 0 and give `None`. The
@@ -134,25 +140,35 @@ def parse_trades(t: TradeRow, account: int, fee: Fee) -> list[Trade]:
   `None`.
   """
   held = sides(t, account)
-  self_trade = len(held) == 2
-  return [
-    parse_side(
-      t,
-      side,
-      fee,
-      id=f'{t["trade_id_str"]}:{side}' if self_trade else t['trade_id_str'],
+  if not held:
+    log.warning(
+      'Lighter trade %s on market %s has ask account %s and bid account %s, '
+      'neither of them account %s: no fill reported',
+      t['trade_id_str'],
+      t['market_id'],
+      t['ask_account_id'],
+      t['bid_account_id'],
+      account,
     )
-    for side in held
-  ]
+  self_trade = len(held) == 2
+  return [parse_side(t, side, fee, self_trade=self_trade) for side in held]
 
 
-def parse_side(t: TradeRow, side: Side, fee: Fee, *, id: str) -> Trade:
-  """One side of a trade as a fill: a sell for `'ask'`, a buy for `'bid'`."""
+def parse_side(t: TradeRow, side: Side, fee: Fee, *, self_trade: bool) -> Trade:
+  """One side of a trade as a fill: a sell for `'ask'`, a buy for `'bid'`.
+
+  Args:
+    t: The trade row.
+    side: The account's side.
+    fee: The market kind's fee rule.
+    self_trade: The account holds both sides; the id gets the side as a suffix.
+  """
   is_ask = side == 'ask'
+  fill_id = f'{t["trade_id_str"]}:{side}' if self_trade else t['trade_id_str']
   client_index = t['ask_client_id_str'] if is_ask else t['bid_client_id_str']
   maker, _ = role(t, side)
   return Trade(
-    id=id,
+    id=fill_id,
     order_id=client_index if client_index != '0' else None,
     price=t['price'],
     qty=-t['size'] if is_ask else t['size'],
