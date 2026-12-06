@@ -6,6 +6,7 @@
 # This is also the reading order behind every page's next/previous footer, so after
 # changing anything here run `sdk-dev docs check --fix` to rewrite them.
 
+- tutorial.md
 - market:
     - identifiers.md
     - hierarchy.md
