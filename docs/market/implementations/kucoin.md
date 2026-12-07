@@ -66,6 +66,11 @@ that adds `hosts`, over a typed-kucoin release with host overrides.
 - Exchanges are `spot` and `perp`, with native symbols: `kucoin:spot:BTC-USDT`,
   `kucoin:perp:XBTUSDTM`. Perpetual discovery lists open linear contracts settled in
   their quote currency (USDT and USDC); inverse and dated contracts are excluded.
+- Discovery (`markets()`, `market()`) and `rules()` read one cached instrument list per
+  exchange, loaded on first use and downloaded again on the first read after an hour.
+  `rules(refetch=True)` re-reads only that market's instrument
+  (`GET /api/v1/contracts/{symbol}` or `GET /api/v2/symbols/{symbol}`); one that is no
+  longer listed, or no longer an open linear perpetual, raises `KeyError`.
 - Spot trades through KuCoin's high-frequency (HF) order API from the spot `trade`
   account; `balances()` reads that account (`total` the balance, `free` what is
   available). Funds in the `main` (funding) account are not tradable and not counted.
