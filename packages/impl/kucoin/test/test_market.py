@@ -439,3 +439,91 @@ async def test_spot_ticker_preserves_nullable_prices_and_sizes(
   assert ticker.ask_qty == (size if ask else None)
   assert ticker.base_volume_24h == D(12)
   assert ticker.quote_volume_24h == D(1200)
+
+
+def perp_ticker_api() -> SimpleNamespace:
+  """Bulk contract and ticker endpoints counting their calls."""
+  row = dict(
+    symbol='XBTUSDTM',
+    price=D(100),
+    bestBidPrice=D(99),
+    bestBidSize=2,
+    bestAskPrice=D(101),
+    bestAskSize=3,
+  )
+  return SimpleNamespace(
+    all_symbols=AsyncMock(return_value=[contract()]),
+    all_tickers=AsyncMock(return_value=[row]),
+  )
+
+
+async def test_perp_tickers_and_stats_share_bulk_reads_within_ttl():
+  """A ttl reuses one contract refetch across tickers and stats, and one ticker snapshot."""
+  api = perp_ticker_api()
+  exchange = await KucoinMarket(shared=shared_client(futures=api)).perp_exchange('perp')
+  ttl = timedelta(minutes=1)
+  for _ in range(3):
+    assert set(await exchange.tickers(ttl=ttl)) == {'XBTUSDTM'}
+    assert set(await exchange.perp_stats(ttl=ttl)) == {'XBTUSDTM'}
+  assert api.all_symbols.await_count == 1
+  assert api.all_tickers.await_count == 1
+
+
+async def test_perp_tickers_and_stats_without_ttl_ask_afresh():
+  """`None` (the default) and an expired ttl refetch on every call."""
+  api = perp_ticker_api()
+  exchange = await KucoinMarket(shared=shared_client(futures=api)).perp_exchange('perp')
+  await exchange.tickers()
+  await exchange.perp_stats()
+  await exchange.tickers(ttl=timedelta(0))
+  await exchange.perp_stats(ttl=timedelta(0))
+  assert api.all_symbols.await_count == 4
+  assert api.all_tickers.await_count == 2
+
+
+async def test_perp_stats_ttl_refetch_refreshes_the_instrument_cache():
+  """A shared contract refetch still updates the rows other readers see."""
+  api = perp_ticker_api()
+  api.all_symbols.return_value = [contract(markPrice=101.5)]
+  shared = shared_client(futures=api)
+  exchange = await KucoinMarket(shared=shared).perp_exchange('perp')
+  stats = await exchange.perp_stats(ttl=timedelta(minutes=1))
+  assert stats['XBTUSDTM'].mark == D('101.5')
+  assert shared.perp['XBTUSDTM']['markPrice'] == 101.5
+
+
+async def test_concurrent_perp_stats_with_ttl_join_one_refetch():
+  """Callers arriving while a refetch is in flight join it instead of starting another."""
+  api = perp_ticker_api()
+  exchange = await KucoinMarket(shared=shared_client(futures=api)).perp_exchange('perp')
+  await asyncio.gather(*(exchange.perp_stats(ttl=timedelta(0)) for _ in range(5)))
+  assert api.all_symbols.await_count == 1
+
+
+async def test_spot_tickers_share_the_bulk_snapshot_within_ttl():
+  """Spot tickers reuse one snapshot within ttl and ask afresh without one."""
+  api = SimpleNamespace(
+    all_tickers=AsyncMock(
+      return_value={
+        'ticker': [
+          {
+            'symbol': 'BTC-USDT',
+            'buy': D(99),
+            'sell': D(101),
+            'last': D(100),
+            'bestBidSize': D(1),
+            'bestAskSize': D(1),
+            'vol': D(12),
+            'volValue': D(1200),
+          }
+        ]
+      }
+    )
+  )
+  exchange = SpotExchange(shared=shared_client(spot=api))
+  for _ in range(3):
+    assert set(await exchange.tickers(ttl=timedelta(minutes=1))) == {'BTC-USDT'}
+  assert api.all_tickers.await_count == 1
+  await exchange.tickers()
+  await exchange.tickers()
+  assert api.all_tickers.await_count == 3
