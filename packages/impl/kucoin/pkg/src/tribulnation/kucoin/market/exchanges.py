@@ -5,6 +5,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing_extensions import Collection, Mapping, Sequence
 
+from typed_kucoin.futures.all_tickers import FuturesTickerList
+from typed_kucoin.schemas import FuturesContract
+from typed_kucoin.spot.all_tickers import AllSpotTickers
 from tribulnation.sdk.market import (
   Balance,
   PerpCollateral,
@@ -20,6 +23,13 @@ from .perp import POOL_CURRENCY, LinearPerpMarket
 from .spot import SpotMarket
 from .uta import UtaPerpMarket, UtaSpotMarket
 from . import unified
+
+SPOT_TICKERS = 'spot_tickers'
+"""`SharedReads` key of the bulk spot ticker snapshot."""
+PERP_TICKERS = 'perp_tickers'
+"""`SharedReads` key of the bulk futures ticker snapshot."""
+PERP_CONTRACTS = 'perp_contracts'
+"""`SharedReads` key of the bulk contract refetch behind perpetual volumes and stats."""
 
 
 def positive_price(value: Decimal | None) -> Decimal | None:
@@ -65,7 +75,7 @@ class SpotExchange(Public, SDKSpotExchange):
     selected = set(await self.markets())
     if markets is not None:
       selected.intersection_update(markets)
-    rows = await self.shared.call(self.shared.client.spot.all_tickers)
+    rows = await self.all_tickers(ttl=ttl)
     return {
       r['symbol']: Ticker(
         last=positive_price(r['last']),
@@ -79,6 +89,14 @@ class SpotExchange(Public, SDKSpotExchange):
       for r in rows['ticker']
       if r['symbol'] in selected
     }
+
+  async def all_tickers(self, *, ttl: timedelta | None) -> AllSpotTickers:
+    """Every spot ticker, one request shared for `ttl` (`None` asks afresh)."""
+    return await self.shared.reads.read(
+      SPOT_TICKERS,
+      lambda: self.shared.call(self.shared.client.spot.all_tickers),
+      ttl=ttl,
+    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -115,8 +133,8 @@ class LinearPerpExchange(Public, PerpExchange):
     """Normalize top-of-book lots; the contract's 24h volume is already base units."""
     if markets is not None and not markets:
       return {}
-    contracts = await self.shared.perp_symbols(refetch=True)
-    rows = await self.shared.call(self.shared.client.futures.all_tickers)
+    contracts = await self.contracts(ttl=ttl)
+    rows = await self.all_tickers(ttl=ttl)
     result: dict[str, Ticker] = {}
     for r in rows:
       c = contracts.get(r['symbol'])
@@ -138,6 +156,22 @@ class LinearPerpExchange(Public, PerpExchange):
       )
     return result
 
+  async def contracts(self, *, ttl: timedelta | None) -> Mapping[str, FuturesContract]:
+    """The linear perpetuals' contract rows, refetched in bulk unless a refetch started
+    less than `ttl` ago (`None` always refetches). The refetch also refreshes the
+    shared instrument cache."""
+    return await self.shared.reads.read(
+      PERP_CONTRACTS, lambda: self.shared.perp_symbols(refetch=True), ttl=ttl
+    )
+
+  async def all_tickers(self, *, ttl: timedelta | None) -> FuturesTickerList:
+    """Every futures ticker, one request shared for `ttl` (`None` asks afresh)."""
+    return await self.shared.reads.read(
+      PERP_TICKERS,
+      lambda: self.shared.call(self.shared.client.futures.all_tickers),
+      ttl=ttl,
+    )
+
   async def perp_collateral(
     self, market_id: str | None = None, /, *, ttl: timedelta | None = None
   ) -> PerpCollateral:
@@ -158,7 +192,7 @@ class LinearPerpExchange(Public, PerpExchange):
     """Return published index, mark and base-unit open interest; use next_funding for funding."""
     if markets is not None and not markets:
       return {}
-    rows = await self.shared.perp_symbols(refetch=True)
+    rows = await self.contracts(ttl=ttl)
     return {
       symbol: PerpStats(
         index=Decimal(str(c['indexPrice'])),
