@@ -527,3 +527,50 @@ async def test_spot_tickers_share_the_bulk_snapshot_within_ttl():
   await exchange.tickers()
   await exchange.tickers()
   assert api.all_tickers.await_count == 3
+
+
+async def test_ttl_shared_answer_is_filtered_per_call():
+  """The bulk answer is shared whole; each call still keeps only the markets it asked for."""
+  api = perp_ticker_api()
+  api.all_symbols.return_value = [contract(), contract('ETHUSDTM', markPrice=3000)]
+  api.all_tickers.return_value = [
+    dict(api.all_tickers.return_value[0]),
+    dict(api.all_tickers.return_value[0], symbol='ETHUSDTM'),
+  ]
+  exchange = await KucoinMarket(shared=shared_client(futures=api)).perp_exchange('perp')
+  ttl = timedelta(minutes=1)
+  assert set(await exchange.perp_stats(ttl=ttl)) == {'XBTUSDTM', 'ETHUSDTM'}
+  stats = await exchange.perp_stats(['ETHUSDTM'], ttl=ttl)
+  assert set(stats) == {'ETHUSDTM'}
+  assert stats['ETHUSDTM'].mark == D(3000)
+  assert set(await exchange.tickers(['XBTUSDTM'], ttl=ttl)) == {'XBTUSDTM'}
+  assert set(await exchange.tickers(ttl=ttl)) == {'XBTUSDTM', 'ETHUSDTM'}
+  assert api.all_symbols.await_count == 1
+  assert api.all_tickers.await_count == 1
+
+
+async def test_fresh_answer_serves_a_later_ttl_read():
+  """An answer asked afresh (`None`) is stored and reused by a following read within ttl."""
+  api = perp_ticker_api()
+  exchange = await KucoinMarket(shared=shared_client(futures=api)).perp_exchange('perp')
+  await exchange.tickers()
+  await exchange.perp_stats(ttl=timedelta(minutes=1))
+  await exchange.tickers(ttl=timedelta(minutes=1))
+  assert api.all_symbols.await_count == 1
+  assert api.all_tickers.await_count == 1
+
+
+async def test_failed_bulk_read_is_not_reused():
+  """A failed contract refetch is not kept: the next ttl read asks again and keeps the
+  instrument cache as it was until then."""
+  api = perp_ticker_api()
+  api.all_symbols.side_effect = [RuntimeError('down'), [contract(markPrice=101.5)]]
+  shared = shared_client(futures=api)
+  exchange = await KucoinMarket(shared=shared).perp_exchange('perp')
+  ttl = timedelta(minutes=1)
+  with pytest.raises(RuntimeError, match='down'):
+    await exchange.perp_stats(ttl=ttl)
+  assert shared.perp['XBTUSDTM']['markPrice'] == 100.4
+  stats = await exchange.perp_stats(ttl=ttl)
+  assert stats['XBTUSDTM'].mark == D('101.5')
+  assert api.all_symbols.await_count == 2
