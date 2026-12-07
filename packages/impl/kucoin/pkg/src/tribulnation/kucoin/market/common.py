@@ -31,6 +31,7 @@ from typed_kucoin.uta.account.balance import UtaAccountBalance
 from typed_kucoin.uta.account.overview import UtaAccountOverview
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
+  ApiError,
   ManagedResource,
   OverflowPolicy,
   SharedReads,
@@ -40,6 +41,7 @@ from tribulnation.sdk.core import (
 )
 from tribulnation.sdk.market import Book
 from ..core import Mixin
+from ..errors import error_code
 from .transport import DEFAULT_TRANSPORT, OrderSockets, OrderTransport
 
 U = TypeVar('U')
@@ -65,6 +67,11 @@ UTA_POSITIONS = 'uta_positions'
 """`SharedReads` key of the UTA open futures positions."""
 POSITIONS_PAGE = 200
 """Most rows one UTA position or open-order page holds."""
+UNLISTED_CODES: dict[Scope, str] = {'spot': '900001', 'perp': '404000'}
+"""Answer of the one-instrument endpoints for a symbol the venue does not list."""
+LIST_TTL = timedelta(hours=1)
+"""How long a downloaded instrument list serves plain reads before the next read
+downloads it again, so discovery picks up new listings and drops delisted instruments."""
 
 
 def linear_perpetual(row: FuturesContract) -> bool:
@@ -105,6 +112,14 @@ class Shared(Mixin):
   """Last cross leverage read or set per perpetual, sent with each order."""
   order_transport: OrderTransport = DEFAULT_TRANSPORT
   """How orders and cancels are sent: REST, or the trade WebSocket with REST fallback."""
+  downloads: dict[Scope, int] = field(default_factory=dict[Scope, int])
+  """Complete instrument-list downloads finished so far. A refetch that finds the count
+  moved while it waited on `lock` reuses that download instead of repeating it: the
+  futures list is about 1.5 MB and blocks the loop for tens of ms to decode and
+  validate."""
+  loaded_at: dict[Scope, float] = field(default_factory=dict[Scope, float])
+  """Loop time at which each list's last download started, for `LIST_TTL`. A list given
+  at construction has none and is kept until a refetch."""
 
   @cached_property
   def sockets(self) -> OrderSockets:
@@ -154,19 +169,58 @@ class Shared(Mixin):
           )
       return self.detected['mode']
 
+  def must_download(
+    self, scope: Scope, *, loaded: bool, refetch: bool, seen: int
+  ) -> bool:
+    """Whether a list read, holding `lock`, has to download the list.
+
+    It does when nothing is loaded, when the last download is older than `LIST_TTL`,
+    or on a refetch when no download has finished since the caller read `seen`, the
+    download count before it waited on `lock`. A refetch queued behind a download in
+    flight therefore shares it, so its data can be up to one request older than the
+    call.
+    """
+    if not loaded or (refetch and self.downloads.get(scope, 0) == seen):
+      return True
+    started = self.loaded_at.get(scope)
+    now = asyncio.get_running_loop().time()
+    return started is not None and now - started >= LIST_TTL.total_seconds()
+
+  def downloaded(self, scope: Scope, *, started: float):
+    """Record a finished download of `scope`'s list that started at loop time `started`."""
+    self.downloads[scope] = self.downloads.get(scope, 0) + 1
+    self.loaded_at[scope] = started
+
   async def spot_symbols(self, *, refetch: bool = False) -> dict[str, SpotSymbol]:
-    """Cache the venue's complete spot definitions, including disabled pairs."""
+    """Cache the venue's complete spot definitions, including disabled pairs.
+
+    A plain read downloads only when nothing is cached or the list is older than
+    `LIST_TTL`; see `must_download`.
+
+    Args:
+      refetch: Serve a download that finished after this call, or that was in flight
+        when it was made, rather than the cached list.
+    """
+    seen = self.downloads.get('spot', 0)
     async with self.lock:
-      if refetch or not self.spot:
+      if self.must_download('spot', loaded=bool(self.spot), refetch=refetch, seen=seen):
+        started = asyncio.get_running_loop().time()
         rows = await self.call(self.client.spot.all_symbols)
         self.spot.clear()
         self.spot.update((row['symbol'], row) for row in rows)
+        self.downloaded('spot', started=started)
     return self.spot
 
   async def perp_symbols(self, *, refetch: bool = False) -> dict[str, FuturesContract]:
-    """Cache active linear perpetuals, excluding inverse and dated contracts."""
+    """Cache active linear perpetuals, excluding inverse and dated contracts.
+
+    Args:
+      refetch: As for `spot_symbols`.
+    """
+    seen = self.downloads.get('perp', 0)
     async with self.lock:
-      if refetch or not self.perp:
+      if self.must_download('perp', loaded=bool(self.perp), refetch=refetch, seen=seen):
+        started = asyncio.get_running_loop().time()
         rows = await self.call(self.client.futures.all_symbols)
         self.perp.clear()
         self.perp.update(
@@ -174,7 +228,54 @@ class Shared(Mixin):
           for row in rows
           if linear_perpetual(row) and row['status'] == 'Open'
         )
+        self.downloaded('perp', started=started)
     return self.perp
+
+  async def spot_symbol(self, symbol: str, *, refetch: bool = False) -> SpotSymbol:
+    """One spot pair's definition from the cache; `refetch` re-reads only this pair.
+
+    The refresh reads `GET /api/v2/symbols/{symbol}` rather than the whole list. A
+    pair the venue no longer lists leaves the cache, raising `KeyError` as a
+    full refetch would. The first read still loads the complete list, and so does a
+    read once the list is older than `LIST_TTL`. The row is written without `lock`: if
+    a full download finishes meanwhile, the later of the two answers is kept.
+    """
+    if refetch and self.spot:
+      try:
+        row = await self.call(lambda: self.client.spot.symbol(symbol))
+      except ApiError as exc:
+        if error_code(exc) != UNLISTED_CODES['spot']:
+          raise
+        self.spot.pop(symbol, None)
+      else:
+        self.spot[symbol] = row
+    return (await self.spot_symbols())[symbol]
+
+  async def perp_contract(
+    self, symbol: str, *, refetch: bool = False
+  ) -> FuturesContract:
+    """One linear perpetual's definition from the cache; `refetch` re-reads only this
+    contract.
+
+    The refresh reads `GET /api/v1/contracts/{symbol}` (a few KB) rather than the
+    whole list (about 1.5 MB). A contract no longer open, no longer a linear
+    perpetual or no longer listed leaves the cache, raising `KeyError` as a full
+    refetch would. The first read still loads the complete list, and so does a read
+    once the list is older than `LIST_TTL`. The row is written as in `spot_symbol`.
+    """
+    if refetch and self.perp:
+      try:
+        row = await self.call(lambda: self.client.futures.symbol(symbol))
+      except ApiError as exc:
+        if error_code(exc) != UNLISTED_CODES['perp']:
+          raise
+        self.perp.pop(symbol, None)
+      else:
+        if linear_perpetual(row) and row['status'] == 'Open':
+          self.perp[symbol] = row
+        else:
+          self.perp.pop(symbol, None)
+    return (await self.perp_symbols())[symbol]
 
   async def spot_accounts(self, *, ttl: timedelta | None) -> list[SpotAccountEntry]:
     """The spot `trade` account's balances, the only account HF orders spend from."""
