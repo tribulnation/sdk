@@ -91,7 +91,7 @@ class LinearPerpMarket(NativeMarket, PerpMarket):
 
   async def rules(self, *, refetch: bool = False) -> Rules:
     """Normalize native lot constraints, leaving unqualified fee schedules unknown."""
-    row = (await self.shared.perp_symbols(refetch=refetch))[self.symbol]
+    row = await self.shared.perp_contract(self.symbol, refetch=refetch)
     multiplier = Decimal(str(row['multiplier']))
     return Rules(
       fee_asset=row['settleCurrency'],
