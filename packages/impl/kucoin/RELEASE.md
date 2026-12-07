@@ -15,3 +15,5 @@ Fixed:
 Unchanged: every other read, the order paths (REST by default, the trade WebSocket opt-in) and the account modes.
 
 Host overrides are unit-tested against a fake typed client only; no dedicated host has been used live.
+
+Release qualification on 2026-12-07 passed the read suites (private account) and market consistency with typed-kucoin 0.7.0 and typed-core 0.16.0. Committed evidence under `release-evidence/kucoin/` matches pinned Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3`; offline release verification passes.
