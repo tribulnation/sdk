@@ -3,6 +3,7 @@ raises a refusal rather than resending it; disabled, the flag is omitted. Each t
 from a stub transport: nothing reaches the network."""
 
 import copy
+import importlib
 from collections.abc import Callable, Iterator
 from decimal import Decimal
 from types import SimpleNamespace
@@ -19,6 +20,15 @@ from tribulnation.hyperliquid.market.impl.mixin import PerpMeta, Shared
 from tribulnation.hyperliquid.market.perps_market import PerpMarket
 from tribulnation.sdk.core import ApiError, OrderNotFound, OrderRejected
 from tribulnation.sdk.market import Order, OrderResponse, Settings
+
+try:
+  # typed-hyperliquid 2.7 signs in `exchange.core.signed`, which binds the signer by name.
+  SIGNING_MODULE: Any = importlib.import_module(
+    'typed_hyperliquid.exchange.core.signed'
+  )
+except ModuleNotFoundError:
+  # Up to 2.6, `exchange.core` itself calls the signer.
+  SIGNING_MODULE = exchange_core
 
 ADDRESS = '0x' + '1' * 40
 FAST: Settings = {'hyperliquid': {'fast_cancel': True}}
@@ -76,13 +86,13 @@ def signed() -> Iterator[list[dict[str, Any]]]:
   """Every action the exchange core signs, recorded at the signing boundary and then
   signed for real."""
   actions: list[dict[str, Any]] = []
-  real = exchange_core.sign_l1_action
+  real = SIGNING_MODULE.sign_l1_action
 
   def sign(action: dict[str, Any], **kwargs: Any) -> Any:
     actions.append(copy.deepcopy(action))
     return real(action, **kwargs)
 
-  with patch.object(exchange_core, 'sign_l1_action', sign):
+  with patch.object(SIGNING_MODULE, 'sign_l1_action', sign):
     yield actions
 
 
