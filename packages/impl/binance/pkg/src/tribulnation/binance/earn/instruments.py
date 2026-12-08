@@ -140,7 +140,9 @@ class Instruments(SdkMixin, _Instruments):
     state = paging.init
     out: list[Instrument] = []
     while state is not None:
-      chunk, state = await self.call_binance(lambda: paging.next(state))  # type: ignore
+      chunk, state = await self.call_binance(
+        lambda current_state=state: paging.next(current_state)
+      )
       out.extend(i for p in chunk if (i := parse_flexible(p)) is not None)
     return out
 
@@ -151,7 +153,9 @@ class Instruments(SdkMixin, _Instruments):
     state = paging.init
     out: list[Instrument] = []
     while state is not None:
-      chunk, state = await self.call_binance(lambda: paging.next(state))  # type: ignore
+      chunk, state = await self.call_binance(
+        lambda current_state=state: paging.next(current_state)
+      )
       out.extend(i for p in chunk if (i := parse_locked(p)) is not None)
     return out
 
@@ -162,7 +166,9 @@ class Instruments(SdkMixin, _Instruments):
     state = paging.init
     out: list[Instrument] = []
     while state is not None:
-      chunk, state = await self.call_binance(lambda: paging.next(state))  # type: ignore
+      chunk, state = await self.call_binance(
+        lambda current_state=state: paging.next(current_state)
+      )
       out.extend(parse_soft_staking(p) for p in chunk)
     return out
 
@@ -175,7 +181,9 @@ class Instruments(SdkMixin, _Instruments):
     state = paging.init
     out: list[Instrument] = []
     while state is not None:
-      chunk, state = await self.call_binance(lambda: paging.next(state))  # type: ignore
+      chunk, state = await self.call_binance(
+        lambda current_state=state: paging.next(current_state)
+      )
       out.extend(i for p in chunk if (i := parse_on_chain_yields(p)) is not None)
     return out
 

@@ -190,7 +190,7 @@ def exception_wrapper(
             raise
           raise mapped from e
 
-      return awrapper  # type: ignore
+      return awrapper  # pyright: ignore[reportReturnType]
 
     if inspect.isasyncgenfunction(fn):
 
@@ -205,7 +205,7 @@ def exception_wrapper(
             raise
           raise mapped from e
 
-      return agen_wrapper  # type: ignore
+      return agen_wrapper  # pyright: ignore[reportReturnType]
 
     if inspect.isgeneratorfunction(fn):
 
@@ -219,7 +219,7 @@ def exception_wrapper(
             raise
           raise mapped from e
 
-      return gen_wrapper  # type: ignore
+      return gen_wrapper  # pyright: ignore[reportReturnType]
 
     if inspect.isfunction(fn) or inspect.ismethod(fn):
 
@@ -233,7 +233,7 @@ def exception_wrapper(
             raise
           raise mapped from e
 
-      return wrapper  # type: ignore
+      return wrapper  # pyright: ignore[reportReturnType]
 
     raise ValueError(
       f'Function {fn} is not a supported callable type for exception_wrapper'

@@ -127,9 +127,9 @@ async def deposits(
     )
     state: str | None = paging.init
     while state is not None:
-      # Pyright does not carry the `while` narrowing into the closure, and the lambda
-      # runs inside this same `await`, before `state` is reassigned.
-      chunk, state = await self.call_bybit(lambda: paging.next(state))  # type: ignore
+      chunk, state = await self.call_bybit(
+        lambda current_state=state: paging.next(current_state)
+      )
       for d in chunk:
         fee = d['depositFee']
         yield HistoryRecord(
@@ -163,7 +163,9 @@ async def withdrawals(
     )
     state: str | None = paging.init
     while state is not None:
-      chunk, state = await self.call_bybit(lambda: paging.next(state))  # type: ignore
+      chunk, state = await self.call_bybit(
+        lambda current_state=state: paging.next(current_state)
+      )
       for w in chunk:
         yield HistoryRecord(
           observations=[
