@@ -228,10 +228,11 @@ class PerpMarket(MarketMixin, _PerpMarket):
     return uuid4().hex
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Place an order; see `impl.trading.place_order`."""
-    return await trading.place_order(self, order, settings=settings)
+    response = await trading.place_order(self, order, settings=settings)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel an order; see `impl.trading.cancel_order`."""
@@ -250,6 +251,13 @@ class PerpMarket(MarketMixin, _PerpMarket):
   async def query_order(self, id: str) -> OrderState | None:
     """The state of an order, resting or done; see `impl.trading.query_order`."""
     return await trading.query_order(self, id)
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Whether `order` was immediate: its read-back then set `filled_qty` only once
+    the order was done, so that fill is final."""
+    return trading.immediate(order, settings)
 
   async def collateral_id(self) -> str:
     """The unified pool, `<account_id>:usdt`, which funds every product line.

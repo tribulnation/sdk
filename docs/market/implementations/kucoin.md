@@ -92,6 +92,10 @@ that adds `hosts`, over a typed-kucoin release with host overrides.
   done with nothing filled raises `OrderRejected`, done with fills reports them. A
   futures `POST_ONLY` that would cross is cancelled by KuCoin after the acknowledgement,
   so it comes back as an order ID and then shows as cancelled with nothing filled.
+- `place_order(..., confirm=...)` answers a Classic spot `done` reply, or a futures or
+  UTA read-back that found the order done, with no other request; otherwise (a resting
+  spot order, an IOC still open at its read-back, futures batch items) it polls
+  `query_order`. An IOC that matched nothing still raises `OrderRejected`.
 - `client_order_id` is sent as `clientOid`; without one a random 32-hex ID is sent.
   Stream fills report it.
 - `place_orders` uses the native batch (20 per request) on both lines; `cancel_orders`

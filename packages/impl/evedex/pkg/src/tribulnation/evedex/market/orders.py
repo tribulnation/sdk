@@ -32,7 +32,7 @@ from tribulnation.sdk.util import to_decimal
 
 from ..core import ORDER_ID, Shared, venue_label
 from . import account
-from .common import FINAL, Settings, parse_order, signed
+from .common import FINAL, Settings, parse_order
 
 log = logging.getLogger(__name__)
 
@@ -86,10 +86,11 @@ def checked(instrument: InstrumentInfo, order: Order) -> tuple[Decimal, Decimal]
 
 
 def placement_fill(placed: NewOrder) -> Decimal | None:
-  """What an order filled, signed, when the placement reply already shows it done
-  executing; `None` while it may still fill (`INTENTION`, `NEW`, `PARTIALLY_FILLED`)."""
+  """What an order filled, unsigned as `OrderResponse.filled_qty` is, when the placement
+  reply already shows it done executing; `None` while it may still fill (`INTENTION`,
+  `NEW`, `PARTIALLY_FILLED`)."""
   if placed['status'] in FINAL:
-    return signed(placed['side'], placed['quantity'] - placed['unFilledQuantity'])
+    return placed['quantity'] - placed['unFilledQuantity']
 
 
 async def place_order(

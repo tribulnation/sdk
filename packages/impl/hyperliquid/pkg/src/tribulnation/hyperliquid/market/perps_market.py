@@ -48,6 +48,7 @@ from .impl import (
   perp_remaining_position_limit,
   open_orders,
   place_order,
+  placement_final,
   cancel_order,
   replace_order,
   replace_orders,
@@ -169,9 +170,17 @@ class PerpMarket(PerpMarketMixin, _PerpMarket):
     return f'0x{secrets.token_hex(16)}'
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    return await place_order(self, order, settings=settings)
+    """Send one order in an `order` action; `confirm` as in `Market.place_order`."""
+    response = await place_order(self, order, settings=settings)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """A `filled` status is final: confirming an IOC or `MARKET` order costs no request."""
+    return placement_final(response)
 
   async def query_order(self, id: str) -> OrderState | None:
     return await query_order(self, id)

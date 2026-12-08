@@ -123,7 +123,7 @@ requests address a market as `<account_id>:<exchange_id>:<market_id>`, e.g.
 | `remaining_position_limit` | `market_id`, `ttl`? | Fetch how much more position the venue lets the account open on a margin market, per direction. Clients send their default `ttl` (`POSITION_LIMIT_TTL`, 30 s); absent or null asks afresh. |
 | `balances` | `market_id`, `ttl`? | Fetch a spot market's base and quote balances. |
 | `collateral_id` | `market_id` | Fetch the collateral ID funding new orders on a margin market. |
-| `place_order` | `market_id`, `order`, `settings`? | Place one order. `order` is `{"type", "qty", "price", "client_order_id"?}`, `type` one of `MARKET`, `LIMIT`, `POST_ONLY`, and a negative `qty` sells. |
+| `place_order` | `market_id`, `order`, `settings`?, `confirm`? | Place one order. `order` is `{"type", "qty", "price", "client_order_id"?}`, `type` one of `MARKET`, `LIMIT`, `POST_ONLY`, and a negative `qty` sells. `confirm`, in seconds (0 to 60), asks the gateway to wait up to that long for the order to be final and answer its total fill (`Market.place_order`); left out when not confirming. |
 | `cancel_order` | `market_id`, `order_id`, `settings`? | Cancel one order. |
 | `replace_order` | `market_id`, `order_id`, `order`, `settings`? | Replace one resting order with `order`, shaped as for `place_order`. |
 | `replace_orders` | `market_id`, `orders`, `settings`? | Replace several resting orders in one venue call; `orders` is a list of `{"order_id", "order"}`. |
@@ -173,7 +173,7 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `collateral_id` | `value`: collateral ID string |
 | `perp_position` | `position`: `PerpPosition`, `{"size", "entry_price", "liquidation_price"}`; `liquidation_price` is a Decimal or `null` when there is none, and gateways predating it omit it (read as `null`) |
 | `remaining_position_limit` | `limit`: `RemainingPositionLimit`, `{"long", "short"}`, each a Decimal or `null` when no limit is known |
-| `place_order` | `response`: `OrderResponse` |
+| `place_order` | `response`: `OrderResponse`, `confirmed`?: `true` when the gateway honoured `confirm`; absent otherwise, and from gateways predating it (clients then read `filled_qty` as `null`) |
 | `replace_order` | `response`: `OrderResponse` |
 | `replace_orders` | `results`: list of `{"response"?, "error"?, "exc"?}`, one per entry in request order: the order now resting, or the entry's error and exception class |
 | `cancel_order`, `cancel_open_orders` | `result`: venue-specific JSON |
@@ -199,6 +199,13 @@ A post-only order and its acknowledgement:
 ```json
 {"tag":"place_order","id":"7c0e…","market_id":"dydx:perp:BTC-USD","order":{"type":"POST_ONLY","qty":"0.015","price":"64120.5","client_order_id":"42"},"settings":{"dydx":{"good_til_blocks":20}}}
 {"tag":"place_order","id":"7c0e…","response":{"id":"dydx1…:0:42:0:1","details":{…},"filled_qty":null}}
+```
+
+An IOC sell confirmed within 5 seconds, with its total fill:
+
+```json
+{"tag":"place_order","id":"5d2a…","market_id":"hl:perp:BTC","order":{"type":"LIMIT","qty":"-0.02","price":"63900"},"settings":{"hyperliquid":{"limit_tif":"Ioc"}},"confirm":5.0}
+{"tag":"place_order","id":"5d2a…","response":{"id":"184920371","details":{…},"filled_qty":"0.013"},"confirmed":true}
 ```
 
 A rejected order:

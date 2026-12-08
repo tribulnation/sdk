@@ -2,6 +2,7 @@
 Spot REST venue (`FakeSpot`): signed private calls over `httpx.MockTransport`."""
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 from decimal import Decimal
 from urllib.parse import parse_qsl
 import base64
@@ -25,6 +26,8 @@ from tribulnation.kraken.market.venue import KrakenMarket
 from typed_kraken import Kraken
 from typed_kraken.spot.market_data.asset_pairs import AssetPair
 
+WAIT = timedelta(seconds=5)
+"""A confirmation timeout far above the stubs' answers."""
 SECRET = base64.b64encode(b'fake-kraken-spot-secret').decode()
 API_KEY = 'fake-spot-key'
 
@@ -364,6 +367,69 @@ async def test_spot_collateral_ids_resolve_through_the_venue(fake: FakeSpot):
     assert usd.equity == 100 and usd.free_collateral == 100
     with pytest.raises(ValueError):
       await venue.collateral('spot:USD')
+
+
+@dataclass
+class LaggingSpot(FakeSpot):
+  """A `FakeSpot` whose `QueryOrders` trails placement: it first answers `Unknown
+  order` `unseen` times, then `pending` (awaiting book entry, nothing executed)
+  `pending` times, then the order as it is."""
+
+  unseen: int = 0
+  pending: int = 0
+
+  def QueryOrders(self, form: dict[str, str]) -> dict[str, Any]:
+    """One order by txid, after the lag."""
+    if self.unseen > 0:
+      self.unseen -= 1
+      raise KrakenError('EOrder:Unknown order')
+    if self.pending > 0:
+      self.pending -= 1
+      row = self.orders[form['txid']].wire()
+      return {form['txid']: {**row, 'status': 'pending', 'vol_exec': '0'}}
+    return super().QueryOrders(form)
+
+
+def queries(fake: FakeSpot) -> int:
+  """How many `QueryOrders` calls the fake answered."""
+  return sum(path.endswith('/QueryOrders') for path, _ in fake.requests)
+
+
+@pytest.mark.asyncio
+async def test_confirmed_ioc_polls_query_orders():
+  """`AddOrder` reports no execution: confirm polls `QueryOrders` past an unknown
+  txid and a `pending` order, and reports the closed IOC's unsigned fill."""
+  fake = LaggingSpot(unseen=1, pending=2)
+  market = spot_on(fake)
+  async with market:
+    sold = await market.place_order(
+      {'type': 'MARKET', 'qty': Decimal(-200), 'price': Decimal('0.0795')},
+      confirm=WAIT,
+    )
+    assert sold.filled_qty == 200
+    assert queries(fake) == 4
+    missed = await market.place_order(
+      {'type': 'LIMIT', 'qty': Decimal(100), 'price': Decimal('0.0790')},
+      settings={'kraken': {'time_in_force': 'ioc'}},
+      confirm=WAIT,
+    )
+    assert missed.filled_qty == 0
+    assert fake.orders[missed.id].status == 'canceled'
+
+
+@pytest.mark.asyncio
+async def test_confirm_times_out_on_an_order_never_seen():
+  """A txid `QueryOrders` never finds returns it with no fill."""
+  fake = LaggingSpot(unseen=1_000_000)
+  market = spot_on(fake)
+  async with market:
+    response = await market.place_order(
+      {'type': 'MARKET', 'qty': Decimal(100), 'price': Decimal('0.0810')},
+      confirm=timedelta(milliseconds=300),
+    )
+    assert response.filled_qty is None
+    assert response.id in fake.orders
+    assert queries(fake) >= 2
 
 
 def test_balance_without_a_row_is_zero():

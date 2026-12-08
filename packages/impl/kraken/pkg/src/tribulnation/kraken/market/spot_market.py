@@ -139,17 +139,18 @@ class SpotMarket(MarketMixin, BaseSpotMarket):
     return str(uuid.uuid4())
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Place a `LIMIT` (GTC), `POST_ONLY` (`post` flag) or `MARKET` (IOC limit at
     `price`); fees in the quote asset. `filled_qty` is `None`: `AddOrder` reports no
-    execution.
+    execution, so `confirm` polls `query_order` (`QueryOrders`).
 
     Raises:
       OrderRejected: Kraken refused it: insufficient funds, below the minimums, a
         post-only that would cross, an invalid price or size, ...
     """
-    return await orders.place_order(self, order, settings=settings)
+    response = await orders.place_order(self, order, settings=settings)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

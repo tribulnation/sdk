@@ -147,7 +147,7 @@ class NativeMarket(Public, Market):
     return random_client_oid()
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Place a `LIMIT` (GTC), `POST_ONLY` (`postOnly`) or `MARKET` (IOC limit at the price) order.
 
@@ -159,6 +159,7 @@ class NativeMarket(Public, Market):
     reply came, the order is looked up once by its client order ID: found, it is
     returned (or refused when it already ended with nothing filled); not found, the
     `NetworkError` is raised, since the order may still arrive. It is never sent twice.
+    `confirm` as in `Market.place_order`.
 
     Raises:
       ValueError: The order is off the tick or step grid, below the minimum size or
@@ -171,13 +172,14 @@ class NativeMarket(Public, Market):
     """
     native = native_order(order, await self.rules())
     try:
-      return await self.submit(native)
+      response = await self.submit(native)
     except Unacknowledged as exc:
-      return await self.reconcile(native, exc)
+      response = await self.reconcile(native, exc)
     except Error as exc:
       if refused(exc):
         raise refusal(exc) from exc
       raise
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def reconcile(self, order: NativeOrder, exc: Unacknowledged) -> OrderResponse:
     """The order an unanswered placement created, found by its client order ID.
@@ -202,19 +204,38 @@ class NativeMarket(Public, Market):
       )
 
   async def place_orders(
-    self, orders: Sequence[Order], *, settings: Settings = {}
+    self,
+    orders: Sequence[Order],
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
   ) -> Sequence[OrderResponse | Exception]:
     """Place several orders, each as `place_order` does, one result per order."""
     results: list[OrderResponse | Exception] = []
     for offset in range(0, len(orders), BATCH):
       results.extend(await self.place_batch(orders[offset : offset + BATCH]))
-    return results
+    return await self.confirm_orders(
+      orders, results, settings=settings, timeout=confirm
+    )
 
   async def place_batch(
     self, orders: Sequence[Order]
   ) -> Sequence[OrderResponse | Exception]:
     """Place up to `BATCH` orders; the default sends them one by one."""
     return await super().place_orders(orders)
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Whether a placement's `filled_qty` is final: here always once it is set.
+
+    Perpetual and UTA placements set it only from a read-back that found the IOC
+    done, and an unanswered placement only from a lookup that found the order no
+    longer active; anything else leaves it `None`, which confirmation resolves by
+    polling `query_order`. Classic spot, whose synchronous reply also reports a
+    resting order's fill, narrows this.
+    """
+    return True
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel one order and return KuCoin's acknowledgement.

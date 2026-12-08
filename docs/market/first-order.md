@@ -90,6 +90,24 @@ If the venue refuses the order outright, `place_order` raises `OrderRejected`: n
 placed. Other errors, like a timeout, can leave you not knowing whether it went through;
 see [Error Handling](../reference/error-handling.md#rejected-or-unknown).
 
+For an immediate order (IOC or `MARKET`), pass `confirm` to wait up to that long for the
+order to be done and get how much filled. Not every venue can confirm (MEXC cannot); here
+on a Hyperliquid account `hl`:
+
+```python
+from datetime import timedelta
+
+done = await sdk.place_order('hl:perp:BTC', {
+  'type': 'MARKET', 'qty': qty, 'price': price,
+}, confirm=timedelta(seconds=5))
+done.filled_qty  # the total fill, or None if the order was not done in time
+```
+
+It answers from the placement response where the venue's is final, and otherwise asks the
+venue for the order's state until it is no longer active. If that takes longer than
+`confirm`, `filled_qty` is `None`: the order was placed and its fill is unknown. Markets
+that cannot read finished orders raise `NotImplementedError` before placing anything.
+
 ## 4. Check on it, or cancel it
 
 `response.id` is what the rest of the surface takes:
