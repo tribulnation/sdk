@@ -40,6 +40,8 @@ from tribulnation.sdk import (
 from tribulnation.sdk.core import BadRequest
 from tribulnation.sdk.market import Order, OrderResponse
 
+WAIT = timedelta(seconds=5)
+"""A confirmation timeout far above the stubs' answers."""
 D = Decimal
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 MULTIPLIER = D('0.001')
@@ -560,6 +562,167 @@ async def test_order_states_use_signed_base_units():
   assert (await perp.query_order('p1')) is not None
   assert await perp.query_order('p1') is None
   assert await perp.query_order('p1') is None
+
+
+# --- confirmed placement -----------------------------------------------------------
+
+
+async def test_confirmed_spot_ioc_answers_from_the_sync_reply():
+  """A synchronous `done` reply is final: confirm reads nothing more."""
+  add = AsyncMock(
+    return_value={
+      'orderId': 'o3',
+      'status': 'done',
+      'dealSize': D('0.5'),
+      'canceledSize': D('0.5'),
+    }
+  )
+  get = AsyncMock()
+  spot, _ = market_pair(
+    spot=SimpleNamespace(orders_hf=SimpleNamespace(add_sync=add, get_by_order_id=get))
+  )
+  response = await spot.place_order(
+    {'type': 'MARKET', 'qty': D(-1), 'price': D(99)}, confirm=WAIT
+  )
+  assert response.filled_qty == D('0.5')
+  get.assert_not_awaited()
+
+
+async def test_confirmed_spot_open_reply_is_polled():
+  """An `open` sync reply reports only what filled on arrival: confirm polls the HF
+  order past `data: null` and an active row until it is no longer active."""
+  add = AsyncMock(
+    return_value={'orderId': 's1', 'status': 'open', 'dealSize': D('0.25')}
+  )
+  get = AsyncMock(
+    side_effect=[
+      None,
+      hf_order_json(dealSize='0.25'),
+      hf_order_json(dealSize='1', active=False, inOrderBook=False),
+    ]
+  )
+  spot, _ = market_pair(
+    spot=SimpleNamespace(orders_hf=SimpleNamespace(add_sync=add, get_by_order_id=get))
+  )
+  response = await spot.place_order(
+    {'type': 'LIMIT', 'qty': D(1), 'price': D(100)}, confirm=WAIT
+  )
+  assert response.filled_qty == 1 and get.await_count == 3
+
+
+async def test_confirmed_spot_resting_order_times_out():
+  """A resting order never finishes: its ID and the reply, no fill."""
+  add = AsyncMock(return_value={'orderId': 's1', 'status': 'open', 'dealSize': D(0)})
+  get = AsyncMock(return_value=hf_order_json())
+  spot, _ = market_pair(
+    spot=SimpleNamespace(orders_hf=SimpleNamespace(add_sync=add, get_by_order_id=get))
+  )
+  response = await spot.place_order(
+    {'type': 'POST_ONLY', 'qty': D(1), 'price': D(100)},
+    confirm=timedelta(milliseconds=200),
+  )
+  assert response.filled_qty is None
+  assert response.id == 's1' and response.details['status'] == 'open'
+  assert get.await_count >= 2
+
+
+async def test_confirmed_perp_ioc_uses_a_done_read_back():
+  """A read-back that found the IOC done is final: no other request."""
+  add = AsyncMock(return_value={'orderId': 'f2', 'clientOid': 'c'})
+  get = AsyncMock(
+    return_value={'id': 'f2', 'symbol': 'XBTUSDTM', 'status': 'done', 'filledSize': 7}
+  )
+  _, perp = market_pair(
+    futures=SimpleNamespace(orders=SimpleNamespace(add=add, get_by_order_id=get))
+  )
+  perp.shared.leverages['XBTUSDTM'] = 3
+  response = await perp.place_order(
+    {'type': 'MARKET', 'qty': D('-0.01'), 'price': D(95)}, confirm=WAIT
+  )
+  assert response.filled_qty == D('0.007')
+  assert get.await_count == 1
+
+
+async def test_confirmed_perp_ioc_polls_an_open_read_back():
+  """KuCoin acknowledges futures orders before matching: an IOC still `open` at its
+  read-back (or not yet found) is polled until inactive."""
+  add = AsyncMock(return_value={'orderId': 'f2', 'clientOid': 'c'})
+  row: Row = {
+    'id': 'f2',
+    'symbol': 'XBTUSDTM',
+    'side': 'sell',
+    'price': D(95),
+    'size': 10,
+    'filledSize': 0,
+    'status': 'open',
+    'isActive': True,
+  }
+  get = AsyncMock(
+    side_effect=[
+      row,
+      refused('100001', 'error.getOrder.orderNotExist'),
+      row,
+      row | {'status': 'done', 'isActive': False, 'filledSize': 2},
+    ]
+  )
+  _, perp = market_pair(
+    futures=SimpleNamespace(orders=SimpleNamespace(add=add, get_by_order_id=get))
+  )
+  perp.shared.leverages['XBTUSDTM'] = 3
+  response = await perp.place_order(
+    {'type': 'MARKET', 'qty': D('-0.01'), 'price': D(95)}, confirm=WAIT
+  )
+  assert response.filled_qty == D('0.002') and get.await_count == 4
+
+
+async def test_confirmed_perp_batch_polls_each_acknowledged_order():
+  """Batch placement is acknowledged only: each placed order is polled; a refused
+  item stays its error."""
+  batch = AsyncMock(
+    return_value=[
+      {
+        'orderId': 'a',
+        'clientOid': 'x',
+        'symbol': 'XBTUSDTM',
+        'code': '200000',
+        'msg': '',
+      },
+      {
+        'orderId': '',
+        'clientOid': 'y',
+        'symbol': 'XBTUSDTM',
+        'code': '300003',
+        'msg': 'Balance not enough',
+      },
+    ]
+  )
+  get = AsyncMock(
+    return_value={
+      'id': 'a',
+      'symbol': 'XBTUSDTM',
+      'side': 'buy',
+      'price': D(100),
+      'size': 2,
+      'filledSize': 2,
+      'isActive': False,
+    }
+  )
+  _, perp = market_pair(
+    futures=SimpleNamespace(
+      orders=SimpleNamespace(batch_add=batch, get_by_order_id=get)
+    )
+  )
+  perp.shared.leverages['XBTUSDTM'] = 2
+  results = await perp.place_orders(
+    [
+      {'type': 'MARKET', 'qty': D('0.002'), 'price': D(100)},
+      {'type': 'MARKET', 'qty': D('0.002'), 'price': D(101)},
+    ],
+    confirm=WAIT,
+  )
+  assert isinstance(results[0], OrderResponse) and results[0].filled_qty == D('0.002')
+  assert isinstance(results[1], OrderRejected)
+  assert get.await_count == 1
 
 
 # --- account reads -----------------------------------------------------------------

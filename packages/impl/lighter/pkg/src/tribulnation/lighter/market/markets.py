@@ -48,6 +48,12 @@ class MarketBase(Public, Market):
   market_index: int
   """The venue's market id."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
+  CONFIRM_FIRST_POLL = timedelta(milliseconds=100)
+  """Confirmation's first `accountOrders` read: about when the sequencer has executed."""
+  CONFIRM_MAX_POLL = timedelta(seconds=1)
+  """Confirmation reads at most once a second once it has waited a while: a finished
+  order can take seconds to be indexed, and a Standard account has 60 requests a
+  minute."""
 
   @property
   def market_id(self) -> str:
@@ -131,12 +137,19 @@ class MarketBase(Public, Market):
     return await orders.open_orders(self.shared, self.market_index)
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Place a limit, post-only or market order; the id is its client order index."""
-    return await orders.place_order(
+    """Place a limit, post-only or market order; the id is its client order index.
+
+    The reply is the API server's acceptance, before execution, so `confirm` polls
+    `query_order`. An IOC or `MARKET` order that matched nothing is cancelled, not
+    refused, and confirms with a fill of `0`. Lighter indexes a finished order seconds
+    after it leaves the active set, so confirming can take seconds.
+    """
+    response = await orders.place_order(
       self.shared, self.market_index, order, settings=settings
     )
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by client order index."""

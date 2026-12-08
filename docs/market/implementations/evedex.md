@@ -96,7 +96,11 @@ the `Settings` TypedDict (`market/common.py`); other venues' keys are ignored.
   the part beyond the levels within the limit is cancelled was not observed. `FOK` and
   `DAY` are sent as given, unverified. Set on `MARKET` (already an IOC limit) it raises
   `ValueError` before signing. A reply that shows the order done with nothing filled
-  raises `OrderRejected`; one done with a fill reports it in `filled_qty`.
+  raises `OrderRejected`; one done with a fill reports it in `filled_qty`, unsigned
+  (earlier releases reported a sell's fill negative).
+- `place_order(..., confirm=...)` returns a reply that already shows the order done;
+  the usual `NEW` reply is confirmed by polling `query_order`, first after 200 ms and at
+  most once a second, to spare the account's request limit.
 - For 0.1 to 0.2 s after accepting an order the venue answers a lookup of it with
   `order_not_found_error` (demo, 2026-12-01). `query_order` of an order this client placed
   less than a second ago asks again every 50 ms until the venue knows it, so a

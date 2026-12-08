@@ -2,7 +2,7 @@
 
 from typing_extensions import Any, AsyncIterable, Sequence, Collection, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from datetime import datetime, timedelta
 import asyncio
@@ -11,6 +11,7 @@ from uuid import uuid4
 from types import TracebackType
 
 import aiohttp
+import msgspec
 
 from tribulnation.sdk.core import (
   PaginatedResponse,
@@ -446,24 +447,39 @@ class ProxyMarket(Market):
       await self._conn.unsubscribe(sub_id)
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Forward place order through the gateway."""
+    """Forward place order through the gateway; the gateway's market confirms.
+
+    A gateway that ignores `confirm` (an older one) answers unconfirmed: `filled_qty`
+    is then `None`, as for an order not final in time.
+    """
     resp: codec.PlaceOrderResp = await self._conn.call(
       codec.PlaceOrderReq(
-        id=self._mid(), market_id=self.id, order=order, settings=settings
+        id=self._mid(),
+        market_id=self.id,
+        order=order,
+        settings=settings,
+        confirm=confirm.total_seconds() if confirm is not None else msgspec.UNSET,
       )
     )
-    return resp.response
+    if confirm is None or resp.confirmed:
+      return resp.response
+    else:
+      return replace(resp.response, filled_qty=None)
 
   async def place_orders(
-    self, orders: Sequence[Order], *, settings: Settings = {}
+    self,
+    orders: Sequence[Order],
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
   ) -> Sequence[OrderResponse | Exception]:
     """Forward place orders through the gateway: one result per order, the response or its error."""
 
     async def one(order: Order) -> OrderResponse | Exception:
       try:
-        return await self.place_order(order, settings=settings)
+        return await self.place_order(order, settings=settings, confirm=confirm)
       except Exception as e:
         return e
 

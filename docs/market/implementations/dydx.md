@@ -282,8 +282,17 @@ guarantee ordering. `volume` is `baseTokenVolume`, `quote_volume` is
 - **`index`** returns the market's `oraclePrice`; it raises `ApiError` if unavailable.
 - **`perp_position`** aggregates all open positions for the parent subaccount in that
   market into a single net size and average entry price.
-- **`query_order`** is overridden to query the indexer directly, so it can return
-  filled/canceled states — not just open ones.
+- **`query_order`** reads the order from the indexer by its id (`GET /v4/orders/{id}`), so
+  it can return filled/canceled states, not just open ones. The indexer keeps a
+  short-term order only while a node holds it or once it filled: an unfilled short-term
+  order that expired or was cancelled is not found (`None`).
+- **`place_order(..., confirm=...)`** confirms a short-term order when the indexer
+  reports it `FILLED`, or once the indexer has indexed a block past its
+  `good_til_block`: its fill is then the order's `totalFilled`, or `0` when the indexer
+  has no row. `BEST_EFFORT_CANCELED` is not final, as another node's block can still
+  match the order. The default expiry is 20 blocks ahead, so confirm short-term IOCs
+  with a short `short_term_gtb` (e.g. 3) or a longer `confirm`. Long-term and
+  conditional orders are confirmed by polling `query_order`.
 - **`cancel_orders`** splits by flag: short-term orders (`order_flags == 0`) go through a
   batch cancel, long-term orders are cancelled one by one.
 - Order IDs returned by the SDK are base64-encoded dYdX protocol `OrderId`s.

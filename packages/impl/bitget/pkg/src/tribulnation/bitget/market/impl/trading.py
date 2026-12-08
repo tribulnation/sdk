@@ -93,6 +93,11 @@ def time_in_force(order: Order, settings: BitgetSettings) -> TimeInForce:
       return settings.get('time_in_force', 'gtc')
 
 
+def immediate(order: Order, settings: Settings) -> bool:
+  """Whether `order` is sent `ioc` or `fok`, so `place_order` reads it back."""
+  return time_in_force(order, venue_settings(settings)) in ('ioc', 'fok')
+
+
 def trading_product(market: MarketMixin) -> TradingProduct:
   """The market's category, when it is one this adapter trades.
 
@@ -208,7 +213,8 @@ async def place_order(
   `MARKET`) is read back once: if it is already done, `filled_qty` is its final fill,
   else `None`. A failed read-back is logged and also leaves `filled_qty` `None`: the
   order was placed, so the placement is returned rather than an error a caller could
-  retry into a second order.
+  retry into a second order. A set `filled_qty` is therefore always final;
+  confirming the order polls `query_order` only when it is `None`.
 
   Raises:
     OrderRejected: Bitget refused it outright (`BadRequest`, or a code in

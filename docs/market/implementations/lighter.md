@@ -169,6 +169,13 @@ async with sdk.depth_stream('lighter:perp:1', settings={'lighter': {'depth_sourc
   quota and its throttles.
 - Order ids are client order indexes. `query_order` finds inactive orders for 24 hours,
   and misses a just-cancelled order for a few seconds while the venue indexes it.
+- `place_order(..., confirm=...)` polls `query_order` (`accountOrders`), since the
+  acceptance carries no execution: after 100 ms, then backing off to once a second. An
+  IOC that filled nothing confirms with `filled_qty` `0`. A finished order reads as
+  unknown until it is indexed, which can take seconds, so allow `confirm` several
+  seconds for immediate orders. Each confirm makes about 8 reads in 5 s, and
+  `place_orders` confirms its orders concurrently: on a Standard account (60 requests a
+  minute) confirm few orders at once, or the reads starve cancels.
 - Spot `cancel_open_orders` cancels order by order: the venue's market-scoped cancel-all
   rejects spot markets.
 - Trade times are the trade's block timestamp, a few seconds before execution.

@@ -77,6 +77,11 @@ API key (`futures_api_key`/`futures_private_key`). One account can hold both.
   `query_order` reads `QueryOrders`, which also answers closed orders. Kraken's `EOrder`
   errors and bad requests raise `OrderRejected`; service and internal errors stay
   ambiguous `ApiError`s.
+- `place_order(..., confirm=...)`: a perpetual `ioc` or `MARKET` order answers from
+  `sendorder` itself, which reports every execution and cancels the rest, so no other
+  request is made; any other perpetual order polls `orders/status`. Spot orders poll
+  `QueryOrders`, past a txid it does not know yet and a `pending` order. A perpetual
+  IOC that matched nothing still raises `OrderRejected` (`iocWouldNotExecute`).
 - Spot `replace_order` amends in place (`AmendOrder`): the txid stays and queue priority
   is kept where Kraken can. Kraken amends the total quantity, so the SDK reads the
   filled part with `QueryOrders` first. A replacement on the other side cancels and

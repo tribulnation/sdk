@@ -45,6 +45,8 @@ from .market import (
   MarginMarket,
   PerpMarket,
   open_trades_stream,
+  place_many_on,
+  place_on,
 )
 from .exchange import Exchange, SpotExchange, MarginExchange, PerpExchange
 from .venue import TradingVenue
@@ -431,7 +433,13 @@ class TradingMarkets(SDK):
 
   @SDK.method
   async def place_order(
-    self, market_id: str, /, order: Order, *, settings: Settings = {}
+    self,
+    market_id: str,
+    /,
+    order: Order,
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
   ) -> OrderResponse:
     """Place an order in the market.
 
@@ -449,21 +457,32 @@ class TradingMarkets(SDK):
         ignore it.
       settings: Venue-specific options keyed by venue name, e.g. `{'dydx': {...}}`; see
         each venue page for accepted keys.
+      confirm: Wait up to this long for the order to be final and return its total
+        unsigned fill as `filled_qty`, which stays `None` if it is not final in time.
+        For IOC and `MARKET` orders; see `Market.place_order`.
 
     Raises:
       OrderRejected: The venue definitively refused the order: nothing rests and
         nothing filled, so it is safe to treat as dead.
+      NotImplementedError: `confirm` on a market that cannot confirm orders; nothing
+        was placed.
       ApiError: Any other venue error; it may be ambiguous (e.g. a 5xx), so the order
         may have been placed.
       NetworkError: The venue could not be reached or timed out; the order may have
         been placed.
     """
     market = await self.market(market_id)
-    return await market.place_order(order, settings=settings)
+    return await place_on(market, order, settings=settings, confirm=confirm)
 
   @SDK.method
   async def place_orders(
-    self, market_id: str, /, orders: Sequence[Order], *, settings: Settings = {}
+    self,
+    market_id: str,
+    /,
+    orders: Sequence[Order],
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
   ) -> Sequence[OrderResponse | Exception]:
     """Place several orders concurrently: one result per order, in input order.
 
@@ -473,9 +492,10 @@ class TradingMarkets(SDK):
     Args:
       orders: The orders to place, each as for `place_order`.
       settings: Venue-specific options, applied to every order.
+      confirm: Confirm each placed order, as for `place_order`.
     """
     market = await self.market(market_id)
-    return await market.place_orders(orders, settings=settings)
+    return await place_many_on(market, orders, settings=settings, confirm=confirm)
 
   @SDK.method
   async def cancel_order(

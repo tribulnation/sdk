@@ -1035,6 +1035,9 @@
             "type": "object"
           },
           "default": {}
+        },
+        "confirm": {
+          "type": "number"
         }
       },
       "required": [
@@ -2637,6 +2640,10 @@
         },
         "response": {
           "$ref": "#/$defs/OrderResponse"
+        },
+        "confirmed": {
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [

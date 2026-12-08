@@ -37,6 +37,8 @@ from tribulnation.sdk import (
 from tribulnation.sdk.core import BadRequest
 from tribulnation.sdk.market import Order
 
+WAIT = timedelta(seconds=5)
+"""A confirmation timeout far above the stubs' answers."""
 D = Decimal
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 MULTIPLIER = D('0.001')
@@ -288,6 +290,59 @@ async def test_market_orders_are_ioc_and_read_back_once():
   assert (await perp.place_order(order)).filled_qty == D('0.002')
   assert (await perp.place_order(order)).filled_qty is None
   assert last_call(detail).kwargs == {'symbol': 'XBTUSDTM', 'order_id': 'p2'}
+
+
+async def test_confirmed_ioc_uses_a_done_read_back():
+  """A read-back that found the IOC done is final, on spot as on futures."""
+  place = AsyncMock(return_value={'tradeType': 'SPOT', 'orderId': 's2'})
+  detail = AsyncMock(
+    return_value=order_row(
+      tradeType='SPOT',
+      orderId='s2',
+      symbol='BTC-USDT',
+      size=D(1),
+      status=6,
+      filledSize=D('0.5'),
+    )
+  )
+  spot, _ = markets(orders=SimpleNamespace(place=place, detail=detail))
+  response = await spot.place_order(
+    {'type': 'MARKET', 'qty': D(1), 'price': D(101)}, confirm=WAIT
+  )
+  assert response.filled_qty == D('0.5')
+  assert detail.await_count == 1
+
+
+async def test_confirmed_ioc_polls_a_live_read_back():
+  """UTA acknowledges before matching: an IOC still live at its read-back, or a
+  detail read that fails, is polled until the order is final."""
+  place = AsyncMock(return_value={'tradeType': 'FUTURES', 'orderId': 'p2'})
+  detail = AsyncMock(
+    side_effect=[
+      order_row(orderId='p2', status=2),
+      TypedApiError('500000', 'busy', {'code': '500000'}),
+      order_row(orderId='p2', status=4, filledSize=D(1)),
+      order_row(orderId='p2', side='SELL', status=6, filledSize=D(2)),
+    ]
+  )
+  _, perp = markets(orders=SimpleNamespace(place=place, detail=detail))
+  response = await perp.place_order(
+    {'type': 'MARKET', 'qty': D('-0.003'), 'price': D('64000')}, confirm=WAIT
+  )
+  assert response.filled_qty == D('0.002') and detail.await_count == 4
+
+
+async def test_confirmed_resting_order_times_out():
+  """A resting order is never final: its ID and no fill."""
+  place = AsyncMock(return_value={'tradeType': 'FUTURES', 'orderId': 'p3'})
+  detail = AsyncMock(return_value=order_row(orderId='p3', status=2))
+  _, perp = markets(orders=SimpleNamespace(place=place, detail=detail))
+  response = await perp.place_order(
+    {'type': 'POST_ONLY', 'qty': D('0.003'), 'price': D('64750')},
+    confirm=timedelta(milliseconds=200),
+  )
+  assert response.filled_qty is None
+  assert response.id == 'p3' and detail.await_count >= 2
 
 
 @pytest.mark.parametrize(

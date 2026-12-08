@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
 from typed_nado.schemas import Symbol
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.market.market import check_confirm
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -162,10 +163,16 @@ class OrderBookMarket(Public, Market):
     )
 
   async def place_orders(
-    self, orders: Sequence[Order], *, settings: Settings = {}
+    self,
+    orders: Sequence[Order],
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
   ) -> Sequence[OrderResponse | Exception]:
     """Place several orders in one `place_orders` request, processed independently;
-    a refused one is its `OrderRejected`."""
+    a refused one is its `OrderRejected`. Nado cannot confirm orders: `confirm` raises
+    `NotImplementedError` before placing."""
+    check_confirm(self, confirm)
     return await ordering.place_orders(
       self.shared, await self.details(), orders, settings
     )

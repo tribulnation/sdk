@@ -8,9 +8,12 @@ from typing_extensions import (
   Sequence,
 )
 from abc import abstractmethod
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 import asyncio
+import inspect
+import logging
 
 from tribulnation.sdk.core import SDK, OrderNotFound, PaginatedResponse, OverflowPolicy
 from tribulnation.sdk.impl.accounts import VenueId
@@ -39,6 +42,8 @@ from .types import (
 )
 from .settings import Settings
 
+log = logging.getLogger(__name__)
+
 MarketKind = Literal['spot', 'margin', 'perp']
 """What a market or exchange trades (ADR 0073): `'spot'` its cash balances, `'margin'`
 a spot pair on borrowed money (a `MarginMarket` that is not a perpetual), `'perp'` a
@@ -66,6 +71,45 @@ def open_trades_stream(
   return market.trades_stream(
     queue_size=queue_size, overflow=overflow, settings=settings
   )
+
+
+def check_confirm(market: 'Market', confirm: timedelta | None):
+  """Raise `NotImplementedError` if `confirm` is set and `market` cannot confirm orders."""
+  if confirm is not None and not market.confirms_orders():
+    raise NotImplementedError(
+      f'Order confirmation is not supported: {market.id} cannot read finished orders'
+    )
+
+
+async def place_on(
+  market: 'Market', order: Order, *, settings: Settings, confirm: timedelta | None
+) -> OrderResponse:
+  """Call `market.place_order`, passing `confirm` only when set.
+
+  Venues that cannot confirm orders have no `confirm` parameter; asking them to confirm
+  raises `NotImplementedError` before anything is placed.
+  """
+  check_confirm(market, confirm)
+  if confirm is None:
+    return await market.place_order(order, settings=settings)
+  else:
+    confirming: Any = market.place_order
+    return await confirming(order, settings=settings, confirm=confirm)
+
+
+async def place_many_on(
+  market: 'Market',
+  orders: Sequence[Order],
+  *,
+  settings: Settings,
+  confirm: timedelta | None,
+) -> Sequence[OrderResponse | Exception]:
+  """Call `market.place_orders`, passing `confirm` only when set, as `place_on` does."""
+  check_confirm(market, confirm)
+  if confirm is None:
+    return await market.place_orders(orders, settings=settings)
+  else:
+    return await market.place_orders(orders, settings=settings, confirm=confirm)
 
 
 class Market(SDK):
@@ -328,6 +372,12 @@ class Market(SDK):
     """
     return None
 
+  CONFIRM_FIRST_POLL: ClassVar[timedelta] = timedelta(milliseconds=50)
+  """How long `confirm_order` waits before its first read of the order."""
+  CONFIRM_MAX_POLL: ClassVar[timedelta] = timedelta(milliseconds=500)
+  """The longest wait between two reads; the wait doubles up to it. Venues with tight
+  request limits raise it."""
+
   @SDK.method
   @abstractmethod
   async def place_order(
@@ -364,6 +414,15 @@ class Market(SDK):
     it should raise an API/validation error rather than silently placing a
     materially different order.
 
+    Markets that confirm orders (`confirms_orders`) add a keyword
+    ``confirm: timedelta | None = None``. Set, the call waits up to that long after
+    placement for the order to be final (no longer active on the venue) and returns
+    ``filled_qty`` as its total unsigned fill. Not final in time, ``filled_qty`` is
+    ``None``: the order was placed and its fill is unknown. Meant for immediate orders
+    (IOC or ``MARKET``); a resting order waits out ``confirm``. Venues implement it
+    with `confirm_order`. The ID-addressed shortcuts take ``confirm`` for any market
+    and raise `NotImplementedError` before placing where it cannot confirm.
+
     Raises:
       OrderRejected: The venue definitively refused the order: nothing rests and
         nothing filled, so it is safe to treat as dead (e.g. an IOC that could not
@@ -374,18 +433,142 @@ class Market(SDK):
         order may have been placed.
     """
 
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Whether `response`, with its `filled_qty` set, already proves `order` final.
+
+    `confirm_order` then returns that fill without another request. Venues override
+    it where an immediate order's placement response is issued after matching and
+    reports the order done; it must be false where the order could still rest or
+    fill. The default `False` confirms by polling.
+
+    Args:
+      order: The order as placed.
+      response: Its placement response.
+      settings: The settings it was placed with, e.g. its time-in-force.
+    """
+    return False
+
+  def confirms_orders(self) -> bool:
+    """Whether this market's `place_order` takes ``confirm``.
+
+    It must take the parameter and override `query_order`: the default, a scan of
+    `open_orders`, cannot see finished orders.
+    """
+    cls = type(self)
+    return (
+      cls.query_order is not Market.query_order
+      and 'confirm' in inspect.signature(cls.place_order).parameters
+    )
+
+  async def final_fill(self, order: Order, response: OrderResponse) -> Decimal | None:
+    """One read of a placed order: its total unsigned fill once final, else `None`.
+
+    The default reads `query_order`; `None` (an order the venue does not know yet)
+    and an active state are not final.
+    """
+    state = await self.query_order(response.id)
+    if state is not None and not state.active:
+      return abs(state.filled_qty)
+
+  async def confirm_order(
+    self,
+    order: Order,
+    response: OrderResponse,
+    *,
+    settings: Settings,
+    timeout: timedelta | None,
+  ) -> OrderResponse:
+    """Wait up to `timeout` for a placed order to be final; what venues' `place_order` returns.
+
+    `None` returns `response` as is. A response `placement_final` declares final
+    answers at once. Otherwise `final_fill` is polled, first after
+    `CONFIRM_FIRST_POLL`, the wait doubling up to `CONFIRM_MAX_POLL`; a failed read is
+    retried. Each read gets at least `CONFIRM_MAX_POLL`, so the last may end that much
+    past the deadline. Not final by the deadline, `filled_qty` is `None`.
+
+    Args:
+      order: The order as placed.
+      response: The venue's placement response.
+      settings: The settings the order was placed with.
+      timeout: How long to wait, from the placement response.
+    """
+    if timeout is None or (
+      response.filled_qty is not None
+      and self.placement_final(order, response, settings=settings)
+    ):
+      return response
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout.total_seconds()
+    delay = self.CONFIRM_FIRST_POLL.total_seconds()
+    cap = self.CONFIRM_MAX_POLL.total_seconds()
+    while True:
+      await asyncio.sleep(max(0.0, min(delay, deadline - loop.time())))
+      try:
+        fill = await asyncio.wait_for(
+          self.final_fill(order, response), max(deadline - loop.time(), cap)
+        )
+      except Exception as e:
+        fill = None
+        if loop.time() >= deadline:
+          log.warning('Order %s: confirmation read failed: %r', response.id, e)
+      if fill is not None or loop.time() >= deadline:
+        return replace(response, filled_qty=fill)
+      delay = min(delay * 2, cap)
+
+  async def confirm_orders(
+    self,
+    orders: Sequence[Order],
+    results: Sequence[OrderResponse | Exception],
+    *,
+    settings: Settings,
+    timeout: timedelta | None,
+  ) -> Sequence[OrderResponse | Exception]:
+    """`confirm_order` each placed order of a bulk placement, concurrently.
+
+    Args:
+      orders: The orders as placed.
+      results: One placement response or error per order, in order.
+      settings: The settings the orders were placed with.
+      timeout: How long to wait for each order; `None` returns `results` as is.
+    """
+    if timeout is None:
+      return results
+
+    async def one(
+      order: Order, result: OrderResponse | Exception
+    ) -> OrderResponse | Exception:
+      if isinstance(result, Exception):
+        return result
+      else:
+        return await self.confirm_order(
+          order, result, settings=settings, timeout=timeout
+        )
+
+    return await asyncio.gather(
+      *[one(order, result) for order, result in zip(orders, results, strict=True)]
+    )
+
   @SDK.method
   async def place_orders(
-    self, orders: Sequence[Order], *, settings: Settings = {}
+    self,
+    orders: Sequence[Order],
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
   ) -> Sequence[OrderResponse | Exception]:
     """Place several orders, each as `place_order` does: one result per order, the response or its error.
 
-    The default places them in parallel; venues with a bulk placement may override it.
+    The default places them in parallel; venues with a bulk placement may override it,
+    confirming with `confirm_orders`. ``confirm`` on a market that cannot confirm
+    raises `NotImplementedError` before anything is placed.
     """
+    check_confirm(self, confirm)
 
     async def one(order: Order) -> OrderResponse | Exception:
       try:
-        return await self.place_order(order, settings=settings)
+        return await place_on(self, order, settings=settings, confirm=confirm)
       except Exception as e:
         return e
 
