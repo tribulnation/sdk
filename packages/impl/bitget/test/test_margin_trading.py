@@ -266,7 +266,7 @@ async def test_the_fill_stream_keeps_this_pairs_margin_fills_only(
 
     return rows(), unsubscribe
 
-  margin.cache.uta_fills = Subscription.of(subscribe)  # type: ignore
+  margin.cache.uta_fills = Subscription.of(subscribe)
   async with margin.trades_stream() as trades:
     async for trade in trades:
       assert trade.qty == -10 and trade.maker

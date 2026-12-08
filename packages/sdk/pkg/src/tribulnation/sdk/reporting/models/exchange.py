@@ -279,7 +279,7 @@ class SingleAssetObservation(BaseObservation):
     return self.amount
 
   def __str__(self) -> str:
-    type = self.type  # type: ignore
+    type = self.type  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType]
     return f'{type}: {self.amount} {self.asset} [{self.time:%Y-%m-%d %H:%M:%S}]'
 
 
