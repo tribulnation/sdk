@@ -43,9 +43,9 @@ SDK_4_2_ADAPTERS = (
   'risex',
 )
 """Adapters released with SDK 4.2, which require it."""
-SDK_4_3_ADAPTERS = ('bitget',)
+SDK_4_3_ADAPTERS = ()
 """Adapters released with SDK 4.3, which require it."""
-SDK_4_6_ADAPTERS = ('aster', 'hyperliquid')
+SDK_4_6_ADAPTERS = ('aster', 'bitget', 'hyperliquid')
 """Adapters released with SDK 4.6, which require it."""
 
 
