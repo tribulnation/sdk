@@ -49,7 +49,7 @@ above runs unchanged everywhere. Either field is `None` on fills that don't repo
 | Aster | `newClientOrderId`; perpetuals take up to 36 of `A-Z a-z 0-9 . : / _ -` | Perpetual history and stream | Stream |
 | Binance | No trading | History and stream | Stream |
 | Bit2Me | `clientOrderId` | History and stream | History and stream |
-| Bitget | No trading | History and stream | UTA history and stream; Classic futures stream |
+| Bitget | `clientOid` (UTA `usdt` and `margin`); 32 hex digits generated | History and stream | UTA history and stream; Classic futures stream |
 | Bybit | `orderLinkId`, up to 36 characters | History and stream | History and stream |
 | Coinbase | `client_order_id` | History and stream | Stream |
 | dYdX | Ignored | Stream | — |
