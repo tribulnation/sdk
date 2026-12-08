@@ -12,7 +12,7 @@
 
 # Kraken Market
 
-> Spot and public linear perpetual market data. `tribulnation-kraken`, venue name `kraken`.
+> Spot and USD linear perpetuals: market data, account reads and trading. `tribulnation-kraken`, venue name `kraken`.
 
 See the [generic market interface](../index.md) for the shared method surface. This page
 covers only what is Kraken-specific.
