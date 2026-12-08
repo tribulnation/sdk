@@ -1,6 +1,7 @@
 # tribulnation-margin-trade 0.5.0
 
-Requires SDK >=4.6.0 (was >=4.1.0) and typed-margin-trade >=0.1.3 (unchanged).
+Requires SDK >=4.6.0 (was >=4.1.0), typed-margin-trade >=0.1.3 (unchanged) and
+typed-core >=0.11 (newly declared; typed-margin-trade 0.1.3 already required it).
 
 Added:
 

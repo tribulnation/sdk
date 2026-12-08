@@ -433,9 +433,12 @@ async def test_halted_market_is_not_tradable(
 ):
   """`meta`'s `tradingState`/`venueHalted`, which typed-margin-trade drops, decide `api`."""
   raw = {'universe': [{**BTC, 'takerFee': '0.0001', 'makerFee': '0.0002', **state}]}
-  monkeypatch.setattr(Meta, 'meta', AsyncMock(return_value=raw))
+  meta = AsyncMock(return_value=raw)
+  monkeypatch.setattr(Meta, 'meta', meta)
   rules = await perp().rules()
+  meta.assert_awaited_once_with(validate=False)
   assert rules.api is tradable
+  assert all(rules.details.get(k) == v for k, v in state.items())
   assert rules.fees is not None and rules.fees.taker_buy == Decimal('0.0001')
 
 

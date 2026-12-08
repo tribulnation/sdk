@@ -69,12 +69,12 @@ from ..core import (
   Pair,
   Public,
   Settings as MarginTradeSettings,
-  halted,
   order_state,
   parse_book,
   parse_trade,
   tick_size,
 )
+from ..perps import halted
 from .collateral import cross_collateral, spot_balance
 
 log = logging.getLogger(__name__)

@@ -16,11 +16,9 @@ from typing_extensions import (
   Iterable,
   Literal,
   NamedTuple,
-  NotRequired,
   TypedDict,
   TypeVar,
 )
-from typed_core.validation import validator
 from typed_margin_trade import MarginTrade, Wallet
 from typed_margin_trade.schemas import (
   Fill,
@@ -32,6 +30,7 @@ from typed_margin_trade.schemas import (
   SpotToken,
 )
 from typed_margin_trade.info.frontend_open_orders import FrontendOpenOrder
+from .perps import PERP_ITEMS, PerpItem
 from tribulnation.sdk.core import (
   SharedReads,
   AuthError,
@@ -120,24 +119,6 @@ def order_state(order: OrderDetail | FrontendOpenOrder, *, active: bool) -> Orde
     active=active,
     details=order,
   )
-
-
-class PerpItem(PerpUniverseItem):
-  """A perpetual's `meta` universe item with the trading state typed-margin-trade drops."""
-
-  tradingState: NotRequired[str]
-  """`open`, or `halted` while the venue accepts no orders on the market."""
-  venueHalted: NotRequired[bool]
-  """`true` while the venue halts the market."""
-
-
-PERP_ITEMS = validator(list[PerpItem])
-"""Validates `meta`'s universe, keeping the trading state."""
-
-
-def halted(item: PerpItem) -> bool:
-  """Whether the venue halts the market: `tradingState` `halted` or `venueHalted`."""
-  return item.get('tradingState') == 'halted' or item.get('venueHalted', False)
 
 
 class Pair(NamedTuple):
