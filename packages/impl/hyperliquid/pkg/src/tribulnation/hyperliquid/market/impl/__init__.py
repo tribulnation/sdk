@@ -72,6 +72,7 @@ __all__ = [
   'perps_position',
   'perps_rules',
   'place_order',
+  'placement_final',
   'query_order',
   'replace_order',
   'replace_orders',
