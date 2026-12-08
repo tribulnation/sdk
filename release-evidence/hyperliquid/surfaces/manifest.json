@@ -400,7 +400,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "c3bf43c4b456ffe35fb9f739d62f14b9b7120efb8c8a70aed074e6245d494daf",
+    "source_sha256": "01933d740f92336b80a60b98e2f83fe77605a8627a087b2c2f4ffad4cafb276c",
     "venue": "hyperliquid"
   },
   "before": {
@@ -804,12 +804,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "c3bf43c4b456ffe35fb9f739d62f14b9b7120efb8c8a70aed074e6245d494daf",
+    "source_sha256": "01933d740f92336b80a60b98e2f83fe77605a8627a087b2c2f4ffad4cafb276c",
     "venue": "hyperliquid"
   },
-  "finished": "2026-12-08T21:14:15.195748Z",
+  "finished": "2026-12-08T21:31:30.577120Z",
   "results_sha256": "12065d6999423e682c104f9a76092959b083ad7979e10256e2d113624ff90e78",
   "schema_version": 3,
-  "started": "2026-12-08T21:13:21.947722Z",
-  "summary_sha256": "7a9dd5541d2dd13f21a2cc30c3c91d5bd4bee58ea1290c9f5a2e549a4d031a0d"
+  "started": "2026-12-08T21:30:33.848031Z",
+  "summary_sha256": "ed73ac8322fa79c2e77319e2de1253e4d5bf1e257d2e491d24796903aaf0e36c"
 }

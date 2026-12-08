@@ -400,7 +400,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "c3bf43c4b456ffe35fb9f739d62f14b9b7120efb8c8a70aed074e6245d494daf",
+    "source_sha256": "01933d740f92336b80a60b98e2f83fe77605a8627a087b2c2f4ffad4cafb276c",
     "venue": "hyperliquid"
   },
   "before": {
@@ -804,12 +804,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "c3bf43c4b456ffe35fb9f739d62f14b9b7120efb8c8a70aed074e6245d494daf",
+    "source_sha256": "01933d740f92336b80a60b98e2f83fe77605a8627a087b2c2f4ffad4cafb276c",
     "venue": "hyperliquid"
   },
-  "finished": "2026-12-08T21:16:00.140328Z",
-  "results_sha256": "7c3252a8a2cc6de1d950d52a4d14597a257906c8c818e8668499093bd1b16144",
+  "finished": "2026-12-08T21:33:05.707353Z",
+  "results_sha256": "7a44ddb963b5dc1e88087a52dfb0a9558dccd460c9e2eb65ce031645b5945385",
   "schema_version": 3,
-  "started": "2026-12-08T21:14:20.010677Z",
-  "summary_sha256": "60868326045a06a3bb092acd33abf7699ff65ec1221ccc187d8d76e7966544b3"
+  "started": "2026-12-08T21:31:31.719085Z",
+  "summary_sha256": "2f275ee2bf5700165515850d0ef30b982f988f40cda329cf451bea443f989374"
 }
