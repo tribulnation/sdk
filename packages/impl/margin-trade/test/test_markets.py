@@ -12,6 +12,7 @@ from typed_margin_trade.exchange.cancel import Cancel
 from typed_margin_trade.exchange.order import Order as OrderEndpoint
 from typed_margin_trade.exchange.update_leverage import UpdateLeverage
 from typed_margin_trade.info.active_asset_data import ActiveAssetDataEndpoint
+from typed_margin_trade.info.meta import Meta
 from typed_margin_trade.schemas import (
   ActiveAssetData,
   ClearinghouseState,
@@ -415,6 +416,27 @@ async def test_rules_use_the_markets_own_fees(monkeypatch: pytest.MonkeyPatch):
   assert spot_rules.fee_asset is None
   assert spot_rules.fees is not None and spot_rules.fees.maker_buy == Decimal('-0.0005')
   assert (spot_rules.base, spot_rules.quote) == ('PRL', 'USDC')
+
+
+@pytest.mark.parametrize(
+  ('state', 'tradable'),
+  [
+    ({'tradingState': 'open'}, True),
+    ({}, True),
+    ({'tradingState': 'halted'}, False),
+    ({'tradingState': 'halted', 'venueHalted': True}, False),
+    ({'tradingState': 'open', 'venueHalted': True}, False),
+  ],
+)
+async def test_halted_market_is_not_tradable(
+  state: dict[str, Any], tradable: bool, monkeypatch: pytest.MonkeyPatch
+):
+  """`meta`'s `tradingState`/`venueHalted`, which typed-margin-trade drops, decide `api`."""
+  raw = {'universe': [{**BTC, 'takerFee': '0.0001', 'makerFee': '0.0002', **state}]}
+  monkeypatch.setattr(Meta, 'meta', AsyncMock(return_value=raw))
+  rules = await perp().rules()
+  assert rules.api is tradable
+  assert rules.fees is not None and rules.fees.taker_buy == Decimal('0.0001')
 
 
 async def test_account_fees_are_the_markets_own_rates():

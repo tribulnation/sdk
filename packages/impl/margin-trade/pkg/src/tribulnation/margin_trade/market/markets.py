@@ -69,6 +69,7 @@ from ..core import (
   Pair,
   Public,
   Settings as MarginTradeSettings,
+  halted,
   order_state,
   parse_book,
   parse_trade,
@@ -533,7 +534,10 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
     return PERP_PRICE_DECIMALS
 
   async def rules(self, *, refetch: bool = False) -> Rules:
-    """The market's own `takerFee`/`makerFee`, charged in USD, and its precision."""
+    """The market's own `takerFee`/`makerFee`, charged in USD, and its precision.
+
+    `api` is false for a delisted market and for one the venue halts.
+    """
     item = (await self.shared.perp_universe(refetch=refetch))[self.coin]
     return Rules(
       fee_asset=PERP_FEE_ASSET,
@@ -546,7 +550,7 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
         taker_buy=item['takerFee'],
         taker_sell=item['takerFee'],
       ),
-      api=not item.get('isDelisted', False),
+      api=not item.get('isDelisted', False) and not halted(item),
       details=item,
     )
 
