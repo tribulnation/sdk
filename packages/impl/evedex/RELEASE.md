@@ -11,9 +11,9 @@ Added:
    to that long for the order to be final and returns its total unsigned fill in
    `filled_qty`; still active at the timeout, `filled_qty` is `None`. A placement reply
    that already shows the order done (`FILLED`, `CANCELLED`, `EXPIRED`) answers at once,
-   with no lookup. The usual `NEW` reply is confirmed by polling `query_order`, first
-   after 200 ms (the venue knows an order only 0.1 to 0.2 s after accepting it), backing
-   off to one lookup a second to spare the account's rate limit. A lookup answered
+   with no lookup. Any other reply (usually `NEW`) is confirmed by polling `query_order`,
+   first after 200 ms (the venue knows an order only 0.1 to 0.2 s after accepting it),
+   backing off to one lookup a second to spare the account's rate limit. A lookup answered
    `order_not_found_error` right after placement is waited out, not read as an answer.
    Meant for `IOC` limits and `MARKET` orders: a resting `GTC` order waits out the whole
    `confirm`. `confirm=None`, the default, behaves as in 0.1.4.
