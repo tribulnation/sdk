@@ -36,7 +36,6 @@ SDK_4_1_ADAPTERS = tuple(
 )
 """Adapters released with SDK 4.1, which require it."""
 SDK_4_2_ADAPTERS = (
-  'aster',
   'extended',
   'grvt',
   'lighter',
@@ -46,7 +45,7 @@ SDK_4_2_ADAPTERS = (
 """Adapters released with SDK 4.2, which require it."""
 SDK_4_3_ADAPTERS = ('bitget',)
 """Adapters released with SDK 4.3, which require it."""
-SDK_4_6_ADAPTERS = ('hyperliquid',)
+SDK_4_6_ADAPTERS = ('aster', 'hyperliquid')
 """Adapters released with SDK 4.6, which require it."""
 
 
