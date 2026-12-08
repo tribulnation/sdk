@@ -5,3 +5,11 @@ from .report import Report
 from .wallet import Wallet
 from .market import KucoinMarket
 from .errors import retry_after
+
+__all__ = [
+  'Earn',
+  'KucoinMarket',
+  'Report',
+  'Wallet',
+  'retry_after',
+]

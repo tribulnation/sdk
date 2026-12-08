@@ -7,7 +7,8 @@ import asyncio
 from tribulnation.sdk.core import managed_tasks
 from tribulnation.sdk.reporting import History as _History, HistoryRecord
 from typed_dydx import Dydx
-from .bigquery import BigQueryClient, BigQueryHistory
+from google.cloud.bigquery import Client as BigQueryClient
+from .bigquery import BigQueryHistory
 from .chain import ChainHistory
 from .indexer import IndexerHistory
 from .governance import GovernanceHistory

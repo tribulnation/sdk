@@ -29,8 +29,10 @@ from .mixin import (
   INDEXER_RECONNECT_WINDOW,
   MarketMixin,
   ParentFeedItem,
-  ParentSubaccountNotification,
   settings_adapter,
+)
+from typed_dydx.indexer.schemas import (
+  SubaccountsNotification as ParentSubaccountNotification,
 )
 from .node_fills import FillKey, NodeFill, node_key, node_trade
 from .node_stream import node_fill_subscription
