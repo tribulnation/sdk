@@ -273,8 +273,8 @@
         "version": "0.6.0"
       },
       "tribulnation-margin-trade": {
-        "files_sha256": "ec6154a19a88ec134e9816738930d5c497e1ecab1c9aa565d03c758cc635bdf4",
-        "metadata_sha256": "e60145284740b7fa9ae917fa125719c972d50a5c052fd9a0b02414349a68547f",
+        "files_sha256": "102cb39b2e45b6f181c47a6ba99d64c3e35f8113828f3c3a93aee5140723ea0e",
+        "metadata_sha256": "68c1d8eb9d5f07a4fd74a6f0ceb0235bcb154e261325eb874ae874084e8172fb",
         "version": "0"
       },
       "tribulnation-sdk": {
@@ -315,7 +315,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "0e25af5fee67be23aa2320c76066bd25f3feb0e8444adf3ac18f278ed78b5330",
+    "source_sha256": "11bc12061e387e42a70f5e07ecd9e03b6eb6a0d27143c137ccdcd7d466f3cd45",
     "venue": "margin-trade"
   },
   "before": {
@@ -592,8 +592,8 @@
         "version": "0.6.0"
       },
       "tribulnation-margin-trade": {
-        "files_sha256": "ec6154a19a88ec134e9816738930d5c497e1ecab1c9aa565d03c758cc635bdf4",
-        "metadata_sha256": "e60145284740b7fa9ae917fa125719c972d50a5c052fd9a0b02414349a68547f",
+        "files_sha256": "102cb39b2e45b6f181c47a6ba99d64c3e35f8113828f3c3a93aee5140723ea0e",
+        "metadata_sha256": "68c1d8eb9d5f07a4fd74a6f0ceb0235bcb154e261325eb874ae874084e8172fb",
         "version": "0"
       },
       "tribulnation-sdk": {
@@ -634,12 +634,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "0e25af5fee67be23aa2320c76066bd25f3feb0e8444adf3ac18f278ed78b5330",
+    "source_sha256": "11bc12061e387e42a70f5e07ecd9e03b6eb6a0d27143c137ccdcd7d466f3cd45",
     "venue": "margin-trade"
   },
-  "finished": "2026-12-08T21:15:20.064087Z",
+  "finished": "2026-12-08T21:26:11.136978Z",
   "results_sha256": "608a210e70e85bde927678eae718e32b672a55f9696ee4828f090fdf1ab7c0fd",
   "schema_version": 3,
-  "started": "2026-12-08T21:15:02.680405Z",
-  "summary_sha256": "fc152e88bb36b9d3b80a604cc2a7e600a2c099c2355fd4be11dcdeb0b5057673"
+  "started": "2026-12-08T21:25:54.146677Z",
+  "summary_sha256": "8c3787cfee52508c13c31fad52ac279aa83b387767878595521e4ff2123c9976"
 }
