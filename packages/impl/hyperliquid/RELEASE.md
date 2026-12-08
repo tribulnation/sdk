@@ -9,8 +9,9 @@ Added:
    returns its total unsigned fill in `filled_qty`; not final in time, `filled_qty` stays
    `None`. `confirms_orders()` is `True`, and `place_orders` and the SDK's ID-addressed
    shortcuts confirm through the same path. Hyperliquid matches before it answers, so an
-   IOC or `MARKET` order answers `filled` (or raises `OrderRejected` when nothing matched)
-   and is confirmed from the placement reply, with no extra request. A GTC order that
+   IOC or `MARKET` order, or a GTC order that fills whole, answers `filled` (an IOC raises
+   `OrderRejected` when nothing matched) and is confirmed from the placement reply, with no
+   extra request. A GTC order that
    rests, even after a partial match, answers `resting` and is confirmed by polling
    `orderStatus` until it is no longer active, so a resting order waits out `confirm`.
    `confirm=None`, the default, behaves as before.
@@ -29,6 +30,7 @@ account modes.
 Confirmation is unit-tested against stub endpoints only; no order has been placed live
 with `confirm`.
 
-Release qualification on 2026-12-08 passed the read suites and market consistency.
+Release qualification on 2026-12-08 passed the read suites and market consistency
+with typed-hyperliquid 2.7.0 and typed-core 0.17.0.
 Committed evidence under `release-evidence/hyperliquid/` matches pinned Catalogue
 `ae579e546653a998abe87996be09e12ad06f5cf3`; offline release verification passes.
