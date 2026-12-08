@@ -273,8 +273,8 @@
         "version": "0.6.0"
       },
       "tribulnation-margin-trade": {
-        "files_sha256": "aa96b8c4ab5de360d943ebacad2836b04c4f3c3d7e576baf35d6b30f06268702",
-        "metadata_sha256": "c9b4272833ff8a99ec137df74bdb2b41def5f9e88a669e03bc4f0ba2703fa65b",
+        "files_sha256": "ec6154a19a88ec134e9816738930d5c497e1ecab1c9aa565d03c758cc635bdf4",
+        "metadata_sha256": "e60145284740b7fa9ae917fa125719c972d50a5c052fd9a0b02414349a68547f",
         "version": "0"
       },
       "tribulnation-sdk": {
@@ -315,7 +315,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "a992c2f8e854c242e63a33bdb4d79c1ae3af7721d5dd1d8dda80f23bddd5f7c6",
+    "source_sha256": "0e25af5fee67be23aa2320c76066bd25f3feb0e8444adf3ac18f278ed78b5330",
     "venue": "margin-trade"
   },
   "before": {
@@ -592,8 +592,8 @@
         "version": "0.6.0"
       },
       "tribulnation-margin-trade": {
-        "files_sha256": "aa96b8c4ab5de360d943ebacad2836b04c4f3c3d7e576baf35d6b30f06268702",
-        "metadata_sha256": "c9b4272833ff8a99ec137df74bdb2b41def5f9e88a669e03bc4f0ba2703fa65b",
+        "files_sha256": "ec6154a19a88ec134e9816738930d5c497e1ecab1c9aa565d03c758cc635bdf4",
+        "metadata_sha256": "e60145284740b7fa9ae917fa125719c972d50a5c052fd9a0b02414349a68547f",
         "version": "0"
       },
       "tribulnation-sdk": {
@@ -634,12 +634,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "a992c2f8e854c242e63a33bdb4d79c1ae3af7721d5dd1d8dda80f23bddd5f7c6",
+    "source_sha256": "0e25af5fee67be23aa2320c76066bd25f3feb0e8444adf3ac18f278ed78b5330",
     "venue": "margin-trade"
   },
-  "finished": "2026-12-08T20:57:52.228403Z",
-  "results_sha256": "9ea6d9f1b23f7cc1524dc972f8b087feced26c4d48c497428d1dead6183d609b",
+  "finished": "2026-12-08T21:15:48.043559Z",
+  "results_sha256": "4f51004d3f54b9f80c54d03104447eaa644e7c65763c4a9d008fef76a25e50dd",
   "schema_version": 3,
-  "started": "2026-12-08T20:57:29.512736Z",
-  "summary_sha256": "dc8f76450cc77fa0d61041a28560958825031cc1541d50d6af2a4222fb7f722c"
+  "started": "2026-12-08T21:15:25.442901Z",
+  "summary_sha256": "d150fbd0401543e77d4b288b9a462ac3b6c093db1dde8ec39b6b72539c6bc3e5"
 }
