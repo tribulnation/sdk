@@ -63,14 +63,14 @@ async def test_an_accepted_ioc_reports_no_fill_yet(fake: Fake):
 
 
 async def test_a_reply_already_done_reports_its_fill(fake: Fake):
-  """A reply showing the order done gives its fill, signed: whole, or the part an IOC
-  filled before the rest was cancelled."""
+  """A reply showing the order done gives its fill, unsigned even for a sell: whole, or
+  the part an IOC filled before the rest was cancelled."""
   m = market(fake)
   fake.placed = order(id=BUY_ID, side='BUY', status='FILLED')
   assert (await m.place_order(BUY, settings=IOC)).filled_qty == Decimal('6')
   fake.placed = order(status='CANCELLED', unFilledQuantity=Decimal('2.5'))
   sell: Order = {'type': 'LIMIT', 'qty': '-6', 'price': '0.95'}
-  assert (await m.place_order(sell, settings=IOC)).filled_qty == Decimal('-3.5')
+  assert (await m.place_order(sell, settings=IOC)).filled_qty == Decimal('3.5')
 
 
 @pytest.mark.parametrize('status', ['CANCELLED', 'EXPIRED'])

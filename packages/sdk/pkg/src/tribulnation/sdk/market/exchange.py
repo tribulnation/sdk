@@ -49,6 +49,7 @@ from .market import (
   MarginMarket,
   PerpMarket,
   open_trades_stream,
+  place_on,
 )
 
 
@@ -272,18 +273,24 @@ class Exchange(SDK):
 
   @SDK.method
   async def place_order(
-    self, market_id: str, /, order: Order, *, settings: Settings = {}
+    self,
+    market_id: str,
+    /,
+    order: Order,
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
   ) -> OrderResponse:
     """Place an order in the market.
 
-    See ``Market.place_order`` for SDK order type semantics and errors.
+    See ``Market.place_order`` for SDK order type semantics, ``confirm`` and errors.
 
     Raises:
       OrderRejected: The venue definitively refused the order: nothing rests and
         nothing filled. Other errors may be ambiguous.
     """
     market = await self.market(market_id)
-    return await market.place_order(order, settings=settings)
+    return await place_on(market, order, settings=settings, confirm=confirm)
 
   @SDK.method
   async def cancel_order(

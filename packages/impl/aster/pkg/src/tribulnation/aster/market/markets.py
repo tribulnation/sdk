@@ -102,6 +102,8 @@ AMBIGUOUS_CODES = frozenset({-1000, -1001, -1006, -1007, -1008})
 under which the order's execution status is unknown, even on a `4XX`."""
 DEAD_STATUSES = frozenset({'EXPIRED', 'REJECTED'})
 """Final statuses of an order that will never rest."""
+FINAL_STATUSES = frozenset({'FILLED', 'CANCELED', 'EXPIRED', 'REJECTED'})
+"""Statuses of an order that is no longer active: its `executedQty` is final."""
 LEVERAGE_ABOVE_MAX = -2027
 """Aster refusing an order because the symbol's leverage exceeds the maximum it now allows."""
 POSITION_LIMIT_CODES = frozenset({-5018})
@@ -686,12 +688,12 @@ class NativeMarket(Public, Market):
     return secrets.token_hex(16)
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Place a MARKET, LIMIT (GTC) or POST_ONLY (GTX) order.
 
     Market orders ignore the SDK `price`. `settings={'aster': {'time_in_force': 'IOC'}}`
-    sends a LIMIT order immediate-or-cancel.
+    sends a LIMIT order immediate-or-cancel. `confirm` as in `Market.place_order`.
 
     Raises:
       ValueError: `time_in_force` is set on a MARKET or POST_ONLY order.
@@ -710,9 +712,10 @@ class NativeMarket(Public, Market):
       raise
     if dead_on_arrival(row):
       raise OrderRejected(f'Order {row["orderId"]} ended {row.get("status")}', row)
-    return OrderResponse(
+    response = OrderResponse(
       id=str(row['orderId']), details=row, filled_qty=self.placement_fill(row)
     )
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel one order and return the native acknowledgement.
@@ -1222,7 +1225,7 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
         return False
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Place the order (see `NativeMarket.place_order`), lowering the leverage once if Aster lowered the symbol's maximum.
 
@@ -1237,7 +1240,7 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
         `remaining_position_limit` reads the positions again (`Shared.stale_limits`).
     """
     try:
-      return await super().place_order(order, settings=settings)
+      return await super().place_order(order, settings=settings, confirm=confirm)
     except PositionLimitExceeded:
       self.shared.stale_limits(self.symbol)
       raise
@@ -1251,7 +1254,7 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
         raise e from fix
       if not lowered:
         raise
-    return await super().place_order(order, settings=settings)
+    return await super().place_order(order, settings=settings, confirm=confirm)
 
   def fetch_order(self, order_id: int):
     """Query one perpetual order."""
@@ -1283,9 +1286,23 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
     return self.api.trade.place_order(request)
 
   def placement_fill(self, row: SpotOrder | FuturesOrder) -> Decimal | None:
-    """`executedQty` of the `RESULT` answer: final for `MARKET` and IOC orders, what
-    filled on arrival for GTC; `None` when the row omits it."""
+    """`executedQty` of the `RESULT` answer, `None` when the row omits it.
+
+    Final only when the row's status is in `FINAL_STATUSES`. Aster may answer a
+    `MARKET` or IOC order with `NEW` (`executedQty` 0) or `PARTIALLY_FILLED` before it
+    is done; that, like a GTC's, is only what filled on arrival.
+    """
     return row.get('executedQty')
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Whether the `RESULT` answer's status is in `FINAL_STATUSES`.
+
+    A `NEW` or `PARTIALLY_FILLED` answer, even for an IOC, is confirmed by polling
+    `query_order` instead of being read as the order's fill.
+    """
+    return response.details.get('status') in FINAL_STATUSES
 
   def cancel(self, order_id: int):
     """Cancel one perpetual order."""

@@ -291,23 +291,43 @@ class PerpMarket(SharedMixin, BasePerpMarket):
     return str(uuid.uuid4())
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Place a `LIMIT` (`lmt`), `POST_ONLY` (`post`) or `MARKET` (`ioc` at `price`).
 
-    `filled_qty` is what filled on arrival; final for IOC and `MARKET` orders.
+    `filled_qty` is what filled on arrival; final for IOC and `MARKET` orders, so
+    `confirm` answers those without another request.
 
     Raises:
       OrderRejected: Kraken did not place it: a post-only that would cross, an IOC
         with nothing to fill, insufficient funds, an invalid price or size, ...
     """
-    return await perp_orders.place_order(self, order, settings=settings)
+    response = await perp_orders.place_order(self, order, settings=settings)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def place_orders(
-    self, orders: Sequence[Order], *, settings: Settings = {}
+    self,
+    orders: Sequence[Order],
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
   ) -> Sequence[OrderResponse | Exception]:
     """Place several orders in one `batchorder`; one result per order."""
-    return await perp_orders.place_orders(self, orders, settings=settings)
+    results = await perp_orders.place_orders(self, orders, settings=settings)
+    return await self.confirm_orders(
+      orders, results, settings=settings, timeout=confirm
+    )
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Whether `order` was immediate (`ioc`): `sendorder` answers after matching,
+    with the rest of an IOC cancelled, so what filled on arrival is its total fill.
+
+    A resting `lmt` that filled in part on arrival also reports a fill, which is
+    not final, hence the order type rather than the fill decides.
+    """
+    return perp_orders.immediate(order, settings)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

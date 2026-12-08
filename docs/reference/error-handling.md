@@ -14,7 +14,8 @@
 
 > [!NOTE]
 > <!-- tldr -->
-> Every error the SDK raises subclasses `Error`, whatever the venue.
+> Every failure talking to a venue subclasses `Error`, whatever the venue. Invalid input,
+> such as a malformed or unknown ID, raises a plain `ValueError`.
 
 ```python
 from tribulnation.sdk import Error, RateLimited
@@ -40,10 +41,37 @@ except Error as e:
     - `RateLimited` — the venue's rate limit was hit.
     - `OrderRejected` — the venue answered that an order was not accepted: nothing
       rests and nothing filled.
+      - `PositionLimitExceeded` — the order would take the position past a size limit.
+        - `OpenInterestCapped` — the market's open interest is at its cap.
+    - `OrderNotFound` — the venue answered that the order to cancel doesn't exist.
+  - `LeverageNotSet` — the account has no leverage set on this market (also a
+    `ValueError`).
   - `LogicError` — a bad assumption on the SDK's side, i.e. a bug.
 
 Implementations translate their venue's errors into these classes at the edge, so
 `RateLimited` from MEXC and `RateLimited` from dYdX are the same exception.
+
+## Errors outside the hierarchy
+
+Two standard exceptions are not `Error` subclasses, so `except Error` does not catch them:
+
+1. `ValueError` — the call itself is invalid: a market or exchange ID that is malformed
+   or names no configured account, a spot ID passed to `perp_market()`, order fields the
+   venue doesn't accept (each venue's page lists its own), and on some venues (Binance,
+   Coinbase, Hyperliquid) a market the venue doesn't list.
+2. `NotImplementedError` — the venue doesn't support the method; the
+   [support matrix](https://tribulnation.com/sdk/docs/support) lists which are.
+
+```python
+from tribulnation.sdk import Error
+
+try:
+  market = await sdk.market('mexc_account1:spot:BTCUSDT')
+except ValueError:
+  ...  # a typo in the ID or a missing account: fix the call
+except Error:
+  ...  # the venue could not answer
+```
 
 ## Rejected or unknown?
 

@@ -109,6 +109,9 @@ dropped).
   - Bitget's placement answers only the order ID. An immediate order (`ioc`, `fok` or
     `MARKET`) is read back once, and `filled_qty` is its final fill if it is already done,
     else `None`.
+  - `place_order(..., confirm=...)` returns that read-back's fill when it found the order
+    done, with no other request; otherwise it polls `order-info` until the order is done.
+    An IOC that matched nothing is cancelled by Bitget, not refused: it confirms `0`.
   - A malformed request (`BadRequest`) and the codes `22002` (no position to reduce),
     `40762` (size over the balance), `43012` (insufficient balance) and `45110` (under the
     minimum order value) raise `OrderRejected`. Any other error stays an ambiguous

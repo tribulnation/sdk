@@ -26,6 +26,11 @@ def venue_settings(settings: Settings) -> KrakenSettings:
   return cast(KrakenSettings, settings.get('kraken') or {})
 
 
+def immediate(order: Order, settings: Settings) -> bool:
+  """Whether `order` is sent as an `ioc`, so what fills on arrival is final."""
+  return order_type(order, venue_settings(settings)) in IMMEDIATE
+
+
 def send_instruction(
   market: 'PerpMarket', order: Order, venue: KrakenSettings, tag: str
 ) -> BatchInstruction:

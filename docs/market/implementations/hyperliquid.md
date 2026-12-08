@@ -190,6 +190,10 @@ async with sdk.depth_stream('hl::ETH', settings={'hyperliquid': {'depth_source':
   `MARKET` and IOC orders. A `resting` answer carries no fill size, and a GTC order that
   partly crosses on arrival also answers `resting`, so `filled_qty` is `None` there; read
   fills to learn what it took.
+- **`place_order(..., confirm=...)`** returns at once on a `filled` status, the usual
+  answer for `MARKET` and IOC orders, with no further request. A `resting` order is
+  confirmed by polling `orderStatus` (`query_order`). An IOC that matched nothing still
+  raises `OrderRejected`.
 - Builder-DEX perps use a DEX-scoped asset-id formula (`100000 + dex_idx*10000 + asset_idx`);
   default-DEX perps use the plain asset index. This only matters internally — you address
   markets by name.

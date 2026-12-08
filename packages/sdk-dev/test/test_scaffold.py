@@ -73,7 +73,8 @@ def test_method_cell_marks_mutating_calls_not_executed():
   """An order-placing cell is written but never run; the lint requires the marker."""
   cell = method_cell(by_name('market')['place_order'], 'MARKETS')
   assert cell.startswith(
-    'async def place_order(market_id: str, /, order: Order, *, settings: Settings = {}) -> OrderResponse:'
+    'async def place_order(market_id: str, /, order: Order, *, settings: Settings = {}, '
+    'confirm: timedelta | None = None) -> OrderResponse:'
   )
   assert '# not executed:' in cell
   assert '# not executed:' not in method_cell(by_name('market')['depth'], 'MARKETS')

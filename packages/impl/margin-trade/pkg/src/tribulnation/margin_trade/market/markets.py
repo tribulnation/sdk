@@ -306,7 +306,7 @@ class NativeMarket(Public, Market):
     return spec
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """
     Place a LIMIT (`Gtc`), POST_ONLY (`Alo`) or MARKET (`Ioc` at `price`) order.
@@ -315,7 +315,7 @@ class NativeMarket(Public, Market):
     in force instead (`'Gtc'`, `'Ioc'` or `'Alo'`); other order types ignore it.
 
     `filled_qty` is reported for orders that fill on placement; a resting order reports
-    none.
+    none. `confirm` as in `Market.place_order`.
 
     Raises:
       ValueError: The price is off the venue's grid; round it with the market's `Rules`.
@@ -330,7 +330,19 @@ class NativeMarket(Public, Market):
     status = result['statuses'][0]
     if 'error' in status:
       raise OrderRejected(status['error'], result)
-    return placed(status)
+    response = placed(status)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Whether the order's status is `filled`: an `Ioc` filled in whole or in part, the
+    rest cancelled, or another order filled in whole; nothing of it rests.
+
+    A `resting` order is confirmed by polling `query_order`, which trails the venue by
+    about a second.
+    """
+    return 'filled' in response.details
 
   async def replace_orders(
     self, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}

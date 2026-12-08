@@ -213,6 +213,11 @@ places: `impl.toml` says what the package actually supports (`[support.<surface>
 lists the venue for the site. Both feed the published support matrix — nothing there is
 inferred from the code.
 
+A Market that can read finished orders (`query_order`) should take `confirm` in
+`place_order` (and `place_orders`) and return `self.confirm_order(...)` on its placement
+response, overriding `placement_final` where that response can already be final
+([ADR 0076](dev-docs/adr/0076-confirmed-order-placement.md)).
+
 For Market, declare `kinds = ["spot"]`, `["perp"]` or `["spot", "perp"]`: the kinds of
 market the venue serves. A contract method with a `kind` (`docs/contract/market.yml`)
 applies only to venues serving that kind, so `support = "full"` means every applicable

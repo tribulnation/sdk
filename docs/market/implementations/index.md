@@ -21,7 +21,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [MEXC](mexc.md) — spot only
 - [Bitget](bitget.md) — spot and USDT-, USDC- and coin-margined perpetual data; account reads on spot and USDT only
 - [Coinbase](coinbase.md) — spot only; authenticated access recommended, explicit public fallback
-- [Kraken](kraken.md) — spot only, read only; altname market ids
+- [Kraken](kraken.md) — spot and USD linear perpetuals, trading on both; separate Spot and Futures API keys, altname spot market ids
 
 - [Deribit](deribit.md) — public spot and linear perpetuals; four intraday candle intervals
 - [EVEDEX](evedex.md) — perpetuals; instrument-name market ids, an API key for account reads, wallet-signed orders

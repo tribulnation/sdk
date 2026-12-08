@@ -122,6 +122,13 @@ class UtaOrders(NativeMarket):
     """UTA REST has no batch placement: each order is placed on its own."""
     return await NativeMarket.place_batch(self, orders)
 
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Final once set, as on every native market (`NativeMarket.placement_final`):
+    UTA spot acknowledges before matching, unlike Classic spot's synchronous reply."""
+    return NativeMarket.placement_final(self, order, response, settings=settings)
+
   def cancel(self, id: str) -> Awaitable[object]:
     """Cancel by order ID (`uta.cancel` on the trade WebSocket, or REST)."""
     return self.shared.sockets.cancel(

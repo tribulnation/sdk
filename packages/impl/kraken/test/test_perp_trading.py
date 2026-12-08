@@ -9,12 +9,14 @@ from typing_extensions import Any, AsyncIterator, Callable
 import pytest
 
 from tribulnation.sdk import ApiError, NetworkError, OrderNotFound, OrderRejected
-from tribulnation.sdk.market import Fees, Trade
+from tribulnation.sdk.market import Fees, OrderResponse, Trade
 from tribulnation.kraken.market.impl.perp_account import leverage_of
 from tribulnation.kraken.market.impl.perp_streams import fold_futures_books
 from tribulnation.kraken.market.perp_exchange import PerpExchange
 from tribulnation.kraken.market.perp_market import PerpMarket, next_hour
 
+WAIT = timedelta(seconds=5)
+"""A confirmation timeout far above the stubs' answers."""
 SYMBOL = 'PF_POPCATUSD'
 Venue = tuple[Any, Callable[..., PerpMarket]]
 """The `venue` fixture: the fake venue (`conftest.FakeFutures`) and a market factory."""
@@ -118,6 +120,82 @@ def endpoints(fake: Any) -> list[str]:
 
 
 @pytest.mark.asyncio
+async def test_confirmed_ioc_answers_from_the_placement(venue: Venue):
+  """An IOC's `sendStatus` is final: confirm reports its fill with no other request."""
+  fake, market_on = venue
+  market = market_on()
+  async with market:
+    taken = await market.place_order(
+      {'type': 'MARKET', 'qty': Decimal(500), 'price': Decimal('0.0280')},
+      confirm=WAIT,
+    )
+    assert taken.filled_qty == 500
+    partial = await market.place_order(
+      {'type': 'LIMIT', 'qty': Decimal(-20000), 'price': Decimal('0.0270')},
+      settings={'kraken': {'time_in_force': 'ioc'}},
+      confirm=WAIT,
+    )
+    assert partial.filled_qty == 10000
+    assert 'orders/status' not in endpoints(fake)
+    with pytest.raises(OrderRejected):
+      await market.place_order(
+        {'type': 'MARKET', 'qty': Decimal(10), 'price': Decimal('0.0200')},
+        confirm=WAIT,
+      )
+
+
+@pytest.mark.asyncio
+async def test_confirmed_resting_order_polls_until_final(venue: Venue):
+  """A `lmt` that filled in part on arrival is not final: confirm polls
+  `orders/status` until it is done, and times out while it rests."""
+  fake, market_on = venue
+  market = market_on()
+  async with market:
+    response = await market.place_order(
+      {'type': 'LIMIT', 'qty': Decimal(15000), 'price': Decimal('0.0280')},
+      confirm=timedelta(milliseconds=200),
+    )
+    assert response.filled_qty is None
+    (resting,) = fake.orders.values()
+    assert response.id == resting.id and resting.filled == 10000
+    assert 'orders/status' in endpoints(fake)
+    await market.cancel_order(resting.id)
+
+    async def fill_later():
+      """The rest fills as maker while confirm polls."""
+      await asyncio.sleep(0.1)
+      (order,) = fake.orders.values()
+      fake.fill_maker(order.id, order.size)
+
+    fake.ask = Decimal('0.0300')
+    filler = asyncio.create_task(fill_later())
+    confirmed = await market.place_order(
+      {'type': 'LIMIT', 'qty': Decimal(700), 'price': Decimal('0.0279')},
+      confirm=WAIT,
+    )
+    await filler
+    assert confirmed.filled_qty == 700
+
+
+@pytest.mark.asyncio
+async def test_confirmed_batch(venue: Venue):
+  """Batched IOCs confirm from the `batchorder` answer; a refusal stays an error."""
+  fake, market_on = venue
+  market = market_on()
+  async with market:
+    results = await market.place_orders(
+      [
+        {'type': 'MARKET', 'qty': Decimal(300), 'price': Decimal('0.0280')},
+        {'type': 'MARKET', 'qty': Decimal(-300), 'price': Decimal('0.0300')},
+      ],
+      confirm=WAIT,
+    )
+    assert isinstance(results[0], OrderResponse) and results[0].filled_qty == 300
+    assert isinstance(results[1], OrderRejected)
+    assert 'orders/status' not in endpoints(fake)
+
+
+@pytest.mark.asyncio
 async def test_replace_edits_without_querying(venue: Venue):
   """A known order is edited by ID alone: one `editorder`, no `orders/status`."""
   fake, market_on = venue
@@ -193,7 +271,7 @@ async def test_replace_refusals(venue: Venue):
         placed.id,
         {'type': 'POST_ONLY', 'qty': Decimal(100), 'price': Decimal('0.0271')},
       )
-    assert not isinstance(refused.value, OrderRejected | OrderNotFound)
+    assert not isinstance(refused, OrderRejected | OrderNotFound)
     assert fake.orders[placed.id].price == Decimal('0.0270')
 
     fake.edit_refusal = None

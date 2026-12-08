@@ -191,6 +191,18 @@ def placed(stat: RestingOrderStatus | FilledOrderStatus) -> OrderResponse:
     )
 
 
+def placement_final(response: OrderResponse) -> bool:
+  """Whether a placement `response` already proves the order final: a `filled` status.
+
+  Hyperliquid matches an order before it answers. An IOC (or `MARKET`) never rests: it
+  answers `filled` with what matched, the rest cancelled in the same action, or an
+  `error` when nothing matched (`OrderRejected`). A GTC answers `filled` only when it
+  filled whole; one that rests, even after a partial match, answers `resting`, which can
+  still fill.
+  """
+  return response.details is not None and 'filled' in response.details
+
+
 def fast_cancel(settings: MarketSettings) -> bool:
   """Whether `settings` opt in to fast cancels (`Settings.fast_cancel`)."""
   s: Settings = settings.get('hyperliquid', {})

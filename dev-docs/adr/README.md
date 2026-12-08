@@ -97,3 +97,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0073](0073-spot-margin-market-kind.md) | Spot margin is a market kind, with borrow interest as its carry | Proposed; amends 0051 and 0056; implemented for Bitget, not release-verified |
 | [0074](0074-venue-scoped-sdk-modules.md) | Per-venue SDK account and factory modules count only for their venue | Accepted; amends 0033; implemented, not release-verified |
 | [0075](0075-evedex-leverage-target.md) | EVEDEX orders sign the leverage `set_leverage` set | Proposed; amends 0066 for EVEDEX; implemented, not release-verified |
+| [0076](0076-confirmed-order-placement.md) | `place_order(confirm=timedelta)`: wait for a final order and its total fill | Proposed; implemented in the SDK, gateway and nine venues, not release-verified |

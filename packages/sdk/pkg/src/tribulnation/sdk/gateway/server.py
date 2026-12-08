@@ -2,12 +2,14 @@
 
 from dataclasses import dataclass, field
 from collections import defaultdict
+from datetime import timedelta
 import asyncio
 import logging
 import os
 import signal
 
 import aiohttp
+import msgspec
 from aiohttp import web
 from aiohttp.client_exceptions import ClientConnectionResetError
 
@@ -26,12 +28,26 @@ from tribulnation.sdk.market import (
   is_perp,
   is_margin,
 )
-from tribulnation.sdk.market.market import open_trades_stream
+from tribulnation.sdk.market.market import open_trades_stream, place_on
 from tribulnation.sdk.market.types.book import reading_books_only
 
 from . import codec
 
 log = logging.getLogger(__name__)
+MAX_CONFIRM = 60.0
+"""The longest `confirm`, in seconds, the gateway waits for an order to be final."""
+
+
+def parse_confirm(confirm: float | msgspec.UnsetType) -> timedelta | None:
+  """A `place_order` frame's `confirm`, in seconds, as `Market.place_order` takes it.
+
+  Raises:
+    ValueError: It is negative, not finite or above `MAX_CONFIRM`; nothing is placed.
+  """
+  if not isinstance(confirm, msgspec.UnsetType):
+    if not 0 <= confirm <= MAX_CONFIRM:
+      raise ValueError(f'confirm must be between 0 and {MAX_CONFIRM} seconds')
+    return timedelta(seconds=confirm)
 
 
 @dataclass
@@ -386,11 +402,16 @@ class Gateway:
           ).remaining_position_limit(ttl=msg.ttl),
         )
       case codec.PlaceOrderReq():
+        confirm = parse_confirm(msg.confirm)
         return codec.PlaceOrderResp(
           id=msg.id,
-          response=await (await self._market(msg.market_id)).place_order(
-            msg.order, settings=msg.settings
+          response=await place_on(
+            await self._market(msg.market_id),
+            msg.order,
+            settings=msg.settings,
+            confirm=confirm,
           ),
+          confirmed=confirm is not None,
         )
       case codec.CancelOrderReq():
         return codec.CancelOrderResp(

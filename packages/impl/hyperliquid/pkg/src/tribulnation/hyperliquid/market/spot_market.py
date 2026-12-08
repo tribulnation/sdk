@@ -34,6 +34,7 @@ from .impl import (
   trades_stream,
   spot_market_balances,
   place_order,
+  placement_final,
   cancel_order,
   replace_order,
   replace_orders,
@@ -119,9 +120,17 @@ class SpotMarket(SpotMarketMixin, _SpotMarket):
 
   @wrap_exceptions
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    return await place_order(self, order, settings=settings)
+    """Send one order in an `order` action; `confirm` as in `Market.place_order`."""
+    response = await place_order(self, order, settings=settings)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """A `filled` status is final: confirming an IOC or `MARKET` order costs no request."""
+    return placement_final(response)
 
   @wrap_exceptions
   async def cancel_order(self, id: str, *, settings: Settings = {}):

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from typing_extensions import Any, AsyncIterator, Awaitable, Sequence, cast
+from typing_extensions import Any, AsyncIterator, Awaitable, Mapping, Sequence, cast
 
 from typed_core.validation import validator
 from typed_kucoin.schemas import HfOrder
@@ -47,6 +47,16 @@ def dead(status: str | None, filled: Decimal | None) -> bool:
   """Whether a synchronous placement ended with nothing filled (a crossing post-only,
   an unmatched IOC), so nothing rests and nothing traded."""
   return status == 'done' and filled == 0
+
+
+def reply_done(details: Mapping[str, object]) -> bool:
+  """Whether a spot placement's `details` show the order finished: a synchronous
+  reply (single or batch item) with status `done`, or an HF order row (from the
+  lookup after an unanswered placement) no longer active."""
+  if 'status' in details:
+    return details['status'] == 'done'
+  else:
+    return details.get('active') is False
 
 
 def batch_result(row: HfBatchAddOrderSyncResult) -> OrderResponse | Exception:
@@ -122,6 +132,14 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
     return SpotBalances(
       base=spot_balance(rows, rules.base), quote=spot_balance(rows, rules.quote)
     )
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Whether the synchronous reply is final: it is sent after matching, so an IOC
+    (`MARKET`) comes back `done` with its total `dealSize`, while a resting order
+    comes back `open` with only what filled on arrival."""
+    return reply_done(cast(Mapping[str, object], response.details))
 
   async def submit(self, order: NativeOrder) -> OrderResponse:
     """Place synchronously (`spot.sync_order` on the trade WebSocket, or

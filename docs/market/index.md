@@ -35,6 +35,6 @@ What is this `hyperliquid::BTC` string? It's a market identifier: let's see how 
 
 ---
 
-← [Tribulnation SDK](../index.md) · **Next:** [Market Identifiers](identifiers.md) →
+← [Tutorial](../tutorial.md) · **Next:** [Market Identifiers](identifiers.md) →
 
 <!-- /next -->

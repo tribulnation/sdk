@@ -92,6 +92,10 @@ class MockState:
   """Every leverage `set_leverage` received, in call order."""
   leverage_error: Exception | None = None
   """What `leverage` raises, when set."""
+  confirms: list[timedelta | None] = field(default_factory=list[timedelta | None])
+  """The `confirm` every `place_order` call received, in call order."""
+  order_state: OrderState | None = None
+  """What `query_order` answers."""
 
 
 def book(price: str = '100') -> Book:
@@ -259,13 +263,18 @@ class MockMarket(PerpMarket):
     return 'mock:perp'
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
+    self.state.confirms.append(confirm)
     if self.state.place_order_error is not None:
       raise self.state.place_order_error
     if (error := self.state.place_errors.get(Decimal(order['price']))) is not None:
       raise error
-    return OrderResponse(id='order-1', filled_qty=Decimal('0.5'))
+    response = OrderResponse(id='order-1', filled_qty=Decimal('0.5'))
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+
+  async def query_order(self, id: str) -> OrderState | None:
+    return self.state.order_state
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     if (error := self.state.cancel_errors.get(id)) is not None:
@@ -862,6 +871,81 @@ def test_place_order_response_roundtrips(filled_qty: Decimal | None) -> None:
     id='p', response=OrderResponse(id='o', filled_qty=filled_qty)
   )
   assert codec.decode_server(codec.encode_server(msg)) == msg
+
+
+@pytest.mark.asyncio
+async def test_confirm_crosses_the_gateway(
+  sdk: ProxySDK, mock_state: MockState
+) -> None:
+  """`confirm` reaches the gateway's market, which answers the final fill."""
+  mock_state.order_state = OrderState(
+    id='order-1',
+    price=Decimal('100'),
+    qty=Decimal('1'),
+    filled_qty=Decimal('0.75'),
+    active=False,
+  )
+  market = await sdk.perp_market(MARKET_ID)
+  order: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('100')}
+
+  response = await market.place_order(order, confirm=timedelta(seconds=2))
+
+  assert response == OrderResponse(id='order-1', filled_qty=Decimal('0.75'))
+  assert mock_state.confirms == [timedelta(seconds=2)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('seconds', [-1, 61])
+async def test_gateway_refuses_out_of_range_confirm_before_placing(
+  sdk: ProxySDK, mock_state: MockState, seconds: float
+) -> None:
+  """A negative or over-long `confirm` is refused; nothing is placed."""
+  market = await sdk.perp_market(MARKET_ID)
+  order: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('100')}
+
+  with pytest.raises(ValueError):
+    await market.place_order(order, confirm=timedelta(seconds=seconds))
+
+  assert mock_state.confirms == []
+
+
+@pytest.mark.asyncio
+async def test_a_gateway_ignoring_confirm_answers_no_fill(
+  sdk: ProxySDK, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  """An older gateway places the order unconfirmed: its fill is unknown."""
+  market = await sdk.perp_market(MARKET_ID)
+
+  async def old_gateway(req: codec.CallReq) -> codec.PlaceOrderResp:
+    return codec.PlaceOrderResp(
+      id=req.id, response=OrderResponse(id='o', filled_qty=Decimal('0'))
+    )
+
+  monkeypatch.setattr(sdk._conn, 'call', old_gateway)
+  order: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('100')}
+
+  response = await market.place_order(order, confirm=timedelta(seconds=1))
+
+  assert response == OrderResponse(id='o')
+
+
+def test_unconfirmed_place_order_frames_are_unchanged() -> None:
+  """Without `confirm`, request and reply frames carry no new fields."""
+  order: Order = {'type': 'LIMIT', 'qty': Decimal('1'), 'price': Decimal('100')}
+  req = codec.PlaceOrderReq(id='p', market_id=MARKET_ID, order=order)
+  resp = codec.PlaceOrderResp(id='p', response=OrderResponse(id='o'))
+  confirmed = codec.PlaceOrderReq(id='p', market_id=MARKET_ID, order=order, confirm=2.5)
+
+  assert set(json.loads(codec.encode_client(req))) == {
+    'tag',
+    'id',
+    'market_id',
+    'order',
+    'settings',
+  }
+  assert 'confirmed' not in json.loads(codec.encode_server(resp))
+  assert json.loads(codec.encode_client(confirmed))['confirm'] == 2.5
+  assert codec.decode_client(codec.encode_client(confirmed)) == confirmed
 
 
 @pytest.mark.asyncio

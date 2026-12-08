@@ -23,43 +23,67 @@
 
 ## Installation
 
-```bash
-pip install tribulnation-sdk[dydx,hyperliquid,mexc]
+You need Python 3.10 or newer.
+
+```sh
+pip install 'tribulnation-sdk[hyperliquid,kraken]'
 ```
 
-Extras select which venue packages get installed. See the [support matrix](https://tribulnation.com/sdk/docs/support) for what's actually implemented per venue.
+Each venue is a separate package, pulled in by its extra. See the
+[support matrix](https://tribulnation.com/sdk/docs/support) for every venue and what it
+supports.
 
-## Quick Start
+## First call
 
-**1. Define accounts** in `sdk.toml`:
-
-```toml
-[accounts.mexc_account1]
-venue = "mexc"
-api_key = "$MEXC_API_KEY"
-api_secret = "$MEXC_API_SECRET"
-```
-
-`$VAR` values resolve from the environment, and a missing one fails at load time rather than on first use. Public data needs no keys, but it still needs an account: a table with `venue` and `public = true`, or `accounts.Hyperliquid(public=True)` in code.
-
-Or construct in code: `MarketSDK({'mexc_account1': accounts.Mexc()})` — each `accounts.<Venue>()` field defaults to `$VENUE_FIELD`, e.g. `accounts.Mexc()` reads `$MEXC_API_KEY` and `$MEXC_API_SECRET`.
-
-**2. Trade**:
+Read Hyperliquid's BTC order book. Public data needs no keys. Create `main.py`:
 
 ```python
-from tribulnation.sdk import MarketSDK
+import asyncio
 
-sdk = MarketSDK.load('sdk.toml')
-async with sdk.trades_stream('mexc_account1:spot:BTCUSDT') as my_trades:
-  async for my_trade in my_trades:
-    print(f'Hedging {my_trade}')
-    await sdk.place_order('dydx:perp:BTC-USD', {
-      'type': 'LIMIT', 'qty': -my_trade.qty, 'price': my_trade.price
-    })
+from tribulnation.sdk import MarketSDK, accounts
+
+
+async def main():
+  sdk = MarketSDK({'hyperliquid': accounts.Hyperliquid(public=True)})
+  async with sdk:
+    book = await sdk.depth('hyperliquid::BTC', levels=3)
+
+  print('Hyperliquid BTC perpetual')
+  for ask in reversed(book.asks):
+    print('  ask', ask)
+  for bid in book.bids:
+    print('  bid', bid)
+  print('spread:', book.best_ask.price - book.best_bid.price)
+  print('price type:', type(book.best_bid.price).__name__)
+
+
+asyncio.run(main())
 ```
 
-You can read more about Market IDs and methods in the [Market](market/index.md) section.
+Run it:
 
+```sh
+python main.py
+```
+
+```
+Hyperliquid BTC perpetual
+  ask [59161.0] 0.0015 ($88.74150)
+  ask [59159.0] 0.00055 ($32.537450)
+  ask [59158.0] 25.43577 ($1504729.281660)
+  bid [59157.0] 21.22811 ($1255791.303270)
+  bid [59156.0] 2.09762 ($124086.808720)
+  bid [59155.0] 2.54615 ($150617.503250)
+spread: 1.0
+price type: Decimal
+```
+
+`accounts.Hyperliquid(public=True)` is an account without credentials, and
+`'hyperliquid::BTC'` is a market ID: account, exchange (empty for the venue's default)
+and market.
+
+The [Tutorial](tutorial.md) explains this file line by line, then adds a second venue,
+a config file, a live stream and credentials, one step at a time.
 
 ## Surfaces
 
@@ -82,6 +106,6 @@ Not every venue implements every surface yet. See the [support matrix](https://t
 
 ---
 
-**Next:** [Market](market/index.md) →
+**Next:** [Tutorial](tutorial.md) →
 
 <!-- /next -->
