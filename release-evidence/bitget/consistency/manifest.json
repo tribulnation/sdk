@@ -218,7 +218,7 @@
         "version": "2026.9.1"
       },
       "sdk-dev": {
-        "files_sha256": "f971ad947e6911a371d847fbb08700570171ac302326e85db8ca272a332710f1",
+        "files_sha256": "240e656f1b1375630a96111ae5c38ef4c049568d944effff1b61ab0e0f479e9e",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -290,7 +290,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "d8f5c6b8b26a9cce73287de7f1b4728766b7be6b24121f9e4796154135e0c2c3",
+    "source_sha256": "abf3211cefe9791a7c30a5a6745ad25f0db0b7cadfdfab17aac3690579d983d4",
     "venue": "bitget"
   },
   "before": {
@@ -512,7 +512,7 @@
         "version": "2026.9.1"
       },
       "sdk-dev": {
-        "files_sha256": "f971ad947e6911a371d847fbb08700570171ac302326e85db8ca272a332710f1",
+        "files_sha256": "240e656f1b1375630a96111ae5c38ef4c049568d944effff1b61ab0e0f479e9e",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -584,12 +584,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "d8f5c6b8b26a9cce73287de7f1b4728766b7be6b24121f9e4796154135e0c2c3",
+    "source_sha256": "abf3211cefe9791a7c30a5a6745ad25f0db0b7cadfdfab17aac3690579d983d4",
     "venue": "bitget"
   },
-  "finished": "2026-12-08T18:05:31.685459Z",
-  "results_sha256": "078b72db8f0db4d91cd7b9a99dc2c6733a37ac4ca1de91e5ca1eaf21f6e9718c",
+  "finished": "2026-12-08T20:40:25.226050Z",
+  "results_sha256": "a6299f76d5397d7cb057446f9adbd2e78358cb78e3eb6c8fc03039a14e36c15b",
   "schema_version": 3,
-  "started": "2026-12-08T18:05:05.881876Z",
-  "summary_sha256": "65ad71b1a854dbe063424a0ff90874e4b10d840ebea04a2b71559fb3750fec3d"
+  "started": "2026-12-08T20:39:58.051704Z",
+  "summary_sha256": "ab53cfcdf00365e866e45b396d5737f114c28408ba4939d0d356e36315ea48e3"
 }

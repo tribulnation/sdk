@@ -170,6 +170,12 @@ shape whose ticker sides are missing in every bracket become
 `limitation/native_ticker_quotes`; a RISEx ticker that quotes a side must match. See
 [ADR 0067](adr/0067-risex-quoteless-ticker-limitation.md).
 
+margin.trade `perp` tickers (its CoinGecko feed) can quote a side its `l2Book` omits,
+such as a sub-dollar resting order. Checks of the same observation shape where, in every
+bracket, the ticker quotes each side absent from the book and matches each side the book
+shows become `limitation/native_ticker_quotes`; a ticker that disagrees with a shown
+level blocks. See [ADR 0077](adr/0077-margin-trade-hidden-book-level-limitation.md).
+
 This suite does not call personal `fees()` or other account reads, place orders, transfer funds, or claim
 every discovery-only instrument received a depth comparison. The report preserves
 its inventory so that sample coverage is inspectable. Existing `sdk-dev test

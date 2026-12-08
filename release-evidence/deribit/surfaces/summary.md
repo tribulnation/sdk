@@ -1,6 +1,6 @@
 # Local SDK evidence: deribit
 
-Run completed: 2026-12-08T17:59:34.633172+00:00
+Run completed: 2026-12-08T20:40:39.334447+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
 
