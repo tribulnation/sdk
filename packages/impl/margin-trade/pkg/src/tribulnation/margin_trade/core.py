@@ -30,6 +30,7 @@ from typed_margin_trade.schemas import (
   SpotToken,
 )
 from typed_margin_trade.info.frontend_open_orders import FrontendOpenOrder
+from .perps import PERP_ITEMS, PerpItem
 from tribulnation.sdk.core import (
   SharedReads,
   AuthError,
@@ -166,9 +167,7 @@ class Shared(SDK):
   """The signing key's master account, settled on entry (`checked_master`)."""
   account_id: str | None = None
   """Root SDK account key; `None` when built directly, reporting `venue_id` instead."""
-  perps: dict[str, PerpUniverseItem] = field(
-    default_factory=dict[str, PerpUniverseItem]
-  )
+  perps: dict[str, PerpItem] = field(default_factory=dict[str, PerpItem])
   pairs: dict[str, Pair] = field(default_factory=dict[str, Pair])
   reads: SharedReads = field(default_factory=SharedReads)
   """Account reads shared between concurrent callers (`leverage()`)."""
@@ -239,15 +238,18 @@ class Shared(SDK):
     """Translate and retry one request or one paginator page."""
     return await fn()
 
-  async def perp_universe(
-    self, *, refetch: bool = False
-  ) -> dict[str, PerpUniverseItem]:
-    """Cache the perpetual universe by name."""
+  async def perp_universe(self, *, refetch: bool = False) -> dict[str, PerpItem]:
+    """Cache the perpetual universe by name, with each market's trading state.
+
+    `meta` is read unvalidated and validated here, since typed-margin-trade's schema drops
+    `tradingState` and `venueHalted`.
+    """
     async with self.lock:
       if refetch or not self.perps:
-        meta = await self.call(self.client.info.meta)
+        meta = await self.call(lambda: self.client.info.meta(validate=False))
+        items = PERP_ITEMS.python(meta['universe'])
         self.perps.clear()
-        self.perps.update((item['name'], item) for item in meta['universe'])
+        self.perps.update((item['name'], item) for item in items)
     return self.perps
 
   async def spot_pairs(self, *, refetch: bool = False) -> dict[str, Pair]:
