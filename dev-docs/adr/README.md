@@ -88,7 +88,7 @@ not a changelog or a substitute for API documentation and tests.
 | [0064](0064-bitget-uta-perpetual-trading.md) | Bitget trades USDT-margined perpetuals on a Unified Trading Account | Proposed; builds on 0043 and 0060; implemented, not release-verified |
 | [0065](0065-kraken-futures-and-spot-trading.md) | Kraken Futures and Spot trading | Proposed; implemented, not release-verified; amends 0020 |
 | [0066](0066-set-leverage-and-leverage-not-set.md) | `set_leverage` and `LeverageNotSet` | Proposed; implemented for ten venues, not release-verified |
-| [0067](0067-risex-quoteless-ticker-limitation.md) | RISEx tickers without a top of book, as a visible limitation | Accepted; implemented, not release-verified; amends 0048 |
+| [0067](0067-risex-quoteless-ticker-limitation.md) | RISEx tickers without a top of book, as a visible limitation | Accepted; implemented, not release-verified; amends 0048; amended by 0077 |
 | [0068](0068-perp-position-liquidation-price.md) | The venue's estimated liquidation price on `PerpPosition` | Proposed; implemented for Hyperliquid, Aster, Lighter and GRVT, not release-verified |
 | [0069](0069-position-limits-shared-by-default.md) | Remaining position limits shared by default, from account-wide reads | Proposed; amends 0054 and 0062; implemented, not release-verified |
 | [0070](0070-book-order-invariant-hot-paths.md) | Book paths rely on the book-order invariant | Proposed; amends 0049; implemented, not release-verified |
@@ -98,3 +98,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0074](0074-venue-scoped-sdk-modules.md) | Per-venue SDK account and factory modules count only for their venue | Accepted; amends 0033; implemented, not release-verified |
 | [0075](0075-evedex-leverage-target.md) | EVEDEX orders sign the leverage `set_leverage` set | Proposed; amends 0066 for EVEDEX; implemented, not release-verified |
 | [0076](0076-confirmed-order-placement.md) | `place_order(confirm=timedelta)`: wait for a final order and its total fill | Proposed; implemented in the SDK, gateway and nine venues, not release-verified |
+| [0077](0077-margin-trade-hidden-book-level-limitation.md) | margin.trade ticker sides its order book omits, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |

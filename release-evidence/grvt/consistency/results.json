@@ -3024,14 +3024,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "40.36",
-            "after_bid": "40.32",
-            "ask": "40.33",
+            "after_ask": "35.33",
+            "after_bid": "35.3",
+            "ask": "35.33",
             "attempt": 1,
-            "before_ask": "40.32",
-            "before_bid": "40.28",
-            "bid": "40.3",
-            "elapsed_seconds": 0.7856531189754605,
+            "before_ask": "35.33",
+            "before_bid": "35.3",
+            "bid": "35.3",
+            "elapsed_seconds": 0.769844033755362,
             "ticker_ids_match": true
           }
         ],
@@ -3044,14 +3044,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "348.8",
-            "after_bid": "348.71",
-            "ask": "348.8",
+            "after_ask": "354.58",
+            "after_bid": "354.52",
+            "ask": "354.58",
             "attempt": 1,
-            "before_ask": "348.8",
-            "before_bid": "348.71",
-            "bid": "348.71",
-            "elapsed_seconds": 0.7834323546849191,
+            "before_ask": "354.58",
+            "before_bid": "354.52",
+            "bid": "354.52",
+            "elapsed_seconds": 0.7633679979480803,
             "ticker_ids_match": true
           }
         ],
@@ -3064,14 +3064,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "86.83",
-            "after_bid": "86.8",
-            "ask": "86.83",
+            "after_ask": "89.84",
+            "after_bid": "89.81",
+            "ask": "89.84",
             "attempt": 1,
-            "before_ask": "86.83",
-            "before_bid": "86.8",
-            "bid": "86.8",
-            "elapsed_seconds": 0.7827453981153667,
+            "before_ask": "89.84",
+            "before_bid": "89.81",
+            "bid": "89.81",
+            "elapsed_seconds": 0.771635047160089,
             "ticker_ids_match": true
           }
         ],
@@ -3084,14 +3084,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "50566.3",
-            "after_bid": "50566.2",
-            "ask": "50566.3",
+            "after_ask": "47498.7",
+            "after_bid": "47498.6",
+            "ask": "47498.7",
             "attempt": 1,
-            "before_ask": "50566.3",
-            "before_bid": "50566.2",
-            "bid": "50566.2",
-            "elapsed_seconds": 0.7984381332062185,
+            "before_ask": "47500.2",
+            "before_bid": "47500.1",
+            "bid": "47498.6",
+            "elapsed_seconds": 0.7669897666200995,
             "ticker_ids_match": true
           }
         ],
@@ -3104,14 +3104,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.1043",
-            "after_bid": "0.1042",
-            "ask": "0.1043",
+            "after_ask": "0.1215",
+            "after_bid": "0.1214",
+            "ask": "0.1215",
             "attempt": 1,
-            "before_ask": "0.1043",
-            "before_bid": "0.1042",
-            "bid": "0.1042",
-            "elapsed_seconds": 0.8330354490317404,
+            "before_ask": "0.1215",
+            "before_bid": "0.1214",
+            "bid": "0.1214",
+            "elapsed_seconds": 0.7666108128614724,
             "ticker_ids_match": true
           }
         ],
@@ -3124,14 +3124,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "1.00114",
-            "after_bid": "1.001",
-            "ask": "1.00114",
+            "after_ask": "1.00076",
+            "after_bid": "1.0",
+            "ask": "1.00076",
             "attempt": 1,
-            "before_ask": "1.00114",
-            "before_bid": "1.001",
-            "bid": "1.001",
-            "elapsed_seconds": 0.7795772417448461,
+            "before_ask": "1.00076",
+            "before_bid": "1.0",
+            "bid": "1.0",
+            "elapsed_seconds": 0.7526782029308379,
             "ticker_ids_match": true
           }
         ],

@@ -1212,3 +1212,91 @@ async def test_risex_ticker_prices_must_match(
   assert (quote.status, quote.code) == ('fail', 'mismatch')
   with pytest.raises(ValueError):
     verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
+
+
+@pytest.fixture
+async def margin_trade_sdk(
+  root: Path, sdk: MarketSDK, catalogue: Catalogue, monkeypatch: pytest.MonkeyPatch
+) -> MarketSDK:
+  """margin.trade perp: a ticker bid at 1 that `l2Book` omits, a matching ask."""
+  directory = root / 'packages/impl/margin-trade'
+  directory.mkdir()
+  (directory / 'impl.toml').write_text(
+    (root / 'packages/impl/fixture/impl.toml').read_text()
+  )
+  monkeypatch.setitem(consistency.CASES, 'margin-trade', [])
+  monkeypatch.setattr(sdk.accounts['local'], 'venue', 'margin-trade')
+  owner = await sdk.venue('local')
+  exchange = await owner.exchange('')
+  market = await exchange.market('BTC/USD')
+  for obj in (owner, exchange, market):
+    monkeypatch.setattr(obj, 'venue_id', 'margin-trade')
+  for obj in (exchange, market):
+    monkeypatch.setattr(obj, 'exchange_id', 'perp')
+  cast(AsyncMock, owner.exchanges).return_value = [
+    {'id': 'perp', 'type': 'spot', 'name': 'margin.trade'}
+  ]
+  catalogue.spot_instruments['margin-trade'] = catalogue.spot_instruments.pop('fixture')
+  catalogue.spot_instruments['margin-trade']['BTC/USD']['exchange'] = 'perp'
+  cast(AsyncMock, market.depth).return_value = Book(
+    bids=[], asks=[Book.Entry(Decimal(100000), Decimal('0.00001'))]
+  )
+
+  async def tickers(markets: list[str] | None = None) -> dict[str, Ticker]:
+    """The CoinGecko feed's top of book, with the bid `l2Book` leaves out."""
+    keys = ['BTC/USD'] if markets is None else markets
+    return {key: Ticker(bid=Decimal(1), ask=Decimal(100000)) for key in keys}
+
+  cast(AsyncMock, exchange.tickers).side_effect = tickers
+  return sdk
+
+
+async def test_margin_trade_hidden_book_side_is_a_visible_limitation(
+  root: Path, margin_trade_sdk: MarketSDK, catalogue: Catalogue
+):
+  """A ticker side the book omits, the shown side matching, is a limitation (ADR 0077)."""
+  report = Payload.model_validate(
+    await collect(margin_trade_sdk, 'local', 'margin-trade', catalogue)
+  )
+  quote = next(check for check in report.checks if check.quotes)
+  assert (quote.status, quote.code) == ('limitation', 'native_ticker_quotes')
+  assert all(consistency.bracket_result(row) is False for row in quote.quotes)
+  verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
+  for field, value in (
+    ('ask', '90000'),
+    ('ask', None),
+    ('bid', None),
+    ('bid', '100001'),
+    ('bid', 'NaN'),
+    ('bid', '-1'),
+    ('bid', '0'),
+    ('bid', 'Infinity'),
+  ):
+    original = quote.quotes[1]
+    quote.quotes[1] = original.model_copy(update={field: value})
+    with pytest.raises(ValueError):
+      verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
+    quote.quotes[1] = original
+  assert not consistency.native_ticker_limitation(
+    'margin-trade',
+    quote.model_copy(update={'id': check_id('ticker_depth', 'spot', 'BTC/USD')}),
+  )
+
+
+async def test_margin_trade_shown_book_sides_must_match(
+  root: Path, margin_trade_sdk: MarketSDK, catalogue: Catalogue
+):
+  """With both book sides shown, a margin.trade ticker mismatch still blocks."""
+  exchange = await (await margin_trade_sdk.venue('local')).exchange('perp')
+  market = await exchange.market('BTC/USD')
+  cast(AsyncMock, market.depth).return_value = Book(
+    bids=[Book.Entry(Decimal(50), Decimal(1))],
+    asks=[Book.Entry(Decimal(51), Decimal(1))],
+  )
+  report = Payload.model_validate(
+    await collect(margin_trade_sdk, 'local', 'margin-trade', catalogue)
+  )
+  quote = next(check for check in report.checks if check.quotes)
+  assert (quote.status, quote.code) == ('fail', 'mismatch')
+  with pytest.raises(ValueError):
+    verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)

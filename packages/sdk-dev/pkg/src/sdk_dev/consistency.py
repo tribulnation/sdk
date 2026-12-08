@@ -29,10 +29,16 @@ Kind = Literal['spot', 'margin', 'perp']
 Status = Literal['pass', 'fail', 'unavailable', 'excluded', 'deferred', 'limitation']
 
 # Reviewed native ticker quote limitations, by venue and exchange: Bit2Me spot's stale
-# or zero tickers (ADRs 0014/0022), Extended's indicative RFQ tickers (ADR 0048) and
-# RISEx's tickers without a top of book (ADR 0067).
+# or zero tickers (ADRs 0014/0022), Extended's indicative RFQ tickers (ADR 0048),
+# RISEx's tickers without a top of book (ADR 0067) and margin.trade's ticker sides its
+# `l2Book` omits (ADR 0077).
 NATIVE_TICKER_SCOPES = frozenset(
-  {('bit2me', 'spot'), ('extended', 'perp'), ('risex', 'perp')}
+  {
+    ('bit2me', 'spot'),
+    ('extended', 'perp'),
+    ('margin-trade', 'perp'),
+    ('risex', 'perp'),
+  }
 )
 RFQ_VENUES = frozenset({'extended'})
 """Venues whose native ticker limitation covers RFQ markets only, read from
@@ -40,6 +46,9 @@ RFQ_VENUES = frozenset({'extended'})
 QUOTELESS_TICKER_VENUES = frozenset({'risex'})
 """Venues whose native ticker limitation covers missing ticker sides only: their
 tickers publish no best bid or ask (ADR 0067)."""
+HIDDEN_LEVEL_VENUES = frozenset({'margin-trade'})
+"""Venues whose native ticker limitation covers only ticker sides the book omits: every
+side the book shows must match the ticker (ADR 0077)."""
 
 # Bitget UTA coin is an explicitly deferred product, and Coinbase INTX perpetuals were
 # dropped ahead of their Advanced Trade retirement (ADR 0031).
@@ -424,9 +433,10 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
 
   ADRs 0014/0022 permit Bit2Me spot's stale, zero or missing native ticker sides,
   ADR 0048 Extended's indicative tickers on RFQ markets (whose book is the RFQ
-  quotes) and ADR 0067 RISEx's missing ticker sides, against stable nonempty book
-  sides: not wrong IDs, failed requests, slow brackets, malformed/negative prices,
-  Extended order-book markets or RISEx ticker prices.
+  quotes), ADR 0067 RISEx's missing ticker sides and ADR 0077 margin.trade perpetual
+  ticker sides its book omits, against stable nonempty book sides: not wrong IDs,
+  failed requests, slow brackets, malformed/negative prices, Extended order-book
+  markets, RISEx ticker prices or margin.trade sides the book shows.
   """
   parts: list[object] = json.loads(check.id)
   if (
@@ -451,6 +461,7 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
       or row.elapsed_seconds > BRACKET_SECONDS
       or bracket_result(row) is not False
       or (venue in QUOTELESS_TICKER_VENUES and (row.bid, row.ask) != (None, None))
+      or (venue in HIDDEN_LEVEL_VENUES and not hidden_book_sides(row))
     ):
       return False
     try:
@@ -475,6 +486,30 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
     except InvalidOperation:
       return False
   return True
+
+
+def hidden_book_sides(row: QuoteObservation) -> bool:
+  """The ticker quotes every side absent from the book at a finite positive price, stays
+  uncrossed, and matches every side the book shows."""
+  hidden = {
+    side: None
+    for side, before in (('bid', row.before_bid), ('ask', row.before_ask))
+    if before is None
+  }
+  try:
+    return (
+      bool(hidden)
+      and all(
+        (price := getattr(row, side)) is not None
+        and Decimal(price).is_finite()
+        and Decimal(price) > 0
+        for side in hidden
+      )
+      and (row.bid is None or row.ask is None or Decimal(row.bid) < Decimal(row.ask))
+      and bracket_result(row.model_copy(update=hidden)) is True
+    )
+  except InvalidOperation:
+    return False
 
 
 def empty_book_observations(rows: list[QuoteObservation]) -> bool:
