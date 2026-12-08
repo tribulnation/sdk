@@ -39,11 +39,11 @@ from tribulnation.sdk.core import (
   NetworkError,
 )
 from tribulnation.dydx.core import wrap_exceptions
-from .depth import depth_stream, Book
+from .depth import depth_stream
 from .reconnect import Dropped, Reconnected
-from .rules import parse_rules, Rules
+from .rules import parse_rules
 from .fees import combined_fees, market_charge, market_discount_params, PPM
-from tribulnation.sdk.market import Fees
+from tribulnation.sdk.market import Book, Fees, Rules
 
 if TYPE_CHECKING:
   from .dedup import FillRace

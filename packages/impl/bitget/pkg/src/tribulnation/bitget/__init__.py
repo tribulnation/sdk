@@ -16,3 +16,12 @@ class Bitget(SdkMixin):
     self.earn = Earn(self.client, validate=self.validate)
     self.reporting = Reporting(self.client, validate=self.validate)
     self.wallet = Wallet(self.client, validate=self.validate)
+
+__all__ = [
+  'Bitget',
+  'BitgetMarket',
+  'Earn',
+  'Reporting',
+  'SdkMixin',
+  'Wallet',
+]

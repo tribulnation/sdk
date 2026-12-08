@@ -6,3 +6,11 @@ from .venue import KrakenMarket
 
 from .perp_exchange import PerpExchange
 from .perp_market import PerpMarket
+
+__all__ = [
+  'KrakenMarket',
+  'PerpExchange',
+  'PerpMarket',
+  'SpotExchange',
+  'SpotMarket',
+]

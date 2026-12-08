@@ -4,3 +4,10 @@ from .earn import EarnYields
 from .main import History
 from .trades import SpotTrades
 from .transactions import CryptoTransfers
+
+__all__ = [
+  'CryptoTransfers',
+  'EarnYields',
+  'History',
+  'SpotTrades',
+]

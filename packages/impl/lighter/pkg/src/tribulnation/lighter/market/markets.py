@@ -36,7 +36,7 @@ from tribulnation.sdk.market import (
 from ..core import FEE_TICK, USDC, percent
 from .account import UNIFIED
 from . import account, books, history, orders, stats
-from .common import Public
+from .common import Fee, Public
 
 log = logging.getLogger(__name__)
 
@@ -350,7 +350,7 @@ class LighterSpotMarket(MarketBase, SpotMarket):
     return 'spot'
 
   @property
-  def fee(self) -> history.Fee:
+  def fee(self) -> Fee:
     """Spot fees: in the base asset on buys, the quote asset on sells."""
     return history.spot_fee(lambda _: self.base_asset, lambda _: self.quote_asset)
 

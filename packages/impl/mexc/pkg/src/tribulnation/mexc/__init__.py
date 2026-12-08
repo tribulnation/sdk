@@ -15,3 +15,10 @@ class MEXC(_Mixin):
   @property
   def wallet(self) -> Wallet:
     return Wallet(client=self.client, settings=self.settings, streams=self.streams)
+
+__all__ = [
+  'MEXC',
+  'Earn',
+  'MexcMarket',
+  'Wallet',
+]
