@@ -571,12 +571,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"spot\",\"DMC/EUR\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -1883,12 +1883,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"spot\",\"TRU/EUR\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -4296,14 +4296,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.04715",
-            "after_bid": "0.0471",
-            "ask": "0.04715",
+            "after_ask": "0.04406",
+            "after_bid": "0.04387",
+            "ask": "0.04406",
             "attempt": 1,
-            "before_ask": "0.04715",
-            "before_bid": "0.0471",
-            "bid": "0.0471",
-            "elapsed_seconds": 0.13332253601402044,
+            "before_ask": "0.04406",
+            "before_bid": "0.04387",
+            "bid": "0.04386",
+            "elapsed_seconds": 0.2557740733027458,
             "ticker_ids_match": true
           }
         ],
@@ -4323,7 +4323,7 @@
             "before_ask": "0.0001",
             "before_bid": null,
             "bid": "0.0",
-            "elapsed_seconds": 0.11962407408282161,
+            "elapsed_seconds": 0.195788340177387,
             "ticker_ids_match": true
           },
           {
@@ -4334,7 +4334,7 @@
             "before_ask": "0.0001",
             "before_bid": null,
             "bid": "0.0",
-            "elapsed_seconds": 0.12119033327326179,
+            "elapsed_seconds": 0.2504218709655106,
             "ticker_ids_match": true
           },
           {
@@ -4345,7 +4345,7 @@
             "before_ask": "0.0001",
             "before_bid": null,
             "bid": "0.0",
-            "elapsed_seconds": 0.12501113023608923,
+            "elapsed_seconds": 0.17244043480604887,
             "ticker_ids_match": true
           }
         ],
@@ -4358,14 +4358,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "80.34",
-            "after_bid": "80.29",
-            "ask": "80.42",
+            "after_ask": "83.39",
+            "after_bid": "83.35",
+            "ask": "83.35",
             "attempt": 1,
-            "before_ask": "80.34",
-            "before_bid": "80.29",
-            "bid": "80.34",
-            "elapsed_seconds": 0.12657300801947713,
+            "before_ask": "83.39",
+            "before_bid": "83.35",
+            "bid": "83.3",
+            "elapsed_seconds": 0.20951790595427155,
             "ticker_ids_match": true
           }
         ],
@@ -4378,14 +4378,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "46696.0",
-            "after_bid": "46695.2",
-            "ask": "46696.0",
+            "after_ask": "43264.6",
+            "after_bid": "43239.3",
+            "ask": "43224.3",
             "attempt": 1,
-            "before_ask": "46696.0",
-            "before_bid": "46695.2",
-            "bid": "46682.2",
-            "elapsed_seconds": 0.12996007688343525,
+            "before_ask": "43264.6",
+            "before_bid": "43239.3",
+            "bid": "43215.4",
+            "elapsed_seconds": 0.176188999786973,
             "ticker_ids_match": true
           }
         ],
@@ -4498,7 +4498,6 @@
           "CVX/EUR",
           "CYBER/EUR",
           "DEGEN/EUR",
-          "DMC/EUR",
           "DOGE/EUR",
           "DOGE/USDC",
           "DOGS/EUR",
@@ -4669,7 +4668,6 @@
           "TNSR/EUR",
           "TON/USDC",
           "TOSHI/EUR",
-          "TRU/EUR",
           "TRUMP/EUR",
           "TRX/EUR",
           "TURBO/EUR",

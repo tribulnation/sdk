@@ -248,13 +248,13 @@
         "version": "0.6.0"
       },
       "tribulnation-kucoin": {
-        "files_sha256": "e6f21fba768c0ab9f181e2cf489075de220f5f3b0526e50dc16f3533e9dd1aba",
+        "files_sha256": "ab6b546117494caa14d47ab1e4ca81ba501d2887a59b82bff46dcf197fa0ae0e",
         "metadata_sha256": "ad29433d08418c40840b209484b0dece30074afefe6a6d6f7824d876b1af22b4",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "04bac1ef27c86fb0b0db9acb0a3a6c1009a31acd7a65cb11e6c51888e592cdc3",
-        "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
+        "files_sha256": "f5775e4c6159453a0a563a0572bb4e292ad8361d695cb9d336947c072bf82fc0",
+        "metadata_sha256": "bcafe12a2a3022f78964bbf500d73deda406c75058b8e71a2364eeecc8b5432b",
         "version": "0"
       },
       "typed-core": {
@@ -290,7 +290,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "24dce80fa78c8ccd31574d629513ac184c976488614374358f39335afea27412",
+    "source_sha256": "d697029d2c840309992859f96caf9d1a222ffb60a9b1a056d3430d3b2f0bbe4b",
     "venue": "kucoin"
   },
   "before": {
@@ -542,13 +542,13 @@
         "version": "0.6.0"
       },
       "tribulnation-kucoin": {
-        "files_sha256": "e6f21fba768c0ab9f181e2cf489075de220f5f3b0526e50dc16f3533e9dd1aba",
+        "files_sha256": "ab6b546117494caa14d47ab1e4ca81ba501d2887a59b82bff46dcf197fa0ae0e",
         "metadata_sha256": "ad29433d08418c40840b209484b0dece30074afefe6a6d6f7824d876b1af22b4",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "04bac1ef27c86fb0b0db9acb0a3a6c1009a31acd7a65cb11e6c51888e592cdc3",
-        "metadata_sha256": "2b0b67ea92ddf906396ec04cd193b7e4aff2b29f4821b8504e57179eec70e8d3",
+        "files_sha256": "f5775e4c6159453a0a563a0572bb4e292ad8361d695cb9d336947c072bf82fc0",
+        "metadata_sha256": "bcafe12a2a3022f78964bbf500d73deda406c75058b8e71a2364eeecc8b5432b",
         "version": "0"
       },
       "typed-core": {
@@ -584,12 +584,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "24dce80fa78c8ccd31574d629513ac184c976488614374358f39335afea27412",
+    "source_sha256": "d697029d2c840309992859f96caf9d1a222ffb60a9b1a056d3430d3b2f0bbe4b",
     "venue": "kucoin"
   },
-  "finished": "2026-12-07T19:02:39.994601Z",
+  "finished": "2026-12-08T18:09:36.029050Z",
   "results_sha256": "a3fdf1157e43f102642279c53031d8d3e3f5ddc8a5b1ceea2a2d3f07ec135592",
   "schema_version": 3,
-  "started": "2026-12-07T19:02:00.171044Z",
-  "summary_sha256": "730fc28a92157ea951edf12a405582956db4f72e30256b2d80b185fd4a9a5aa6"
+  "started": "2026-12-08T18:08:56.564878Z",
+  "summary_sha256": "6917eb8c75029cc8918ab9a03af463204fb3c36af25cb7c514dfb6f6cc26be4d"
 }

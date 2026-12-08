@@ -1639,7 +1639,7 @@
             "before_ask": "0.10033",
             "before_bid": "0.01966",
             "bid": "0.01966",
-            "elapsed_seconds": 0.10253245523199439,
+            "elapsed_seconds": 0.10044171940535307,
             "ticker_ids_match": true
           }
         ],
@@ -1659,7 +1659,7 @@
             "before_ask": "0.05824",
             "before_bid": "0.05164",
             "bid": "0.05164",
-            "elapsed_seconds": 0.09220280917361379,
+            "elapsed_seconds": 0.3511733077466488,
             "ticker_ids_match": true
           }
         ],
@@ -1672,14 +1672,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "87.45",
-            "after_bid": "86.51",
-            "ask": "87.45",
+            "after_ask": "91.4",
+            "after_bid": "89.37",
+            "ask": "91.4",
             "attempt": 1,
-            "before_ask": "87.45",
-            "before_bid": "86.51",
-            "bid": "86.51",
-            "elapsed_seconds": 0.580874458886683,
+            "before_ask": "91.4",
+            "before_bid": "89.37",
+            "bid": "89.37",
+            "elapsed_seconds": 0.09786921693012118,
             "ticker_ids_match": true
           }
         ],
@@ -1692,25 +1692,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "50502",
-            "after_bid": "50489",
-            "ask": "50502",
+            "after_ask": "47223",
+            "after_bid": "47175",
+            "ask": "47223",
             "attempt": 1,
-            "before_ask": "50522",
-            "before_bid": "50507",
-            "bid": "50489",
-            "elapsed_seconds": 15.202352604828775,
-            "ticker_ids_match": true
-          },
-          {
-            "after_ask": "50502",
-            "after_bid": "50489",
-            "ask": "50502",
-            "attempt": 2,
-            "before_ask": "50502",
-            "before_bid": "50489",
-            "bid": "50489",
-            "elapsed_seconds": 0.08187526417896152,
+            "before_ask": "47223",
+            "before_bid": "47175",
+            "bid": "47175",
+            "elapsed_seconds": 0.5118368347175419,
             "ticker_ids_match": true
           }
         ],

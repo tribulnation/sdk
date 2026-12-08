@@ -1,27 +1,41 @@
-# tribulnation-sdk 4.5.1
+# tribulnation-sdk 4.6.0
 
-A patch release: the gateway no longer stalls its event loop logging one traceback per
-stream when a venue connection that carries many subscriptions drops. Nothing is removed
-or renamed; adapters keep their current releases and floors.
+A minor release: `place_order` can wait for an order to be final and return its total
+fill (ADR 0076). Nothing is removed or renamed; calls without `confirm` behave as before.
+The `kucoin` extra rises to tribulnation-kucoin >=0.11.0.
 
-Fixed:
+Added:
 
-1. The gateway logs stream failures that share one root exception (every stream of a
-   dropped websocket ends in the socket's stored close exception) once with their
-   traceback, then a single summary line with the count and the first stream ids, instead
-   of a full chained traceback per stream. 300 such failures went from 91 ms to 5 ms of
-   blocked event loop (from 1.39 s when the shared exception's traceback grows with each
-   re-raise). Unrelated failures, including a different error raised while a stream handles
-   the shared one, keep their own traceback. Every stream still sends its end message, and
-   pending summaries are flushed on shutdown (`gateway/stream_failures.py`).
+1. `Market.place_order(order, *, settings, confirm: timedelta | None = None)`. With a
+   `timedelta`, a confirming venue waits up to that long for the order to be final (no
+   longer active) and returns the response with `filled_qty` its total unsigned fill. Not
+   final in time, `filled_qty` is `None`, as for any unconfirmed placement. `place_orders`
+   and the ID-addressed `TradingMarkets`, `TradingVenue` and `Exchange` shortcuts take the
+   same parameter. It is meant for immediate (IOC, market) orders: a resting order waits
+   out `confirm`. `confirms_orders()` tells whether a market can confirm; asking one that
+   cannot raises `NotImplementedError` before anything is placed.
+2. Gateway: `place_order` frames carry `confirm` in seconds (0 to 60; out of range is
+   refused and nothing is placed), and the reply carries `confirmed: true` when the
+   gateway's market confirmed. Both are omitted when unset, so unconfirmed traffic is
+   byte-for-byte unchanged. A client talking to an older gateway, which ignores `confirm`,
+   gets `filled_qty` `None`.
+3. `accounts.Kucoin.hosts`: dedicated hostnames per KuCoin connection (e.g. the ones KuCoin
+   assigns a colocated account), passed to every surface the account builds. Unknown
+   connection names fail when the accounts load. Needs tribulnation-kucoin >=0.11.0,
+   hence the new `kucoin` extra floor.
 
 Changed:
 
-1. `market.Settings` types an `evedex` entry (`tribulnation.evedex.market.common.Settings`),
-   e.g. `time_in_force` for EVEDEX limit orders, which needs tribulnation-evedex >=0.1.3.
-   The import is type-only; the `evedex` extra keeps its floor.
+1. The base `Market.set_leverage` docstring states what keeps the value per venue type:
+   per-market settings (e.g. Hyperliquid, Bitget, Lighter) stay as set; per-order
+   leverage venues (EVEDEX, KuCoin perpetuals) sign later orders with the value set.
 
-Note for margin.trade users: the venue stopped sending `startPosition` on fills, so
-`trades_history` failed validation with typed-margin-trade 0.1.2. Upgrade to
-typed-margin-trade 0.1.3 (`pip install -U typed-margin-trade`); the margin-trade adapter's
-floor rises in its next release.
+Note for adapters: the abstract `Market.place_order` takes no `confirm`, so venues that do
+not confirm (Binance, Bit2Me, Bitget spot, Bybit, Coinbase, Deribit, Extended, GRVT, MEXC,
+Nado, RISEx) are unchanged and keep their current releases. A venue that confirms adds
+`confirm` and returns `Market.confirm_order(...)` (bulk: `confirm_orders`), tuning
+`CONFIRM_FIRST_POLL`/`CONFIRM_MAX_POLL` and overriding `placement_final` or `final_fill`
+where needed. Confirmation on Hyperliquid, margin.trade, Kraken, Aster, Bitget (perpetual,
+margin), KuCoin, EVEDEX, Lighter and dYdX ships in each adapter's next release, which
+requires tribulnation-sdk >=4.6.0; until then those venues refuse `confirm`. EVEDEX
+`filled_qty` on a sell becomes unsigned in that release, as on every venue (it was negative).

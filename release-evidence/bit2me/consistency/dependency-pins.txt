@@ -18,7 +18,7 @@ jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 jupyter-client==8.10.0
 jupyter-core==5.9.1
-jupytext==1.19.7
+jupytext==1.19.8
 lazy-loader==0.6
 markdown-it-py==4.3.0
 markupsafe==3.0.4
@@ -47,7 +47,7 @@ tornado==6.6.2
 traitlets==5.16.1
 tribulnation-catalogue==0.6.0
 typed-bit2me==0.6.0
-typed-core==0.15.0
+typed-core==0.17.0
 typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
