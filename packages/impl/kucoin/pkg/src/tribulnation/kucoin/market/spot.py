@@ -75,7 +75,7 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
 
   async def rules(self, *, refetch: bool = False) -> SpotRules:
     """Return the pair's constraints and assets without fetching account fees."""
-    row = (await self.shared.spot_symbols(refetch=refetch))[self.symbol]
+    row = await self.shared.spot_symbol(self.symbol, refetch=refetch)
     return SpotRules(
       base=row['baseCurrency'],
       quote=row['quoteCurrency'],

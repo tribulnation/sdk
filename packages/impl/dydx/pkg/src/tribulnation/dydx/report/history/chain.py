@@ -62,9 +62,9 @@ def parse_message(idx: int, event_group: list[CosmosTx.Event]):
 
 
 def parse_tx(tx: TxResponse, *, time: datetime):
-  hash = tx['hash']  # type: ignore
-  height = int(tx['height'])  # type: ignore
-  raw_events = tx['tx_result']['events']  # type: ignore
+  hash = tx['hash']  # pyright: ignore[reportTypedDictNotRequiredAccess]
+  height = int(tx['height'])  # pyright: ignore[reportTypedDictNotRequiredAccess]
+  raw_events = tx['tx_result']['events']  # pyright: ignore[reportTypedDictNotRequiredAccess]
   events = [parse_event(e) for e in raw_events]
   tx_events: list[CosmosTx.Event] = []
   msg_events = defaultdict[int, list[CosmosTx.Event]](list)
@@ -135,7 +135,7 @@ class ChainHistory(SDK):
     while state is not None:
       page, state = await self.call(
         lambda current_state=state: paging.next(current_state)
-      )  # type: ignore
+      )
       yield page
 
   async def latest_block(self) -> tuple[int, datetime]:
@@ -321,7 +321,7 @@ class ChainHistory(SDK):
       ),
     )
     return {
-      tx['hash']: tx  # type: ignore
+      tx['hash']: tx  # pyright: ignore[reportTypedDictNotRequiredAccess]
       for tx in spent_txs + received_txs + fee_payer_txs + settled_funding_txs
     }
 
@@ -376,7 +376,7 @@ class ChainHistory(SDK):
 
     async def parse_transaction(tx: TxResponse):
       """Parse one cached transaction with its block time."""
-      height = int(tx['height'])  # type: ignore
+      height = int(tx['height'])  # pyright: ignore[reportTypedDictNotRequiredAccess]
       time = await self.block_time(height)
       obs = parse_tx(tx, time=time)
       return HistoryRecord(

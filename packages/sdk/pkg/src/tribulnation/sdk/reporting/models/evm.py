@@ -51,10 +51,10 @@ class Log(pydantic.BaseModel):
     transaction_index: int = 0,
     removed: bool = False,
   ) -> 'LogReceipt':
-    from web3.types import HexBytes, ChecksumAddress, BlockNumber  # type: ignore
+    from web3.types import HexBytes, ChecksumAddress, BlockNumber  # pyright: ignore[reportPrivateImportUsage]
 
     return {
-      'address': ChecksumAddress(self.address),  # type: ignore
+      'address': ChecksumAddress(self.address),  # pyright: ignore[reportArgumentType]
       'blockHash': HexBytes(block_hash),
       'blockNumber': BlockNumber(block_number),
       'data': HexBytes(self.data),
@@ -78,7 +78,7 @@ class BaseEvmTransfer(pydantic.BaseModel):
 class EvmTx(BaseObservation):
   """EVM-compatible blockchain transaction observation."""
 
-  model_config = {'ignored_types': (UnionType, type)}  # type: ignore
+  model_config = {'ignored_types': (UnionType, type)}  # pyright: ignore[reportAssignmentType]
   type: Literal['evm_tx'] = 'evm_tx'
 
   Log = Log

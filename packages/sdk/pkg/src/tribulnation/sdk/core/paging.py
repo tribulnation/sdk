@@ -42,6 +42,6 @@ class PaginatedResponse(AsyncIterable[Sequence[T]], Awaitable[Sequence[T]], Gene
   ) -> 'Callable[P, PaginatedResponse[U]]':
     @wraps(fn)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> PaginatedResponse[U]:
-      return cls(fn(*args, **kwargs))  # type: ignore
+      return cls(fn(*args, **kwargs))  # pyright: ignore[reportReturnType, reportArgumentType]
 
     return wrapper

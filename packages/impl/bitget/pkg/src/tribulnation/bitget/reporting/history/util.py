@@ -34,7 +34,7 @@ class TimezoneMixin:
   def timezone(self) -> timezone:
     """Resolve the legacy timestamp timezone."""
     if isinstance(self.tz, AutoDetect):
-      return datetime.now().astimezone().tzinfo  # type: ignore
+      return datetime.now().astimezone().tzinfo  # pyright: ignore[reportReturnType]
     else:
       return self.tz
 
