@@ -939,9 +939,9 @@ async def test_cancelled_gateway_stream_does_not_send_end() -> None:
   gateway = WaitingGateway(MockSDK(MockState()), market=market)  # type: ignore[arg-type]
   ws = FakeWebSocket()
   req = codec.DepthStreamReq(id='stream-1', market_id=MARKET_ID)
-  sub_tasks: dict[str, asyncio.Task] = {}
+  sub_tasks: dict[str, asyncio.Task[None]] = {}
 
-  task = asyncio.create_task(gateway._stream(ws, req, sub_tasks))  # type: ignore
+  task = asyncio.create_task(gateway._stream(ws, req, sub_tasks))  # pyright: ignore[reportArgumentType]
   sub_tasks[req.id] = task
   await asyncio.wait_for(market.started.wait(), timeout=1)
   task.cancel()
@@ -1254,7 +1254,7 @@ async def test_gateway_trades_stream_serves_a_market_without_settings() -> None:
   ]:
     ws = FakeWebSocket()
     sub_tasks: dict[str, asyncio.Task[None]] = {}
-    task = asyncio.create_task(gateway._stream(ws, req, sub_tasks))  # type: ignore
+    task = asyncio.create_task(gateway._stream(ws, req, sub_tasks))  # pyright: ignore[reportArgumentType]
     sub_tasks[req.id] = task
     await asyncio.wait_for(task, timeout=1)
     results.append(ws.sent)

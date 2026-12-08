@@ -57,7 +57,7 @@ def open_subscription(
   callback type out here keeps that to one suppressed line rather than one per
   subscription.
   """
-  return Subscription.of(subscribe)  # type: ignore
+  return Subscription.of(subscribe)  # pyright: ignore[reportUnknownVariableType]
 
 
 async def merged_books(pushes: AsyncIterable[OrderBookPush]) -> AsyncIterator[Book]:

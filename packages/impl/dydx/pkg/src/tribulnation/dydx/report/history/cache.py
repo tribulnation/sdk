@@ -238,7 +238,7 @@ class HistoryCache:
           ChainTransaction(
             address=address,
             tx_hash=tx_hash,
-            height=int(tx['height']),  # type: ignore
+            height=int(tx['height']),  # pyright: ignore[reportTypedDictNotRequiredAccess]
             data=tx,
           )
         )

@@ -199,7 +199,7 @@ class IndexerHistory(SDK):
     while state is not None:
       page, state = await self.call(
         lambda current_state=state: paging.next(current_state)
-      )  # type: ignore
+      )
       response_order.extend(page)
     ids = [fill['id'] for fill in response_order]
     if len(ids) != len(set(ids)):
@@ -275,7 +275,9 @@ class IndexerHistory(SDK):
     )
     state = paging.init
     while state is not None:
-      page, state = await self.call(lambda: paging.next(state))  # type: ignore
+      page, state = await self.call(
+        lambda current_state=state: paging.next(current_state)
+      )
       for f in page:
         indexer_fundings.append(
           Funding(
