@@ -489,8 +489,8 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
 
 
 def hidden_book_sides(row: QuoteObservation) -> bool:
-  """The ticker quotes every side absent from the book, stays uncrossed, and matches
-  every side the book shows."""
+  """The ticker quotes every side absent from the book at a finite positive price, stays
+  uncrossed, and matches every side the book shows."""
   hidden = {
     side: None
     for side, before in (('bid', row.before_bid), ('ask', row.before_ask))
@@ -499,7 +499,12 @@ def hidden_book_sides(row: QuoteObservation) -> bool:
   try:
     return (
       bool(hidden)
-      and all(getattr(row, side) is not None for side in hidden)
+      and all(
+        (price := getattr(row, side)) is not None
+        and Decimal(price).is_finite()
+        and Decimal(price) > 0
+        for side in hidden
+      )
       and (row.bid is None or row.ask is None or Decimal(row.bid) < Decimal(row.ask))
       and bracket_result(row.model_copy(update=hidden)) is True
     )

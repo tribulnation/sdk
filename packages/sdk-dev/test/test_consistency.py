@@ -1269,6 +1269,8 @@ async def test_margin_trade_hidden_book_side_is_a_visible_limitation(
     ('bid', '100001'),
     ('bid', 'NaN'),
     ('bid', '-1'),
+    ('bid', '0'),
+    ('bid', 'Infinity'),
   ):
     original = quote.quotes[1]
     quote.quotes[1] = original.model_copy(update={field: value})
