@@ -1,3 +1,37 @@
+# tribulnation-evedex 0.2.0
+
+Requires SDK >=4.6.0 (was >=4.1.0) and typed-evedex >=0.1.0 (unchanged). A minor
+release: `place_order` can confirm an order's final fill, and a sell's `filled_qty` is
+now unsigned.
+
+Added:
+
+1. `place_order(..., confirm=timedelta)` (#448, ADR 0076): EVEDEX now confirms orders.
+   With a `timedelta`, `place_order` (and `place_orders`, each order concurrently) waits up
+   to that long for the order to be final and returns its total unsigned fill in
+   `filled_qty`; still active at the timeout, `filled_qty` is `None`. A placement reply
+   that already shows the order done (`FILLED`, `CANCELLED`, `EXPIRED`) answers at once,
+   with no lookup. The usual `NEW` reply is confirmed by polling `query_order`, first
+   after 200 ms (the venue knows an order only 0.1 to 0.2 s after accepting it), backing
+   off to one lookup a second to spare the account's rate limit. A lookup answered
+   `order_not_found_error` right after placement is waited out, not read as an answer.
+   Meant for `IOC` limits and `MARKET` orders: a resting `GTC` order waits out the whole
+   `confirm`. `confirm=None`, the default, behaves as in 0.1.4.
+   `confirms_orders()` is true for EVEDEX markets.
+
+Changed:
+
+1. `filled_qty` is unsigned on every placement (#448), as on every other venue and as
+   `OrderResponse.filled_qty` is documented: a sell whose placement reply already shows
+   it done reported its fill negative (`-3.5`), now `3.5`. Code that read the sign of an
+   EVEDEX `filled_qty` to tell a sell must use the order's side instead.
+
+Every other method is unchanged.
+
+Confirmation is unit-tested against a fake client only; no confirmed order has been
+placed on the venue. The polling timings come from the EVEDEX demo observations of
+2026-12-01 (see 0.1.3).
+
 # tribulnation-evedex 0.1.4
 
 Requires SDK >=4.1.0 and typed-evedex >=0.1.0 (unchanged). A patch release that changes
