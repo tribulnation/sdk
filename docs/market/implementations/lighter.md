@@ -45,6 +45,12 @@ address = "$LIGHTER_ADDRESS"
 public = true
 ```
 
+`api_private_key` is either kind of Lighter API key, told apart by length: a 32-byte
+ECDSA key (64 hex characters, the kind Lighter now creates) or a legacy 40-byte ECgFp5
+key (80 hex characters), which Lighter is deprecating. The `0x` prefix is optional. Both
+sign orders, cancellations, leverage changes and the auth tokens of private reads and
+streams; a key of any other length is refused when the account is built.
+
 Without credentials, account reads use `account_index` when configured, else the master
 account (the venue's `account_type` 0) of `address`: sub-accounts need their own
 `account_index`. Methods outside the account's mode raise `AuthError` naming what is

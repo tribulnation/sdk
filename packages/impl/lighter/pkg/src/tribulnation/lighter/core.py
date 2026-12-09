@@ -131,7 +131,8 @@ class Shared(SDK):
       account_index: Account the credentials belong to; in public mode, the account
         public account reads use.
       api_key_index: Slot of the API key.
-      api_private_key: Private key of the API key.
+      api_private_key: Private key of the API key, as hex: 32 bytes for an ECDSA key
+        or 40 bytes for a legacy ECgFp5 key; the length picks the signature scheme.
       auth_token: Read-only auth token, for private reads without an API key.
       address: L1 address whose master account public account reads use when no
         account index is known.

@@ -30,6 +30,10 @@ Account and trading methods need an API key registered for the account:
 venue = LighterMarket.new(account_index=476, api_key_index=4, api_private_key='0x…')
 ```
 
+`api_private_key` is either kind of Lighter API key, told apart by length: a 32-byte
+ECDSA key (64 hex characters, the kind Lighter now creates) or a legacy 40-byte ECgFp5
+key (80 hex characters), which Lighter is deprecating. The `0x` prefix is optional.
+
 With no arguments, the client reads `LIGHTER_ACCOUNT_INDEX`, `LIGHTER_API_KEY_INDEX` and
 `LIGHTER_API_PRIVATE_KEY` (`LIGHTER_TESTNET_*` with `network='testnet'`), else a
 read-only `LIGHTER_AUTH_TOKEN`. A token (`auth_token='ro:…'`) allows every read but no
