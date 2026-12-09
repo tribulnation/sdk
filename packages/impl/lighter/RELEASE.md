@@ -1,3 +1,24 @@
+# tribulnation-lighter 0.17.0
+
+Requires SDK >=4.6.0 (unchanged) and typed-lighter >=0.4.0 (was >=0.3.2).
+
+Added:
+
+1. ECDSA API keys. Lighter now creates 32-byte ECDSA (secp256k1) API keys and is
+   deprecating the 40-byte ECgFp5 ones. `api_private_key` (and
+   `LIGHTER_API_PRIVATE_KEY`) takes either, told apart by length: 64 hex characters
+   for an ECDSA key, 80 for an ECgFp5 key, `0x` optional. Orders, modifications,
+   cancellations, `set_leverage` and the auth tokens of private reads and streams sign
+   with the configured key's scheme. A key of any other length is refused when the
+   venue is built.
+
+Unchanged: ECgFp5 keys sign exactly as before; every read, the order types and the
+error mapping.
+
+Signing is typed-lighter's, checked there against golden vectors from Lighter's own Go
+signer for both key types. The SDK tests build a venue with a fake key of each kind and
+check that it signs an auth token; no order was placed with an ECDSA key here.
+
 # tribulnation-lighter 0.16.0
 
 Requires SDK >=4.6.0 (was >=4.2.0) and typed-lighter >=0.3.2 (unchanged).
