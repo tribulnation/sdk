@@ -154,7 +154,7 @@ ECGFP5_KEY = '01' + '00' * 39
 )
 def test_either_api_key_type_signs(key: str, signer: type):
   """A 32-byte key signs with ECDSA and a 40-byte key with ECgFp5, picked by length."""
-  account = Lighter(account_index=476, api_key_index=4, api_private_key=key)
+  account = Lighter(account_index=1, api_key_index=4, api_private_key=key)
   shared = venue(account).shared
   shared.require_api_key()
   account_signer = shared.client.account_signer
@@ -162,12 +162,12 @@ def test_either_api_key_type_signs(key: str, signer: type):
   slot = account_signer.keys[4]
   assert isinstance(slot, signer)
   token = account_signer.auth_token()
-  assert token.split(':')[1:3] == ['476', '4']
+  assert token.split(':')[1:3] == ['1', '4']
   assert verify_auth_token(token, slot.public_key)
 
 
 def test_an_api_key_of_another_length_is_refused():
   """A private key that is neither 32 nor 40 bytes fails when the venue is built."""
-  account = Lighter(account_index=476, api_key_index=4, api_private_key='00' * 31)
+  account = Lighter(account_index=1, api_key_index=4, api_private_key='00' * 31)
   with pytest.raises(typed_lighter.AuthError, match=r'expected 32 \(ECDSA\) or 40'):
     venue(account)
