@@ -16,6 +16,7 @@ from typed_kraken.futures.historical_funding_rates import HistoricalFundingRates
 from typed_kraken.schemas import FuturesMarketTicker
 
 from tribulnation.sdk import AuthError, Context, MarketSDK, NetworkError, accounts
+from tribulnation.sdk.market import Fees
 from tribulnation.kraken import KrakenMarket
 from tribulnation.kraken.market import SpotExchange
 from tribulnation.kraken.market.impl.mixin import Shared
@@ -425,3 +426,12 @@ async def test_venue_perpetual_helpers_route_to_futures(public_futures: AsyncMoc
         await venue.perp_collateral(id)
     with pytest.raises(AuthError):
       await venue.perp_position(market_id)
+
+
+async def test_fees_are_the_first_tier_without_a_fee_schedule(market: PerpMarket):
+  """`/instruments` no longer names a fee schedule (2026-12-10), so every perpetual pays
+  Kraken's first derivatives tier, read without a request."""
+  assert 'feeScheduleUid' not in instrument()
+  assert await market.fees() == Fees.symmetric(
+    maker=Decimal('0.0002'), taker=Decimal('0.0005')
+  )

@@ -303,7 +303,7 @@ async def test_replace_other_side_cancels_then_places(venue: Venue):
 
 @pytest.mark.asyncio
 async def test_account_reads(venue: Venue):
-  """Collateral is the flex pool; leverage the retail margin; fees the volume tier."""
+  """Collateral is the flex pool; leverage the retail margin; fees the first tier."""
   fake, market_on = venue
   market = market_on()
   async with market:
@@ -312,11 +312,10 @@ async def test_account_reads(venue: Venue):
     assert collateral.equity == Decimal('1001') and collateral.free_collateral == 976
     assert collateral.margin_mode == 'cross' and collateral.leverage == 0
     assert await market.leverage(ttl=timedelta(minutes=1)) == 20
-    assert await market.fees() == Fees(
-      maker_buy=Decimal('0.000175'),
-      maker_sell=Decimal('0.000175'),
-      taker_buy=Decimal('0.00045'),
-      taker_sell=Decimal('0.00045'),
+    # Kraken's fee schedules and volumes no longer reflect what is charged: the
+    # first tier, whatever the (stale) schedule and volume say.
+    assert await market.fees() == Fees.symmetric(
+      maker=Decimal('0.0002'), taker=Decimal('0.0005')
     )
     exchange = PerpExchange(shared=market.shared)
     assert (await exchange.perp_collateral()).equity == 1001

@@ -56,7 +56,6 @@ from .impl.perp_pool import pool_collateral
 from .impl.perp_streams import parse_ws_fill
 
 FUNDING_INTERVAL = timedelta(hours=1)
-FEES_TTL = timedelta(hours=1)
 """Fee tiers follow 30-day volume, so an hour-old answer is current enough."""
 FILLS_PAGE = 100
 """Rows `GET /fills` answers per request."""
@@ -143,15 +142,8 @@ class PerpMarket(SharedMixin, BasePerpMarket):
     return parse_rules(row, fee_asset=await self.shared.load_fee_asset())
 
   async def fees(self, *, refetch: bool = False) -> Fees:
-    """The account's tier of the market's fee schedule, by its 30-day volume."""
-    trading = self.perp.client.trading
-    ttl = None if refetch else FEES_TTL
-    instrument, schedules, volumes = await asyncio.gather(
-      self.instrument(),
-      self.perp.read('fee_schedules', trading.fee_schedules, ttl=ttl),
-      self.perp.read('fee_volumes', trading.fee_volumes, ttl=ttl),
-    )
-    return fees_of(instrument, schedules, volumes)
+    """Kraken's first derivatives fee tier; see `fees_of`."""
+    return fees_of(await self.instrument(refetch=refetch))
 
   def candles(
     self, interval: CandleInterval, start: datetime, end: datetime
