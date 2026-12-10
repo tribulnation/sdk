@@ -187,6 +187,17 @@ class Shared(SDK):
     default_factory=dict[AllowanceKey, float]
   )
   """Allowances asking for a new read, with the loop time each last asked."""
+  allowance_failures: dict[AllowanceKey, float] = field(
+    default_factory=dict[AllowanceKey, float]
+  )
+  """Allowances whose last read failed, with the loop time that attempt started, so a
+  failing allowance waits its turn like one answered then (`allowance_due`)."""
+  invalid_leverages: set[tuple[str, int]] = field(default_factory=set[tuple[str, int]])
+  """Perpetual symbols and leverages Aster refused an allowance for as invalid (`-4028`,
+  above the symbol's maximum), so they are not asked again."""
+  max_leverage_failures: dict[str, float] = field(default_factory=dict[str, float])
+  """Per perpetual symbol, the loop time its maximum leverage, wanted for an allowance
+  after a `-4028`, last failed to be read."""
 
   @property
   def venue_id(self) -> Literal['aster', 'aster_testnet']:
@@ -300,7 +311,8 @@ class Shared(SDK):
     `ALLOWANCE_SPACING`. A free turn goes to the oldest answer asked for (one never read
     first, `allowance_due`), so no symbol starves however many are polled. A symbol
     whose answer is older and that finds no turn keeps it until its turn comes; one
-    never read answers `None` meanwhile (ADR 0069).
+    never read answers `None` meanwhile (ADR 0069). A failed read raises, and its key
+    is aged from that attempt, so it gets no earlier turn than one answered then.
     """
     key: AllowanceKey = (ALLOWANCE, symbol, leverage)
     now = asyncio.get_running_loop().time()
@@ -314,23 +326,28 @@ class Shared(SDK):
       or (self.allowance_due(key, now=now) and self.allowance_turns.take(now))
     ):
       self.allowance_queue.pop(key, None)
-      return await self.reads.read(
-        key, lambda: self.read_allowance(symbol, leverage=leverage), ttl=ALLOWANCE_TTL
-      )
+      try:
+        return await self.reads.read(
+          key, lambda: self.read_allowance(symbol, leverage=leverage), ttl=ALLOWANCE_TTL
+        )
+      except Exception:
+        self.allowance_failures[key] = now
+        raise
     elif known is not None:
       return known[1]
 
   def allowance_due(self, key: AllowanceKey, *, now: float) -> bool:
     """Whether `key`'s answer is the oldest of the allowances that asked within
-    `ALLOWANCE_QUEUE` (never read counts as oldest), dropping those that stopped asking."""
+    `ALLOWANCE_QUEUE` (never tried counts as oldest), dropping those that stopped asking."""
     for k, asked in list(self.allowance_queue.items()):
       if now - asked >= ALLOWANCE_QUEUE.total_seconds():
         del self.allowance_queue[k]
 
     def started(k: AllowanceKey) -> float:
-      """When the request of `k`'s answer started; never read is the oldest."""
+      """When `k`'s last request started, answered or failed; never tried is the oldest."""
       answer = self.reads.answers.get(k)
-      return float('-inf') if answer is None else answer[0]
+      answered = float('-inf') if answer is None else answer[0]
+      return max(answered, self.allowance_failures.get(k, float('-inf')))
 
     return started(key) <= min(map(started, self.allowance_queue), default=started(key))
 
@@ -351,6 +368,8 @@ class Shared(SDK):
     for key, (_, value) in list(self.reads.answers.items()):
       if isinstance(key, tuple) and key[:2] == (ALLOWANCE, symbol):
         self.reads.answers[key] = (float('-inf'), value)
+    for key in [k for k in self.allowance_failures if k[1] == symbol]:
+      del self.allowance_failures[key]
 
   @asynccontextmanager
   async def stream(

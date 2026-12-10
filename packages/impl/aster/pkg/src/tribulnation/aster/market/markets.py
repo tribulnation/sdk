@@ -114,6 +114,16 @@ symbol's leverage setting is above the maximum (see `lower_to_max_leverage`)."""
 LEVERAGE_RECHECK = 10.0
 """Seconds a symbol's leverage check after a `-2027` stands: concurrent orders refused
 together share one check and its outcome."""
+INVALID_LEVERAGE = -4028
+"""Aster refusing `remainingOpenableNotionalValue` because the leverage sent is above the
+symbol's current maximum (`Invalid leverage`), e.g. an account's setting kept after Aster
+lowered that maximum."""
+MAX_LEVERAGE = 'leverageBracket'
+"""First part of the `SharedReads` key of a symbol's maximum leverage, with the symbol."""
+MAX_LEVERAGE_TTL = timedelta(minutes=15)
+"""How long a symbol's maximum leverage is reused for its open-interest allowance."""
+MAX_LEVERAGE_RETRY = 60.0
+"""Seconds before a symbol's maximum leverage that failed to be read is asked again."""
 
 
 class ErrorBody(TypedDict):
@@ -1104,9 +1114,7 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
     leverage = await self.leverage(ttl=ttl)
     account = await self.shared.futures_account(ttl=ttl)
     row = one_way_row(account['positions'], self.symbol)
-    remaining = await self.shared.open_interest_allowance(
-      self.symbol, leverage=int(leverage)
-    )
+    remaining = await self.open_interest_allowance(int(leverage))
     caps = [
       account['availableBalance'] * leverage,
       row['maxNotional'] - abs(row['notional']),
@@ -1128,19 +1136,72 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
     Every symbol reads the one all-symbol `positionRisk` answer, shared for `ttl`. The
     allowance is answered one symbol per request, so it is reused for 15 minutes and
     all symbols together send at most one every 30 s; a symbol not read yet has no
-    open-interest bound meanwhile (ADR 0069).
+    open-interest bound meanwhile (ADR 0069). A leverage setting above the symbol's
+    maximum reads the allowance at that maximum (`open_interest_allowance`).
     """
     row = await self.one_way_position(ttl=ttl)
     leverage = int(position_leverage([row], self.symbol))
-    remaining = await self.shared.open_interest_allowance(
-      self.symbol, leverage=leverage
-    )
+    remaining = await self.open_interest_allowance(leverage)
     notional = abs(row['notional'])
     return RemainingPositionLimit.capped(
       max_notional=row['maxNotionalValue'],
       position=notional if row['positionAmt'] >= 0 else -notional,
       remaining=remaining,
     )
+
+  async def open_interest_allowance(self, leverage: int) -> Decimal | None:
+    """The symbol's open-interest allowance at `leverage`, or at its maximum if Aster refuses `leverage`.
+
+    Aster answers `-4028` (`Invalid leverage`) for a leverage above the symbol's current
+    maximum, which an account keeps after Aster lowers it. The pair is then remembered
+    and the allowance read at the maximum (`allowance_max_leverage`), the leverage
+    `lower_to_max_leverage` would set. With no maximum known, there is no open-interest
+    bound (`None`). Once the maximum reaches `leverage` again, the pair is forgotten and
+    this read has no bound; the next one asks at `leverage`. Otherwise as
+    `Shared.open_interest_allowance`.
+    """
+    if (self.symbol, leverage) not in self.shared.invalid_leverages:
+      try:
+        return await self.shared.open_interest_allowance(self.symbol, leverage=leverage)
+      except BadRequest as e:
+        if error_code(e) != INVALID_LEVERAGE:
+          raise
+        if (self.symbol, leverage) not in self.shared.invalid_leverages:
+          self.shared.invalid_leverages.add((self.symbol, leverage))
+          self.shared.reads.forget((MAX_LEVERAGE, self.symbol))
+          log.info(
+            'Aster %s: leverage %s is above the maximum; allowance read at the maximum',
+            self.symbol,
+            leverage,
+          )
+    if (top := await self.allowance_max_leverage()) is not None:
+      if top < leverage:
+        return await self.open_interest_allowance(top)
+      else:
+        self.shared.invalid_leverages.discard((self.symbol, leverage))
+
+  async def allowance_max_leverage(self) -> int | None:
+    """`max_leverage()` shared for `MAX_LEVERAGE_TTL`, for the open-interest allowance.
+
+    A failure answers `None`, is logged once per run of failures and is not asked again for
+    `MAX_LEVERAGE_RETRY` seconds.
+    """
+    now = asyncio.get_running_loop().time()
+    failed = self.shared.max_leverage_failures.get(self.symbol)
+    if failed is None or now - failed >= MAX_LEVERAGE_RETRY:
+      try:
+        top = await self.shared.reads.read(
+          (MAX_LEVERAGE, self.symbol), self.max_leverage, ttl=MAX_LEVERAGE_TTL
+        )
+      except Error as e:
+        if failed is None:
+          log.warning(
+            'Aster %s: no maximum leverage for the allowance: %r', self.symbol, e
+          )
+        self.shared.max_leverage_failures[self.symbol] = now
+      else:
+        self.shared.max_leverage_failures.pop(self.symbol, None)
+        return top
 
   async def max_leverage(self) -> int:
     """The highest initial leverage Aster allows on the symbol: its lowest notional bracket's.

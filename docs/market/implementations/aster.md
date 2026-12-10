@@ -187,7 +187,12 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
   `ttl`, and all symbols of a client together send at most one every 30 s, the oldest
   answer asked for first; a symbol not read yet has no open-interest bound meanwhile. Perpetual `available_notional` reads the
   allowance the same way. Polling 22 symbols costs at most 4 requests a minute
-  (ADR 0069). An order refused for the bracket's cap (`-5018`) raises
+  (ADR 0069). A failed allowance read waits its turn like one answered then. When Aster
+  refuses the leverage setting as above the symbol's current maximum (`-4028`, a
+  setting kept after Aster lowered it), the allowance is read at that maximum (bracket
+  1's `initialLeverage`, reused for 15 minutes) and the refused leverage is not sent
+  again while the maximum stays below it; with no maximum to be read, there is no
+  open-interest bound. An order refused for the bracket's cap (`-5018`) raises
   `PositionLimitExceeded` and marks the positions and the symbol's allowance for a new
   read. It fails on testnet, which does not serve `remainingOpenableNotionalValue`.
 - Spot `balances` total each asset's free plus locked amounts, with the free part as
