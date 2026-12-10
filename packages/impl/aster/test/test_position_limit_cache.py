@@ -7,12 +7,15 @@ from decimal import Decimal
 from typing_extensions import Any
 
 import pytest
+from typed_aster import BadRequest as ClientBadRequest
+from typed_aster.futures.account.leverage_brackets import LeverageBrackets
 from typed_aster.futures.market.remaining_openable_notional_value import (
   RemainingOpenableNotionalValue,
 )
 from typed_aster.futures.position.risk import Risk
 from tribulnation.aster import AsterMarket
-from tribulnation.aster.market.markets import NativeMarket, PerpMarket
+from tribulnation.aster.core import ALLOWANCE_SPACING, ALLOWANCE_TTL
+from tribulnation.aster.market.markets import MAX_LEVERAGE_TTL, NativeMarket, PerpMarket
 from tribulnation.sdk.core import ApiError, PositionLimitExceeded
 from tribulnation.sdk.market import POSITION_LIMIT_TTL, RemainingPositionLimit
 
@@ -45,6 +48,14 @@ class Venue:
     self.release = asyncio.Event()
     self.release.set()
     self.allowance = Decimal(allowance)
+    self.allowance_reads: list[tuple[str, int, float]] = []
+    """Each allowance request's symbol, leverage and loop time."""
+    self.top: dict[str, int] = {}
+    """Per symbol, a maximum leverage below the rows' 5: above it is `-4028`."""
+    self.failing: set[str] = set()
+    """Symbols whose allowance requests always fail."""
+    self.brackets_calls = 0
+    self.fail_brackets = False
 
     async def risk(_: Any, symbol: str | None = None, **kwargs: Any):
       """The all-symbol answer; a request for one symbol would be a per-symbol read."""
@@ -59,12 +70,30 @@ class Venue:
     async def remaining(_: Any, symbol: str, *, leverage: int, **kwargs: Any):
       """The symbol's open-interest allowance."""
       self.allowance_calls.append(symbol)
+      self.allowance_reads.append((symbol, leverage, asyncio.get_running_loop().time()))
+      if symbol in self.failing:
+        raise ApiError('remainingOpenableNotionalValue failed')
+      if leverage > self.top.get(symbol, leverage):
+        raise ClientBadRequest(400, {'code': -4028, 'msg': 'Invalid leverage'})
       return {'remainingOpenableNotionalValue': self.allowance}
+
+    async def brackets(_: Any, symbol: str, **kwargs: Any) -> list[dict[str, Any]]:
+      """The symbol's brackets, its maximum leverage first."""
+      self.brackets_calls += 1
+      if self.fail_brackets:
+        raise ApiError('leverageBracket failed')
+      return [
+        {
+          'symbol': symbol,
+          'brackets': [{'bracket': 1, 'initialLeverage': self.top.get(symbol, 5)}],
+        }
+      ]
 
     monkeypatch.setattr(Risk, 'risk', risk)
     monkeypatch.setattr(
       RemainingOpenableNotionalValue, 'remaining_openable_notional_value', remaining
     )
+    monkeypatch.setattr(LeverageBrackets, 'leverage_brackets', brackets)
 
   @property
   def requests(self) -> int:
@@ -233,3 +262,97 @@ async def test_more_symbols_than_turns_all_get_their_allowance(
     await poll(perps)
   assert set(venue.allowance_calls) == set(symbols)
   assert len(venue.allowance_calls) <= 2 * 30
+
+
+async def test_a_full_open_interest_cap_leaves_nothing_to_open(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """An allowance of `0` (the symbol's open-interest tier is full) leaves 0 in both directions."""
+  Venue(monkeypatch, allowance='0')
+  limit = await markets()[0].remaining_position_limit()
+  assert limit == RemainingPositionLimit(long=Decimal(0), short=Decimal(0))
+
+
+async def test_an_invalid_leverage_reads_the_allowance_at_the_maximum(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """A `-4028` at the account's 5x under a 3x maximum reads the allowance at 3x from the
+  next turn on, and never sends 5x again."""
+  venue, now, perp = Venue(monkeypatch), clock(monkeypatch), markets()[0]
+  venue.top[SYMBOLS[0]] = 3
+  cap = RemainingPositionLimit(long=Decimal(2000), short=Decimal(2000))
+  assert await perp.remaining_position_limit() == cap
+  now[0] += ALLOWANCE_SPACING.total_seconds()
+  allowed = RemainingPositionLimit(long=Decimal(500), short=Decimal(500))
+  assert await perp.remaining_position_limit() == allowed
+  now[0] += ALLOWANCE_TTL.total_seconds()
+  assert await perp.remaining_position_limit() == allowed
+  assert [(s, lev) for s, lev, _ in venue.allowance_reads] == [
+    (SYMBOLS[0], 5),
+    (SYMBOLS[0], 3),
+    (SYMBOLS[0], 3),
+  ]
+  assert venue.brackets_calls == 2
+
+
+async def test_no_maximum_leverage_leaves_only_the_bracket_cap(
+  monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+  """After a `-4028`, a failing bracket read leaves no open-interest bound, logged once and
+  asked again after a minute, without raising."""
+  venue, now, perp = Venue(monkeypatch), clock(monkeypatch), markets()[0]
+  venue.top[SYMBOLS[0]] = 3
+  venue.fail_brackets = True
+  cap = RemainingPositionLimit(long=Decimal(2000), short=Decimal(2000))
+  for _ in range(3):
+    assert await perp.remaining_position_limit() == cap
+    now[0] += 30
+  assert venue.brackets_calls == 2
+  assert [(s, lev) for s, lev, _ in venue.allowance_reads] == [(SYMBOLS[0], 5)]
+  assert sum('no maximum leverage' in r.message for r in caplog.records) == 1
+
+
+async def test_a_failing_allowance_waits_its_turn(monkeypatch: pytest.MonkeyPatch):
+  """A symbol whose allowance always fails takes no turn from the others: each of them
+  is still read again once its answer is past `ALLOWANCE_TTL`."""
+  symbols = ['S00USDT', 'S01USDT', 'S02USDT']
+  monkeypatch.setattr(sys.modules[__name__], 'SYMBOLS', symbols)
+  venue, now, perps = Venue(monkeypatch), clock(monkeypatch), markets()
+  venue.failing.add(symbols[0])
+  start = now[0]
+  for step in range(12 * 45):
+    now[0] = start + 5 * step
+    await asyncio.gather(
+      *(m.remaining_position_limit() for m in perps), return_exceptions=True
+    )
+  ttl, spacing = ALLOWANCE_TTL.total_seconds(), ALLOWANCE_SPACING.total_seconds()
+  for symbol in symbols[1:]:
+    times = [start] + [t for s, _, t in venue.allowance_reads if s == symbol]
+    assert len(times) >= 4
+    assert max(b - a for a, b in zip(times, times[1:])) <= ttl + 2 * spacing
+
+
+async def test_a_raised_maximum_reads_the_leverage_again(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """Once Aster raises the maximum back to the account's 5x, the next turn after the
+  maximum's `MAX_LEVERAGE_TTL` reads the allowance at 5x again and uses it."""
+  venue, now, perp = Venue(monkeypatch), clock(monkeypatch), markets()[0]
+  venue.top[SYMBOLS[0]] = 3
+  cap = RemainingPositionLimit(long=Decimal(2000), short=Decimal(2000))
+  assert await perp.remaining_position_limit() == cap
+  now[0] += ALLOWANCE_SPACING.total_seconds()
+  allowed = RemainingPositionLimit(long=Decimal(500), short=Decimal(500))
+  assert await perp.remaining_position_limit() == allowed
+  venue.top[SYMBOLS[0]] = 10
+  venue.allowance = Decimal(700)
+  now[0] += max(MAX_LEVERAGE_TTL, ALLOWANCE_TTL).total_seconds()
+  assert await perp.remaining_position_limit() == cap
+  now[0] += ALLOWANCE_SPACING.total_seconds()
+  raised = RemainingPositionLimit(long=Decimal(700), short=Decimal(700))
+  assert await perp.remaining_position_limit() == raised
+  assert [(s, lev) for s, lev, _ in venue.allowance_reads] == [
+    (SYMBOLS[0], 5),
+    (SYMBOLS[0], 3),
+    (SYMBOLS[0], 5),
+  ]
