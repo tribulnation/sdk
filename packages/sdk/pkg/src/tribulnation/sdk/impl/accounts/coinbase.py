@@ -10,7 +10,9 @@ from .base import VenueAccount, resolve_env_var
 class Coinbase(VenueAccount):
   venue: Literal['coinbase'] = 'coinbase'
   key_name: str = '$COINBASE_API_KEY_NAME'
+  """CDP API key name"""
   private_key: str = '$COINBASE_PRIVATE_KEY'
+  """CDP API key's private key"""
 
   @property
   def resolved_key_name(self) -> str | None:

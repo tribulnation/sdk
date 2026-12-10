@@ -32,9 +32,13 @@ class Kucoin(VenueAccount):
 
   venue: Literal['kucoin'] = 'kucoin'
   api_key: str = '$KUCOIN_API_KEY'
+  """KuCoin API key"""
   api_secret: str = '$KUCOIN_API_SECRET'
+  """KuCoin API secret"""
   api_passphrase: str = '$KUCOIN_API_PASSPHRASE'
+  """Passphrase chosen when creating the API key"""
   validate: bool = True
+  """Whether to type-validate incoming responses."""
   mode: Literal['classic', 'unified'] | None = None
   """`'classic'` or `'unified'` (UTA). `None` lets the Market surface detect it once, on
   the first account read or trade. Needs `tribulnation-kucoin>=0.9.0` when set."""

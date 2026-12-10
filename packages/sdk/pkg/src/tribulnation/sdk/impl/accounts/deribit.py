@@ -12,8 +12,11 @@ class Deribit(VenueAccount):
 
   venue: Literal['deribit', 'deribit_testnet'] = 'deribit'
   client_id: str | None = None
+  """API client id; defaults to the network's `DERIBIT_CLIENT_ID` variable"""
   client_secret: str | None = None
+  """API client secret; defaults to the network's `DERIBIT_CLIENT_SECRET` variable"""
   validate: bool = True
+  """Whether to type-validate incoming responses."""
 
   @property
   def resolved_client_id(self) -> str | None:
