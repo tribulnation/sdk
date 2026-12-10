@@ -1,15 +1,12 @@
-# tribulnation-aster 0.17.0
+# tribulnation-aster 0.17.1
 
-Requires SDK >=4.6.0 (was >=4.2.0) and typed-aster >=0.7.0 (unchanged).
-
-Added:
-
-1. `place_order(..., confirm=timedelta)` on spot and perpetual markets (#448, ADR 0076). With a `timedelta`, the call waits up to that long for the order to be final and returns `filled_qty` as its total unsigned fill; not final in time, `filled_qty` is `None`. A perpetual placement answer whose status is `FILLED`, `CANCELED`, `EXPIRED` or `REJECTED` is returned as it is, with no extra request. Any other answer, and every spot order, is confirmed by polling `query_order`; an order the query does not know yet is polled on. `place_orders` takes the same `confirm`, and `confirms_orders()` is true. Without `confirm`, placement behaves as before.
+Requires SDK >=4.6.0 and typed-aster >=0.7.0, unchanged.
 
 Fixed:
 
-1. A perpetual `MARKET` or IOC order that Aster answers `NEW` (`executedQty` 0) or `PARTIALLY_FILLED` is not taken as done when confirming: it is polled until final. Without `confirm`, `filled_qty` is still the answer's `executedQty`, final only for the four statuses above; the docs used to call it final for every `MARKET` and IOC order.
+1. Perpetual `available_notional` and `remaining_position_limit` raised `BadRequest` (`-4028 Invalid leverage`) on a symbol whose leverage setting is above the maximum Aster now allows, a setting the account keeps after Aster lowers it: the open-interest allowance was read at that leverage. The allowance is now read at the symbol's maximum (bracket 1's `initialLeverage`, reused for 15 minutes), and the refused leverage is not sent again while the maximum stays below it. With no maximum to be read, there is no open-interest bound (#462).
+2. A failing open-interest allowance read counted as never read, so it took every free turn of the shared request budget (one every 30 s) and kept other symbols from theirs. It now waits its turn like an allowance answered at that time (#462).
 
-Unchanged: every read, cancellation, the order types and the error mapping.
+Every other method is unchanged.
 
-Release qualification on 2026-12-08 passed the read suites (private account) and market consistency with typed-aster 0.8.0. Committed evidence under `release-evidence/aster/` matches pinned Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3`; offline release verification passes.
+Release qualification on 2026-12-10 passed the read suites (private account) and market consistency with typed-aster 0.8.0. Committed evidence under `release-evidence/aster/` matches pinned Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3`; offline release verification passes.
