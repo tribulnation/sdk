@@ -50,7 +50,7 @@ from tribulnation.sdk.util import whole_leverage
 from .common import POSITIONS_PAGE, OrderEvent
 from .fills import connect_orders
 from .native import NativeMarket, windows
-from .orders import NativeOrder
+from .orders import KucoinSettings, NativeOrder
 from .perp import LinearPerpMarket
 from .spot import SpotMarket
 from . import unified
@@ -117,10 +117,10 @@ class UtaOrders(NativeMarket):
     return response
 
   async def place_batch(
-    self, orders: Sequence[Order]
+    self, orders: Sequence[Order], *, settings: Settings, venue: KucoinSettings
   ) -> Sequence[OrderResponse | Exception]:
     """UTA REST has no batch placement: each order is placed on its own."""
-    return await NativeMarket.place_batch(self, orders)
+    return await NativeMarket.place_batch(self, orders, settings=settings, venue=venue)
 
   def placement_final(
     self, order: Order, response: OrderResponse, *, settings: Settings

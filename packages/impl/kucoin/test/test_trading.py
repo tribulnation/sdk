@@ -38,7 +38,7 @@ from tribulnation.sdk import (
   accounts,
 )
 from tribulnation.sdk.core import BadRequest
-from tribulnation.sdk.market import Order, OrderResponse
+from tribulnation.sdk.market import Order, OrderResponse, Settings
 
 WAIT = timedelta(seconds=5)
 """A confirmation timeout far above the stubs' answers."""
@@ -377,6 +377,96 @@ async def test_perp_batch_placement_maps_item_codes():
   assert isinstance(results[1], OrderRejected)
   assert isinstance(results[2], ValueError)
   assert [r['size'] for r in sent(batch).args[0]] == [2, 2]
+
+
+async def test_perp_limit_ioc_sends_ioc_and_reduce_only_and_is_read_back():
+  """A LIMIT with `time_in_force: IOC` goes out IOC at its price, `reduceOnly` as
+  asked, and is read back once: done with nothing filled is refused."""
+  add = AsyncMock(return_value={'orderId': 'f3', 'clientOid': 'c'})
+  get = AsyncMock(
+    side_effect=[
+      {'id': 'f3', 'symbol': 'XBTUSDTM', 'status': 'done', 'filledSize': 4},
+      {'id': 'f3', 'symbol': 'XBTUSDTM', 'status': 'done', 'filledSize': 0},
+    ]
+  )
+  _, perp = market_pair(
+    futures=SimpleNamespace(orders=SimpleNamespace(add=add, get_by_order_id=get))
+  )
+  perp.shared.leverages['XBTUSDTM'] = 3
+  order: Order = {'type': 'LIMIT', 'qty': D('-0.01'), 'price': D(95)}
+  settings: Settings = {'kucoin': {'time_in_force': 'IOC', 'reduce_only': True}}
+  response = await perp.place_order(order, settings=settings, confirm=WAIT)
+  assert response.filled_qty == D('0.004') and get.await_count == 1
+  request = sent(add).args[0]
+  assert (request['type'], request['price'], request['size']) == ('limit', D(95), 10)
+  assert request['timeInForce'] == 'IOC' and request['reduceOnly'] is True
+  assert 'postOnly' not in request
+  with pytest.raises(OrderRejected):
+    await perp.place_order(order, settings=settings)
+
+
+async def test_perp_batch_carries_the_settings_per_order():
+  """Batch items take the settings; `time_in_force` on a POST_ONLY item answers that
+  item with ValueError, unsent."""
+  batch = AsyncMock(
+    return_value=[
+      {'orderId': 'a', 'clientOid': 'x', 'symbol': 'XBTUSDTM', 'code': '200000'},
+    ]
+  )
+  _, perp = market_pair(
+    futures=SimpleNamespace(orders=SimpleNamespace(batch_add=batch))
+  )
+  perp.shared.leverages['XBTUSDTM'] = 2
+  results = await perp.place_orders(
+    [
+      {'type': 'LIMIT', 'qty': D('0.002'), 'price': D(100)},
+      {'type': 'POST_ONLY', 'qty': D('0.002'), 'price': D(101)},
+    ],
+    settings={'kucoin': {'time_in_force': 'IOC', 'reduce_only': False}},
+  )
+  assert isinstance(results[0], OrderResponse)
+  assert isinstance(results[1], ValueError)
+  [item] = sent(batch).args[0]
+  assert item['timeInForce'] == 'IOC' and 'reduceOnly' not in item
+
+
+async def test_spot_limit_ioc_is_sent_ioc_and_final_at_its_reply():
+  """A spot LIMIT IOC is IOC on the sync endpoint: done is final, done unfilled is
+  refused, and `reduce_only` raises before anything is sent."""
+  add = AsyncMock(
+    side_effect=[
+      {'orderId': 'o5', 'status': 'done', 'dealSize': D('0.5')},
+      {'orderId': 'o6', 'status': 'done', 'dealSize': D(0)},
+    ]
+  )
+  spot, _ = market_pair(spot=SimpleNamespace(orders_hf=SimpleNamespace(add_sync=add)))
+  order: Order = {'type': 'LIMIT', 'qty': D(1), 'price': D(100)}
+  settings: Settings = {'kucoin': {'time_in_force': 'IOC'}}
+  response = await spot.place_order(order, settings=settings, confirm=WAIT)
+  assert response.filled_qty == D('0.5')
+  assert sent(add).args[0]['timeInForce'] == 'IOC'
+  with pytest.raises(OrderRejected):
+    await spot.place_order(order, settings=settings)
+  with pytest.raises(ValueError):
+    await spot.place_order(order, settings={'kucoin': {'reduce_only': True}})
+  assert add.await_count == 2
+
+
+async def test_limit_without_settings_is_gtc():
+  """No KuCoin settings: LIMIT is GTC, POST_ONLY GTC with `postOnly`, MARKET IOC."""
+  _, perp = market_pair()
+  rules = await perp.rules()
+  kinds = {
+    kind: native_order(
+      cast(Order, {'type': kind, 'qty': D('0.001'), 'price': D(100)}), rules
+    )
+    for kind in ('LIMIT', 'POST_ONLY', 'MARKET')
+  }
+  assert [(n.time_in_force, n.post_only, n.reduce_only) for n in kinds.values()] == [
+    ('GTC', False, False),
+    ('GTC', True, False),
+    ('IOC', False, False),
+  ]
 
 
 # --- cancel, query, open orders ----------------------------------------------------

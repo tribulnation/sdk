@@ -81,14 +81,30 @@ that adds `hosts`, over a typed-kucoin release with host overrides.
 ## Orders
 
 - `LIMIT` rests (GTC), `POST_ONLY` sets `postOnly`, and `MARKET` is an IOC limit at the
-  order's price, so the price stays a protection bound.
+  order's price, so the price stays a protection bound (the SDK's `MARKET` contract:
+  immediate, with `price` as the worst acceptable price). KuCoin's native market orders
+  are not used.
+- Settings, under `settings['kucoin']` (`KucoinSettings`):
+  - `time_in_force`: `'IOC'` sends a `LIMIT` order immediate-or-cancel
+    (`timeInForce=IOC`) at its price: it fills what it can at that price or better and
+    the rest expires. It is read back and confirmed exactly as a `MARKET` order is.
+    `'GTC'` is the default. Set on a `MARKET` or `POST_ONLY` order, it raises
+    `ValueError` (in `place_orders`, that order's result).
+  - `reduce_only`: `True` sends `reduceOnly: true` on perpetuals, Classic and UTA,
+    with any order type; `False` sends nothing (KuCoin's default). On a spot market
+    `True` raises `ValueError`.
+  - Any other key, or a value outside these, raises `ValueError` before anything is
+    sent (from `replace_order` too, before the cancel); other venues' entries are
+    ignored. Needs the tribulnation-kucoin release that adds `KucoinSettings`;
+    earlier releases ignore `settings` (a `LIMIT` always rests).
 - Orders are checked against `rules()` before anything is sent: an off-grid price or
   quantity, a size below the minimum or above the maximum, or a spot order below the
   pair's minimum funds raises `ValueError`. Nothing is rounded.
 - Spot orders are placed synchronously (`/api/v1/hf/orders/sync`): a post-only that
-  would cross and an IOC that matched nothing raise `OrderRejected`, and `filled_qty`
-  is what dealt at placement.
-- Futures orders are acknowledged before matching. A `MARKET` order is read back once:
+  would cross and an IOC (`MARKET`, or `LIMIT` with `time_in_force: 'IOC'`) that matched
+  nothing raise `OrderRejected`, and `filled_qty` is what dealt at placement.
+- Futures orders are acknowledged before matching. An IOC order (`MARKET`, or `LIMIT`
+  with `time_in_force: 'IOC'`) is read back once:
   done with nothing filled raises `OrderRejected`, done with fills reports them. A
   futures `POST_ONLY` that would cross is cancelled by KuCoin after the acknowledgement,
   so it comes back as an order ID and then shows as cancelled with nothing filled.
@@ -175,12 +191,13 @@ WebSocket (`wss://wsapi-push.kucoin.com`, signature-authenticated). With `mode =
 
 - Orders: spot sizes are base units (`sizeUnit=BASECCY`), futures sizes whole contracts
   (`UNIT`) on `marginMode=CROSS`; no leverage is sent with an order. `LIMIT`,
-  `POST_ONLY` and `MARKET` map as on Classic. UTA acknowledges every order before
-  matching, on spot too: a `MARKET` order is read back once (done with nothing filled
-  raises `OrderRejected`), and a crossing post-only comes back as an order ID, then shows
-  as cancelled with nothing filled. There is no batch placement: `place_orders` places
-  one by one. `cancel_orders` uses the native batch cancel (20 per request),
-  `cancel_open_orders` the per-symbol cancel-all (100 per request, repeated).
+  `POST_ONLY`, `MARKET` and the `kucoin` settings map as on Classic (`reduceOnly` on
+  futures only). UTA acknowledges every order before matching, on spot too: an IOC
+  order (`MARKET`, or `LIMIT` with `time_in_force: 'IOC'`) is read back once (done with
+  nothing filled raises `OrderRejected`), and a crossing post-only comes back as an
+  order ID, then shows as cancelled with nothing filled. There is no batch placement:
+  `place_orders` places one by one. `cancel_orders` uses the native batch cancel (20 per
+  request), `cancel_open_orders` the per-symbol cancel-all (100 per request, repeated).
 - `query_order` reads the order details, which keep a cancelled order without fills for
   2 hours and one with fills for 168 hours; older or unknown IDs answer `None`.
 - Spot `balances()` and `balance(asset)` read the unified per-currency assets: `total` is
@@ -236,7 +253,9 @@ UTA: verified live on a mainnet Unified Trading Account on 2026-11-28 with
    with its liquidity role and fee, `trades_history` lists both, and the position is flat
    again.
 
-UTA spot orders and fills are tested against fake responses only.
+UTA spot orders and fills are tested against fake responses only. `LIMIT` orders with
+`time_in_force: 'IOC'` and `reduce_only` are tested against fake responses only, on
+every line.
 
 <!-- next -->
 

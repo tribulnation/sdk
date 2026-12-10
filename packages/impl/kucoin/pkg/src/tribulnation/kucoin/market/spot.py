@@ -30,6 +30,7 @@ from .common import OrderEvent, Scope
 from .native import NativeMarket, refusal, windows
 from .orders import (
   NativeOrder,
+  KucoinSettings,
   native_order,
   spot_event_trade,
   spot_order_state,
@@ -137,8 +138,9 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
     self, order: Order, response: OrderResponse, *, settings: Settings
   ) -> bool:
     """Whether the synchronous reply is final: it is sent after matching, so an IOC
-    (`MARKET`) comes back `done` with its total `dealSize`, while a resting order
-    comes back `open` with only what filled on arrival."""
+    (`MARKET`, or `LIMIT` with the `IOC` setting) comes back `done` with its total
+    `dealSize`, while a resting order comes back `open` with only what filled on
+    arrival."""
     return reply_done(cast(Mapping[str, object], response.details))
 
   async def submit(self, order: NativeOrder) -> OrderResponse:
@@ -155,9 +157,10 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
     return OrderResponse(id=row['orderId'], details=row, filled_qty=row['dealSize'])
 
   async def place_batch(
-    self, orders: Sequence[Order]
+    self, orders: Sequence[Order], *, settings: Settings, venue: KucoinSettings
   ) -> Sequence[OrderResponse | Exception]:
-    """Place up to 20 orders in one synchronous batch; invalid ones are never sent.
+    """Place up to 20 orders in one synchronous batch, with `venue` as `place_orders`
+    checked it; invalid ones are never sent.
 
     An order failing validation is answered with its `ValueError`, one KuCoin refused
     with `OrderRejected`; an error of the whole request answers every sent order.
@@ -166,7 +169,7 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
     checked: list[NativeOrder | ValueError] = []
     for order in orders:
       try:
-        checked.append(native_order(order, rules))
+        checked.append(native_order(order, rules, venue))
       except ValueError as exc:
         checked.append(exc)
     natives = [n for n in checked if isinstance(n, NativeOrder)]

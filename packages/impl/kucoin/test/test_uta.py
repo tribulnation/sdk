@@ -35,7 +35,7 @@ from tribulnation.sdk import (
   accounts,
 )
 from tribulnation.sdk.core import BadRequest
-from tribulnation.sdk.market import Order
+from tribulnation.sdk.market import Order, Settings
 
 WAIT = timedelta(seconds=5)
 """A confirmation timeout far above the stubs' answers."""
@@ -393,6 +393,188 @@ async def test_batch_placement_sends_each_order_alone():
     'ValueError',
   ]
   assert place.await_count == 2
+
+
+async def test_limit_ioc_goes_out_ioc_at_its_price_and_is_read_back_once():
+  """`time_in_force: IOC` sends a LIMIT immediate-or-cancel at its price, with
+  `reduceOnly` when asked; it is read back once like a MARKET order."""
+  place = AsyncMock(return_value={'tradeType': 'FUTURES', 'orderId': 'p4'})
+  detail = AsyncMock(
+    side_effect=[
+      order_row(orderId='p4', side='SELL', status=6, filledSize=D(1)),
+      order_row(orderId='p4', side='SELL', status=5, filledSize=D(0)),
+    ]
+  )
+  _, perp = markets(orders=SimpleNamespace(place=place, detail=detail))
+  order: Order = {'type': 'LIMIT', 'qty': D('-0.003'), 'price': D('64750')}
+  settings: Settings = {'kucoin': {'time_in_force': 'IOC', 'reduce_only': True}}
+  response = await perp.place_order(order, settings=settings)
+  assert response.filled_qty == D('0.001') and detail.await_count == 1
+  request = last_call(place).args[0]
+  assert request == {
+    'tradeType': 'FUTURES',
+    'clientOid': request['clientOid'],
+    'symbol': 'XBTUSDTM',
+    'side': 'SELL',
+    'orderType': 'LIMIT',
+    'size': D(3),
+    'sizeUnit': 'UNIT',
+    'price': D('64750'),
+    'timeInForce': 'IOC',
+    'marginMode': 'CROSS',
+    'reduceOnly': True,
+  }
+  with pytest.raises(OrderRejected):
+    await perp.place_order(order, settings=settings)
+
+
+async def test_confirmed_limit_ioc_is_final_at_a_done_read_back():
+  """A confirmed LIMIT IOC answers its partial fill from the one read-back."""
+  place = AsyncMock(return_value={'tradeType': 'FUTURES', 'orderId': 'p5'})
+  detail = AsyncMock(return_value=order_row(orderId='p5', status=6, filledSize=D(2)))
+  _, perp = markets(orders=SimpleNamespace(place=place, detail=detail))
+  response = await perp.place_order(
+    {'type': 'LIMIT', 'qty': D('0.003'), 'price': D('64750')},
+    settings={'kucoin': {'time_in_force': 'IOC'}},
+    confirm=WAIT,
+  )
+  assert response.filled_qty == D('0.002') and detail.await_count == 1
+  assert 'reduceOnly' not in last_call(place).args[0]
+
+
+async def test_limit_ioc_read_back_unknown_is_not_filled():
+  """A LIMIT IOC whose read-back fails or finds it open leaves `filled_qty` unknown;
+  confirmation then polls `query_order` until the order is done."""
+  place = AsyncMock(return_value={'tradeType': 'FUTURES', 'orderId': 'p8'})
+  detail = AsyncMock(
+    side_effect=[
+      TypedApiError('read failed'),
+      order_row(orderId='p8', status=2),
+      order_row(orderId='p8', status=2),
+      order_row(orderId='p8', status=6, filledSize=D(1)),
+    ]
+  )
+  _, perp = markets(orders=SimpleNamespace(place=place, detail=detail))
+  order: Order = {'type': 'LIMIT', 'qty': D('0.003'), 'price': D('64750')}
+  settings: Settings = {'kucoin': {'time_in_force': 'IOC'}}
+  assert (await perp.place_order(order, settings=settings)).filled_qty is None
+  response = await perp.place_order(order, settings=settings, confirm=WAIT)
+  assert response.filled_qty == D('0.001') and detail.await_count == 4
+
+
+async def test_limit_without_settings_rests_and_is_not_read_back():
+  """A LIMIT with no KuCoin settings (or explicit GTC) is GTC, never read back."""
+  place = AsyncMock(return_value={'tradeType': 'FUTURES', 'orderId': 'p6'})
+  detail = AsyncMock()
+  _, perp = markets(orders=SimpleNamespace(place=place, detail=detail))
+  order: Order = {'type': 'LIMIT', 'qty': D('0.003'), 'price': D('64750')}
+  for settings in ({}, {'kucoin': {'time_in_force': 'GTC'}}):
+    response = await perp.place_order(order, settings=cast(Settings, settings))
+    assert response.filled_qty is None
+    assert last_call(place).args[0]['timeInForce'] == 'GTC'
+  detail.assert_not_awaited()
+
+
+async def test_spot_limit_ioc_takes_no_reduce_only():
+  """A spot LIMIT IOC goes out IOC; `reduce_only: False` sends nothing."""
+  place = AsyncMock(return_value={'tradeType': 'SPOT', 'orderId': 's3'})
+  detail = AsyncMock(
+    return_value=order_row(
+      tradeType='SPOT', orderId='s3', symbol='BTC-USDT', status=6, filledSize=D(1)
+    )
+  )
+  spot, _ = markets(orders=SimpleNamespace(place=place, detail=detail))
+  response = await spot.place_order(
+    {'type': 'LIMIT', 'qty': D(2), 'price': D(100)},
+    settings={'kucoin': {'time_in_force': 'IOC', 'reduce_only': False}},
+  )
+  assert response.filled_qty == D(1)
+  request = last_call(place).args[0]
+  assert request['timeInForce'] == 'IOC' and 'reduceOnly' not in request
+
+
+@pytest.mark.parametrize(
+  ('spot_market', 'venue'),
+  [
+    (False, {'time_in_force': 'FOK'}),
+    (False, {'tif': 'IOC'}),
+    (False, {'reduce_only': 'yes'}),
+    (True, {'reduce_only': True}),
+  ],
+)
+async def test_unsupported_settings_raise_before_sending(
+  spot_market: bool, venue: dict[str, object]
+):
+  """Unknown keys, values outside the type and spot `reduce_only` raise ValueError
+  from `place_order` and `place_orders` alike; nothing is sent."""
+  place = AsyncMock()
+  spot, perp = markets(orders=SimpleNamespace(place=place))
+  market = spot if spot_market else perp
+  order: Order = {'type': 'MARKET', 'qty': D('0.003'), 'price': D(100)}
+  settings = cast(Settings, {'kucoin': venue})
+  with pytest.raises(ValueError):
+    await market.place_order(order, settings=settings)
+  with pytest.raises(ValueError):
+    await market.place_orders([order], settings=settings)
+  place.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+  ('spot_market', 'order_type', 'venue'),
+  [
+    (False, 'LIMIT', {'tif': 'IOC'}),
+    (False, 'POST_ONLY', {'time_in_force': 'IOC'}),
+    (True, 'LIMIT', {'reduce_only': True}),
+  ],
+)
+async def test_refused_replacement_never_cancels(
+  spot_market: bool, order_type: str, venue: dict[str, object]
+):
+  """`replace_order` and `replace_orders` check the order and its settings before
+  cancelling, so a refused replacement leaves the resting order alone: refused
+  settings raise from either, a refused order is its own batch result."""
+  cancel = AsyncMock()
+  place = AsyncMock()
+  spot, perp = markets(orders=SimpleNamespace(cancel=cancel, place=place))
+  market = spot if spot_market else perp
+  order = cast(Order, {'type': order_type, 'qty': D('0.003'), 'price': D(100)})
+  settings = cast(Settings, {'kucoin': venue})
+  with pytest.raises(ValueError):
+    await market.replace_order('o1', order, settings=settings)
+  if order_type == 'POST_ONLY':
+    [result] = await market.replace_orders([('o1', order)], settings=settings)
+    assert isinstance(result, ValueError)
+  else:
+    with pytest.raises(ValueError):
+      await market.replace_orders([('o1', order)], settings=settings)
+  cancel.assert_not_awaited()
+  place.assert_not_awaited()
+
+
+@pytest.mark.parametrize('order_type', ['MARKET', 'POST_ONLY'])
+async def test_time_in_force_applies_to_limit_orders_only(order_type: str):
+  """`time_in_force` on a MARKET or POST_ONLY order raises ValueError (in a batch,
+  that order's result); nothing is sent."""
+  place = AsyncMock()
+  _, perp = markets(orders=SimpleNamespace(place=place))
+  order = cast(Order, {'type': order_type, 'qty': D('0.003'), 'price': D(100)})
+  settings: Settings = {'kucoin': {'time_in_force': 'IOC'}}
+  with pytest.raises(ValueError):
+    await perp.place_order(order, settings=settings)
+  [result] = await perp.place_orders([order], settings=settings)
+  assert isinstance(result, ValueError)
+  place.assert_not_awaited()
+
+
+async def test_other_venues_settings_are_ignored():
+  """One settings dict serves every venue: only the `kucoin` entry is read."""
+  place = AsyncMock(return_value={'tradeType': 'FUTURES', 'orderId': 'p7'})
+  _, perp = markets(orders=SimpleNamespace(place=place))
+  await perp.place_order(
+    {'type': 'LIMIT', 'qty': D('0.003'), 'price': D('64750')},
+    settings={'aster': {'time_in_force': 'IOC'}},
+  )
+  assert last_call(place).args[0]['timeInForce'] == 'GTC'
 
 
 # --- cancels and queries -------------------------------------------------------------
