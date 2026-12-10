@@ -26,8 +26,6 @@ from typed_kraken.futures_trading.types import (
   CashAccount,
   EditStatus,
   ExecutionEvent,
-  FeeSchedulesResult,
-  FeeVolumesResult,
   Fill,
   FlexAccount,
   LeveragePreference,
@@ -262,31 +260,22 @@ def leverage_of(
     raise ValueError(f'Kraken instrument {instrument["symbol"]} has no margin levels')
 
 
-def fees_of(
-  instrument: FuturesInstrument,
-  schedules: FeeSchedulesResult,
-  volumes: FeeVolumesResult,
-) -> Fees:
-  """The account's rates in a market: its fee schedule's tier for the 30-day volume.
+BASE_FEES = Fees.symmetric(maker=Decimal('0.0002'), taker=Decimal('0.0005'))
+"""Kraken's first derivatives fee tier (under $5M of 30-day futures volume): 0.02% maker,
+0.05% taker, the same for crypto, FX and RWA perpetuals (kraken.com/pro/fees)."""
 
-  Rates are published in percent.
 
-  Raises:
-    ValueError: The instrument names no known fee schedule.
+def fees_of(instrument: FuturesInstrument) -> Fees:
+  """The account's rates in a market: Kraken's first derivatives fee tier.
+
+  Kraken moved Futures fees to its central fee service on 2026-06-22: the
+  `/feeschedules` endpoints stopped reflecting the fees charged, `/feeschedules/volumes`
+  returns no volumes since 2026-12-03, and `/instruments` dropped `feeScheduleUid` on
+  2026-12-10. The replacement, Spot `TradeVolume`, needs a Spot key, which a
+  Futures-only account lacks. The first tier is the highest rate any account pays, so
+  an account with more volume pays at most this.
   """
-  uid = instrument.get('feeScheduleUid', '')
-  for schedule in schedules['feeSchedules']:
-    if schedule['uid'] == uid:
-      volume = volumes['volumesByFeeSchedule'].get(uid, Decimal(0))
-      tier = max(
-        (t for t in schedule['tiers'] if t['usdVolume'] <= volume),
-        key=lambda t: t['usdVolume'],
-      )
-      maker, taker = tier['makerFee'] / 100, tier['takerFee'] / 100
-      return Fees(maker_buy=maker, maker_sell=maker, taker_buy=taker, taker_sell=taker)
-  raise ValueError(
-    f'Kraken instrument {instrument["symbol"]} has no known fee schedule ({uid})'
-  )
+  return BASE_FEES
 
 
 def parse_fill(fill: Fill) -> Trade:
