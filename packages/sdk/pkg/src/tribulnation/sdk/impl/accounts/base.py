@@ -81,6 +81,9 @@ VenueId = Literal[
 class BaseAccount:
   """Account configuration; immutable once constructed."""
 
+  __pydantic_config__ = pydantic.ConfigDict(use_attribute_docstrings=True)
+  """Field docstrings become JSON schema descriptions (`tn engine schema`)."""
+
   public: bool = False
   """Whether to allow public usage (i.e. whether unset credentials are OK)."""
 
