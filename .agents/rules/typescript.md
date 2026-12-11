@@ -1,4 +1,8 @@
+---
+description: Writing, reviewing or refactoring TypeScript code
+---
 <!-- vendored from workspace/.agents/rules/typescript.md — do not edit; run `python scripts/sync.py agents` -->
+
 # TypeScript Guidelines
 
 ### Type Definitions

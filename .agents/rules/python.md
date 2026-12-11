@@ -1,4 +1,8 @@
+---
+description: Writing, reviewing or refactoring Python code
+---
 <!-- vendored from workspace/.agents/rules/python.md — do not edit; run `python scripts/sync.py agents` -->
+
 # Python Guidelines
 
 ## Notes
@@ -211,14 +215,15 @@ Formatting is `ruff format`'s job, not this document's. Where the two disagree,
 the formatter wins — it is what CI gates on, and a rule it overwrites on the next
 run is a rule nobody can follow.
 
-The shared config is vendored at `.agents/tools/python/ruff.toml`. Use it rather
-than a local copy:
+The shared config is vendored as `ruff.toml` at each repo's top level, where
+ruff, editors and pre-commit find it without flags:
 
 ```sh
-ruff check --config .agents/tools/python/ruff.toml <paths>
-ruff format --config .agents/tools/python/ruff.toml <paths>
+ruff check <paths>
+ruff format <paths>
 ```
 
 A repo needing a rule the shared config lacks should add it to the canonical
 `workspace/.agents/tools/python/ruff.toml` and re-sync, so every repo gets it.
-A divergent local `ruff.toml` is drift.
+A hand-edited top-level `ruff.toml`, or a `[tool.ruff]` table in a
+`pyproject.toml` (which ruff would pick over it), is drift.
