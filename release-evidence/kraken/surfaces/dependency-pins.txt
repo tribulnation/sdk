@@ -33,7 +33,7 @@ pluggy==1.7.0
 pydantic==2.14.4
 pydantic-core==2.50.5
 pygments==2.21.0
-pytest==9.2.0
+pytest==9.1.1
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 pyyaml==6.0.4
