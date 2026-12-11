@@ -9,6 +9,7 @@ if TYPE_CHECKING:
   from tribulnation.grvt.market.common import Settings as GrvtSettings
   from tribulnation.hyperliquid.core.settings import Settings as HyperliquidSettings
   from tribulnation.kraken.market.impl.perp_account import KrakenSettings
+  from tribulnation.kucoin.market.orders import KucoinSettings
   from tribulnation.lighter.market.common import Settings as LighterSettings
   from tribulnation.margin_trade.core import Settings as MarginTradeSettings
   from tribulnation.nado.core import Settings as NadoSettings
@@ -24,6 +25,7 @@ Settings = TypedDict(
     'grvt': 'GrvtSettings',
     'hyperliquid': 'HyperliquidSettings',
     'kraken': 'KrakenSettings',
+    'kucoin': 'KucoinSettings',
     'lighter': 'LighterSettings',
     'margin-trade': 'MarginTradeSettings',
     'nado': 'NadoSettings',

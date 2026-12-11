@@ -67,7 +67,9 @@ def order_request(
   """The UTA limit order for a validated SDK order.
 
   Spot sizes are base units; futures sizes are whole contracts on cross margin. `MARKET`
-  stays an IOC limit at the SDK price, so the price remains a protection bound.
+  stays an IOC limit at the SDK price, so the price remains a protection bound; a
+  `LIMIT` with the `IOC` setting goes out the same way. `reduceOnly: true` is sent on
+  futures when asked; `kucoin_settings` already refused it on spot.
 
   Raises:
     ValueError: A futures quantity is not a whole number of contracts.
@@ -91,6 +93,8 @@ def order_request(
     request['postOnly'] = True
   if trade_type == 'FUTURES':
     request['marginMode'] = 'CROSS'
+  if order.reduce_only and trade_type == 'FUTURES':
+    request['reduceOnly'] = True
   return request
 
 

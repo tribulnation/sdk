@@ -54,6 +54,7 @@ from .orders import (
   batch_placed,
   order_leverage,
   NativeOrder,
+  KucoinSettings,
   native_order,
   perp_event_trade,
   perp_order_state,
@@ -260,15 +261,16 @@ class LinearPerpMarket(NativeMarket, PerpMarket):
     return response
 
   async def place_batch(
-    self, orders: Sequence[Order]
+    self, orders: Sequence[Order], *, settings: Settings, venue: KucoinSettings
   ) -> Sequence[OrderResponse | Exception]:
-    """Place up to 20 orders in one request (acknowledged, not yet matched)."""
+    """Place up to 20 orders in one request (acknowledged, not yet matched), with
+    `venue` as `place_orders` checked it."""
     rules = await self.rules()
     leverage = await self.order_leverage()
     checked: list[NativeOrder | Exception] = []
     for order in orders:
       try:
-        native = native_order(order, rules)
+        native = native_order(order, rules, venue)
         perp_request(self.symbol, native, multiplier=self.multiplier, leverage=leverage)
         checked.append(native)
       except ValueError as exc:

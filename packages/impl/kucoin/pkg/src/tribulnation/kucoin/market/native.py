@@ -35,7 +35,13 @@ from . import books
 from .candles import CANDLE_INTERVALS
 from .common import OrderEvent, Public, Scope
 from .fills import connect_orders
-from .orders import NativeOrder, native_order, random_client_oid
+from .orders import (
+  KucoinSettings,
+  NativeOrder,
+  kucoin_settings,
+  native_order,
+  random_client_oid,
+)
 from .transport import Unacknowledged
 
 TRADES_WINDOW = timedelta(days=7)
@@ -151,7 +157,10 @@ class NativeMarket(Public, Market):
   ) -> OrderResponse:
     """Place a `LIMIT` (GTC), `POST_ONLY` (`postOnly`) or `MARKET` (IOC limit at the price) order.
 
-    The order is validated against `rules()` first; nothing is rounded. Without a
+    `settings={'kucoin': {'time_in_force': 'IOC'}}` sends a `LIMIT` order
+    immediate-or-cancel at its price, read back and confirmed as a `MARKET` order is;
+    `{'reduce_only': True}` sends `reduceOnly` on perpetuals (see `KucoinSettings`).
+    The order and its settings are validated first; nothing is rounded. Without a
     `client_order_id`, a random one is sent.
 
     Over the trade WebSocket (`order_transport='ws'`), `details` also carries KuCoin's
@@ -163,14 +172,18 @@ class NativeMarket(Public, Market):
 
     Raises:
       ValueError: The order is off the tick or step grid, below the minimum size or
-        notional, above the maximum, or (perpetuals) not a whole number of contracts.
+        notional, above the maximum, or (perpetuals) not a whole number of contracts;
+        or the `kucoin` settings name an unknown key or value, ask `reduce_only` of a
+        spot market, or set `time_in_force` on an order other than `LIMIT`. Nothing is
+        sent.
       OrderRejected: KuCoin refused it with a definitive code, or answered that it ended
         with nothing filled (a crossing post-only or an unmatched IOC, where KuCoin
         reports the outcome at placement).
       PositionLimitExceeded: The refusal says the position limit is reached.
       NetworkError: KuCoin could not be reached, or the order may rest without an answer.
     """
-    native = native_order(order, await self.rules())
+    venue = kucoin_settings(settings, scope=self.scope)
+    native = native_order(order, await self.rules(), venue)
     try:
       response = await self.submit(native)
     except Unacknowledged as exc:
@@ -210,19 +223,54 @@ class NativeMarket(Public, Market):
     settings: Settings = {},
     confirm: timedelta | None = None,
   ) -> Sequence[OrderResponse | Exception]:
-    """Place several orders, each as `place_order` does, one result per order."""
+    """Place several orders, each as `place_order` does, one result per order.
+
+    Raises:
+      ValueError: The `kucoin` settings are refused (see `place_order`); nothing is
+        sent.
+    """
+    venue = kucoin_settings(settings, scope=self.scope)
     results: list[OrderResponse | Exception] = []
     for offset in range(0, len(orders), BATCH):
-      results.extend(await self.place_batch(orders[offset : offset + BATCH]))
+      batch = orders[offset : offset + BATCH]
+      results.extend(await self.place_batch(batch, settings=settings, venue=venue))
     return await self.confirm_orders(
       orders, results, settings=settings, timeout=confirm
     )
 
   async def place_batch(
-    self, orders: Sequence[Order]
+    self, orders: Sequence[Order], *, settings: Settings, venue: KucoinSettings
   ) -> Sequence[OrderResponse | Exception]:
-    """Place up to `BATCH` orders; the default sends them one by one."""
-    return await super().place_orders(orders)
+    """Place up to `BATCH` orders; `venue` is `settings['kucoin']` as `place_orders`
+    checked it. The default sends them one by one through `place_order`."""
+    return await super().place_orders(orders, settings=settings)
+
+  async def replace_order(
+    self, id: str, order: Order, *, settings: Settings = {}
+  ) -> OrderResponse:
+    """Replace resting order `id` with `order`: cancel, then place, as
+    `Market.replace_order` does, once `order` and its settings pass `place_order`'s
+    checks.
+
+    Raises:
+      ValueError: `order` or its `kucoin` settings are refused (see `place_order`);
+        nothing is sent and `id` still rests.
+    """
+    native_order(order, await self.rules(), kucoin_settings(settings, scope=self.scope))
+    return await super().replace_order(id, order, settings=settings)
+
+  async def replace_orders(
+    self, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}
+  ) -> Sequence[OrderResponse | Exception]:
+    """Replace several resting orders, each as `replace_order` does: one result per
+    `(id, order)`, an invalid order's `ValueError` among them with its `id` untouched.
+
+    Raises:
+      ValueError: The `kucoin` settings are refused (see `place_order`); nothing is
+        sent.
+    """
+    kucoin_settings(settings, scope=self.scope)
+    return await super().replace_orders(orders, settings=settings)
 
   def placement_final(
     self, order: Order, response: OrderResponse, *, settings: Settings
@@ -230,10 +278,10 @@ class NativeMarket(Public, Market):
     """Whether a placement's `filled_qty` is final: here always once it is set.
 
     Perpetual and UTA placements set it only from a read-back that found the IOC
-    done, and an unanswered placement only from a lookup that found the order no
-    longer active; anything else leaves it `None`, which confirmation resolves by
-    polling `query_order`. Classic spot, whose synchronous reply also reports a
-    resting order's fill, narrows this.
+    (`MARKET`, or `LIMIT` with the `IOC` setting) done, and an unanswered placement
+    only from a lookup that found the order no longer active; anything else leaves it
+    `None`, which confirmation resolves by polling `query_order`. Classic spot, whose
+    synchronous reply also reports a resting order's fill, narrows this.
     """
     return True
 

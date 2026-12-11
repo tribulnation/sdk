@@ -8,7 +8,7 @@ two, and refuses a base quantity that is not a whole number of lots.
 import secrets
 from dataclasses import dataclass
 from decimal import ROUND_FLOOR, Decimal
-from typing_extensions import Literal
+from typing_extensions import Literal, Mapping, TypedDict, get_args
 
 from typed_kucoin.schemas import (
   FuturesBatchAddOrderResult,
@@ -23,12 +23,37 @@ from typed_kucoin.schemas import (
 )
 from typed_kucoin.streams.spot_margin_private.order_v2 import OrderChangeEvent
 from tribulnation.sdk.core import ApiError, BadRequest, OrderNotFound, OrderRejected
-from tribulnation.sdk.market import Order, OrderResponse, OrderState, Rules, Trade
+from tribulnation.sdk.market import (
+  Order,
+  OrderResponse,
+  OrderState,
+  Rules,
+  Settings,
+  Trade,
+)
 from tribulnation.sdk.util import to_decimal
 from ..errors import AMBIGUOUS_CODES, NOT_FOUND_CODES
+from .common import Scope
 
 Side = Literal['buy', 'sell']
 TimeInForce = Literal['GTC', 'IOC']
+
+
+class KucoinSettings(TypedDict, total=False):
+  """KuCoin order settings, under `settings['kucoin']`; `place_order` and
+  `place_orders` refuse any other key or value with `ValueError` before sending."""
+
+  time_in_force: TimeInForce
+  """Time in force a `LIMIT` order is sent with: `GTC` (rests, the default) or `IOC`
+  (fills what it can at the limit price or better, the rest expires). Set on a
+  `MARKET` or `POST_ONLY` order, it raises `ValueError`."""
+  reduce_only: bool
+  """Only reduce the position (`reduceOnly`). Perpetuals only, Classic and UTA: on a
+  spot market `True` raises `ValueError`."""
+
+
+SETTINGS_KEYS = frozenset(KucoinSettings.__optional_keys__)
+"""The keys `KucoinSettings` defines."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -43,6 +68,8 @@ class NativeOrder:
   time_in_force: TimeInForce
   post_only: bool
   client_oid: str
+  reduce_only: bool = False
+  """Whether to send `reduceOnly: true`; otherwise the field is left out."""
 
 
 def random_client_oid() -> str:
@@ -50,18 +77,50 @@ def random_client_oid() -> str:
   return secrets.token_hex(16)
 
 
-def native_order(order: Order, rules: Rules) -> NativeOrder:
+def kucoin_settings(settings: Settings, *, scope: Scope) -> KucoinSettings:
+  """The `kucoin` entry of `settings`, checked; other venues' keys are ignored, so one
+  dict serves every venue.
+
+  Raises:
+    ValueError: The entry is not a mapping, names a key `KucoinSettings` does not
+      define, holds a value outside its type, or asks `reduce_only` of a spot market.
+  """
+  venue = settings.get('kucoin', {})
+  if not isinstance(venue, Mapping):
+    raise ValueError(f'KuCoin settings must be a mapping, not {venue!r}')
+  if unknown := set(venue) - SETTINGS_KEYS:
+    raise ValueError(f'Unsupported KuCoin order settings: {sorted(unknown)}')
+  time_in_force = venue.get('time_in_force')
+  if time_in_force is not None and time_in_force not in get_args(TimeInForce):
+    raise ValueError(f'Unsupported KuCoin time_in_force: {time_in_force!r}')
+  reduce_only = venue.get('reduce_only')
+  if not isinstance(reduce_only, bool | None):
+    raise ValueError(f'KuCoin reduce_only must be a bool, not {reduce_only!r}')
+  if reduce_only and scope == 'spot':
+    raise ValueError('KuCoin spot orders take no reduce_only: there is no position')
+  return venue
+
+
+def native_order(
+  order: Order, rules: Rules, settings: KucoinSettings = {}
+) -> NativeOrder:
   """Validate an SDK order against the market's rules and map its type.
 
-  `LIMIT` rests (GTC), `POST_ONLY` sets `postOnly`, and `MARKET` is an IOC limit at the
-  SDK price, so the price stays a protection bound. Nothing is rounded: an off-grid value
-  is the caller's to fix.
+  `LIMIT` rests (GTC) unless `settings['time_in_force']` is `IOC`, `POST_ONLY` sets
+  `postOnly`, and `MARKET` is an IOC limit at the SDK price, so the price stays a
+  protection bound. `settings` must come from `kucoin_settings`. Nothing is rounded: an
+  off-grid value is the caller's to fix.
 
   Raises:
     ValueError: The quantity is zero, not a multiple of the step size, below the minimum
-      size or notional, or above the maximum; or the price is not positive or off the
-      tick grid.
+      size or notional, or above the maximum; the price is not positive or off the tick
+      grid; or `time_in_force` is set on an order other than `LIMIT`.
   """
+  time_in_force = settings.get('time_in_force')
+  if time_in_force is not None and order['type'] != 'LIMIT':
+    raise ValueError(
+      f'KuCoin time_in_force applies to LIMIT orders only, not {order["type"]}'
+    )
   qty = to_decimal(order['qty'])
   price = to_decimal(order['price'])
   size = abs(qty)
@@ -89,9 +148,10 @@ def native_order(order: Order, rules: Rules) -> NativeOrder:
     side='buy' if qty > 0 else 'sell',
     qty=size,
     price=price,
-    time_in_force='IOC' if order['type'] == 'MARKET' else 'GTC',
+    time_in_force='IOC' if order['type'] == 'MARKET' else time_in_force or 'GTC',
     post_only=order['type'] == 'POST_ONLY',
     client_oid=order.get('client_order_id') or random_client_oid(),
+    reduce_only=settings.get('reduce_only', False),
   )
 
 
@@ -101,7 +161,8 @@ def plain(x: Decimal) -> Decimal:
 
 
 def spot_request(symbol: str, order: NativeOrder) -> HfAddOrderLimit:
-  """The HF limit order for a validated spot order."""
+  """The HF limit order for a validated spot order; its settings came from
+  `kucoin_settings`, which refuses `reduce_only` on spot."""
   request: HfAddOrderLimit = {
     'clientOid': order.client_oid,
     'symbol': symbol,
@@ -151,6 +212,8 @@ def perp_request(
   }
   if order.post_only:
     request['postOnly'] = True
+  if order.reduce_only:
+    request['reduceOnly'] = True
   return request
 
 
