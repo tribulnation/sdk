@@ -1,4 +1,8 @@
+---
+description: Building or changing any UI (internal tools, product apps, landing pages)
+---
 <!-- vendored from workspace/.agents/rules/ui.md — do not edit; run `python scripts/sync.py agents` -->
+
 # UI: hierarchy, not density
 
 Owner feedback (2026-11-18): "Too much information, not enough hierarchy. The top level view should be very succinct, then drill-downs give full details." It applies to every UI we build: internal tools, product apps and landing pages.

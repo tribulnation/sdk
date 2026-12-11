@@ -2,14 +2,17 @@
 """
 Verify that this repo's vendored agent configuration has not been hand-edited.
 
-Reads `.vendored.json` next to this script, recomputes the sha256 of every listed
-file with its vendoring marker stripped, and compares that against the canonical
-hash recorded when the file was vendored. Uses only the standard library so it can
-run in CI with no dependencies installed.
+Reads `.vendored.json` next to this script and recomputes the sha256 of every
+listed file, then compares it against the canonical hash recorded when the file
+was vendored. Paths are relative to this directory, so `../` ones are the repo's
+top-level files. What is hashed is the file without its marker line; for
+`../AGENTS.md`, only the generated section between its markers; for
+`../CLAUDE.md`, the whole file. Uses only the standard library so it can run in
+CI with no dependencies installed.
 
 This module is also the shared authority on where a vendoring marker lives:
-`scripts/agents.py` in the workspace imports `marker_offset` from here so that
-insertion and stripping cannot drift apart.
+`scripts/agents.py` in the workspace imports `marker_offset`, the section markers
+and `vendored_content` from here so that writing and checking cannot drift apart.
 """
 import hashlib
 import json
@@ -22,6 +25,14 @@ FRONTMATTER_FENCE = '---'
 """Delimiter of a YAML frontmatter block."""
 MANIFEST_NAME = '.vendored.json'
 """Name of the manifest mapping vendored paths to canonical hashes."""
+SECTION_FILE = '../AGENTS.md'
+"""Manifest key of the repo's AGENTS.md, of which only a generated section is vendored."""
+SECTION_BEGIN = '<!-- BEGIN vendored from workspace/.agents — do not edit; run `python scripts/sync.py agents` -->'
+"""Line opening the vendored section of AGENTS.md."""
+SECTION_END = '<!-- END vendored -->'
+"""Line closing the vendored section of AGENTS.md."""
+EXACT_FILE = '../CLAUDE.md'
+"""Manifest key of the repo's CLAUDE.md, vendored whole and without a marker (it only imports AGENTS.md)."""
 
 def marker_offset(text: str) -> int:
   """
@@ -66,6 +77,47 @@ def strip_marker(text: str) -> str | None:
     return None
   return text[:offset] + text[end + 1:]
 
+def section_span(text: str) -> tuple[int, int] | None:
+  """
+  Character range of the vendored section's body in an AGENTS.md.
+
+  The body is everything between the `SECTION_BEGIN` line and the `SECTION_END`
+  line, both excluded.
+
+  Args:
+    text: Contents of an AGENTS.md.
+
+  Returns:
+    `(start, end)` offsets, or `None` if the markers are missing or out of order.
+  """
+  begin = text.find(SECTION_BEGIN + '\n')
+  if begin < 0:
+    return None
+  start = begin + len(SECTION_BEGIN) + 1
+  end = text.find(SECTION_END, start)
+  if end < 0 or (end > 0 and text[end - 1] != '\n'):
+    return None
+  return start, end
+
+def vendored_content(rel: str, text: str) -> str | None:
+  """
+  The part of a vendored file that must match its canonical hash.
+
+  Args:
+    rel: Manifest key of the file, relative to `.agents/`.
+    text: The file's current contents.
+
+  Returns:
+    The section body for AGENTS.md, the whole file for CLAUDE.md, otherwise the
+    file without its marker line; `None` if the markers are missing.
+  """
+  if rel == SECTION_FILE:
+    span = section_span(text)
+    return None if span is None else text[span[0]:span[1]]
+  if rel == EXACT_FILE:
+    return text
+  return strip_marker(text)
+
 def check(agents_dir: Path) -> list[str]:
   """
   Compare every vendored file against the hash recorded in the manifest.
@@ -86,7 +138,7 @@ def check(agents_dir: Path) -> list[str]:
     if not path.is_file():
       problems.append(f'{rel}: missing')
       continue
-    stripped = strip_marker(path.read_bytes().decode('utf-8'))
+    stripped = vendored_content(rel, path.read_bytes().decode('utf-8'))
     if stripped is None:
       problems.append(f'{rel}: vendoring marker missing or moved')
       continue
