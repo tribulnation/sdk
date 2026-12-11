@@ -91,12 +91,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"4STOCKUSDT\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -1723,12 +1723,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"FONEUSDT\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -1939,12 +1939,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"HEIUSDT\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -2619,12 +2619,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"MOVRUSDT\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -10336,14 +10336,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0810000",
-            "after_bid": "0.0808000",
-            "ask": "0.0810000",
+            "after_ask": "0.0786000",
+            "after_bid": "0.0785000",
+            "ask": "0.0786000",
             "attempt": 1,
-            "before_ask": "0.0810000",
-            "before_bid": "0.0808000",
-            "bid": "0.0808000",
-            "elapsed_seconds": 3.6891807899810374,
+            "before_ask": "0.0786000",
+            "before_bid": "0.0785000",
+            "bid": "0.0785000",
+            "elapsed_seconds": 1.8049300438724458,
             "ticker_ids_match": true
           }
         ],
@@ -10356,14 +10356,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0018940",
-            "after_bid": "0.0018640",
-            "ask": "0.0018940",
+            "after_ask": "0.0018530",
+            "after_bid": "0.0018260",
+            "ask": "0.0018530",
             "attempt": 1,
-            "before_ask": "0.0018950",
-            "before_bid": "0.0018770",
-            "bid": "0.0018640",
-            "elapsed_seconds": 2.078934822231531,
+            "before_ask": "0.0018530",
+            "before_bid": "0.0018260",
+            "bid": "0.0018260",
+            "elapsed_seconds": 2.5103966291062534,
             "ticker_ids_match": true
           }
         ],
@@ -10376,14 +10376,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0012010",
-            "after_bid": "0.0011950",
-            "ask": "0.0012010",
+            "after_ask": "0.0011780",
+            "after_bid": "0.0011710",
+            "ask": "0.0011780",
             "attempt": 1,
-            "before_ask": "0.0012010",
-            "before_bid": "0.0011950",
-            "bid": "0.0011950",
-            "elapsed_seconds": 3.035244535189122,
+            "before_ask": "0.0011780",
+            "before_bid": "0.0011710",
+            "bid": "0.0011710",
+            "elapsed_seconds": 3.1870267083868384,
             "ticker_ids_match": true
           }
         ],
@@ -10396,14 +10396,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "48222.1",
-            "after_bid": "48222.0",
-            "ask": "48222.1",
+            "after_ask": "46734.1",
+            "after_bid": "46734.0",
+            "ask": "46734.1",
             "attempt": 1,
-            "before_ask": "48260.1",
-            "before_bid": "48260.0",
-            "bid": "48222.0",
-            "elapsed_seconds": 2.053652453236282,
+            "before_ask": "46738.1",
+            "before_bid": "46738.0",
+            "bid": "46732.6",
+            "elapsed_seconds": 3.7190736890770495,
             "ticker_ids_match": true
           }
         ],
@@ -10423,7 +10423,7 @@
             "before_ask": "0.01299",
             "before_bid": "0.00511",
             "bid": "0.00511",
-            "elapsed_seconds": 2.6653134883381426,
+            "elapsed_seconds": 2.6924794618971646,
             "ticker_ids_match": true
           }
         ],
@@ -10443,7 +10443,7 @@
             "before_ask": "0.000230",
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 1.7477322779595852,
+            "elapsed_seconds": 2.8680534712038934,
             "ticker_ids_match": true
           }
         ],
@@ -10463,7 +10463,7 @@
             "before_ask": null,
             "before_bid": "0.050000",
             "bid": "0.050000",
-            "elapsed_seconds": 2.2077378132380545,
+            "elapsed_seconds": 1.7481748769059777,
             "ticker_ids_match": true
           }
         ],
@@ -10476,14 +10476,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "48360.63",
-            "after_bid": "48360.14",
-            "ask": "48357.65",
+            "after_ask": "46770.44",
+            "after_bid": "46769.97",
+            "ask": "46770.44",
             "attempt": 1,
-            "before_ask": "48371.41",
-            "before_bid": "48370.92",
-            "bid": "48357.16",
-            "elapsed_seconds": 2.210173157043755,
+            "before_ask": "46770.44",
+            "before_bid": "46769.97",
+            "bid": "46769.97",
+            "elapsed_seconds": 2.6971782431937754,
             "ticker_ids_match": true
           }
         ],
@@ -10974,7 +10974,6 @@
           "AVAAIUSDT",
           "CHIPUSDT",
           "TSTUSDT",
-          "MOVRUSDT",
           "METISUSDT",
           "AEROUSDT",
           "CHILLGUYUSDT",
@@ -10994,7 +10993,6 @@
           "SYRUPUSDT",
           "TAUSDT",
           "PROSUSDT",
-          "PUNDIAIUSDT",
           "AIGENSYNUSDT",
           "MORPHOUSDT",
           "KAITOUSDT",
@@ -11120,7 +11118,6 @@
           "IDOLUSDT",
           "YFIUSDT",
           "CASHCATUSDT",
-          "HEIUSDT",
           "THEUSDT",
           "SKHYUSDT",
           "KSTRUSDT",
@@ -11164,12 +11161,10 @@
           "COTIUSDT",
           "PONSUSDT",
           "MUUSD1",
-          "FONEUSDT",
           "GPROUSD1",
           "\u54c8\u57fa\u7c73USDT",
           "ZCATUSDT",
           "STONKUSDT",
-          "4STOCKUSDT",
           "LAPTOPUSDT",
           "LSKUSDT",
           "POWRUSDT",
@@ -11191,7 +11186,6 @@
           "ACNUSD1",
           "SCRUSDT",
           "NULLMASKUSDT",
-          "SDEVUSD1",
           "PEARLUSDT",
           "BATUSDT",
           "WUSDT",

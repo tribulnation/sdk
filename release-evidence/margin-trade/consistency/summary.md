@@ -1,6 +1,6 @@
 # Local SDK evidence: margin-trade
 
-Run completed: 2026-12-08T21:26:34.215943+00:00
+Run completed: 2026-12-11T10:36:14.404453+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
 

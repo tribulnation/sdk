@@ -14,3 +14,10 @@ Changed:
    docstring is its description in the Account JSON schema (`tn engine schema`). The
    Coinbase, Deribit and KuCoin credential fields gain the docstrings they lacked. The
    `pydantic>=2.7` dependency is now declared; `accounts/base.py` already imported it (#460).
+
+Release qualification on 2026-12-11 re-recorded the read suites and market consistency of
+every venue in scope, since `market.Settings` and `accounts/base.py` are shared SDK inputs:
+19 venues, Kraken's tribulnation-kraken 0.10.1 evidence of the same day being its baseline.
+Only read-only suites ran. Committed evidence under `release-evidence/` matches pinned Catalogue
+`ae579e546653a998abe87996be09e12ad06f5cf3`; `sdk-dev results release sdk` verifies every
+venue (EVEDEX qualifies public-only, ADR 0072).

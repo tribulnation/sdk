@@ -68,9 +68,9 @@
         "version": "0.29.0"
       },
       "idna": {
-        "files_sha256": "69738c04456cd475be6ef417a09f2876a239b97950144eadfb61f1aafa98bb38",
-        "metadata_sha256": "549428e48d17b56121d2db23ef69c6bb3aeb028920d44f1978ce7564265bc447",
-        "version": "3.21"
+        "files_sha256": "94d4d82042be26b4702f783378f259342e5f75b285badb8aa96a5d9c98218fbe",
+        "metadata_sha256": "9730b1fe54d519a2f650c2f948d428bc8f03c64e9864abc833fb8c27982c1b2e",
+        "version": "3.22"
       },
       "iniconfig": {
         "files_sha256": "37697daba1d89204d1a1a917556e0879eb78391a266a7af45cb9338bf0c6b244",
@@ -153,9 +153,9 @@
         "version": "26.4"
       },
       "platformdirs": {
-        "files_sha256": "c508795d7b32197b2b59694f47ed64866ebcabc9846611a72efdada99da75920",
-        "metadata_sha256": "83d3269f1dc23da6271998cee4ffeb1ca623470552c3e33765f8b83a76d71550",
-        "version": "4.14.9"
+        "files_sha256": "ebcc16f0de7678e16e5cbfa459c573e117f9dae4f6ad7ee07f1c2807be1e10b7",
+        "metadata_sha256": "445e5de7e03dcedba121ee66742d8bb4c1ae2bd94060cb2566e0b8823bbd4161",
+        "version": "4.14.10"
       },
       "pluggy": {
         "files_sha256": "399b415443856c2ee81c88cdd570a63a2930fc5fbaeb3399913e3588eefc240d",
@@ -253,8 +253,8 @@
         "version": "0.6.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "e62218938e231ddfe4c5e0f3f6304bf0f7b7076b44b58874673b4e8c08137f53",
-        "metadata_sha256": "bcafe12a2a3022f78964bbf500d73deda406c75058b8e71a2364eeecc8b5432b",
+        "files_sha256": "fc075176f0b9757789db462b19140ed6cf1dd66e62f778a4e04153a92f96c9e4",
+        "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
       "typed-binance": {
@@ -290,7 +290,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "18360a7d3a57ba97b7bd7df8e043f43a00f0e8b75181f2803887a2b16451fbea",
+    "source_sha256": "b89a6855e870c381da65598fd5bdb7ec36f0074f5cd0edb2373366854e838201",
     "venue": "binance"
   },
   "before": {
@@ -362,9 +362,9 @@
         "version": "0.29.0"
       },
       "idna": {
-        "files_sha256": "69738c04456cd475be6ef417a09f2876a239b97950144eadfb61f1aafa98bb38",
-        "metadata_sha256": "549428e48d17b56121d2db23ef69c6bb3aeb028920d44f1978ce7564265bc447",
-        "version": "3.21"
+        "files_sha256": "94d4d82042be26b4702f783378f259342e5f75b285badb8aa96a5d9c98218fbe",
+        "metadata_sha256": "9730b1fe54d519a2f650c2f948d428bc8f03c64e9864abc833fb8c27982c1b2e",
+        "version": "3.22"
       },
       "iniconfig": {
         "files_sha256": "37697daba1d89204d1a1a917556e0879eb78391a266a7af45cb9338bf0c6b244",
@@ -447,9 +447,9 @@
         "version": "26.4"
       },
       "platformdirs": {
-        "files_sha256": "c508795d7b32197b2b59694f47ed64866ebcabc9846611a72efdada99da75920",
-        "metadata_sha256": "83d3269f1dc23da6271998cee4ffeb1ca623470552c3e33765f8b83a76d71550",
-        "version": "4.14.9"
+        "files_sha256": "ebcc16f0de7678e16e5cbfa459c573e117f9dae4f6ad7ee07f1c2807be1e10b7",
+        "metadata_sha256": "445e5de7e03dcedba121ee66742d8bb4c1ae2bd94060cb2566e0b8823bbd4161",
+        "version": "4.14.10"
       },
       "pluggy": {
         "files_sha256": "399b415443856c2ee81c88cdd570a63a2930fc5fbaeb3399913e3588eefc240d",
@@ -547,8 +547,8 @@
         "version": "0.6.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "e62218938e231ddfe4c5e0f3f6304bf0f7b7076b44b58874673b4e8c08137f53",
-        "metadata_sha256": "bcafe12a2a3022f78964bbf500d73deda406c75058b8e71a2364eeecc8b5432b",
+        "files_sha256": "fc075176f0b9757789db462b19140ed6cf1dd66e62f778a4e04153a92f96c9e4",
+        "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
       "typed-binance": {
@@ -584,12 +584,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "18360a7d3a57ba97b7bd7df8e043f43a00f0e8b75181f2803887a2b16451fbea",
+    "source_sha256": "b89a6855e870c381da65598fd5bdb7ec36f0074f5cd0edb2373366854e838201",
     "venue": "binance"
   },
-  "finished": "2026-12-08T20:56:40.720971Z",
-  "results_sha256": "c3b4d60a9774467d4fcaf203ae8014d6eec2a3f00591e659caeca6dd0feebe23",
+  "finished": "2026-12-11T10:34:26.416628Z",
+  "results_sha256": "b96ab1e455765480a88079d4e2514b714d50f42db6f0e672f78a235b392d77a5",
   "schema_version": 3,
-  "started": "2026-12-08T20:55:48.360542Z",
-  "summary_sha256": "336fea30e059d79f8e9d1aeb6a5319905cd5067ca09c54c202966f045554d292"
+  "started": "2026-12-11T10:33:33.661330Z",
+  "summary_sha256": "67e00f8cbf81ee403a6bead3237e37b31d7ae99ee77387c9191d4abe8cec98e0"
 }
