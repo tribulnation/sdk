@@ -16,10 +16,10 @@ colorama==0.4.6
 cryptography==51.0.1
 ed25519-blake2b-fork==1.4.2
 fastjsonschema==2.22.3
-google-api-core==2.46.0
-google-auth==2.63.3
+google-api-core==2.46.1
+google-auth==2.63.5
 google-cloud-bigquery==3.41.0
-google-cloud-core==2.9.0
+google-cloud-core==2.9.1
 google-crc32c==1.9.1
 google-resumable-media==2.11.0
 googleapis-common-protos==1.76.0
@@ -35,7 +35,7 @@ hpack==4.2.0
 httpcore==1.0.9
 httpx==0.29.0
 hyperframe==6.1.0
-idna==3.21
+idna==3.22
 iniconfig==2.3.1
 jinja2==3.1.6
 jsonschema==4.26.0
@@ -54,10 +54,10 @@ nbformat==5.11.1
 opentelemetry-api==1.46.1
 orjson==3.13.0
 packaging==26.4
-platformdirs==4.14.9
+platformdirs==4.14.10
 pluggy==1.7.0
 proto-plus==1.29.0
-protobuf==7.36.2
+protobuf==7.37.0
 py-sr25519-bindings==0.2.4
 pyasn1==0.6.5
 pyasn1-modules==0.4.2
