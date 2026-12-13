@@ -181,6 +181,8 @@ class Shared(SDK):
     *,
     private_key: str | None = None,
     api_key: str | None = None,
+    delegate_private_key: str | None = None,
+    owner_address: str | None = None,
     validate: bool = True,
     account_id: str | None = None,
   ):
@@ -191,12 +193,23 @@ class Shared(SDK):
 
     Args:
       private_key: The wallet's private key: every read, orders and private channels.
-      api_key: An API key: every REST account read, without the wallet.
+      api_key: An API key for account reads and unsigned actions.
+      delegate_private_key: Explicit authorized OCT signing key.
+      owner_address: Expected wallet field of the API key account.
       validate: Validate responses.
       account_id: Root SDK account key, the first segment of every market ID;
         defaults to the venue ID.
     """
-    if private_key or api_key:
+    if delegate_private_key is not None or owner_address is not None:
+      client = Evedex.new(
+        env='prod',
+        private_key=private_key,
+        api_key=api_key,
+        validate=validate,
+        delegate_private_key=delegate_private_key,
+        owner_address=owner_address,
+      )
+    elif private_key or api_key:
       client = Evedex.new(
         env='prod', private_key=private_key, api_key=api_key, validate=validate
       )

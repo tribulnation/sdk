@@ -40,6 +40,8 @@ class Report(Public, SDKReport):
     *,
     private_key: str | None = None,
     api_key: str | None = None,
+    delegate_private_key: str | None = None,
+    owner_address: str | None = None,
     validate: bool = True,
     account_id: str | None = None,
   ):
@@ -48,6 +50,8 @@ class Report(Public, SDKReport):
     Args:
       private_key: The wallet's private key, hex.
       api_key: An API key.
+      delegate_private_key: Explicit authorized One-Click Trading signing key.
+      owner_address: Expected wallet field of the API key account; requires delegate key.
       validate: Validate responses.
       account_id: Root SDK account key; defaults to the venue ID.
 
@@ -60,6 +64,8 @@ class Report(Public, SDKReport):
       shared=Shared.new(
         private_key=private_key,
         api_key=api_key,
+        delegate_private_key=delegate_private_key,
+        owner_address=owner_address,
         validate=validate,
         account_id=account_id,
       )

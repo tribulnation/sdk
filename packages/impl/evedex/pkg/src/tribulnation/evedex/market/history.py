@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing_extensions import AsyncIterable, AsyncIterator, Literal, Sequence
 from typed_evedex.exchange.fills import AccountFill
 from typed_evedex.streams.account.fills import OrderFillUpdate
-from tribulnation.sdk.core import OverflowPolicy, Subscription
+from tribulnation.sdk.core import AuthError, OverflowPolicy, Subscription
 from tribulnation.sdk.market import Candle, CandleInterval, ExchangeTrade, Trade
 
 from ..core import FILLS, Shared, wrap_exceptions
@@ -159,6 +159,11 @@ async def trades_stream(
   Raises:
     AuthError: The client has no wallet key.
   """
+  if shared.client.credentials is not None and shared.client.credentials.delegated:
+    raise AuthError(
+      'EVEDEX delegate mode has no private fills stream. Use REST trade history with '
+      'durable application-owned reconciliation; no exactly-once polling stream is provided.'
+    )
   shared.require_wallet()
   await shared.instrument(instrument)
   source = fills_subscription(shared)

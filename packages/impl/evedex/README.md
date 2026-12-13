@@ -60,3 +60,26 @@ async with Report.new(api_key='…') as report:
 
 See [EVEDEX Market](../../../docs/market/implementations/evedex.md) for account
 configuration through `MarketSDK` and venue-specific semantics.
+
+## One-Click Trading credentials
+
+Use `EvedexMarket.new(delegate_private_key=..., owner_address=..., api_key=...)`.
+The key must already be authorized through EVEDEX One-Click Trading. The identity
+is the exchange account's `wallet` field; the client validates it against the API
+key and verifies the delegate registration before private REST calls. Withdrawals
+and owner-only calls fail locally. Existing owner-key construction is unchanged.
+
+The SDK account configuration accepts the same three fields, including explicit
+environment references such as `$EVEDEX_DELEGATE_PRIVATE_KEY`. Delegate mode never
+resolves `$EVEDEX_PRIVATE_KEY` and never logs in with the delegate. Mixed or partial
+configuration is refused. No owner key belongs on the trading host.
+
+Private `trades_stream` is deliberately unavailable in delegate mode. The upstream
+socket needs an owner JWT. REST `trades_history` remains available, but a polling
+wrapper without durable consumer acknowledgements cannot guarantee no missed or
+duplicate fills across restarts. Callers must provide durable reconciliation before
+using this mode for automated hedging. Public market streams are unaffected.
+
+This feature requires a typed-evedex build with delegate credentials and the current
+uint32 leverage signature schema. The dependency floor will be set after that build
+is released; this feature does not publish or select an unreleased package version.

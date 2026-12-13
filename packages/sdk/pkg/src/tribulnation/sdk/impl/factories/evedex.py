@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 def market(account: Evedex, id: str) -> 'TradingVenue':
   """Build EVEDEX's perpetual Market surface on one account: an API key reads it,
   the wallet's private key also trades, and neither (public) serves market data only."""
+  if account.delegated:
+    account.verify_env_vars()
   try:
     from tribulnation.evedex import EvedexMarket
   except ImportError as e:
@@ -21,6 +23,8 @@ def market(account: Evedex, id: str) -> 'TradingVenue':
   return EvedexMarket.new(
     private_key=account.resolved_private_key,
     api_key=account.resolved_api_key,
+    delegate_private_key=account.resolved_delegate_private_key,
+    owner_address=account.resolved_owner_address,
     validate=account.validate,
     account_id=id,
   )
@@ -28,6 +32,8 @@ def market(account: Evedex, id: str) -> 'TradingVenue':
 
 def report(account: Evedex, id: str) -> 'Report':
   """Build EVEDEX's snapshots of one account; an API key is enough."""
+  if account.delegated:
+    account.verify_env_vars()
   try:
     from tribulnation.evedex import Report as EvedexReport
   except ImportError as e:
@@ -39,5 +45,9 @@ def report(account: Evedex, id: str) -> 'Report':
   if private_key is None and api_key is None:
     raise ValueError(f'Account {id} has no EVEDEX API key or private key.')
   return EvedexReport.new(
-    private_key=private_key, api_key=api_key, validate=account.validate
+    private_key=private_key,
+    api_key=api_key,
+    validate=account.validate,
+    delegate_private_key=account.resolved_delegate_private_key,
+    owner_address=account.resolved_owner_address,
   )

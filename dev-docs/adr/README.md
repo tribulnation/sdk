@@ -101,4 +101,5 @@ not a changelog or a substitute for API documentation and tests.
 | [0077](0077-margin-trade-hidden-book-level-limitation.md) | margin.trade ticker sides its order book omits, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
 | [0078](0078-account-volume-quota.md) | `Exchange.volume_quota`: the account's volume-earned action budget, and `None` from gateways predating it | Proposed; implemented in the SDK, gateway, Lighter and Hyperliquid, not release-verified |
 | [0079](0079-wallet-out-of-release-evidence.md) | Wallet reads are not release evidence | Accepted; amends 0013; supersedes 0027 |
+| [0080](0080-evedex-delegate-credentials.md) | EVEDEX delegated trading credentials and explicit private-stream refusal | Proposed; implemented, not live-verified |
 | [0081](0081-market-orders-price-protected.md) | `MARKET` orders are price-protected and immediate | Proposed; amends the `place_order` contract and 0076 |
