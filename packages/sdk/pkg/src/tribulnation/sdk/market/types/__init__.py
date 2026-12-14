@@ -10,7 +10,7 @@ from .collateral import (
 )
 from .funding import FundingRate, NextFunding, FundingPayment, ExchangeFundingPayment
 from .interest import InterestPayment
-from .orders import Order, OrderResponse, OrderState
+from .orders import CancelAfter, Order, OrderResponse, OrderState
 from .position import Position, PerpPosition, RemainingPositionLimit
 from .stats import PerpStats
 from .ticker import Ticker
@@ -21,6 +21,7 @@ from .fees import Fees
 __all__ = [
   'Balance',
   'Book',
+  'CancelAfter',
   'Candle',
   'CandleInterval',
   'Collateral',

@@ -86,6 +86,9 @@
           "$ref": "#/$defs/CancelOpenOrdersReq"
         },
         {
+          "$ref": "#/$defs/CancelAfterReq"
+        },
+        {
           "$ref": "#/$defs/IndexReq"
         },
         {
@@ -158,6 +161,7 @@
           "replace_order": "#/$defs/ReplaceOrderReq",
           "replace_orders": "#/$defs/ReplaceOrdersReq",
           "cancel_open_orders": "#/$defs/CancelOpenOrdersReq",
+          "cancel_all_after": "#/$defs/CancelAfterReq",
           "index": "#/$defs/IndexReq",
           "next_funding": "#/$defs/NextFundingReq",
           "funding_rates": "#/$defs/FundingRatesReq",
@@ -239,6 +243,9 @@
           "$ref": "#/$defs/CancelOpenOrdersResp"
         },
         {
+          "$ref": "#/$defs/CancelAfterResp"
+        },
+        {
           "$ref": "#/$defs/IndexResp"
         },
         {
@@ -316,6 +323,7 @@
           "replace_order": "#/$defs/ReplaceOrderResp",
           "replace_orders": "#/$defs/ReplaceOrdersResp",
           "cancel_open_orders": "#/$defs/CancelOpenOrdersResp",
+          "cancel_all_after": "#/$defs/CancelAfterResp",
           "index": "#/$defs/IndexResp",
           "next_funding": "#/$defs/NextFundingResp",
           "funding_rates": "#/$defs/FundingRatesResp",
@@ -1238,6 +1246,33 @@
         "tag",
         "id",
         "market_id"
+      ]
+    },
+    "CancelAfterReq": {
+      "title": "CancelAfterReq",
+      "description": "Set the venue's cancel-all timer (`Market.cancel_all_after`).",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "enum": [
+            "cancel_all_after"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "market_id": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "tag",
+        "id",
+        "market_id",
+        "seconds"
       ]
     },
     "IndexReq": {
@@ -2810,6 +2845,78 @@
         "tag",
         "id",
         "result"
+      ]
+    },
+    "CancelAfterResp": {
+      "title": "CancelAfterResp",
+      "description": "The timer as the call left it.",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "enum": [
+            "cancel_all_after"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "timer": {
+          "$ref": "#/$defs/CancelAfter"
+        }
+      },
+      "required": [
+        "tag",
+        "id",
+        "timer"
+      ]
+    },
+    "CancelAfter": {
+      "title": "CancelAfter",
+      "description": "A venue's cancel-all timer (dead man's switch), as `Market.cancel_all_after` left it.",
+      "type": "object",
+      "properties": {
+        "scope": {
+          "enum": [
+            "account",
+            "market"
+          ]
+        },
+        "deadline": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "scope",
+        "deadline"
       ]
     },
     "IndexResp": {

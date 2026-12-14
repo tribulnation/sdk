@@ -15,6 +15,7 @@ from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse, latest_only
 from tribulnation.sdk.market import (
   PerpMarket as _PerpMarket,
   Book,
+  CancelAfter,
   Candle,
   CandleInterval,
   FundingPayment,
@@ -313,6 +314,22 @@ class PerpMarket(SharedMixin, _PerpMarket):
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> object:
     raise not_implemented('cancel_order', self.id)
+
+  @wrap_exceptions
+  async def cancel_all_after(self, seconds: float) -> CancelAfter:
+    """Count this symbol's orders down with `countdownCancelAll`, in milliseconds; `0` disarms.
+
+    Per symbol: each contract has its own countdown, and it cancels only this symbol's
+    orders. The request mirrors Aster's verified one; like the other private USD-M
+    endpoints, it has not been run against an account with USD-M Futures access (see
+    `futures_permission_error`).
+    """
+    timer = CancelAfter.checked(seconds, scope='market')
+    countdown = max(1, round(seconds * 1000)) if seconds else 0
+    await self.client.usdm_futures.http.trading.countdown_cancel_all(
+      self.symbol, countdown_time=countdown
+    )
+    return timer
 
   def funding_payments(
     self, start: datetime, end: datetime

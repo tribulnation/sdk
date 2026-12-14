@@ -35,10 +35,12 @@ from tribulnation.sdk import (
   OpenInterestCapped,
   OrderNotFound,
   LeverageNotSet,
+  NotSupported,
   LogicError,
 )
 from tribulnation.sdk.market import (
   Book,
+  CancelAfter,
   Candle,
   CandleInterval,
   Fees,
@@ -160,6 +162,7 @@ EXCEPTIONS: dict[str, type[Exception]] = {
   'OpenInterestCapped': OpenInterestCapped,
   'OrderNotFound': OrderNotFound,
   'LeverageNotSet': LeverageNotSet,
+  'NotSupported': NotSupported,
   'LogicError': LogicError,
 }
 
@@ -285,6 +288,14 @@ class CancelOpenOrdersReq(Msg, kw_only=True, tag='cancel_open_orders'):
 
   market_id: str
   settings: WireSettings = msgspec.field(default_factory=no_settings)
+
+
+class CancelAfterReq(Msg, kw_only=True, tag='cancel_all_after'):
+  """Set the venue's cancel-all timer (`Market.cancel_all_after`)."""
+
+  market_id: str
+  seconds: float
+  """Seconds from now to the deadline; `0` disarms."""
 
 
 class IndexReq(Msg, kw_only=True, tag='index'):
@@ -542,6 +553,7 @@ CallReq = (
   | ReplaceOrderReq
   | ReplaceOrdersReq
   | CancelOpenOrdersReq
+  | CancelAfterReq
   | IndexReq
   | NextFundingReq
   | FundingRatesReq
@@ -652,6 +664,12 @@ class CancelOpenOrdersResp(Msg, kw_only=True, tag='cancel_open_orders'):
   """Venue-specific cancellation result."""
 
   result: Any
+
+
+class CancelAfterResp(Msg, kw_only=True, tag='cancel_all_after'):
+  """The timer as the call left it."""
+
+  timer: CancelAfter
 
 
 class IndexResp(Msg, kw_only=True, tag='index'):
@@ -840,6 +858,7 @@ ServerMsg = (
   | ReplaceOrderResp
   | ReplaceOrdersResp
   | CancelOpenOrdersResp
+  | CancelAfterResp
   | IndexResp
   | NextFundingResp
   | FundingRatesResp

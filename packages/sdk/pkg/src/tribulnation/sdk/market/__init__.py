@@ -1,5 +1,6 @@
 from .types import (
   Book,
+  CancelAfter,
   detached_books,
   Candle,
   CandleInterval,
@@ -49,6 +50,7 @@ __all__ = [
   'POSITION_LIMIT_TTL',
   'Balance',
   'Book',
+  'CancelAfter',
   'Candle',
   'CandleInterval',
   'Collateral',

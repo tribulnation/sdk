@@ -21,6 +21,7 @@ from tribulnation.sdk.gateway.proxy import GatewayError, ProxySDK
 from tribulnation.sdk.gateway.server import Gateway
 from tribulnation.sdk.market import (
   Book,
+  CancelAfter,
   Candle,
   Collateral,
   Fees,
@@ -146,6 +147,8 @@ CLIENT_MESSAGES: list[codec.ClientMsg] = [
     ],
   ),
   codec.CancelOpenOrdersReq(**MARKET),
+  codec.CancelAfterReq(**MARKET, seconds=30.5),
+  codec.CancelAfterReq(**MARKET, seconds=0),
   codec.IndexReq(**MARKET),
   codec.NextFundingReq(**MARKET, ttl=timedelta(seconds=5)),
   codec.FundingRatesReq(**MARKET, start=T),
@@ -233,6 +236,16 @@ SERVER_MESSAGES: list[codec.ServerMsg] = [
     ],
   ),
   codec.CancelOpenOrdersResp(id='r', result=None),
+  codec.CancelAfterResp(
+    id='r',
+    timer=CancelAfter(scope='market', deadline=T, min_seconds=None, max_seconds=None),
+  ),
+  codec.CancelAfterResp(
+    id='r',
+    timer=CancelAfter(
+      scope='account', deadline=None, min_seconds=300, max_seconds=86399.5
+    ),
+  ),
   codec.IndexResp(id='r', value=D('64000.1')),
   codec.NextFundingResp(
     id='r',

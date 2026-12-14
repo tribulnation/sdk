@@ -5,6 +5,7 @@ import secrets
 
 from tribulnation.sdk.core import PaginatedResponse, OverflowPolicy
 from tribulnation.sdk.market import (
+  CancelAfter,
   Candle,
   CandleInterval,
   SpotMarket as _SpotMarket,
@@ -35,6 +36,7 @@ from .impl import (
   spot_market_balances,
   place_order,
   placement_final,
+  cancel_all_after,
   cancel_order,
   replace_order,
   replace_orders,
@@ -135,6 +137,10 @@ class SpotMarket(SpotMarketMixin, _SpotMarket):
   @wrap_exceptions
   async def cancel_order(self, id: str, *, settings: Settings = {}):
     return await cancel_order(self, id, settings=settings)
+
+  async def cancel_all_after(self, seconds: float) -> CancelAfter:
+    """The account's `scheduleCancel`; see `impl.orders.cancel_all_after`."""
+    return await cancel_all_after(self, seconds)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

@@ -441,6 +441,11 @@ class Gateway:
             settings=msg.settings
           ),
         )
+      case codec.CancelAfterReq():
+        return codec.CancelAfterResp(
+          id=msg.id,
+          timer=await (await self._market(msg.market_id)).cancel_all_after(msg.seconds),
+        )
       case codec.IndexReq():
         return codec.IndexResp(
           id=msg.id,

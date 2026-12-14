@@ -7,10 +7,15 @@ from decimal import Decimal
 import asyncio
 
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
+from typed_lighter.tx.cancel_all_orders import (
+  AbortScheduledCancelAll,
+  ScheduleCancelAll,
+)
 from tribulnation.sdk.core import ApiError, OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
+  CancelAfter,
   Candle,
   CandleInterval,
   Fees,
@@ -39,6 +44,10 @@ from . import account, books, history, orders, stats
 from .common import Fee, Public
 
 log = logging.getLogger(__name__)
+
+MIN_SCHEDULE = 301
+"""Least `seconds` for a scheduled cancel-all: Lighter wants the time at least 5 minutes
+ahead, plus 1 s for the request's latency."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -216,6 +225,30 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     )
     self.shared.batcher.quota.record(response)
     return response
+
+  async def cancel_all_after(self, seconds: float) -> CancelAfter:
+    """Schedule the account's cancel-all (`ScheduledCancelAll`) `seconds` from now; `0` aborts it.
+
+    Account-wide: when it fires, every open order of the account is cancelled, not only
+    this market's. Lighter takes a time at least 5 minutes ahead (so `seconds` is at
+    least `MIN_SCHEDULE`). Sent through the client's nonce manager, like the
+    market's other transactions.
+
+    Raises:
+      BadRequest: `seconds` is below `MIN_SCHEDULE` (and not `0`).
+    """
+    timer = CancelAfter.checked(seconds, scope='account', min_seconds=MIN_SCHEDULE)
+    self.shared.require_api_key()
+    cancel: ScheduleCancelAll | AbortScheduledCancelAll = (
+      {'mode': 'abort'}
+      if timer.deadline is None
+      else {'mode': 'scheduled', 'cancel_at': timer.deadline}
+    )
+    response = await self.shared.call(
+      lambda: self.shared.client.tx.cancel_all_orders(cancel)
+    )
+    self.shared.batcher.quota.record(response)
+    return timer
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
     """The signed position and average entry."""

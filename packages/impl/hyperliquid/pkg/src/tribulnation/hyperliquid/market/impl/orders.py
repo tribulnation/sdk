@@ -11,6 +11,7 @@ from tribulnation.sdk.core import (
 )
 from tribulnation.sdk.market.types.rules import valid_price
 from tribulnation.sdk.market import (
+  CancelAfter,
   Order,
   OrderResponse,
   OrderState,
@@ -55,6 +56,9 @@ OPEN_INTEREST = 'open interest'
 MARGIN_TIER = 'margin tier limit'
 """Part of the `PerpMaxPosition` refusal: "Order would cause position to exceed margin
 tier limit at current leverage"."""
+
+MIN_SCHEDULE = 6
+"""Least `seconds` for `scheduleCancel`: 5 s ahead on arrival, plus 1 s of latency."""
 
 
 def refusal(error: str) -> OrderRejected:
@@ -344,6 +348,26 @@ async def replace_order(
   if isinstance(result, Exception):
     raise result
   return result
+
+
+@wrap_exceptions
+async def cancel_all_after(
+  self: SpotMarketMixin | PerpMarketMixin, seconds: float
+) -> CancelAfter:
+  """Set the account's `scheduleCancel` time `seconds` from now; `0` clears it.
+
+  Account-wide: when it fires, every open order of the account is cancelled, not only
+  this market's. Hyperliquid counts each firing against a limit of 10 a day (reset at
+  00:00 UTC). It may also refuse the action until the account has traded enough
+  volume; that gate is not verified on mainnet.
+
+  Raises:
+    BadRequest: `seconds` is below `MIN_SCHEDULE` (and not `0`), or negative.
+    ApiError: Hyperliquid refused the action.
+  """
+  timer = CancelAfter.checked(seconds, scope='account', min_seconds=MIN_SCHEDULE)
+  await self.client.exchange.schedule_cancel(time=timer.deadline)
+  return timer
 
 
 @wrap_exceptions
