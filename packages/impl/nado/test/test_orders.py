@@ -258,6 +258,40 @@ def test_reduce_only_sets_the_appendix_bit():
   assert o['appendix'] == 1 | 1 << 9 | 1 << 11
 
 
+@pytest.mark.parametrize(
+  'kind,tif,appendix',
+  [
+    ('LIMIT', 'ioc', 1 | 1 << 9),
+    ('LIMIT', 'fok', 1 | 2 << 9),
+    ('MARKET', 'fok', 1 | 2 << 9),
+  ],
+)
+def test_time_in_force_sets_the_order_type_bits(kind: Any, tif: Any, appendix: int):
+  """`{'nado': {'time_in_force': ...}}` overrides the order type bits (9-10)."""
+  o = nado_order(
+    {'type': kind, 'qty': '1', 'price': '1'}, {'nado': {'time_in_force': tif}}
+  )
+  assert o['appendix'] == appendix
+
+
+def test_time_in_force_combines_with_reduce_only():
+  """An IOC limit can be reduce-only: both the type and bit 11 are set."""
+  o = nado_order(
+    {'type': 'LIMIT', 'qty': '-0.00155', 'price': '60000'},
+    {'nado': {'time_in_force': 'ioc', 'reduce_only': True}},
+  )
+  assert o['appendix'] == 1 | 1 << 9 | 1 << 11
+
+
+def test_post_only_refuses_a_time_in_force():
+  """A post-only order cannot also be IOC or FOK."""
+  with pytest.raises(ValueError):
+    nado_order(
+      {'type': 'POST_ONLY', 'qty': '1', 'price': '1'},
+      {'nado': {'time_in_force': 'ioc'}},
+    )
+
+
 async def test_a_failed_batch_request_is_each_orders_error(shared: Shared, fake: Any):
   """`place_orders` answers one result per order (ADR 0059) also when the request
   itself fails: each sent order gets the error; an unbuildable one keeps its own."""

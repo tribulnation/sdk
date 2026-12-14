@@ -52,13 +52,29 @@ def client_id(order: Order) -> int | None:
     return value
 
 
-def nado_order(order: Order, settings: Settings = {}) -> schemas.Order:
-  """The signed order struct for an SDK order: a limit at `price`, expiring with
-  `GTC_EXPIRATION`, with the appendix of its type (reduce-only under
-  `{'nado': {'reduce_only': True}}`).
+def order_type(order: Order, settings: Settings) -> OrderType:
+  """The appendix order type: the SDK type's, or `{'nado': {'time_in_force': ...}}`'s.
 
   Raises:
-    ValueError: The quantity is zero or not finite, or the price is not positive.
+    ValueError: A `POST_ONLY` order has a `time_in_force`.
+  """
+  tif = settings.get('nado', {}).get('time_in_force')
+  if tif is None:
+    return ORDER_TYPES[order['type']]
+  elif order['type'] == 'POST_ONLY':
+    raise ValueError(f'A POST_ONLY order cannot be {tif!r}')
+  else:
+    return tif
+
+
+def nado_order(order: Order, settings: Settings = {}) -> schemas.Order:
+  """The signed order struct for an SDK order: a limit at `price`, expiring with
+  `GTC_EXPIRATION`, with the appendix of its type (or `time_in_force`) and reduce-only
+  under `{'nado': {'reduce_only': True}}`.
+
+  Raises:
+    ValueError: The quantity is zero or not finite, the price is not positive, or a
+      `POST_ONLY` order has a `time_in_force`.
   """
   qty = to_decimal(order['qty'])
   price = to_decimal(order['price'])
@@ -71,7 +87,7 @@ def nado_order(order: Order, settings: Settings = {}) -> schemas.Order:
     'amount': to_x18(qty),
     'expiration': GTC_EXPIRATION,
     'appendix': order_appendix(
-      ORDER_TYPES[order['type']],
+      order_type(order, settings),
       reduce_only=settings.get('nado', {}).get('reduce_only', False),
     ),
   }
