@@ -338,8 +338,8 @@
         "version": "0.6.0"
       },
       "tribulnation-nado": {
-        "files_sha256": "9762e55ccb8cc959f62671668741e05233dfbf682f0c8d2ae70632177b1265a6",
-        "metadata_sha256": "29dd4fec21ca0ff5d108987962f402af267677488868e71704cfeb6062a5f9b7",
+        "files_sha256": "556499c2297ebf3ada101d77295dc765bbc3ed8a80618e2f134241da641870b4",
+        "metadata_sha256": "503ad80385be29b4ec87e2216058653d6f34ef1732dd7d04ab52a16d881ab7ff",
         "version": "0"
       },
       "tribulnation-sdk": {
@@ -380,7 +380,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "10f027245c02b781c002dfbe761f344425f3318984f8dc5a130c42969f823b7a",
+    "source_sha256": "cd148982121d2a2883a1b2c644c47449182c06f21b2842e5bfac5674dffaa5fd",
     "venue": "nado"
   },
   "before": {
@@ -722,8 +722,8 @@
         "version": "0.6.0"
       },
       "tribulnation-nado": {
-        "files_sha256": "9762e55ccb8cc959f62671668741e05233dfbf682f0c8d2ae70632177b1265a6",
-        "metadata_sha256": "29dd4fec21ca0ff5d108987962f402af267677488868e71704cfeb6062a5f9b7",
+        "files_sha256": "556499c2297ebf3ada101d77295dc765bbc3ed8a80618e2f134241da641870b4",
+        "metadata_sha256": "503ad80385be29b4ec87e2216058653d6f34ef1732dd7d04ab52a16d881ab7ff",
         "version": "0"
       },
       "tribulnation-sdk": {
@@ -764,12 +764,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "10f027245c02b781c002dfbe761f344425f3318984f8dc5a130c42969f823b7a",
+    "source_sha256": "cd148982121d2a2883a1b2c644c47449182c06f21b2842e5bfac5674dffaa5fd",
     "venue": "nado"
   },
-  "finished": "2026-12-11T10:36:05.178106Z",
+  "finished": "2026-12-14T16:54:15.862805Z",
   "results_sha256": "61c8150225c9d4fee88ecaacf95959e467f1e5349c88553c4c81563ea4381f92",
   "schema_version": 3,
-  "started": "2026-12-11T10:35:41.822205Z",
-  "summary_sha256": "5a5f266b405a043b00490e558e2cb498df43962c219643bba224a0bc5feb2b9f"
+  "started": "2026-12-14T16:53:50.825454Z",
+  "summary_sha256": "3d4dea5f73a420403f312ad75c26958fd8762717841851d67468c691a96d8b93"
 }
