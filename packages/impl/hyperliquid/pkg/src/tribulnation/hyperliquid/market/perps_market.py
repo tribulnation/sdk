@@ -7,6 +7,7 @@ import secrets
 
 from tribulnation.sdk.core import PaginatedResponse, OverflowPolicy
 from tribulnation.sdk.market import (
+  CancelAfter,
   POSITION_LIMIT_TTL,
   Candle,
   CandleInterval,
@@ -49,6 +50,7 @@ from .impl import (
   open_orders,
   place_order,
   placement_final,
+  cancel_all_after,
   cancel_order,
   replace_order,
   replace_orders,
@@ -187,6 +189,10 @@ class PerpMarket(PerpMarketMixin, _PerpMarket):
 
   async def cancel_order(self, id: str, *, settings: Settings = {}):
     return await cancel_order(self, id, settings=settings)
+
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
+    """The account's `scheduleCancel`; see `impl.orders.cancel_all_after`."""
+    return await cancel_all_after(self, after)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

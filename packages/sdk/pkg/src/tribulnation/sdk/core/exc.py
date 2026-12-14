@@ -133,6 +133,19 @@ class LeverageNotSet(Error, ValueError):
     return super().__str__()
 
 
+class NotSupported(Error, NotImplementedError):
+  """
+  The market has no such feature, e.g. no cancel-all timer for `Market.cancel_all_after`.
+
+  An answer about the market, not a failure: retrying won't help. Raised before any
+  request is sent. Also a `NotImplementedError`, so capability probes catching that
+  still match.
+  """
+
+  def __str__(self):
+    return super().__str__()
+
+
 class LogicError(Error):
   """Logic error: invalid assumptions, logic, or other bugs on the SDK side."""
 

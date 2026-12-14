@@ -6,9 +6,10 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 import uuid
 
-from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.core import BadRequest, OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
   Book,
+  CancelAfter,
   Candle,
   CandleInterval,
   Fees,
@@ -33,6 +34,9 @@ from .impl import (
 )
 from .impl import orders
 from .impl.candles import CANDLE_INTERVALS, candles
+
+MAX_TIMER = timedelta(seconds=86399)
+"""Longest `CancelAllOrdersAfter` timeout: Kraken takes less than 86400 seconds."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -161,3 +165,23 @@ class SpotMarket(MarketMixin, BaseSpotMarket):
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel one order; `OrderNotFound` when Kraken no longer knows it."""
     return await orders.cancel_order(self, id)
+
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
+    """Set the account's `CancelAllOrdersAfter` timer, in whole seconds; `timedelta(0)` disarms.
+
+    Account-wide: when it fires, it cancels every Spot order of the API key's account.
+    Kraken takes whole seconds under a day.
+
+    Raises:
+      BadRequest: `after` is not a whole number of seconds, or outside 1 to 86399 s.
+    """
+    timer = CancelAfter.checked(
+      after, scope='account', min_after=timedelta(seconds=1), max_after=MAX_TIMER
+    )
+    seconds, fraction = divmod(after, timedelta(seconds=1))
+    if fraction:
+      raise BadRequest(f'Kraken timers are whole seconds, not {after}')
+    await self.call_kraken(
+      lambda: self.client.spot.trading.cancel_all_orders_after(seconds)
+    )
+    return timer

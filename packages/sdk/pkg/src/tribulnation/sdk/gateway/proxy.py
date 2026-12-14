@@ -14,6 +14,7 @@ import aiohttp
 import msgspec
 
 from tribulnation.sdk.core import (
+  NetworkError,
   PaginatedResponse,
   StreamInbox,
   OverflowPolicy,
@@ -40,6 +41,7 @@ from tribulnation.sdk.market.exchange import (
 from tribulnation.sdk.impl.accounts import VenueId
 from tribulnation.sdk.market import (
   Book,
+  CancelAfter,
   Candle,
   CandleInterval,
   Fees,
@@ -69,6 +71,10 @@ from . import codec
 from .config import DEFAULT_SOCKET
 
 log = logging.getLogger(__name__)
+
+CANCEL_AFTER_TIMEOUT = 30.0
+"""Seconds `ProxyMarket.cancel_all_after` waits for its reply: a dead man's switch must
+not hang silently on a gateway that drops the request."""
 
 
 class GatewayError(Exception):
@@ -184,7 +190,10 @@ class Connection:
     fut: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
     ctx.pending[req.id] = fut
     await ctx.ws.send_bytes(codec.encode_client(req))
-    return await fut
+    try:
+      return await fut
+    finally:
+      ctx.pending.pop(req.id, None)
 
   async def subscribe(
     self,
@@ -531,6 +540,24 @@ class ProxyMarket(Market):
       codec.CancelOpenOrdersReq(id=self._mid(), market_id=self.id, settings=settings)
     )
     return resp.result
+
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
+    """Forward cancel all after through the gateway.
+
+    Raises:
+      NetworkError: No reply within `CANCEL_AFTER_TIMEOUT`, e.g. from a gateway that
+        predates the request and drops it; the timer's state is then unknown.
+    """
+    req = codec.CancelAfterReq(id=self._mid(), market_id=self.id, after=after)
+    try:
+      resp: codec.CancelAfterResp = await asyncio.wait_for(
+        self._conn.call(req), CANCEL_AFTER_TIMEOUT
+      )
+    except TimeoutError as e:
+      raise NetworkError(
+        f'No cancel_all_after reply in {CANCEL_AFTER_TIMEOUT:g} s: {self.id}'
+      ) from e
+    return resp.timer
 
 
 @dataclass

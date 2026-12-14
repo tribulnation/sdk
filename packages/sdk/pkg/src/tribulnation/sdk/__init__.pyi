@@ -15,6 +15,7 @@ from .core import (
   OpenInterestCapped,
   OrderNotFound,
   LeverageNotSet,
+  NotSupported,
   LogicError,
 )
 from .earn import Earn
@@ -47,6 +48,7 @@ __all__ = [
   'OpenInterestCapped',
   'OrderNotFound',
   'LeverageNotSet',
+  'NotSupported',
   'LogicError',
   'Earn',
   'Wallet',

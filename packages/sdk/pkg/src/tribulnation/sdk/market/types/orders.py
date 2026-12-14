@@ -1,7 +1,9 @@
 from typing_extensions import Any, TypedDict, Literal, NotRequired
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
+from tribulnation.sdk.core import BadRequest
 from tribulnation.sdk.util import Num
 
 
@@ -37,3 +39,46 @@ class OrderState:
   active: bool
   """Whether the order is active in the market."""
   details: Any = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class CancelAfter:
+  """A venue's cancel-all timer (dead man's switch), as `Market.cancel_all_after` left it."""
+
+  scope: Literal['market', 'account']
+  """What the timer cancels when it fires: this market's orders (`'market'`), or every order of the account on the venue (`'account'`), other markets' included."""
+  deadline: datetime | None
+  """When the timer fires (UTC) unless pushed back or disarmed first; `None` when disarmed. Computed locally just before the request: the venue's own deadline may differ by the request's latency."""
+  min_after: timedelta | None = None
+  """Shortest timer the venue accepts; `None` without a minimum."""
+  max_after: timedelta | None = None
+  """Longest timer the venue accepts; `None` without a maximum."""
+
+  @classmethod
+  def checked(
+    cls,
+    after: timedelta,
+    *,
+    scope: Literal['market', 'account'],
+    min_after: timedelta | None = None,
+    max_after: timedelta | None = None,
+  ) -> 'CancelAfter':
+    """The timer `after` from now, within the venue's bounds; `timedelta(0)` disarms it.
+
+    Args:
+      after: Time from now to the deadline; `timedelta(0)` disarms.
+      scope: What the timer cancels.
+      min_after: Shortest timer the venue accepts.
+      max_after: Longest timer the venue accepts.
+
+    Raises:
+      BadRequest: `after` is negative, or outside `[min_after, max_after]`.
+    """
+    if after < timedelta(0):
+      raise BadRequest(f'Cancel-all timer must not be negative: {after}')
+    if after and min_after is not None and after < min_after:
+      raise BadRequest(f'Cancel-all timer must be at least {min_after}, not {after}')
+    if max_after is not None and after > max_after:
+      raise BadRequest(f'Cancel-all timer must be at most {max_after}, not {after}')
+    deadline = datetime.now(timezone.utc) + after if after else None
+    return cls(scope=scope, deadline=deadline, min_after=min_after, max_after=max_after)

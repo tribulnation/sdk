@@ -45,6 +45,7 @@ from tribulnation.sdk.core import (
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
+  CancelAfter,
   Candle,
   CandleInterval,
   Balance,
@@ -1364,6 +1365,22 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
     `query_order` instead of being read as the order's fill.
     """
     return response.details.get('status') in FINAL_STATUSES
+
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
+    """Count this symbol's orders down with `countdownCancelAll`, in milliseconds; `timedelta(0)` disarms.
+
+    `after` rounds to the nearest millisecond, but a positive one never to `0`, which
+    would disarm.
+
+    Per symbol: each perpetual has its own countdown, and it cancels only this symbol's
+    orders. Aster checks countdowns about every 10 ms.
+    """
+    timer = CancelAfter.checked(after, scope='market')
+    countdown = max(1, round(after / timedelta(milliseconds=1))) if after else 0
+    await self.shared.call(
+      lambda: self.api.trade.countdown_cancel_all(self.symbol, countdown_time=countdown)
+    )
+    return timer
 
   def cancel(self, order_id: int):
     """Cancel one perpetual order."""

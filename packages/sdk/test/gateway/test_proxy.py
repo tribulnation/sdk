@@ -16,12 +16,14 @@ from aiohttp import web
 
 from tribulnation.sdk.gateway import codec
 from tribulnation.sdk.impl.accounts import VenueId
+from tribulnation.sdk.gateway import proxy
 from tribulnation.sdk.gateway.proxy import ProxySDK
 from tribulnation.sdk.gateway.server import Gateway
 from tribulnation.sdk import (
   ApiError,
   LeverageNotSet,
   NetworkError,
+  NotSupported,
   OpenInterestCapped,
   OrderNotFound,
   OrderRejected,
@@ -30,6 +32,7 @@ from tribulnation.sdk import (
 from tribulnation.sdk.core import PaginatedResponse, OverflowPolicy
 from tribulnation.sdk.market import (
   Book,
+  CancelAfter,
   Fees,
   NextFunding,
   PerpCollateral,
@@ -96,6 +99,10 @@ class MockState:
   """The `confirm` every `place_order` call received, in call order."""
   order_state: OrderState | None = None
   """What `query_order` answers."""
+  timer: CancelAfter | None = None
+  """What `cancel_all_after` answers; `None` leaves the default (`NotSupported`)."""
+  timer_afters: list[timedelta] = field(default_factory=list[timedelta])
+  """The `after` every `cancel_all_after` call received, in call order."""
 
 
 def book(price: str = '100') -> Book:
@@ -280,6 +287,14 @@ class MockMarket(PerpMarket):
     if (error := self.state.cancel_errors.get(id)) is not None:
       raise error
     return {'cancelled': id}
+
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
+    """Record the call; answer the configured timer, else the default's `NotSupported`."""
+    self.state.timer_afters.append(after)
+    if self.state.timer is None:
+      return await super().cancel_all_after(after)
+    else:
+      return self.state.timer
 
   async def index(self, *, settings: Settings = {}) -> Decimal:
     return Decimal('100')
@@ -809,6 +824,56 @@ async def test_position_limit_refusals_survive_gateway(
     await market.place_order(order)
 
   assert type(raised.value) is error and isinstance(raised.value, OrderRejected)
+
+
+@pytest.mark.asyncio
+async def test_cancel_all_after_through_gateway(
+  sdk: ProxySDK, mock_state: MockState
+) -> None:
+  """The timer crosses the gateway with its deadline and bounds; `after` reaches the market."""
+  deadline = datetime(2026, 12, 14, 12, 0, 30, 250000, tzinfo=timezone.utc)
+  mock_state.timer = CancelAfter(
+    scope='account',
+    deadline=deadline,
+    min_after=timedelta(seconds=5),
+    max_after=None,
+  )
+  market = await sdk.perp_market(MARKET_ID)
+
+  after = timedelta(seconds=30, milliseconds=500)
+  assert await market.cancel_all_after(after) == mock_state.timer
+  assert mock_state.timer_afters == [after]
+
+
+@pytest.mark.asyncio
+async def test_cancel_all_after_not_supported_survives_gateway(
+  sdk: ProxySDK, mock_state: MockState
+) -> None:
+  """A market without a timer raises `NotSupported` through the gateway, as it does locally."""
+  market = await sdk.perp_market(MARKET_ID)
+
+  with pytest.raises(NotSupported, match='Cancel-all timer is not supported'):
+    await market.cancel_all_after(timedelta(seconds=30))
+
+
+@pytest.mark.asyncio
+async def test_cancel_all_after_without_reply_raises_network_error(
+  sdk: ProxySDK, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  """A gateway that never answers (e.g. one predating the request) is a `NetworkError`, not a hang."""
+
+  async def hang(self: MockMarket, after: timedelta) -> CancelAfter:
+    """Never answer."""
+    await asyncio.Event().wait()
+    raise AssertionError
+
+  monkeypatch.setattr(MockMarket, 'cancel_all_after', hang)
+  monkeypatch.setattr(proxy, 'CANCEL_AFTER_TIMEOUT', 0.05)
+  market = await sdk.perp_market(MARKET_ID)
+
+  with pytest.raises(NetworkError, match='No cancel_all_after reply'):
+    await market.cancel_all_after(timedelta(seconds=30))
+  assert (await sdk._conn.ctx).pending == {}
 
 
 @pytest.mark.asyncio
