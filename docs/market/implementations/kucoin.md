@@ -126,14 +126,17 @@ that adds `hosts`, over a typed-kucoin release with host overrides.
 
 ## Order transport (trade WebSocket)
 
-`place_order`, `cancel_order` and `replace_order` can go over KuCoin's trade WebSocket
-(`wss://wsapi.kucoin.com`) instead of REST: `KucoinMarket.new(..., order_transport='ws')`,
-or `KUCOIN_ORDER_TRANSPORT=ws` in the environment (the account config needs no change).
-The default is `'rest'` until the WebSocket path has been checked with live orders.
+`place_order`, `cancel_order` and `replace_order` go over KuCoin's trade WebSocket
+(`wss://wsapi.kucoin.com`) by default, with REST whenever the socket is not logged in.
+A few market makers on one account reach KuCoin's REST user-level throttle (`429000`);
+over the socket they have not, in live use on a Classic account. For REST only, pass
+`KucoinMarket.new(..., order_transport='rest')` (`accounts.Kucoin(order_transport='rest')`)
+or set `KUCOIN_ORDER_TRANSPORT=rest`; the argument wins over the variable.
 
 - A UTA sends `uta.order`/`uta.cancel` on `/v2/private`; Classic sends `futures.order`/
   `futures.cancel` and `spot.sync_order`/`spot.sync_cancel` on `/v1/private`. The bodies
-  are the REST ones, so every rule above holds; the socket shares the REST order quota.
+  are the REST ones, so every rule above holds; KuCoin documents the socket as sharing the
+  REST order quota.
 - One connection per account serves every market; concurrent orders share it.
 - Answers keep the REST fields and add KuCoin's gateway receive and send times,
   `inTime` and `outTime` (aware datetimes, to the microsecond), to `OrderResponse.details` and the

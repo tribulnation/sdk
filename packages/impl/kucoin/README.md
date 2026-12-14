@@ -99,10 +99,10 @@ await market.cancel_order(order.id)
   WebSocket; perpetuals margin from the one unified pool (`collateral_id` `<account>:perp`,
   USDC included). Verified live on a mainnet UTA on 2026-11-28: account reads on
   both lines, and perpetual post-only place, query, cancel and a minimum-size fill.
-- Orders and cancels can go over KuCoin's trade WebSocket with REST fallback:
-  `KUCOIN_ORDER_TRANSPORT=ws` (or `KucoinMarket.new(..., order_transport='ws')`).
-  Answers then carry KuCoin's gateway `inTime`/`outTime`. Default `rest`; not yet
-  checked with live orders.
+- Orders and cancels go over KuCoin's trade WebSocket by default, with REST whenever the
+  socket is not logged in; answers then carry KuCoin's gateway `inTime`/`outTime`.
+  REST only: `KUCOIN_ORDER_TRANSPORT=rest` (or `KucoinMarket.new(...,
+  order_transport='rest')`).
 - Dedicated (colocation) hosts per connection: `KucoinMarket.new(..., hosts={'rest':
   ..., 'futures_ws': ...})`, `accounts.Kucoin(hosts=...)`, or `KUCOIN_HOSTS` read by
   typed-kucoin. Earn, Wallet and Report take `hosts` too.
