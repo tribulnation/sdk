@@ -25,7 +25,8 @@ signed order structs only; no IOC or FOK order has been placed live.
 
 README: unchanged.
 
-Release qualification on 2026-12-14 passed the read suites (address account) and
+Release qualification on 2026-12-14, re-recorded after `Market.cancel_all_after` (#475)
+reached main, passed the read suites (address account) and
 market consistency with typed-nado 0.2.0 and typed-core 0.17.0. Committed evidence
 under `release-evidence/nado/` matches pinned Catalogue
 `ae579e546653a998abe87996be09e12ad06f5cf3`; offline release verification passes.
