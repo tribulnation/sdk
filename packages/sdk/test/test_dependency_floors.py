@@ -38,13 +38,12 @@ SDK_4_1_ADAPTERS = tuple(
 SDK_4_2_ADAPTERS = (
   'extended',
   'grvt',
-  'nado',
   'risex',
 )
 """Adapters released with SDK 4.2, which require it."""
 SDK_4_3_ADAPTERS = ()
 """Adapters released with SDK 4.3, which require it."""
-SDK_4_6_ADAPTERS = ('aster', 'bitget', 'hyperliquid', 'lighter')
+SDK_4_6_ADAPTERS = ('aster', 'bitget', 'hyperliquid', 'lighter', 'nado')
 """Adapters released with SDK 4.6, which require it."""
 
 
