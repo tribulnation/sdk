@@ -35,7 +35,7 @@ from .impl import (
 from .impl import orders
 from .impl.candles import CANDLE_INTERVALS, candles
 
-MAX_TIMER_SECONDS = 86399
+MAX_TIMER = timedelta(seconds=86399)
 """Longest `CancelAllOrdersAfter` timeout: Kraken takes less than 86400 seconds."""
 
 
@@ -166,21 +166,22 @@ class SpotMarket(MarketMixin, BaseSpotMarket):
     """Cancel one order; `OrderNotFound` when Kraken no longer knows it."""
     return await orders.cancel_order(self, id)
 
-  async def cancel_all_after(self, seconds: float) -> CancelAfter:
-    """Set the account's `CancelAllOrdersAfter` timer, in whole seconds; `0` disarms.
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
+    """Set the account's `CancelAllOrdersAfter` timer, in whole seconds; `timedelta(0)` disarms.
 
     Account-wide: when it fires, it cancels every Spot order of the API key's account.
     Kraken takes whole seconds under a day.
 
     Raises:
-      BadRequest: `seconds` is not a whole number, or outside 1 to 86399.
+      BadRequest: `after` is not a whole number of seconds, or outside 1 to 86399 s.
     """
     timer = CancelAfter.checked(
-      seconds, scope='account', min_seconds=1, max_seconds=MAX_TIMER_SECONDS
+      after, scope='account', min_after=timedelta(seconds=1), max_after=MAX_TIMER
     )
-    if seconds != int(seconds):
-      raise BadRequest(f'Kraken timers are whole seconds, not {seconds:g}')
+    seconds, fraction = divmod(after, timedelta(seconds=1))
+    if fraction:
+      raise BadRequest(f'Kraken timers are whole seconds, not {after}')
     await self.call_kraken(
-      lambda: self.client.spot.trading.cancel_all_orders_after(int(seconds))
+      lambda: self.client.spot.trading.cancel_all_orders_after(seconds)
     )
     return timer

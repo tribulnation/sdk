@@ -541,14 +541,14 @@ class ProxyMarket(Market):
     )
     return resp.result
 
-  async def cancel_all_after(self, seconds: float) -> CancelAfter:
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
     """Forward cancel all after through the gateway.
 
     Raises:
       NetworkError: No reply within `CANCEL_AFTER_TIMEOUT`, e.g. from a gateway that
         predates the request and drops it; the timer's state is then unknown.
     """
-    req = codec.CancelAfterReq(id=self._mid(), market_id=self.id, seconds=seconds)
+    req = codec.CancelAfterReq(id=self._mid(), market_id=self.id, after=after)
     try:
       resp: codec.CancelAfterResp = await asyncio.wait_for(
         self._conn.call(req), CANCEL_AFTER_TIMEOUT

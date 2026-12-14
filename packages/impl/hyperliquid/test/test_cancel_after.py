@@ -1,6 +1,7 @@
 """`cancel_all_after` over Hyperliquid's account-wide `scheduleCancel`: the signed action a
 real `Exchange` client sends over a stub transport. Nothing reaches the network."""
 
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -35,12 +36,12 @@ def market(client: Exchange) -> PerpMarketMixin:
 
 
 async def test_arms_the_account_timer_in_epoch_milliseconds():
-  """The action carries the deadline as epoch milliseconds, `seconds` from now."""
+  """The action carries the deadline as epoch milliseconds, `after` from now."""
   client, posted = exchange(ACCEPTED)
 
-  timer = await cancel_all_after(market(client), 60)
+  timer = await cancel_all_after(market(client), timedelta(seconds=60))
 
-  assert timer.scope == 'account' and timer.min_seconds == 6
+  assert timer.scope == 'account' and timer.min_after == timedelta(seconds=6)
   assert timer.deadline is not None
   (action,) = [body['action'] for body in posted]
   assert action.keys() == {'type', 'time'} and action['type'] == 'scheduleCancel'
@@ -48,10 +49,10 @@ async def test_arms_the_account_timer_in_epoch_milliseconds():
 
 
 async def test_zero_clears_the_timer():
-  """`0` sends the action without `time`, which clears the scheduled cancel."""
+  """Zero sends the action without `time`, which clears the scheduled cancel."""
   client, posted = exchange(ACCEPTED)
 
-  timer = await cancel_all_after(market(client), 0)
+  timer = await cancel_all_after(market(client), timedelta(0))
 
   assert timer.deadline is None
   assert [body['action'] for body in posted] == [{'type': 'scheduleCancel'}]
@@ -63,7 +64,7 @@ async def test_below_five_seconds_is_refused_before_sending(seconds: float):
   client, posted = exchange()
 
   with pytest.raises(BadRequest):
-    await cancel_all_after(market(client), seconds)
+    await cancel_all_after(market(client), timedelta(seconds=seconds))
   assert posted == []
 
 
@@ -72,4 +73,4 @@ async def test_a_refusal_raises_api_error():
   client, _ = exchange({'status': 'err', 'response': 'Cannot set scheduled cancel'})
 
   with pytest.raises(ApiError, match='Cannot set scheduled cancel'):
-    await cancel_all_after(market(client), 60)
+    await cancel_all_after(market(client), timedelta(seconds=60))

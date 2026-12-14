@@ -128,7 +128,7 @@ requests address a market as `<account_id>:<exchange_id>:<market_id>`, e.g.
 | `replace_order` | `market_id`, `order_id`, `order`, `settings`? | Replace one resting order with `order`, shaped as for `place_order`. |
 | `replace_orders` | `market_id`, `orders`, `settings`? | Replace several resting orders in one venue call; `orders` is a list of `{"order_id", "order"}`. |
 | `cancel_open_orders` | `market_id`, `settings`? | Cancel every open order on the market. |
-| `cancel_all_after` | `market_id`, `seconds` | Set the venue's cancel-all timer to fire `seconds` (a number) from now; `0` disarms it (`Market.cancel_all_after`). A gateway older than this request drops it unanswered: deploy gateways before clients call it (the Python proxy gives up after 30 s with `NetworkError`). |
+| `cancel_all_after` | `market_id`, `after` | Set the venue's cancel-all timer to fire `after` (an ISO 8601 duration, e.g. `"PT30S"`, with microsecond precision, so a shorter one decodes as zero) from now; a zero duration (`"PT0S"`, which the Python proxy writes as `"P0D"`) disarms it (`Market.cancel_all_after`). A gateway older than this request drops it unanswered: deploy gateways before clients call it (the Python proxy gives up after 30 s with `NetworkError`). |
 | `index` | `market_id`, `settings`? | Fetch the index price. |
 | `next_funding` | `market_id`, `ttl`? | Fetch the upcoming funding rate. |
 | `funding_rates` | `market_id`, `start`?, `end`? | Fetch historical funding rates. |
@@ -178,7 +178,7 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `replace_order` | `response`: `OrderResponse` |
 | `replace_orders` | `results`: list of `{"response"?, "error"?, "exc"?}`, one per entry in request order: the order now resting, or the entry's error and exception class |
 | `cancel_order`, `cancel_open_orders` | `result`: venue-specific JSON |
-| `cancel_all_after` | `timer`: `CancelAfter`, `{"scope", "deadline", "min_seconds", "max_seconds"}`; `scope` is `"market"` or `"account"`, `deadline` a time or `null` when disarmed, the bounds numbers or `null` |
+| `cancel_all_after` | `timer`: `CancelAfter`, `{"scope", "deadline", "min_after", "max_after"}`; `scope` is `"market"` or `"account"`, `deadline` a time or `null` when disarmed, the bounds durations or `null` |
 | `next_funding` | `rate`: `NextFunding` |
 | `funding_rates` | `rates`: list of `FundingRate` |
 | `funding_payments` | `payments`: list of `FundingPayment` |

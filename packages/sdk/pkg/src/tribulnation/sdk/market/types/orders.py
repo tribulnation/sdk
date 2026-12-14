@@ -2,7 +2,6 @@ from typing_extensions import Any, TypedDict, Literal, NotRequired
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-import math
 
 from tribulnation.sdk.core import BadRequest
 from tribulnation.sdk.util import Num
@@ -50,49 +49,36 @@ class CancelAfter:
   """What the timer cancels when it fires: this market's orders (`'market'`), or every order of the account on the venue (`'account'`), other markets' included."""
   deadline: datetime | None
   """When the timer fires (UTC) unless pushed back or disarmed first; `None` when disarmed. Computed locally just before the request: the venue's own deadline may differ by the request's latency."""
-  min_seconds: float | None = None
-  """Shortest timer the venue accepts, in seconds; `None` without a minimum."""
-  max_seconds: float | None = None
-  """Longest timer the venue accepts, in seconds; `None` without a maximum."""
+  min_after: timedelta | None = None
+  """Shortest timer the venue accepts; `None` without a minimum."""
+  max_after: timedelta | None = None
+  """Longest timer the venue accepts; `None` without a maximum."""
 
   @classmethod
   def checked(
     cls,
-    seconds: float,
+    after: timedelta,
     *,
     scope: Literal['market', 'account'],
-    min_seconds: float | None = None,
-    max_seconds: float | None = None,
+    min_after: timedelta | None = None,
+    max_after: timedelta | None = None,
   ) -> 'CancelAfter':
-    """The timer `seconds` from now, within the venue's bounds; `0` disarms it.
+    """The timer `after` from now, within the venue's bounds; `timedelta(0)` disarms it.
 
     Args:
-      seconds: Seconds from now to the deadline; `0` disarms.
+      after: Time from now to the deadline; `timedelta(0)` disarms.
       scope: What the timer cancels.
-      min_seconds: Shortest timer the venue accepts.
-      max_seconds: Longest timer the venue accepts.
+      min_after: Shortest timer the venue accepts.
+      max_after: Longest timer the venue accepts.
 
     Raises:
-      BadRequest: `seconds` is negative or not finite, or outside `[min_seconds, max_seconds]`.
+      BadRequest: `after` is negative, or outside `[min_after, max_after]`.
     """
-    if not math.isfinite(seconds) or seconds < 0:
-      raise BadRequest(
-        f'Cancel-all timer seconds must be finite and not negative: {seconds:g}'
-      )
-    if seconds and min_seconds is not None and seconds < min_seconds:
-      raise BadRequest(
-        f'Cancel-all timer must be at least {min_seconds:g} s, not {seconds:g}'
-      )
-    if max_seconds is not None and seconds > max_seconds:
-      raise BadRequest(
-        f'Cancel-all timer must be at most {max_seconds:g} s, not {seconds:g}'
-      )
-    deadline = (
-      datetime.now(timezone.utc) + timedelta(seconds=seconds) if seconds else None
-    )
-    return cls(
-      scope=scope,
-      deadline=deadline,
-      min_seconds=min_seconds,
-      max_seconds=max_seconds,
-    )
+    if after < timedelta(0):
+      raise BadRequest(f'Cancel-all timer must not be negative: {after}')
+    if after and min_after is not None and after < min_after:
+      raise BadRequest(f'Cancel-all timer must be at least {min_after}, not {after}')
+    if max_after is not None and after > max_after:
+      raise BadRequest(f'Cancel-all timer must be at most {max_after}, not {after}')
+    deadline = datetime.now(timezone.utc) + after if after else None
+    return cls(scope=scope, deadline=deadline, min_after=min_after, max_after=max_after)

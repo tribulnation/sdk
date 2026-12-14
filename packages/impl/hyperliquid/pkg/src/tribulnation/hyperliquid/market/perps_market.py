@@ -190,9 +190,9 @@ class PerpMarket(PerpMarketMixin, _PerpMarket):
   async def cancel_order(self, id: str, *, settings: Settings = {}):
     return await cancel_order(self, id, settings=settings)
 
-  async def cancel_all_after(self, seconds: float) -> CancelAfter:
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
     """The account's `scheduleCancel`; see `impl.orders.cancel_all_after`."""
-    return await cancel_all_after(self, seconds)
+    return await cancel_all_after(self, after)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

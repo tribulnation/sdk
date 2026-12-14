@@ -1,5 +1,6 @@
 """`cancel_all_after` over Aster's per-symbol `countdownCancelAll`."""
 
+from datetime import timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -25,23 +26,31 @@ def endpoint(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
 
 
 @pytest.mark.parametrize(
-  ('seconds', 'millis'), [(30, 30000), (2.5, 2500), (0.0001, 1), (0, 0)]
+  ('after', 'millis'),
+  [
+    (timedelta(seconds=30), 30000),
+    (timedelta(seconds=2.5), 2500),
+    (timedelta(microseconds=1600), 2),
+    (timedelta(microseconds=100), 1),
+    (timedelta(0), 0),
+  ],
 )
 async def test_countdown_is_per_symbol_in_milliseconds(
-  endpoint: AsyncMock, seconds: float, millis: int
+  endpoint: AsyncMock, after: timedelta, millis: int
 ):
-  """Seconds become milliseconds, a tiny timer never rounds to `0`, and `0` disarms."""
-  timer = await perp().cancel_all_after(seconds)
+  """`after` rounds to milliseconds, a tiny timer never to `0`, and zero disarms."""
+  timer = await perp().cancel_all_after(after)
 
   endpoint.assert_awaited_once_with('ASTERUSDT', countdown_time=millis)
+  assert type(endpoint.await_args.kwargs['countdown_time']) is int  # pyright: ignore[reportOptionalMemberAccess]
   assert timer.scope == 'market'
-  assert (timer.deadline is None) == (seconds == 0)
+  assert (timer.deadline is None) == (not after)
 
 
-async def test_negative_seconds_are_refused_before_sending(endpoint: AsyncMock):
+async def test_negative_timer_is_refused_before_sending(endpoint: AsyncMock):
   """A negative timer raises `BadRequest` and sends nothing."""
   with pytest.raises(BadRequest):
-    await perp().cancel_all_after(-1)
+    await perp().cancel_all_after(timedelta(seconds=-1))
   endpoint.assert_not_awaited()
 
 
@@ -51,4 +60,4 @@ async def test_spot_has_no_timer():
     shared=AsterMarket.new(public=True, mainnet=False).shared, symbol='ASTERUSDT'
   )
   with pytest.raises(NotSupported):
-    await spot.cancel_all_after(30)
+    await spot.cancel_all_after(timedelta(seconds=30))

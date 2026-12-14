@@ -645,11 +645,11 @@ class Market(SDK):
     )
 
   @SDK.method
-  async def cancel_all_after(self, seconds: float) -> CancelAfter:
-    """Set the venue's cancel-all timer (dead man's switch) to fire `seconds` from now; `0` disarms it.
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
+    """Set the venue's cancel-all timer (dead man's switch) to fire `after` from now; `timedelta(0)` disarms it.
 
     Unless called again before the deadline, the venue cancels the open orders the
-    timer covers when it fires, so orders outlive a dead process by at most `seconds`.
+    timer covers when it fires, so orders outlive a dead process by at most `after`.
     Each call replaces the deadline. Where the timer is account-wide (`scope ==
     'account'`), arming it through any market of the account sets the one timer, and it
     cancels every order of the account, other markets' included.
@@ -658,12 +658,12 @@ class Market(SDK):
     venue packages released before it keep instantiating (ADR 0058).
 
     Args:
-      seconds: Seconds from now to the deadline, within the venue's bounds
-        (`CancelAfter.min_seconds`, `CancelAfter.max_seconds`); `0` disarms.
+      after: Time from now to the deadline, within the venue's bounds
+        (`CancelAfter.min_after`, `CancelAfter.max_after`); `timedelta(0)` disarms.
 
     Raises:
       NotSupported: The venue has no cancel-all timer for this market.
-      BadRequest: `seconds` is negative or outside the venue's bounds.
+      BadRequest: `after` is negative or outside the venue's bounds.
     """
     raise NotSupported(f'Cancel-all timer is not supported: {self.id}')
 

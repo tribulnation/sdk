@@ -294,8 +294,8 @@ class CancelAfterReq(Msg, kw_only=True, tag='cancel_all_after'):
   """Set the venue's cancel-all timer (`Market.cancel_all_after`)."""
 
   market_id: str
-  seconds: float
-  """Seconds from now to the deadline; `0` disarms."""
+  after: timedelta
+  """Time from now to the deadline; zero disarms."""
 
 
 class IndexReq(Msg, kw_only=True, tag='index'):

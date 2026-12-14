@@ -1,5 +1,6 @@
 """`cancel_all_after` over Binance USD-M's per-symbol `countdownCancelAll`."""
 
+from datetime import timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -12,24 +13,32 @@ from tribulnation.binance.market.spot_market import SpotMarket
 from tribulnation.sdk import NotSupported
 
 
-@pytest.mark.parametrize(('seconds', 'millis'), [(30, 30000), (0.25, 250), (0, 0)])
+@pytest.mark.parametrize(
+  ('after', 'millis'),
+  [
+    (timedelta(seconds=30), 30000),
+    (timedelta(milliseconds=250), 250),
+    (timedelta(microseconds=100), 1),
+    (timedelta(0), 0),
+  ],
+)
 async def test_countdown_is_per_symbol_in_milliseconds(
-  monkeypatch: pytest.MonkeyPatch, seconds: float, millis: int
+  monkeypatch: pytest.MonkeyPatch, after: timedelta, millis: int
 ):
-  """Seconds become milliseconds for this symbol's countdown; `0` disarms."""
+  """`after` becomes milliseconds for this symbol's countdown, a tiny one never `0`; zero disarms."""
   endpoint = AsyncMock(return_value={'symbol': 'BTCUSDT', 'countdownTime': millis})
   monkeypatch.setattr(CountdownCancelAll, 'countdown_cancel_all', endpoint)
   market = PerpMarket(shared=Shared.new(public=True), symbol='BTCUSDT')
 
-  timer = await market.cancel_all_after(seconds)
+  timer = await market.cancel_all_after(after)
 
   endpoint.assert_awaited_once_with('BTCUSDT', countdown_time=millis)
   assert timer.scope == 'market'
-  assert (timer.deadline is None) == (seconds == 0)
+  assert (timer.deadline is None) == (not after)
 
 
 async def test_spot_has_no_timer():
   """Binance spot has no countdown: the default `NotSupported`."""
   market = SpotMarket(shared=Shared.new(public=True), symbol='BTCUSDT')
   with pytest.raises(NotSupported):
-    await market.cancel_all_after(30)
+    await market.cancel_all_after(timedelta(seconds=30))

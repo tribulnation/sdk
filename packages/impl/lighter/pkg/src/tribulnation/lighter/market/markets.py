@@ -45,8 +45,8 @@ from .common import Fee, Public
 
 log = logging.getLogger(__name__)
 
-MIN_SCHEDULE = 301
-"""Least `seconds` for a scheduled cancel-all: Lighter wants the time at least 5 minutes
+MIN_SCHEDULE = timedelta(seconds=301)
+"""Least `after` for a scheduled cancel-all: Lighter wants the time at least 5 minutes
 ahead, plus 1 s for the request's latency."""
 
 
@@ -226,18 +226,18 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     self.shared.batcher.quota.record(response)
     return response
 
-  async def cancel_all_after(self, seconds: float) -> CancelAfter:
-    """Schedule the account's cancel-all (`ScheduledCancelAll`) `seconds` from now; `0` aborts it.
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
+    """Schedule the account's cancel-all (`ScheduledCancelAll`) `after` from now; `timedelta(0)` aborts it.
 
     Account-wide: when it fires, every open order of the account is cancelled, not only
-    this market's. Lighter takes a time at least 5 minutes ahead (so `seconds` is at
+    this market's. Lighter takes a time at least 5 minutes ahead (so `after` is at
     least `MIN_SCHEDULE`). Sent through the client's nonce manager, like the
     market's other transactions.
 
     Raises:
-      BadRequest: `seconds` is below `MIN_SCHEDULE` (and not `0`).
+      BadRequest: `after` is below `MIN_SCHEDULE` (and not zero).
     """
-    timer = CancelAfter.checked(seconds, scope='account', min_seconds=MIN_SCHEDULE)
+    timer = CancelAfter.checked(after, scope='account', min_after=MIN_SCHEDULE)
     self.shared.require_api_key()
     cancel: ScheduleCancelAll | AbortScheduledCancelAll = (
       {'mode': 'abort'}

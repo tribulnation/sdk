@@ -1264,15 +1264,16 @@
         "market_id": {
           "type": "string"
         },
-        "seconds": {
-          "type": "number"
+        "after": {
+          "type": "string",
+          "format": "duration"
         }
       },
       "required": [
         "tag",
         "id",
         "market_id",
-        "seconds"
+        "after"
       ]
     },
     "IndexReq": {
@@ -2891,10 +2892,11 @@
             }
           ]
         },
-        "min_seconds": {
+        "min_after": {
           "anyOf": [
             {
-              "type": "number"
+              "type": "string",
+              "format": "duration"
             },
             {
               "type": "null"
@@ -2902,10 +2904,11 @@
           ],
           "default": null
         },
-        "max_seconds": {
+        "max_after": {
           "anyOf": [
             {
-              "type": "number"
+              "type": "string",
+              "format": "duration"
             },
             {
               "type": "null"
