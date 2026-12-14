@@ -64,6 +64,9 @@ mode raise `AuthError` naming what is missing. `validate` toggles response valid
 `settings={'nado': {'spot_leverage': True}}` lets a spot order borrow; without it spot
 orders never borrow, and one that would is refused (`2017`).
 `settings={'nado': {'reduce_only': True}}` makes an order reduce-only.
+`settings={'nado': {'time_in_force': 'ioc'}}` (or `'fok'`) signs a `LIMIT` or `MARKET`
+order immediate-or-cancel (or fill-or-kill); a `POST_ONLY` order with it raises
+`ValueError`.
 
 ## Venue-specific semantics
 

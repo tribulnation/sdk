@@ -150,7 +150,9 @@ class OrderBookMarket(Public, Market):
     """Place a `LIMIT` (resting until cancelled), `POST_ONLY` or `MARKET` order (an
     immediate-or-cancel limit at `price`, the worst acceptable); the id is its digest.
 
-    Spot orders never borrow unless `settings={'nado': {'spot_leverage': True}}`.
+    Spot orders never borrow unless `settings={'nado': {'spot_leverage': True}}`;
+    `settings={'nado': {'time_in_force': 'ioc' | 'fok'}}` makes a `LIMIT` or `MARKET`
+    order immediate-or-cancel or fill-or-kill.
 
     Raises:
       AuthError: The client has no key to sign with.

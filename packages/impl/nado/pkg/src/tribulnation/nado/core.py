@@ -48,6 +48,10 @@ class Settings(TypedDict, total=False):
   reduce_only: bool
   """Only ever reduce the position (the appendix's reduce-only bit): an order that would
   open or grow one is refused, or cut to what closes it."""
+  time_in_force: Literal['ioc', 'fok']
+  """Sign a `LIMIT` or `MARKET` order immediate-or-cancel (`ioc`: fill what crosses,
+  cancel the rest) or fill-or-kill (`fok`: fill entirely or not at all) instead of its
+  type's default. A `POST_ONLY` order with it is refused (`ValueError`)."""
 
 
 X18 = Decimal(10) ** 18
