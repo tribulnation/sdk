@@ -65,6 +65,7 @@ from tribulnation.sdk.market import (
   FundingRate,
   FundingPayment,
   InterestPayment,
+  VolumeQuota,
 )
 
 from . import codec
@@ -75,6 +76,10 @@ log = logging.getLogger(__name__)
 CANCEL_AFTER_TIMEOUT = 30.0
 """Seconds `ProxyMarket.cancel_all_after` waits for its reply: a dead man's switch must
 not hang silently on a gateway that drops the request."""
+
+VOLUME_QUOTA_TIMEOUT = 10.0
+"""Seconds `ProxyExchange.volume_quota` waits for its reply before answering `None`: a
+gateway that predates the request drops it unanswered."""
 
 
 class GatewayError(Exception):
@@ -787,6 +792,32 @@ class ProxyExchange(Exchange):
       )
     )
     return resp.tickers
+
+  async def volume_quota(self, *, ttl: timedelta | None = None) -> VolumeQuota | None:
+    """Forward the account's volume quota through the gateway.
+
+    A gateway that predates the request drops it unanswered, so no reply within
+    `VOLUME_QUOTA_TIMEOUT` answers `None`, as for a venue without a quota; errors the
+    gateway answers are raised.
+    """
+    req = codec.VolumeQuotaReq(
+      id=str(uuid4()),
+      account_id=self._account_id,
+      exchange_id=self._exchange_id,
+      ttl=ttl,
+    )
+    try:
+      resp: codec.VolumeQuotaResp = await asyncio.wait_for(
+        self._conn.call(req), VOLUME_QUOTA_TIMEOUT
+      )
+    except TimeoutError:
+      log.warning(
+        'No volume_quota reply in %g s from the gateway (older than the request?): %s',
+        VOLUME_QUOTA_TIMEOUT,
+        self.id,
+      )
+      return None
+    return resp.quota
 
 
 @dataclass

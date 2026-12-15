@@ -194,6 +194,10 @@ async with sdk.depth_stream('hl::ETH', settings={'hyperliquid': {'depth_source':
   answer for `MARKET` and IOC orders, with no further request. A `resting` order is
   confirmed by polling `orderStatus` (`query_order`). An IOC that matched nothing still
   raises `OrderRejected`.
+- **`volume_quota(ttl=...)`**, on every exchange, reads the address's `userRateLimit`:
+  `remaining` is `nRequestsCap + nRequestsSurplus - nRequestsUsed` (at least zero),
+  `cap`, `used` and `volume` (`cumVlm`, USD) as reported. Answers younger than `ttl` are
+  shared between the account's exchanges.
 - Builder-DEX perps use a DEX-scoped asset-id formula (`100000 + dex_idx*10000 + asset_idx`);
   default-DEX perps use the plain asset index. This only matters internally — you address
   markets by name.

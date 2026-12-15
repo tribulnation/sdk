@@ -63,6 +63,7 @@ from tribulnation.sdk.market import (
   PerpCollateral,
   FundingRate,
   FundingPayment,
+  VolumeQuota,
 )
 from tribulnation.sdk.market.venue import ExchangeDescription
 from tribulnation.sdk.impl.accounts import VenueId
@@ -514,6 +515,20 @@ class ExchangeCollateralReq(Msg, kw_only=True, tag='exchange_collateral'):
   """How old a shared answer may be (ISO 8601 duration); null asks the venue afresh."""
 
 
+class VolumeQuotaReq(Msg, kw_only=True, tag='volume_quota'):
+  """Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`).
+
+  A gateway that predates it fails to decode it and drops it unanswered; the Python
+  proxy then answers `None` after `proxy.VOLUME_QUOTA_TIMEOUT`.
+  """
+
+  account_id: str
+  """Account key addressing the venue, e.g. `\'hl\'`."""
+  exchange_id: str
+  ttl: timedelta | None = None
+  """How old a shared answer may be (ISO 8601 duration); null asks the venue afresh."""
+
+
 class BalanceReq(Msg, kw_only=True, tag='balance'):
   """Fetch one asset's balance on a spot exchange."""
 
@@ -539,6 +554,7 @@ CallReq = (
   | PerpStatsReq
   | ExchangeCollateralReq
   | BalanceReq
+  | VolumeQuotaReq
   | BalancesReq
   | CollateralIdReq
   | RulesReq
@@ -724,6 +740,12 @@ class BalanceResp(Msg, kw_only=True, tag='balance'):
   balance: Balance
 
 
+class VolumeQuotaResp(Msg, kw_only=True, tag='volume_quota'):
+  """The account's volume quota; null when the account has none."""
+
+  quota: VolumeQuota | None
+
+
 class BalancesResp(Msg, kw_only=True, tag='balances'):
   """A spot market's base and quote balances."""
 
@@ -867,6 +889,7 @@ ServerMsg = (
   | CollateralResp
   | PerpCollateralResp
   | BalanceResp
+  | VolumeQuotaResp
   | BalancesResp
   | CollateralIdResp
   | MarketsResp

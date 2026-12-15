@@ -153,6 +153,41 @@ Pages have no global ordering guarantee. Hyperliquid's fills feed retains only i
 recent history and does not include TWAP slice fills. A current market catalogue
 is never scanned as a substitute for historical account data.
 
+## Volume quota
+
+Some venues budget an account's order actions by its trading volume. Read what is left
+from any exchange of the account:
+
+```python
+from datetime import timedelta
+
+exchange = await sdk.exchange('lighter:perp')
+quota = await exchange.volume_quota(ttl=timedelta(seconds=30))
+if quota is not None:
+  print(quota.remaining, quota.cap, quota.observed_at)
+```
+
+It answers a `VolumeQuota`, or `None` when the venue, or the account's tier, has no
+volume quota. A read that fails raises; it never answers `None`. The quota is the
+account's, so every exchange of the account answers the same. `ttl` works as for the
+other account reads: `None` asks the venue afresh, and a `timedelta` accepts an answer
+up to that old, including, on Lighter, the quota the account's latest order reply
+reported, so a gauge of an account that trades rarely sends a request.
+
+- Lighter: Plus and Premium accounts, read from `accountLimits` with the refill cap, or
+  from the last order reply within `ttl`. The quota is the L1 address's, shared by its
+  sub-accounts, and the read needs an API key or a read-only auth token. Standard
+  accounts answer `None`: Lighter enforces no quota on them.
+- Hyperliquid: the address's `/exchange` request budget from `userRateLimit`, with
+  `cap` (`nRequestsCap`), `used` (`nRequestsUsed`) and `volume` (`cumVlm`); `remaining`
+  is `cap + nRequestsSurplus - used`, at least zero. Cancels have a higher limit of
+  their own, not reported here.
+- Other venues answer `None`.
+
+Through a gateway that predates the request, `volume_quota` answers `None` after 10
+seconds without a reply; see the
+[gateway protocol](../gateway-protocol.md).
+
 ## Perpetuals
 
 Perpetual markets are scope similarly, just use different methods:

@@ -27,6 +27,7 @@ from tribulnation.sdk.market import (
   is_spot,
   is_perp,
   is_margin,
+  VolumeQuota,
 )
 from tribulnation.sdk.market.market import open_trades_stream, place_on
 from tribulnation.sdk.market.types.book import reading_books_only
@@ -89,6 +90,12 @@ class Gateway:
     if not is_margin(mkt):
       raise ValueError(f'market {market_id} is not a margin market')
     return mkt
+
+  async def _volume_quota(self, msg: codec.VolumeQuotaReq) -> VolumeQuota | None:
+    """The addressed exchange's `volume_quota`."""
+    venue = await self._sdk.venue(msg.account_id)
+    exchange = await venue.exchange(msg.exchange_id)
+    return await exchange.volume_quota(ttl=msg.ttl)
 
   async def handler(self, request: web.Request) -> web.StreamResponse:
     """Serve multiplexed requests and streams on one WebSocket.
@@ -348,6 +355,8 @@ class Gateway:
         return codec.BalanceResp(
           id=msg.id, balance=await spot.balance(msg.asset, ttl=msg.ttl)
         )
+      case codec.VolumeQuotaReq():
+        return codec.VolumeQuotaResp(id=msg.id, quota=await self._volume_quota(msg))
       case codec.BalancesReq():
         return codec.BalancesResp(
           id=msg.id,

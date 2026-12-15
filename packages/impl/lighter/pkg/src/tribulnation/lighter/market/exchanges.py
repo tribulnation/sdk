@@ -17,6 +17,7 @@ from tribulnation.sdk.market import (
   SpotExchange,
   Ticker,
   Trade,
+  VolumeQuota,
 )
 
 from ..core import parse_market_id
@@ -101,6 +102,10 @@ class LighterPerpExchange(Public, PerpExchange):
     async for page in history.funding_payments(self.shared, index, start, end):
       yield page
 
+  async def volume_quota(self, *, ttl: timedelta | None = None) -> VolumeQuota | None:
+    """The account's volume quota, the same on both exchanges; see `Shared.volume_quota`."""
+    return await self.shared.volume_quota(ttl=ttl)
+
   async def perp_collateral(
     self, market_id: str | None = None, /, *, ttl: timedelta | None = None
   ) -> PerpCollateral:
@@ -144,6 +149,10 @@ class LighterSpotExchange(Public, SpotExchange):
     if not asset.isdigit():
       raise ValueError(f'Lighter asset ids are numeric, got {asset!r}')
     return account.spot_balance(await self.shared.account(ttl=ttl), int(asset))
+
+  async def volume_quota(self, *, ttl: timedelta | None = None) -> VolumeQuota | None:
+    """The account's volume quota, the same on both exchanges; see `Shared.volume_quota`."""
+    return await self.shared.volume_quota(ttl=ttl)
 
   async def tickers(
     self,

@@ -39,6 +39,7 @@ from .types import (
   Rules,
   SpotRules,
   Fees,
+  VolumeQuota,
 )
 from .settings import Settings
 from .market import (
@@ -167,6 +168,28 @@ class Exchange(SDK):
 
     Returns:
       A mapping of market ID to its `Ticker`.
+    """
+
+  @SDK.method
+  async def volume_quota(self, *, ttl: timedelta | None = None) -> VolumeQuota | None:
+    """Fetch the account's volume quota: how many more rate-limited actions the venue
+    lets it send, a budget its trading volume earns.
+
+    The quota is the venue account's, so every exchange of one account answers the
+    same. The default answers `None`: the venue (or this account's tier) has no
+    volume quota.
+
+    Args:
+      ttl: How old an answer may be; `None` asks afresh. A venue may answer from the
+        replies to the account's own order actions when they are younger than `ttl`.
+        See `Market`.
+
+    Returns:
+      The quota, or `None` when the account has none.
+
+    Raises:
+      Error: The venue could not be read (e.g. `NetworkError`, `AuthError`); a failed
+        read never answers `None`.
     """
 
   @SDK.method

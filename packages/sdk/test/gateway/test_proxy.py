@@ -21,6 +21,7 @@ from tribulnation.sdk.gateway.proxy import ProxySDK
 from tribulnation.sdk.gateway.server import Gateway
 from tribulnation.sdk import (
   ApiError,
+  AuthError,
   LeverageNotSet,
   NetworkError,
   NotSupported,
@@ -51,6 +52,7 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
   TradingMarkets,
+  VolumeQuota,
 )
 from tribulnation.sdk.market.types.book import reading_books_only
 from tribulnation.sdk.market.exchange import PerpExchange
@@ -103,6 +105,8 @@ class MockState:
   """What `cancel_all_after` answers; `None` leaves the default (`NotSupported`)."""
   timer_afters: list[timedelta] = field(default_factory=list[timedelta])
   """The `after` every `cancel_all_after` call received, in call order."""
+  quota: VolumeQuota | None = None
+  """What the exchange's `volume_quota` answers."""
 
 
 def book(price: str = '100') -> Book:
@@ -345,6 +349,11 @@ class MockExchange(PerpExchange):
     """Provide an empty bulk statistics snapshot."""
     self.state.ttls.append(('perp_stats', ttl))
     return {}
+
+  async def volume_quota(self, *, ttl: timedelta | None = None):
+    """Answer the state's quota, recording the `ttl`."""
+    self.state.ttls.append(('volume_quota', ttl))
+    return self.state.quota
 
   async def perp_collateral(
     self, market_id: str | None = None, *, ttl: timedelta | None = None
@@ -874,6 +883,85 @@ async def test_cancel_all_after_without_reply_raises_network_error(
   with pytest.raises(NetworkError, match='No cancel_all_after reply'):
     await market.cancel_all_after(timedelta(seconds=30))
   assert (await sdk._conn.ctx).pending == {}
+
+
+@pytest.mark.asyncio
+async def test_volume_quota_through_gateway(
+  sdk: ProxySDK, mock_state: MockState
+) -> None:
+  """The quota crosses the gateway whole, addressed to the exchange, with its `ttl`."""
+  mock_state.quota = VolumeQuota(
+    remaining=10_400,
+    observed_at=datetime(2026, 12, 15, 12, 0, 0, 250000, tzinfo=timezone.utc),
+    cap=12_345,
+    used=1_945,
+    volume=Decimal('2345.123456789'),
+  )
+  sent = record_calls(sdk)
+  exchange = await sdk.exchange(f'{ALIAS}:perp')
+
+  assert await exchange.volume_quota(ttl=timedelta(seconds=30)) == mock_state.quota
+  assert mock_state.ttls == [('volume_quota', timedelta(seconds=30))]
+  assert [
+    (r.account_id, r.exchange_id) for r in sent if isinstance(r, codec.VolumeQuotaReq)
+  ] == [(ALIAS, 'perp')]
+
+
+@pytest.mark.asyncio
+async def test_no_volume_quota_crosses_the_gateway_as_none(
+  sdk: ProxySDK, mock_state: MockState
+) -> None:
+  """An account without a quota answers `None` through the gateway, read afresh by default."""
+  exchange = await sdk.exchange('mock:perp')
+
+  assert await exchange.volume_quota() is None
+  assert mock_state.ttls == [('volume_quota', None)]
+
+
+@pytest.mark.asyncio
+async def test_a_gateway_predating_volume_quota_answers_none(
+  sdk: ProxySDK, mock_state: MockState, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  """An older gateway drops the request it cannot decode: `None` after
+  `VOLUME_QUOTA_TIMEOUT`, without raising or leaving the request pending."""
+  mock_state.quota = VolumeQuota(remaining=1, observed_at=datetime.now(timezone.utc))
+  decode = codec.decode_client
+  dropped: list[str] = []
+
+  def old_decoder(data: str | bytes) -> codec.ClientMsg:
+    """Decode like a gateway that predates `volume_quota`."""
+    msg = decode(data)
+    if isinstance(msg, codec.VolumeQuotaReq):
+      dropped.append(msg.id)
+      raise msgspec.ValidationError("Invalid value 'volume_quota' - at `$.tag`")
+    return msg
+
+  monkeypatch.setattr(codec, 'decode_client', old_decoder)
+  monkeypatch.setattr(proxy, 'VOLUME_QUOTA_TIMEOUT', 0.05)
+  exchange = await sdk.exchange('mock:perp')
+
+  assert await exchange.volume_quota() is None
+  assert await exchange.volume_quota(ttl=timedelta(seconds=1)) is None
+  assert len(dropped) == 2
+  assert mock_state.ttls == []
+  assert (await sdk._conn.ctx).pending == {}
+
+
+@pytest.mark.asyncio
+async def test_volume_quota_errors_survive_gateway(
+  sdk: ProxySDK, mock_state: MockState, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  """A failed venue read raises its SDK error through the gateway; it never reads as `None`."""
+
+  async def fail(self: MockExchange, *, ttl: timedelta | None = None) -> VolumeQuota:
+    """Fail like a rejected credential."""
+    raise AuthError('token rejected')
+
+  monkeypatch.setattr(MockExchange, 'volume_quota', fail)
+  exchange = await sdk.exchange('mock:perp')
+
+  with pytest.raises(AuthError, match='token rejected'):
+    await exchange.volume_quota()
 
 
 @pytest.mark.asyncio

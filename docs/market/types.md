@@ -169,6 +169,24 @@ fee-token conversion or rounding.
   and the `initial_ratio` and `maintenance_ratio` properties. See
   [Collateral & Risk](collateral.md) for what they mean and which pool they describe.
 
+## Volume quota
+
+`VolumeQuota` is what `Exchange.volume_quota` reads: how many more rate-limited actions
+the venue lets the account send, a budget its trading volume earns.
+
+- `remaining`: actions left before the venue throttles the account, an `int` in the
+  venue's units: Lighter counts quota (one per order create, modify or cancel-all
+  transaction), Hyperliquid counts `/exchange` requests.
+- `observed_at`: when it was read, in UTC, from the venue or from the reply to the
+  account's last order action that reported it.
+- `cap`, `used`: the cap the venue reports and the actions it counts as spent, in the
+  same units; `volume`: the cumulative trading volume, in USD, that earned the budget.
+  Each is `None` where the venue doesn't report it. `remaining` is the venue's own
+  count and need not equal `cap - used`: on Lighter, purchased quota can take it above
+  the refill cap; on Hyperliquid it adds carried-over requests (`nRequestsSurplus`).
+
+See [volume quota](hierarchy.md#volume-quota) for the call.
+
 ## Perpetuals
 
 - `FundingRate`: `rate`, `time`, and an optional `premium`.

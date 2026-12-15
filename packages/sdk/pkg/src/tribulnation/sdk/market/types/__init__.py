@@ -17,6 +17,7 @@ from .ticker import Ticker
 from .trades import Trade, ExchangeTrade
 from .rules import Rules, SpotRules
 from .fees import Fees
+from .quota import VolumeQuota
 
 __all__ = [
   'Balance',
@@ -47,6 +48,7 @@ __all__ = [
   'SpotRules',
   'Ticker',
   'Trade',
+  'VolumeQuota',
   'candle_width',
   'candle_windows',
   'detached_books',

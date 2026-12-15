@@ -38,6 +38,7 @@ from .collateral import (
   spot_market_balances,
   spot_token_balance,
 )
+from .quota import volume_quota
 from .leverage import (
   perp_leverage,
   perp_available_notional,
@@ -84,4 +85,5 @@ __all__ = [
   'spot_token_balance',
   'trades_history',
   'trades_stream',
+  'volume_quota',
 ]

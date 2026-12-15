@@ -13,7 +13,7 @@ from typed_lighter import Lighter
 from typed_lighter.schemas import SendTxResponse
 
 from tribulnation.lighter.batching import OrderTx, TxBatcher
-from tribulnation.lighter.quota import VolumeQuota
+from tribulnation.lighter.quota import QuotaLog
 
 LOGGER = 'tribulnation.lighter'
 
@@ -29,9 +29,9 @@ class Clock:
     return self.now
 
 
-def quota(clock: Clock) -> VolumeQuota:
+def quota(clock: Clock) -> QuotaLog:
   """A quota on `clock` with the default throttles, spelled out for the tests."""
-  return VolumeQuota(
+  return QuotaLog(
     account='main', interval=600, step=500, threshold=2000, low_interval=60, clock=clock
   )
 
@@ -173,7 +173,7 @@ async def test_the_batcher_records_lone_and_batched_replies(
   caplog.set_level(logging.INFO, logger=LOGGER)
   tx = Tx(remaining=9000)
   batcher = TxBatcher(
-    cast(Lighter, SimpleNamespace(tx=tx)), quota=VolumeQuota(account='main')
+    cast(Lighter, SimpleNamespace(tx=tx)), quota=QuotaLog(account='main')
   )
   await batcher.submit(order_tx(10000))
   assert batcher.quota.remaining == 10000

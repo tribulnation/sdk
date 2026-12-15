@@ -109,6 +109,7 @@ requests address a market as `<account_id>:<exchange_id>:<market_id>`, e.g.
 | `exchange_collateral` | `account_id`, `exchange_id`, `ttl`? | Fetch a perpetual exchange's pool as generic collateral. |
 | `balance` | `account_id`, `exchange_id`, `asset`, `ttl`? | Fetch one asset's balance on a spot exchange. |
 | `exchange_perp_collateral` | `account_id`, `exchange_id`, `ttl`? | Fetch a perpetual exchange's margin bucket. |
+| `volume_quota` | `account_id`, `exchange_id`, `ttl`? | Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`). A gateway older than this request drops it unanswered; the Python proxy answers `null` after 10 s without a reply. |
 | `depth` | `market_id`, `levels`?, `settings`? | Fetch one order book snapshot. |
 | `rules` | `market_id`, `refetch`? | Fetch trading rules. |
 | `fees` | `market_id`, `refetch`? | Fetch account-specific trading fees. |
@@ -171,6 +172,7 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `position` | `position`: `Position` |
 | `balance` | `balance`: `Balance` |
 | `balances` | `balances`: `SpotBalances` |
+| `volume_quota` | `quota`: `VolumeQuota`, `{"remaining", "observed_at", "cap", "used", "volume"}`, or `null` when the account has no volume quota; `remaining`, `cap` and `used` are integers in the venue's units, `volume` a Decimal (USD), `cap`, `used` and `volume` `null` when unknown |
 | `collateral_id` | `value`: collateral ID string |
 | `perp_position` | `position`: `PerpPosition`, `{"size", "entry_price", "liquidation_price"}`; `liquidation_price` is a Decimal or `null` when there is none, and gateways predating it omit it (read as `null`) |
 | `remaining_position_limit` | `limit`: `RemainingPositionLimit`, `{"long", "short"}`, each a Decimal or `null` when no limit is known |

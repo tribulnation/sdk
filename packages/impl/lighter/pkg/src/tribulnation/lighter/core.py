@@ -2,7 +2,7 @@
 
 from functools import cached_property
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 import asyncio
 import time
@@ -18,6 +18,7 @@ from typing_extensions import (
 )
 from typed_lighter import Lighter
 from typed_lighter.api.account.get import DetailedAccount
+from typed_lighter.api.account.limits import AccountLimits
 from typed_lighter.api.markets.order_book_details import (
   PerpsOrderBookDetail,
   SpotOrderBookDetail,
@@ -32,10 +33,10 @@ from tribulnation.sdk.core import (
   Subscription,
   exception_wrapper,
 )
-from tribulnation.sdk.market import Book, Trade
+from tribulnation.sdk.market import Book, Trade, VolumeQuota
 
 from .batching import TxBatcher
-from .quota import VolumeQuota
+from .quota import QuotaLog
 
 T = TypeVar('T')
 
@@ -177,7 +178,7 @@ class Shared(SDK):
   def batcher(self) -> TxBatcher:
     """Send the client's order transactions one request at a time, batching what waits."""
     return TxBatcher(
-      self.client, quota=VolumeQuota(account=self.account_id or self.venue_id)
+      self.client, quota=QuotaLog(account=self.account_id or self.venue_id)
     )
 
   def resources(self) -> Iterable[AsyncContextManager[object]]:
@@ -307,6 +308,40 @@ class Shared(SDK):
       ttl=ttl,
     )
     return accounts['accounts'][0]
+
+  async def volume_quota(self, *, ttl: timedelta | None) -> VolumeQuota | None:
+    """The account's volume quota, `None` on a Standard account (see `QuotaLog`).
+
+    With a `ttl`, the quota the account's last order reply reported answers while it
+    is younger than that and `accountLimits` confirmed the tier and cap within
+    `quota.LIMITS_TTL`, so a gauge of an account that trades sends a request only that
+    often. Otherwise `accountLimits` is read, shared like `account` (ADR 0054). The
+    quota is the L1 address's, shared by its sub-accounts; the read needs the
+    credentials' account (an API key or a read-only auth token).
+
+    Args:
+      ttl: How old an answer may be; `None` asks afresh (see `SharedReads`).
+
+    Raises:
+      AuthError: The client has neither an API key nor an auth token.
+      ApiError: A Plus or Premium account's `accountLimits` omits the quota and no
+        order reply has reported one.
+    """
+    quotas = self.batcher.quota
+    quota = quotas.recent(ttl) if ttl is not None else None
+    if quota is None:
+      index = self.private_index
+
+      async def read() -> tuple[datetime, AccountLimits]:
+        """`accountLimits`, with the time its request started."""
+        started = quotas.now()
+        return started, await self.call(lambda: self.client.api.account.limits(index))
+
+      observed_at, limits = await self.reads.read(
+        ('accountLimits', index), read, ttl=ttl
+      )
+      quota = quotas.note_limits(limits, observed_at=observed_at)
+    return quota
 
 
 def master_index(accounts: Sequence[DetailedAccount], address: str) -> int:

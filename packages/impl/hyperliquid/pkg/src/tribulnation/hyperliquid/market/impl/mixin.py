@@ -14,7 +14,7 @@ from typing_extensions import (
 )
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import asyncio
 import os
@@ -40,6 +40,7 @@ from typed_hyperliquid.info.clearinghouse_state import ClearinghouseState
 from typed_hyperliquid.info.spot_clearinghouse_state import SpotClearinghouseState
 from typed_hyperliquid.info.user_abstraction import Response as UserAbstraction
 from typed_hyperliquid.info.active_asset_data import ActiveAssetData
+from typed_hyperliquid.info.user_rate_limit import UserRateLimitResponse
 from typed_hyperliquid.info.perp_meta_and_asset_ctxs import (
   PerpDexMeta,
   PerpAssetContext,
@@ -328,6 +329,27 @@ class Shared(SDK):
       return frozenset(await self.client.info.perps_at_open_interest_cap(dex))
 
     return await self.reads.read(('perpsAtOpenInterestCap', dex), read, ttl=ttl)
+
+  async def user_rate_limit(
+    self, *, ttl: timedelta | None
+  ) -> tuple[datetime, UserRateLimitResponse]:
+    """The account's `/exchange` request budget, with the time its request started
+    (UTC), shared like `clearinghouse_state`.
+
+    Read for the account's address, the user of every other account read; Hyperliquid
+    counts each sub-account as a user of its own.
+
+    Args:
+      ttl: How old a shared answer may be; `None` asks afresh (see `SharedReads`).
+    """
+    address = self.address
+
+    async def read() -> tuple[datetime, UserRateLimitResponse]:
+      """`userRateLimit`, with the time its request started."""
+      started = datetime.now(timezone.utc)
+      return started, await self.client.info.user_rate_limit(user=address)
+
+    return await self.reads.read(('userRateLimit', address), read, ttl=ttl)
 
   def forget_active_asset_data(self, coin: str):
     """Drop the shared leverage setting of `coin`, e.g. after changing it."""

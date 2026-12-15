@@ -11,6 +11,7 @@ from typed_hyperliquid.info.spot_meta_and_asset_ctxs import SpotAssetCtx, SpotPa
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import PaginatedResponse
 from tribulnation.sdk.market import (
+  VolumeQuota,
   Balance,
   Book,
   SpotExchange as _SpotExchange,
@@ -22,7 +23,7 @@ from tribulnation.sdk.market import (
 from tribulnation.sdk.market.exchange import ticker_from_book
 
 from tribulnation.hyperliquid.core import wrap_exceptions
-from .impl import SpotMixin, spot_token_balance
+from .impl import SpotMixin, spot_token_balance, volume_quota
 from .impl.depth import parse_book
 from .spot_market import SpotMarket
 from .impl.exchange_history import exchange_trades_history
@@ -167,6 +168,11 @@ class SpotExchange(SpotMixin, _SpotExchange):
 
     await asyncio.gather(*(_enrich(c, m) for c, m in coin_to_market.items()))
     return result
+
+  async def volume_quota(self, *, ttl: timedelta | None = None) -> VolumeQuota:
+    """The account's `/exchange` request budget, the same on every exchange; see
+    `impl.volume_quota`."""
+    return await volume_quota(self, ttl=ttl)
 
   async def balance(self, asset: str, /, *, ttl: timedelta | None = None) -> Balance:
     """One token's balance by token index (`'0'` is USDC); `free` is `total - hold`."""
