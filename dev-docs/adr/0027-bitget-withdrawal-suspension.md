@@ -2,7 +2,8 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: accepted; implementation and release qualification remain separate.
+1. Status: superseded by [ADR 0079](0079-wallet-out-of-release-evidence.md), which
+   removes Wallet from release evidence; the exclusion lapsed on 2026-10-09.
 2. Date: 2026-09-25
 3. Amends: [ADR 0013](0013-all-read-suites-release-gate.md), for one Bitget check only.
 

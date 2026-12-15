@@ -35,7 +35,7 @@ not a changelog or a substitute for API documentation and tests.
 | [0010](0010-defer-bitget-uta-coin.md) | Defer Bitget UTA coin support | Accepted; amended by 0018 |
 | [0011](0011-liquidity-independent-consistency.md) | Compare available quote sides without guaranteeing liquidity | Accepted |
 | [0012](0012-deribit-public-mainnet-private-testnet.md) | Deribit mainnet public metadata and testnet private Report evidence | Accepted |
-| [0013](0013-all-read-suites-release-gate.md) | Require all supported read-only suites alongside market consistency | Accepted; amends 0003 and 0006; amended by 0016, 0027 and 0042 |
+| [0013](0013-all-read-suites-release-gate.md) | Require all supported read-only suites alongside market consistency | Accepted; amends 0003 and 0006; amended by 0016, 0027, 0042 and 0079 |
 | [0014](0014-bit2me-native-ticker-limitation.md) | Preserve Bit2Me native tickers with a visible upstream quote limitation | Accepted; amends 0003 and 0011; amended by 0022 and 0048 |
 | [0015](0015-single-venue-doc-examples.md) | Linear per-venue documentation examples without hidden support | Accepted |
 | [0016](0016-report-snapshot-release-scope.md) | Qualify Report snapshots; application auditing owns history correctness | Accepted; amends 0013 |
@@ -49,7 +49,7 @@ not a changelog or a substitute for API documentation and tests.
 | [0024](0024-exchange-account-history.md) | Native exchange-wide personal history with market-attributed records | Accepted |
 | [0025](0025-missing-market-data.md) | Structured missing market data and a narrow MEXC index exclusion | Accepted; amended by 0030 |
 | [0026](0026-pin-qualification-catalogue.md) | Verify releases against the recorded Catalogue snapshot instead of moving main | Accepted; amends 0003 |
-| [0027](0027-bitget-withdrawal-suspension.md) | Dated exclusion for Bitget's venue-wide withdrawal suspension | Accepted; amends 0013 |
+| [0027](0027-bitget-withdrawal-suspension.md) | Dated exclusion for Bitget's venue-wide withdrawal suspension | Superseded by 0079; amended 0013 |
 | [0028](0028-fill-dependent-fee-asset.md) | Fill-dependent fee asset in market rules | Accepted |
 | [0029](0029-client-order-ids.md) | Client order IDs on orders, order and client order IDs on fills | Accepted |
 | [0030](0030-mexc-bulk-stats-omit-missing-index.md) | MEXC bulk stats omit markets without an index | Accepted |
@@ -100,3 +100,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0076](0076-confirmed-order-placement.md) | `place_order(confirm=timedelta)`: wait for a final order and its total fill | Proposed; implemented in the SDK, gateway and nine venues, not release-verified |
 | [0077](0077-margin-trade-hidden-book-level-limitation.md) | margin.trade ticker sides its order book omits, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
 | [0078](0078-account-volume-quota.md) | `Exchange.volume_quota`: the account's volume-earned action budget, and `None` from gateways predating it | Proposed; implemented in the SDK, gateway, Lighter and Hyperliquid, not release-verified |
+| [0079](0079-wallet-out-of-release-evidence.md) | Wallet reads are not release evidence | Accepted; amends 0013; supersedes 0027 |

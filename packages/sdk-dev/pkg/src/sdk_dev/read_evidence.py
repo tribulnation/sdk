@@ -2,7 +2,6 @@
 
 import ast
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import date, datetime, timezone
 import io
 import json
 import os
@@ -35,22 +34,6 @@ from .support import (
   mode_rank,
 )
 from .surface_evidence import Group, TESTS
-
-SUSPENSIONS: dict[tuple[str, str], date] = {
-  ('bitget', 'wallet.test_withdrawal_methods_not_empty'): date(2026, 10, 9),
-}
-"""Venue-wide withdrawal suspensions excluded until a fixed last day (ADR 0027)."""
-
-
-def today() -> date:
-  """The current UTC date; suspensions lapse on the day after their last day."""
-  return datetime.now(timezone.utc).date()
-
-
-def suspended(venue: str, check: str) -> bool:
-  """Whether a documented venue-wide withdrawal suspension excludes this check."""
-  until = SUSPENSIONS.get((venue, check))
-  return until is not None and today() <= until
 
 
 class Case(StrictModel):
@@ -146,8 +129,6 @@ def inventory(
         exclusion = None
         if method not in enabled:
           exclusion = 'unsupported'
-        elif suspended(venue, f'{surface}.{test}'):
-          exclusion = 'venue_withdrawals_suspended'
         elif surface == 'report' and public_report(impl, mode):
           exclusion = PUBLIC_ONLY
         cases.append(
@@ -358,7 +339,6 @@ class Recorder:
         if item.path.resolve() != case.path.resolve() or item.originalname != case.test:
           continue
         account_param = {
-          'wallet': 'wallet_account',
           'earn': 'earn_account',
           'report': 'report_account',
           'bitget': 'account_id'
