@@ -1,5 +1,5 @@
 # Local SDK evidence: kraken
 
-Run completed: 2026-12-11T10:30:04.903043+00:00
+Run completed: 2026-12-15T18:37:29.231747+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.

@@ -1,23 +1,25 @@
-# tribulnation-sdk 4.6.1
+# tribulnation-sdk 4.7.0
 
-A patch release: `market.Settings` types a `kucoin` entry, and account fields carry their
-docstrings into the Account JSON schema. Nothing is removed or renamed; behavior is
-unchanged, and adapters keep their current releases and floors.
+A minor release: two new account-safety reads and controls, through the gateway too.
+Nothing is removed or renamed; adapters keep working on their current releases.
 
-Changed:
+Added:
 
-1. `market.Settings` types a `kucoin` entry (`tribulnation.kucoin.market.orders.KucoinSettings`):
-   `time_in_force='IOC'` for KuCoin limit orders and `reduce_only` on perpetuals, which
-   need tribulnation-kucoin >=0.13.0 (#464). The import is type-only; the `kucoin` extra
-   keeps its floor.
-2. `BaseAccount` sets pydantic's `use_attribute_docstrings`, so each account field's
-   docstring is its description in the Account JSON schema (`tn engine schema`). The
-   Coinbase, Deribit and KuCoin credential fields gain the docstrings they lacked. The
-   `pydantic>=2.7` dependency is now declared; `accounts/base.py` already imported it (#460).
+1. `Market.cancel_all_after(after: timedelta) -> CancelAfter`: arms (or, with `0`,
+   disarms) the venue's cancel-all timer, a dead man's switch. The default raises
+   `NotSupported`; Aster, Binance USD-M, Kraken Spot, Hyperliquid and Lighter implement it
+   in their next releases (#475). Through the gateway it is the `cancel_all_after`
+   message; with no reply in 30 s the proxy raises `NetworkError`, since the timer's state
+   is then unknown.
+2. `Exchange.volume_quota(*, ttl=None) -> VolumeQuota | None` and the `VolumeQuota` type:
+   the account's volume-earned action budget (`remaining`, `observed_at`; `cap`, `used`,
+   `volume` when the venue reports them). The default answers `None`: no volume quota.
+   Lighter and Hyperliquid implement it in their next releases (#479, ADR 0078). Through
+   the gateway it is the `volume_quota` message; a gateway older than it drops the request,
+   and the proxy then answers `None` after 10 s.
 
-Release qualification on 2026-12-11 re-recorded the read suites and market consistency of
-every venue in scope, since `market.Settings` and `accounts/base.py` are shared SDK inputs:
-19 venues, Kraken's tribulnation-kraken 0.10.1 evidence of the same day being its baseline.
-Only read-only suites ran. Committed evidence under `release-evidence/` matches pinned Catalogue
-`ae579e546653a998abe87996be09e12ad06f5cf3`; `sdk-dev results release sdk` verifies every
-venue (EVEDEX qualifies public-only, ADR 0072).
+Gateways and proxies of different versions interoperate: the new messages are the only
+protocol change, and an older peer ignores what it does not know.
+
+Release qualification re-records the read suites and market consistency of every venue
+in scope, since `Market` and `Exchange` are shared SDK inputs. Only read-only suites run.

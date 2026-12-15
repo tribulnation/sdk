@@ -218,7 +218,7 @@
         "version": "2026.9.1"
       },
       "sdk-dev": {
-        "files_sha256": "2a32745c46d6f551066f59a6a70b2f7aa93da3017f7507c1516e280d2d35ef5a",
+        "files_sha256": "a5c7007f9566e94abada7d676bcc947e3a3710c2508ac02aa9e59e50f6a8ca3f",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -248,12 +248,12 @@
         "version": "0.6.0"
       },
       "tribulnation-kucoin": {
-        "files_sha256": "e1bc6db7c19c7bb5510e54770e0941b3b51005be21a667665d9b003df295ab9f",
+        "files_sha256": "0eb74ce7d4809d47e9cabc3a469dfe520fb3033175aec6fb67282004946d3764",
         "metadata_sha256": "74fc122d31825eebd6b51e4bdacfca55d7350d1d150e26792435ca70e1945b4c",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "2bb813788c08396f4a033c3ea09a645d6fbcf9c024bf6d08e20d9237ea91b185",
+        "files_sha256": "a2a033ccec21146e160c694cda3d2a440b7249317de42a48904687cf87ef2ff5",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -290,7 +290,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "b2c101a424ae1af5e5cfb22744a40b4e854d90e2d3e7599acce620306362f49e",
+    "source_sha256": "a8cdd65b23aaf1f11bf90dc2a9672c7f51e1e1f7cb1c98e789ee52aeead9f5bc",
     "venue": "kucoin"
   },
   "before": {
@@ -512,7 +512,7 @@
         "version": "2026.9.1"
       },
       "sdk-dev": {
-        "files_sha256": "2a32745c46d6f551066f59a6a70b2f7aa93da3017f7507c1516e280d2d35ef5a",
+        "files_sha256": "a5c7007f9566e94abada7d676bcc947e3a3710c2508ac02aa9e59e50f6a8ca3f",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -542,12 +542,12 @@
         "version": "0.6.0"
       },
       "tribulnation-kucoin": {
-        "files_sha256": "e1bc6db7c19c7bb5510e54770e0941b3b51005be21a667665d9b003df295ab9f",
+        "files_sha256": "0eb74ce7d4809d47e9cabc3a469dfe520fb3033175aec6fb67282004946d3764",
         "metadata_sha256": "74fc122d31825eebd6b51e4bdacfca55d7350d1d150e26792435ca70e1945b4c",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "2bb813788c08396f4a033c3ea09a645d6fbcf9c024bf6d08e20d9237ea91b185",
+        "files_sha256": "a2a033ccec21146e160c694cda3d2a440b7249317de42a48904687cf87ef2ff5",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -584,12 +584,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "b2c101a424ae1af5e5cfb22744a40b4e854d90e2d3e7599acce620306362f49e",
+    "source_sha256": "a8cdd65b23aaf1f11bf90dc2a9672c7f51e1e1f7cb1c98e789ee52aeead9f5bc",
     "venue": "kucoin"
   },
-  "finished": "2026-12-11T11:00:02.303223Z",
-  "results_sha256": "5523354d4f9b32f4d4799c5a487b20c77b55950d087815160a17df2d873c360d",
+  "finished": "2026-12-15T18:38:26.675859Z",
+  "results_sha256": "008b9f568ca1aa6e8ea3a0f434679efbb9d4086d12f213669f60e7eec4e8ee08",
   "schema_version": 3,
-  "started": "2026-12-11T10:59:48.656237Z",
-  "summary_sha256": "014839f67742862968ece8f6c10f1472814e9eff2b50abf1b02274a5ea575a79"
+  "started": "2026-12-15T18:38:12.700282Z",
+  "summary_sha256": "ad17bf9e1665ba364c94d4119cf59bd0921c46899edf6ba813907b98a54b02ed"
 }

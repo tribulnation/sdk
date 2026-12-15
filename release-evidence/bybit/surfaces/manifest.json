@@ -218,7 +218,7 @@
         "version": "2026.9.1"
       },
       "sdk-dev": {
-        "files_sha256": "2a32745c46d6f551066f59a6a70b2f7aa93da3017f7507c1516e280d2d35ef5a",
+        "files_sha256": "a5c7007f9566e94abada7d676bcc947e3a3710c2508ac02aa9e59e50f6a8ca3f",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -253,7 +253,7 @@
         "version": "0.6.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "3b1c542f389307591aa768eccb40f375fa90496dafd09cb7e14f4f228b94dcdc",
+        "files_sha256": "bb94305c243b65ace93a285e3255025e7110f35f455bdc64130b1c7c9757d0d3",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -290,7 +290,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e10d77e76ef33b94bb66580b019135b401216d5da99530a60df3a467d2c7628b",
+    "source_sha256": "6be7899f11cd7b17398d3f62ff45afb4f7494d0e1dfb586eacb335f489f62d24",
     "venue": "bybit"
   },
   "before": {
@@ -512,7 +512,7 @@
         "version": "2026.9.1"
       },
       "sdk-dev": {
-        "files_sha256": "2a32745c46d6f551066f59a6a70b2f7aa93da3017f7507c1516e280d2d35ef5a",
+        "files_sha256": "a5c7007f9566e94abada7d676bcc947e3a3710c2508ac02aa9e59e50f6a8ca3f",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -547,7 +547,7 @@
         "version": "0.6.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "3b1c542f389307591aa768eccb40f375fa90496dafd09cb7e14f4f228b94dcdc",
+        "files_sha256": "bb94305c243b65ace93a285e3255025e7110f35f455bdc64130b1c7c9757d0d3",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -584,12 +584,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e10d77e76ef33b94bb66580b019135b401216d5da99530a60df3a467d2c7628b",
+    "source_sha256": "6be7899f11cd7b17398d3f62ff45afb4f7494d0e1dfb586eacb335f489f62d24",
     "venue": "bybit"
   },
-  "finished": "2026-12-11T10:33:33.156161Z",
-  "results_sha256": "cbf1af134e0c0a0609066a6fcae0bb29a1691e5e7a51abcdb108d4242895ff47",
+  "finished": "2026-12-15T18:36:06.990676Z",
+  "results_sha256": "ec44fc58f14b07c8ea1fcac8a0883311d01f47e1cecbfd4e625905ba74a0b2aa",
   "schema_version": 3,
-  "started": "2026-12-11T10:33:05.526726Z",
-  "summary_sha256": "04428056a4b0e3a08805eaae87a9b2940f2d4261206925f52427c15e7778f569"
+  "started": "2026-12-15T18:35:37.162300Z",
+  "summary_sha256": "71a9efa2bb470e1b4707c45bcf845b486f9df6119e6031909636d7b8ef9f1682"
 }
