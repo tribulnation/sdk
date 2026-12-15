@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from tribulnation.sdk.core import PaginatedResponse
 
 from tribulnation.sdk.market import (
+  VolumeQuota,
   PerpExchange as _PerpExchange,
   PerpCollateral,
   PerpStats,
@@ -16,7 +17,13 @@ from tribulnation.sdk.market import (
   FundingPayment,
 )
 
-from .impl import PerpMixin, perp_exchange_collateral, perp_stats, perp_tickers
+from .impl import (
+  PerpMixin,
+  perp_exchange_collateral,
+  perp_stats,
+  perp_tickers,
+  volume_quota,
+)
 from .perps_market import PerpMarket
 from .impl.exchange_history import exchange_trades_history, exchange_funding_payments
 
@@ -62,6 +69,11 @@ class PerpExchange(PerpMixin, _PerpExchange):
     if market_id is not None:
       return super().funding_payments(market_id, start, end)
     return PaginatedResponse(exchange_funding_payments(self, start=start, end=end))
+
+  async def volume_quota(self, *, ttl: timedelta | None = None) -> VolumeQuota:
+    """The account's `/exchange` request budget, the same on every exchange; see
+    `impl.volume_quota`."""
+    return await volume_quota(self, ttl=ttl)
 
   async def perp_collateral(
     self, market_id: str | None = None, /, *, ttl: timedelta | None = None
