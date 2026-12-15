@@ -37,21 +37,20 @@ Hyperliquid reports it on the `userRateLimit` info request.
    the account's tier enforces a quota, so a gauge of a trading account sends a request
    only that often, and a tier or cap change shows within it.
 5. Gateway: an exchange-addressed `volume_quota` request. A gateway that predates it
-   cannot decode it and answers nothing, which a client cannot tell from a stuck
-   gateway by waiting alone. So the gateway answers it within
-   `codec.VOLUME_QUOTA_REPLY_WITHIN` (10 s), as `NetworkError` if the venue is slower,
-   and the proxy waits 5 s longer. Silence past that is followed by a `venues` probe:
-   answered, the gateway dropped the request, and the proxy answers `None` (no quota),
-   at once for the rest of the connection unless the request's reply still arrives
-   late, which undoes the verdict; unanswered, or not sent, it raises `NetworkError`.
+   cannot decode it and answers nothing, so the proxy waits `VOLUME_QUOTA_TIMEOUT`
+   (10 s) and then answers `None`, as for a venue without a quota, with a warning.
+   Errors the gateway answers are raised as usual.
 
 ## Alternatives considered
 
 - **Raise `NetworkError` on any silence, as `cancel_all_after` does.** Right for a dead
   man's switch, whose state is then unknown; a gauge would instead fail on every read
   for as long as an older gateway runs.
-- **Answer `None` on any silence.** Never raises, but reports a stuck gateway as an
-  account without quota.
+- **Tell an older gateway from a stuck one** (a bounded server reply plus a probe
+  request after the silence, remembering the verdict per connection). Exact, but a
+  lot of connection state for a gauge read; a stuck gateway already fails every other
+  call, so reading it as "no quota" here costs nothing more. Chosen instead: `None`
+  on any silence.
 - **A capability flag in an existing reply.** Deterministic, but every client would
   resolve and cache capabilities before its first read, and an older gateway still
   omits the flag, which needs the same fallback.
@@ -62,8 +61,9 @@ Hyperliquid reports it on the `userRateLimit` info request.
 
 - New base-class method: adapters overriding it need the SDK release that adds it, and
   Lighter's `accountLimits` fields need the typed-lighter release that adds them.
-- The first read through an older gateway takes about 15 seconds; later reads on that
-  connection are immediate. A reconnect forgets what the old connection learnt.
+- Every read through an older gateway takes `VOLUME_QUOTA_TIMEOUT` (10 s) before
+  answering `None`; a stuck gateway also reads as `None`. Readers should call it off
+  their hot path.
 - Lighter's `volume_quota` needs an API key or a read-only auth token; address-only
   accounts raise `AuthError`. Hyperliquid reads the account's address and does not
   report the separate, higher cancel limit.

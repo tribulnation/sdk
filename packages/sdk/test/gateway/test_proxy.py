@@ -922,8 +922,8 @@ async def test_no_volume_quota_crosses_the_gateway_as_none(
 async def test_a_gateway_predating_volume_quota_answers_none(
   sdk: ProxySDK, mock_state: MockState, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-  """An older gateway drops the request it cannot decode: `None`, without raising, and
-  at once for the rest of the connection."""
+  """An older gateway drops the request it cannot decode: `None` after
+  `VOLUME_QUOTA_TIMEOUT`, without raising or leaving the request pending."""
   mock_state.quota = VolumeQuota(remaining=1, observed_at=datetime.now(timezone.utc))
   decode = codec.decode_client
   dropped: list[str] = []
@@ -942,118 +942,9 @@ async def test_a_gateway_predating_volume_quota_answers_none(
 
   assert await exchange.volume_quota() is None
   assert await exchange.volume_quota(ttl=timedelta(seconds=1)) is None
-  assert len(dropped) == 1
+  assert len(dropped) == 2
   assert mock_state.ttls == []
   assert (await sdk._conn.ctx).pending == {}
-
-
-@pytest.mark.asyncio
-async def test_a_silent_gateway_raises_network_error_for_volume_quota(
-  sdk: ProxySDK, monkeypatch: pytest.MonkeyPatch
-) -> None:
-  """A gateway answering neither the request nor the probe is a `NetworkError`, not a hang."""
-  exchange = await sdk.exchange('mock:perp')
-
-  async def hang(self: Gateway, msg: codec.CallReq) -> codec.ServerMsg:
-    """Never answer."""
-    await asyncio.Event().wait()
-    raise AssertionError
-
-  monkeypatch.setattr(Gateway, '_dispatch', hang)
-  monkeypatch.setattr(proxy, 'VOLUME_QUOTA_TIMEOUT', 0.05)
-  monkeypatch.setattr(proxy, 'PROBE_TIMEOUT', 0.05)
-
-  with pytest.raises(NetworkError, match='No volume_quota reply'):
-    await exchange.volume_quota()
-  ctx = await sdk._conn.ctx
-  assert ctx.pending == {} and ctx.dropped == set()
-
-
-@pytest.mark.asyncio
-async def test_a_failed_probe_raises_network_error_for_volume_quota(
-  sdk: ProxySDK, monkeypatch: pytest.MonkeyPatch
-) -> None:
-  """A probe that cannot reach the gateway (connect or send fails) is no answer: the
-  read raises `NetworkError` and never reads as `None`."""
-  exchange = await sdk.exchange('mock:perp')
-  call = sdk._conn.call
-
-  async def hang(self: Gateway, msg: codec.CallReq) -> codec.ServerMsg:
-    """Never answer."""
-    await asyncio.Event().wait()
-    raise AssertionError
-
-  async def unreachable(req: codec.CallReq) -> Any:
-    """Fail the probe like a reset socket; forward the rest."""
-    if isinstance(req, codec.VenuesReq):
-      raise ConnectionResetError('Cannot write to closing transport')
-    return await call(req)
-
-  monkeypatch.setattr(Gateway, '_dispatch', hang)
-  monkeypatch.setattr(proxy, 'VOLUME_QUOTA_TIMEOUT', 0.05)
-  sdk._conn.call = unreachable  # type: ignore[method-assign]
-
-  with pytest.raises(NetworkError, match='No volume_quota reply'):
-    await exchange.volume_quota()
-  ctx = await sdk._conn.ctx
-  assert ctx.dropped == set() and ctx.late == {}
-
-
-@pytest.mark.asyncio
-async def test_a_late_volume_quota_reply_undoes_the_dropped_verdict(
-  sdk: ProxySDK, mock_state: MockState, monkeypatch: pytest.MonkeyPatch
-) -> None:
-  """A current gateway that answers after the proxy gave up is not taken for an older
-  one for good: its late reply makes the next call send the request again."""
-  quota = VolumeQuota(remaining=7, observed_at=datetime.now(timezone.utc))
-  late = asyncio.Event()
-  calls: list[timedelta | None] = []
-
-  async def slow_once(
-    self: MockExchange, *, ttl: timedelta | None = None
-  ) -> VolumeQuota:
-    """Answer the first read after the proxy's timeout, the rest at once."""
-    calls.append(ttl)
-    if len(calls) == 1:
-      await asyncio.sleep(0.15)
-      late.set()
-    return quota
-
-  monkeypatch.setattr(MockExchange, 'volume_quota', slow_once)
-  monkeypatch.setattr(proxy, 'VOLUME_QUOTA_TIMEOUT', 0.05)
-  exchange = await sdk.exchange('mock:perp')
-
-  assert await exchange.volume_quota() is None
-  await asyncio.wait_for(late.wait(), 1)
-  ctx = await sdk._conn.ctx
-  for _ in range(100):
-    if 'volume_quota' not in ctx.dropped:
-      break
-    await asyncio.sleep(0.01)
-
-  assert await exchange.volume_quota() == quota
-  assert len(calls) == 2
-  assert ctx.dropped == set() and ctx.late == {}
-
-
-@pytest.mark.asyncio
-async def test_the_gateway_bounds_a_slow_volume_quota_read(
-  sdk: ProxySDK, monkeypatch: pytest.MonkeyPatch
-) -> None:
-  """A venue read slower than `VOLUME_QUOTA_REPLY_WITHIN` is answered as a `NetworkError`,
-  so the client never mistakes it for an older gateway."""
-
-  async def hang(self: MockExchange, *, ttl: timedelta | None = None) -> VolumeQuota:
-    """Never answer."""
-    await asyncio.Event().wait()
-    raise AssertionError
-
-  monkeypatch.setattr(MockExchange, 'volume_quota', hang)
-  monkeypatch.setattr(codec, 'VOLUME_QUOTA_REPLY_WITHIN', 0.05)
-  exchange = await sdk.exchange('mock:perp')
-
-  with pytest.raises(NetworkError, match='No volume quota from mock:perp'):
-    await exchange.volume_quota()
 
 
 @pytest.mark.asyncio

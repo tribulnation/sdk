@@ -77,13 +77,9 @@ CANCEL_AFTER_TIMEOUT = 30.0
 """Seconds `ProxyMarket.cancel_all_after` waits for its reply: a dead man's switch must
 not hang silently on a gateway that drops the request."""
 
-VOLUME_QUOTA_TIMEOUT = codec.VOLUME_QUOTA_REPLY_WITHIN + 5.0
-"""Seconds `ProxyExchange.volume_quota` waits for its reply: longer than a gateway that
-knows the request takes to answer it, error included, so silence past it means the
-gateway dropped the request or stopped answering (see `Connection.call_or_dropped`)."""
-PROBE_TIMEOUT = 5.0
-"""Seconds a gateway that went silent on one request has to answer a `venues` probe
-before it counts as unresponsive."""
+VOLUME_QUOTA_TIMEOUT = 10.0
+"""Seconds `ProxyExchange.volume_quota` waits for its reply before answering `None`: a
+gateway that predates the request drops it unanswered."""
 
 
 class GatewayError(Exception):
@@ -112,11 +108,6 @@ class Connection:
     subs: dict[str, StreamInbox[Any]] = field(
       default_factory=dict[str, StreamInbox[Any]]
     )
-    dropped: set[str] = field(default_factory=set[str])
-    """Request kinds this gateway dropped unanswered: it predates them."""
-    late: dict[str, str] = field(default_factory=dict[str, str])
-    """Kind of each request `call_or_dropped` stopped waiting for, by id: a reply that
-    still arrives shows the gateway knows the kind after all."""
 
   url: str
   _ctx: Context | None = None
@@ -209,52 +200,6 @@ class Connection:
     finally:
       ctx.pending.pop(req.id, None)
 
-  async def call_or_dropped(self, req: codec.CallReq, *, timeout: float) -> Any | None:
-    """Send a request a gateway may predate; `None` when this one drops it.
-
-    A gateway older than a request kind cannot decode it and answers nothing. With no
-    reply in `timeout`, a `venues` probe tells the two silences apart: a gateway that
-    answers the probe dropped the request, so the kind is remembered as unknown for
-    the rest of the connection and later calls answer `None` at once; one that answers
-    nothing is unresponsive. A reply to the request that still arrives late undoes the
-    verdict: the gateway knows the kind, and the next call sends it again.
-
-    Args:
-      req: The request; its gateway must answer it, error included, within `timeout`.
-      timeout: Seconds to wait for the reply.
-
-    Raises:
-      NetworkError: Neither the request nor the probe was answered in time.
-    """
-    ctx = await self.ctx
-    kind = codec.tag(req)
-    if kind not in ctx.dropped:
-      try:
-        return await asyncio.wait_for(self.call(req), timeout)
-      except TimeoutError as e:
-        ctx.late[req.id] = kind
-        if not await self.responsive():
-          ctx.late.pop(req.id, None)
-          raise NetworkError(
-            f'No {kind} reply in {timeout:g} s and no answer to a probe'
-          ) from e
-        if req.id in ctx.late:
-          log.warning('gateway dropped %s: it predates the request', kind)
-          ctx.dropped.add(kind)
-
-  async def responsive(self) -> bool:
-    """Whether the gateway answers a `venues` request within `PROBE_TIMEOUT`.
-
-    An error reply is an answer too; a failure to connect or send is not.
-    """
-    try:
-      await asyncio.wait_for(self.call(codec.VenuesReq(id=str(uuid4()))), PROBE_TIMEOUT)
-      return True
-    except (TimeoutError, GatewayError, OSError, aiohttp.ClientError):
-      return False
-    except Exception:
-      return True
-
   async def subscribe(
     self,
     req: codec.StreamReq,
@@ -277,13 +222,6 @@ class Connection:
     await ctx.ws.send_bytes(codec.encode_client(codec.UnsubMsg(id=mid)))
     ctx.subs.pop(mid, None)
 
-  @staticmethod
-  def _answered_late(ctx: Context, id: str):
-    """Undo a dropped verdict once a request `call_or_dropped` gave up on is answered."""
-    if (kind := ctx.late.pop(id, None)) is not None and kind in ctx.dropped:
-      log.info('gateway answered %s late: it knows the request after all', kind)
-      ctx.dropped.discard(kind)
-
   async def _recv_loop(self) -> None:
     """Dispatch incoming replies and stream messages to their consumers."""
     ctx = await self.ctx
@@ -294,7 +232,6 @@ class Connection:
         m = codec.decode_server(msg.data)
         match m:
           case codec.ErrMsg():
-            self._answered_late(ctx, m.id)
             fut = ctx.pending.pop(m.id, None)
             if fut and not fut.done():
               exc_cls = codec.decode_exception(m.exc or '')
@@ -312,7 +249,6 @@ class Connection:
             if inbox and not inbox.push(m):
               ctx.subs.pop(m.id, None)
           case _:
-            self._answered_late(ctx, m.id)
             fut = ctx.pending.pop(m.id, None)
             if fut and not fut.done():
               fut.set_result(m)
@@ -860,24 +796,28 @@ class ProxyExchange(Exchange):
   async def volume_quota(self, *, ttl: timedelta | None = None) -> VolumeQuota | None:
     """Forward the account's volume quota through the gateway.
 
-    A gateway that predates the request drops it: after `VOLUME_QUOTA_TIMEOUT` the
-    answer is `None`, as if the venue had no quota, and later calls on the same
-    connection answer `None` at once, until a late reply shows the gateway knows it.
-
-    Raises:
-      NetworkError: The gateway answered neither the request nor a probe in time.
+    A gateway that predates the request drops it unanswered, so no reply within
+    `VOLUME_QUOTA_TIMEOUT` answers `None`, as for a venue without a quota; errors the
+    gateway answers are raised.
     """
-    resp: codec.VolumeQuotaResp | None = await self._conn.call_or_dropped(
-      codec.VolumeQuotaReq(
-        id=str(uuid4()),
-        account_id=self._account_id,
-        exchange_id=self._exchange_id,
-        ttl=ttl,
-      ),
-      timeout=VOLUME_QUOTA_TIMEOUT,
+    req = codec.VolumeQuotaReq(
+      id=str(uuid4()),
+      account_id=self._account_id,
+      exchange_id=self._exchange_id,
+      ttl=ttl,
     )
-    if resp is not None:
-      return resp.quota
+    try:
+      resp: codec.VolumeQuotaResp = await asyncio.wait_for(
+        self._conn.call(req), VOLUME_QUOTA_TIMEOUT
+      )
+    except TimeoutError:
+      log.warning(
+        'No volume_quota reply in %g s from the gateway (older than the request?): %s',
+        VOLUME_QUOTA_TIMEOUT,
+        self.id,
+      )
+      return None
+    return resp.quota
 
 
 @dataclass

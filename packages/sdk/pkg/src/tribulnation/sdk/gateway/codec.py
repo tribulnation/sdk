@@ -518,8 +518,8 @@ class ExchangeCollateralReq(Msg, kw_only=True, tag='exchange_collateral'):
 class VolumeQuotaReq(Msg, kw_only=True, tag='volume_quota'):
   """Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`).
 
-  A gateway that predates it fails to decode it and drops it unanswered; see
-  `VOLUME_QUOTA_REPLY_WITHIN`.
+  A gateway that predates it fails to decode it and drops it unanswered; the Python
+  proxy then answers `None` after `proxy.VOLUME_QUOTA_TIMEOUT`.
   """
 
   account_id: str
@@ -527,13 +527,6 @@ class VolumeQuotaReq(Msg, kw_only=True, tag='volume_quota'):
   exchange_id: str
   ttl: timedelta | None = None
   """How old a shared answer may be (ISO 8601 duration); null asks the venue afresh."""
-
-
-VOLUME_QUOTA_REPLY_WITHIN = 10.0
-"""Seconds within which a gateway answers `volume_quota`, with the quota or an error:
-a slower venue read is answered as a `NetworkError`. A client waiting longer than this
-for the reply can tell a gateway that dropped the request (one predating it) from one
-still reading."""
 
 
 class BalanceReq(Msg, kw_only=True, tag='balance'):
