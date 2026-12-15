@@ -1,66 +1,19 @@
-# tribulnation-lighter 0.16.0
+# tribulnation-lighter 0.17.0
 
-Requires SDK >=4.6.0 (was >=4.2.0) and typed-lighter >=0.3.2 (unchanged).
+Requires SDK >=4.7.0 (was >=4.6.0) and typed-lighter >=0.4.1 (was >=0.3.2).
 
 Added:
 
-1. `place_order(..., confirm=timedelta)` on spot and perpetual markets (#448, ADR 0076).
-   With a `timedelta`, the call waits up to that long for the order to be final and
-   returns `filled_qty` as its total unsigned fill; not final in time, `filled_qty` is
-   `None`. Lighter's placement answer is the API server's acceptance, before the
-   sequencer executes the order, so confirming always polls `query_order`
-   (`accountOrders`): first after 100 ms, the wait doubling up to one read a second per
-   order, so a single confirmation stays under a Standard account's 60 requests a minute.
-   An order not yet indexed is polled on. An IOC or `MARKET` order that matched nothing is cancelled,
-   not refused, and confirms with a fill of `0`. Lighter indexes a finished order seconds
-   after it leaves the active set, so confirming can take seconds. `place_orders` takes
-   the same `confirm` and polls every order concurrently, so on a Standard account confirm
-   few orders at a time. `confirms_orders()` is true. Without `confirm`, placement
-   behaves as before.
+1. `cancel_all_after(after)` on every market (#475): schedules Lighter's account-wide
+   cancel-all (`ScheduledCancelAll`) `after` from now, and `timedelta(0)` aborts it. When it
+   fires, every open order of the account is cancelled, not only that market's. Lighter
+   takes a time at least 5 minutes ahead, so `after` must be at least 301 s (`BadRequest`
+   otherwise). It is sent through the client's nonce manager, like other transactions.
+2. `volume_quota(*, ttl=None)` on the perpetual and spot exchanges (#479, ADR 0078): the
+   account's volume-earned action budget, `None` on a Standard account. With a `ttl`,
+   the quota the last order reply reported answers while it is that fresh; otherwise
+   `accountLimits` is read. The quota is the L1 address's, shared by its sub-accounts,
+   and both exchanges answer the same.
 
-Changed:
-
-1. The package ships `py.typed` (#441), so type checkers read its annotations, and
-   `tribulnation.lighter` and `tribulnation.lighter.market` list their public names in
-   `__all__`, so strict checkers accept imports such as
-   `from tribulnation.lighter import LighterMarket`.
-
-Unchanged: every read, cancellation, the order types and the error mapping.
-
-Release qualification on 2026-12-08 passed the read suites (token account) and market
-consistency. Committed evidence under `release-evidence/lighter/` matches pinned Catalogue
-`ae579e546653a998abe87996be09e12ad06f5cf3`; offline release verification passes.
-Confirmation is unit-tested against a fake client only (`test/test_confirm.py`); no order
-was placed live.
-
-# tribulnation-lighter 0.15.2
-
-Requires SDK >=4.2.0 and typed-lighter >=0.3.2, unchanged.
-
-Fixed:
-
-1. A self-trade is reported as both of the account's fills (#433). Each Lighter trade
-   row names both accounts; the side was read from `ask_account_id` alone, so a trade
-   between two orders of the same account came out as a sell only, and position tracking
-   from `trades_stream()` or `trades_history()` moved while the real position did not.
-   Now such a row yields a sell and a buy of the same size that net to zero, each with
-   its own `order_id`, `maker` flag and fee, and ids `<trade id>:ask` / `<trade id>:bid`.
-   Other fills keep the plain trade id. Fees follow the leg's side; on spot the sell pays
-   in the quote asset and the buy in the base asset.
-2. A trade row where the account is on neither side yields no fill and logs a warning
-   with the trade, market and account ids. It used to be treated as a buy.
-
-Self-trades are rare: typed-lighter's signer defaults to `expire-maker` per account, so
-they come only from orders placed with another self-trade setting or outside the SDK.
-
-# tribulnation-lighter 0.15.1
-
-Requires SDK >=4.2.0 and typed-lighter >=0.3.2, unchanged.
-
-README: logo header.
-
-No code changes.
-
-Release qualification on 2026-11-19 passed the read suites and market consistency.
-Committed evidence under `release-evidence/lighter/` matches pinned Catalogue
-`e3ad9fbd6cd49fb84855c3d3fccbe9f1936a13f1`; offline release verification passes.
+Release qualification re-recorded the read suites and market consistency. Only
+read-only suites ran.
