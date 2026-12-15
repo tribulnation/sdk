@@ -271,11 +271,13 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     return account.perp_leverage(acct, self.market_index, detail)
 
   async def set_leverage(self, leverage: Decimal):
-    """Set the account's leverage here (`L2UpdateLeverage`), keeping the margin mode.
+    """Set the account's leverage here (`L2UpdateLeverage`), keeping the margin mode, or
+    isolated on a market Lighter allows only isolated margin on.
 
     The venue takes an initial margin fraction in 1/10000 (`10_000 / leverage`), so
     only leverages dividing 10 000 are accepted (`3` is refused rather than rounded).
-    The mode is read fresh from `/account`: the position's, else cross. The transaction
+    The mode is isolated on an isolated-only market (`market_config.market_margin_mode`),
+    else read fresh from `/account`: the position's, else cross. The transaction
     goes through the client's nonce manager like cancel-all, outside the order batcher
     (ADR 0057), and the shared `/account` answer is dropped so the next `leverage()`
     reads the new setting (also on a failure, whose outcome may be unknown). Acceptance is not execution: the sequencer may still reject
@@ -289,9 +291,10 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     fraction = account.leverage_fraction(leverage)
     self.shared.require_api_key()
     market_index = self.market_index
-    account.check_fraction(fraction, await self.shared.perp(market_index))
+    detail = await self.shared.perp(market_index)
+    account.check_fraction(fraction, detail)
     acct = await self.shared.account(ttl=None)
-    mode = account.margin_mode(acct, market_index)
+    mode = account.margin_mode(acct, market_index, detail)
     try:
       response = await self.shared.call(
         lambda: self.shared.client.tx.update_leverage(
