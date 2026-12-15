@@ -11,7 +11,7 @@ from typed_lighter.core.signer.txs.base import SignedTx
 from typed_lighter.schemas import SendTxResponse
 from typed_lighter.tx.batch import SendTxBatchResponse
 
-from .quota import VolumeQuota
+from .quota import QuotaLog
 
 BATCH_LIMIT = 15
 """Most transactions per `sendTxBatch`. Lighter takes 50 over HTTP, but advises 15 or
@@ -82,7 +82,7 @@ class TxBatcher:
   """
 
   client: Lighter
-  quota: VolumeQuota = field(default_factory=VolumeQuota)
+  quota: QuotaLog = field(default_factory=QuotaLog)
   """The account's remaining volume quota, logged as replies report it."""
   queue: list[Queued] = field(default_factory=list[Queued])
   """Transactions waiting to be sent, oldest first."""

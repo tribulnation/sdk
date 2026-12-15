@@ -167,6 +167,10 @@ async with sdk.depth_stream('lighter:perp:1', settings={'lighter': {'depth_sourc
   WARNING (`..., below 2000)`) as soon as it drops there, then at most once a minute.
   `tribulnation.lighter.quota` holds these defaults; `Shared.batcher.quota` holds a client's
   quota and its throttles.
+- `volume_quota(ttl=...)` on either exchange answers that quota: the last order reply's
+  while it is younger than `ttl`, else `accountLimits` (`volume_quota_remaining`, with
+  `volume_quota_cap` as `cap`). It needs an API key or a read-only auth token. A
+  Standard account answers `None`, as does an `accountLimits` answer without the quota.
 - Order ids are client order indexes. `query_order` finds inactive orders for 24 hours,
   and misses a just-cancelled order for a few seconds while the venue indexes it.
 - `place_order(..., confirm=...)` polls `query_order` (`accountOrders`), since the
