@@ -15,5 +15,11 @@ Added:
    `accountLimits` is read. The quota is the L1 address's, shared by its sub-accounts,
    and both exchanges answer the same.
 
+Fixed:
+
+1. `set_leverage` on an isolated-only market (`market_margin_mode` 1 in
+   `orderBookDetails`, such as FOLKS) sends isolated margin. Lighter rejected the cross
+   margin mode it sent before with code 21613 (#480).
+
 Release qualification re-recorded the read suites and market consistency. Only
 read-only suites ran.
