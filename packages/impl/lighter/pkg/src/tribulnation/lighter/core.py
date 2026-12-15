@@ -313,16 +313,19 @@ class Shared(SDK):
     """The account's volume quota, `None` on a Standard account (see `QuotaLog`).
 
     With a `ttl`, the quota the account's last order reply reported answers while it
-    is younger than that, so a gauge of an account that trades sends no request.
-    Otherwise `accountLimits` is read, shared like `account` (ADR 0054). The quota is
-    the L1 address's, shared by its sub-accounts; the read needs the credentials'
-    account (an API key or a read-only auth token).
+    is younger than that and `accountLimits` confirmed the tier and cap within
+    `quota.LIMITS_TTL`, so a gauge of an account that trades sends a request only that
+    often. Otherwise `accountLimits` is read, shared like `account` (ADR 0054). The
+    quota is the L1 address's, shared by its sub-accounts; the read needs the
+    credentials' account (an API key or a read-only auth token).
 
     Args:
       ttl: How old an answer may be; `None` asks afresh (see `SharedReads`).
 
     Raises:
       AuthError: The client has neither an API key nor an auth token.
+      ApiError: A Plus or Premium account's `accountLimits` omits the quota and no
+        order reply has reported one.
     """
     quotas = self.batcher.quota
     quota = quotas.recent(ttl) if ttl is not None else None

@@ -114,6 +114,9 @@ class Connection:
     )
     dropped: set[str] = field(default_factory=set[str])
     """Request kinds this gateway dropped unanswered: it predates them."""
+    late: dict[str, str] = field(default_factory=dict[str, str])
+    """Kind of each request `call_or_dropped` stopped waiting for, by id: a reply that
+    still arrives shows the gateway knows the kind after all."""
 
   url: str
   _ctx: Context | None = None
@@ -213,7 +216,8 @@ class Connection:
     reply in `timeout`, a `venues` probe tells the two silences apart: a gateway that
     answers the probe dropped the request, so the kind is remembered as unknown for
     the rest of the connection and later calls answer `None` at once; one that answers
-    nothing is unresponsive.
+    nothing is unresponsive. A reply to the request that still arrives late undoes the
+    verdict: the gateway knows the kind, and the next call sends it again.
 
     Args:
       req: The request; its gateway must answer it, error included, within `timeout`.
@@ -228,22 +232,25 @@ class Connection:
       try:
         return await asyncio.wait_for(self.call(req), timeout)
       except TimeoutError as e:
+        ctx.late[req.id] = kind
         if not await self.responsive():
+          ctx.late.pop(req.id, None)
           raise NetworkError(
             f'No {kind} reply in {timeout:g} s and no answer to a probe'
           ) from e
-        log.warning('gateway dropped %s: it predates the request', kind)
-        ctx.dropped.add(kind)
+        if req.id in ctx.late:
+          log.warning('gateway dropped %s: it predates the request', kind)
+          ctx.dropped.add(kind)
 
   async def responsive(self) -> bool:
     """Whether the gateway answers a `venues` request within `PROBE_TIMEOUT`.
 
-    An error reply is an answer too.
+    An error reply is an answer too; a failure to connect or send is not.
     """
     try:
       await asyncio.wait_for(self.call(codec.VenuesReq(id=str(uuid4()))), PROBE_TIMEOUT)
       return True
-    except (TimeoutError, GatewayError):
+    except (TimeoutError, GatewayError, OSError, aiohttp.ClientError):
       return False
     except Exception:
       return True
@@ -270,6 +277,13 @@ class Connection:
     await ctx.ws.send_bytes(codec.encode_client(codec.UnsubMsg(id=mid)))
     ctx.subs.pop(mid, None)
 
+  @staticmethod
+  def _answered_late(ctx: Context, id: str):
+    """Undo a dropped verdict once a request `call_or_dropped` gave up on is answered."""
+    if (kind := ctx.late.pop(id, None)) is not None and kind in ctx.dropped:
+      log.info('gateway answered %s late: it knows the request after all', kind)
+      ctx.dropped.discard(kind)
+
   async def _recv_loop(self) -> None:
     """Dispatch incoming replies and stream messages to their consumers."""
     ctx = await self.ctx
@@ -280,6 +294,7 @@ class Connection:
         m = codec.decode_server(msg.data)
         match m:
           case codec.ErrMsg():
+            self._answered_late(ctx, m.id)
             fut = ctx.pending.pop(m.id, None)
             if fut and not fut.done():
               exc_cls = codec.decode_exception(m.exc or '')
@@ -297,6 +312,7 @@ class Connection:
             if inbox and not inbox.push(m):
               ctx.subs.pop(m.id, None)
           case _:
+            self._answered_late(ctx, m.id)
             fut = ctx.pending.pop(m.id, None)
             if fut and not fut.done():
               fut.set_result(m)
@@ -846,7 +862,7 @@ class ProxyExchange(Exchange):
 
     A gateway that predates the request drops it: after `VOLUME_QUOTA_TIMEOUT` the
     answer is `None`, as if the venue had no quota, and later calls on the same
-    connection answer `None` at once.
+    connection answer `None` at once, until a late reply shows the gateway knows it.
 
     Raises:
       NetworkError: The gateway answered neither the request nor a probe in time.

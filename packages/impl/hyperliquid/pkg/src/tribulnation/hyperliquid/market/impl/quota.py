@@ -5,6 +5,7 @@ References:
 """
 
 from datetime import timedelta
+from decimal import Decimal
 
 from tribulnation.sdk.market import VolumeQuota
 
@@ -31,5 +32,5 @@ async def volume_quota(
     observed_at=observed_at,
     cap=cap,
     used=used,
-    volume=limit['cumVlm'],
+    volume=Decimal(limit['cumVlm']),
   )

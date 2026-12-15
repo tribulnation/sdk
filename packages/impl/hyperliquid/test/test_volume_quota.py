@@ -130,3 +130,15 @@ async def test_needs_an_address():
   """Without an address there is no account to read."""
   with pytest.raises(ValueError, match='Address'):
     await perp(shared(Info(), address=None)).volume_quota()
+
+
+async def test_an_unvalidated_volume_is_a_decimal():
+  """Without validation `cumVlm` stays the wire's decimal string; `volume` is still a
+  `Decimal`."""
+  info = Info()
+  info.limit.update(cumVlm='2345.123456789')
+
+  quota = await perp(shared(info)).volume_quota()
+
+  assert quota.volume == Decimal('2345.123456789')
+  assert isinstance(quota.volume, Decimal)

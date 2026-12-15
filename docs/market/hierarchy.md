@@ -172,7 +172,7 @@ volume quota. A read that fails raises; it never answers `None`. The quota is th
 account's, so every exchange of the account answers the same. `ttl` works as for the
 other account reads: `None` asks the venue afresh, and a `timedelta` accepts an answer
 up to that old, including, on Lighter, the quota the account's latest order reply
-reported, so a gauge of an account that trades sends no request.
+reported, so a gauge of an account that trades rarely sends a request.
 
 - Lighter: Plus and Premium accounts, read from `accountLimits` with the refill cap, or
   from the last order reply within `ttl`. The quota is the L1 address's, shared by its

@@ -22,8 +22,8 @@ class VolumeQuota:
   observed_at: datetime
   """When this was read (UTC): from the venue, or from the reply to the account's last order action that reported it."""
   cap: int | None = None
-  """The budget `remaining` counts against, in the same units, where the venue reports one: Lighter's refill cap (trading volume refills up to it), Hyperliquid's request cap (grows with volume). `None` when unknown."""
+  """The cap the venue reports, in the same units; `None` when unknown. Lighter: the refill cap, the level trading volume refills the quota to, which purchased quota can take `remaining` above. Hyperliquid: `nRequestsCap`, which grows with volume and leaves out carried-over surplus. `remaining` is the venue's own count and need not equal `cap - used`."""
   used: int | None = None
-  """Actions already spent against `cap`, where the venue reports it; `None` when unknown."""
+  """Actions the venue counts as spent, where it reports them (Hyperliquid: `nRequestsUsed`); `None` when unknown."""
   volume: Decimal | None = None
   """Cumulative trading volume, in USD, that earned the budget, where the venue reports it; `None` when unknown."""

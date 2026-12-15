@@ -3,8 +3,8 @@
 A Plus or Premium account spends volume quota on creates, modifies and cancel-alls;
 every `sendTx` and `sendTxBatch` reply carries what remains (`volume_quota_remaining`),
 except the free transaction Lighter allows every 15 seconds. `accountLimits` reads it
-on demand, with the cap trading refills it to. Lighter enforces no quota on Standard
-accounts.
+on demand, with the cap trading refills it to, and says the account's tier: Lighter
+enforces no quota on Standard accounts.
 
 References:
   - [Lighter volume quota](https://docs.lighter.xyz/developers/reference/volume-quota.md)
@@ -17,6 +17,7 @@ import time
 
 from typing_extensions import Callable, Mapping
 from typed_lighter.api.account.limits import AccountLimits
+from tribulnation.sdk.core import ApiError
 from tribulnation.sdk.market import VolumeQuota
 
 log = logging.getLogger(__name__)
@@ -31,6 +32,9 @@ LOW_INTERVAL = 60.0
 """Seconds between WARNING logs of a low quota."""
 STANDARD = 'standard'
 """`user_tier` of a Standard account, on which Lighter enforces no volume quota."""
+LIMITS_TTL = timedelta(minutes=10)
+"""How long an `accountLimits` read vouches for the account's tier and cap: past it,
+`QuotaLog.recent` answers nothing, so the next read refreshes them."""
 
 
 def utc_now() -> datetime:
@@ -65,8 +69,10 @@ class QuotaLog:
   cap: int | None = None
   """The refill cap `accountLimits` last reported (`volume_quota_cap`)."""
   enforced: bool | None = None
-  """Whether the last `accountLimits` read found a quota Lighter enforces on the
-  account; `None` before the first read."""
+  """Whether the last `accountLimits` read found the account on a tier Lighter enforces
+  a quota on (Plus or Premium); `None` before the first read."""
+  limits_at: datetime | None = None
+  """When the `accountLimits` answer that set `enforced` and `cap` was read."""
   logged: int | None = None
   """The quota last logged."""
   logged_at: float | None = None
@@ -100,24 +106,42 @@ class QuotaLog:
     self, limits: AccountLimits, *, observed_at: datetime
   ) -> VolumeQuota | None:
     """Note an `accountLimits` answer read at `observed_at`: the account's quota, or
-    `None` when Lighter enforces none on it.
+    `None` on a Standard account, on which Lighter enforces none.
 
-    A Standard account, or an answer without `volume_quota_remaining`, has none. The
-    answer's quota is noted unless an order reply reported one since.
+    The answer's quota is noted unless an order reply reported one since. An answer
+    without `volume_quota_remaining` on a Plus or Premium account leaves the last order
+    reply's quota as the answer.
+
+    Raises:
+      ApiError: A Plus or Premium answer without the quota, and no order reply has
+        reported one.
     """
-    remaining = limits.get('volume_quota_remaining')
-    self.enforced = remaining is not None and limits['user_tier'].lower() != STANDARD
-    if remaining is not None and self.enforced:
-      self.cap = limits.get('volume_quota_cap')
+    self.enforced = limits['user_tier'].lower() != STANDARD
+    if self.limits_at is None or observed_at >= self.limits_at:
+      self.limits_at = observed_at
+    if not self.enforced:
+      return None
+    remaining = whole(limits.get('volume_quota_remaining'))
+    if remaining is not None:
+      self.cap = whole(limits.get('volume_quota_cap'))
       if self.observed_at is None or observed_at >= self.observed_at:
         self.update(remaining, observed_at=observed_at)
-      return self.snapshot()
+    if (quota := self.snapshot()) is None:
+      raise ApiError(
+        f'Lighter accountLimits reported no volume quota for a {limits["user_tier"]} '
+        'account, and no order reply has'
+      )
+    return quota
 
   def recent(self, ttl: timedelta) -> VolumeQuota | None:
-    """The quota last noted, if Lighter enforces one on the account and it was reported
-    less than `ttl` ago."""
+    """The quota last noted, if Lighter enforces one on the account, it was reported
+    less than `ttl` ago, and `accountLimits` vouched for the tier and cap less than
+    `LIMITS_TTL` ago."""
+    now = self.now()
+    if self.limits_at is None or now - self.limits_at >= LIMITS_TTL:
+      return None
     quota = self.snapshot() if self.enforced else None
-    if quota is not None and self.now() - quota.observed_at < ttl:
+    if quota is not None and now - quota.observed_at < ttl:
       return quota
 
   def snapshot(self) -> VolumeQuota | None:
@@ -143,3 +167,10 @@ class QuotaLog:
     """Remember what was logged, and when."""
     self.logged = remaining
     self.logged_at = now
+
+
+def whole(value: int | str | None) -> int | None:
+  """A whole-number field of a Lighter answer, which the wire carries as a string
+  (unvalidated answers keep it one)."""
+  if value is not None:
+    return int(value)

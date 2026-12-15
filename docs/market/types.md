@@ -179,9 +179,11 @@ the venue lets the account send, a budget its trading volume earns.
   transaction), Hyperliquid counts `/exchange` requests.
 - `observed_at`: when it was read, in UTC, from the venue or from the reply to the
   account's last order action that reported it.
-- `cap`, `used`: the budget `remaining` counts against and what is spent of it, in the
-  same units; `volume`: the cumulative trading volume, in USD, that earned it. Each is
-  `None` where the venue doesn't report it.
+- `cap`, `used`: the cap the venue reports and the actions it counts as spent, in the
+  same units; `volume`: the cumulative trading volume, in USD, that earned the budget.
+  Each is `None` where the venue doesn't report it. `remaining` is the venue's own
+  count and need not equal `cap - used`: on Lighter, purchased quota can take it above
+  the refill cap; on Hyperliquid it adds carried-over requests (`nRequestsSurplus`).
 
 See [volume quota](hierarchy.md#volume-quota) for the call.
 

@@ -33,15 +33,17 @@ Hyperliquid reports it on the `userRateLimit` info request.
    `None`.
 4. `ttl` follows ADR 0054: `None` asks the venue afresh; a `timedelta` accepts an
    answer up to that old. On Lighter that includes the quota the account's latest order
-   reply reported, once an `accountLimits` read has established the account has an
-   enforced quota, so a gauge of a trading account sends no request.
+   reply reported, once an `accountLimits` read in the last 10 minutes has established
+   the account's tier enforces a quota, so a gauge of a trading account sends a request
+   only that often, and a tier or cap change shows within it.
 5. Gateway: an exchange-addressed `volume_quota` request. A gateway that predates it
    cannot decode it and answers nothing, which a client cannot tell from a stuck
    gateway by waiting alone. So the gateway answers it within
    `codec.VOLUME_QUOTA_REPLY_WITHIN` (10 s), as `NetworkError` if the venue is slower,
    and the proxy waits 5 s longer. Silence past that is followed by a `venues` probe:
    answered, the gateway dropped the request, and the proxy answers `None` (no quota),
-   at once for the rest of the connection; unanswered, it raises `NetworkError`.
+   at once for the rest of the connection unless the request's reply still arrives
+   late, which undoes the verdict; unanswered, or not sent, it raises `NetworkError`.
 
 ## Alternatives considered
 
@@ -65,5 +67,7 @@ Hyperliquid reports it on the `userRateLimit` info request.
 - Lighter's `volume_quota` needs an API key or a read-only auth token; address-only
   accounts raise `AuthError`. Hyperliquid reads the account's address and does not
   report the separate, higher cancel limit.
-- The Lighter fields are documented but were not yet seen in live answers; the
-  adapter answers `None` when `volume_quota_remaining` is absent.
+- The Lighter fields are documented but were not yet seen in live answers. The tier
+  alone decides whether the account has a quota; a Plus or Premium answer without
+  `volume_quota_remaining` answers the last order reply's quota, or raises `ApiError`
+  before any order reply reported one.
