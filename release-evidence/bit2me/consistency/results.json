@@ -4296,14 +4296,34 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.04447",
-            "after_bid": "0.04431",
-            "ask": "0.04447",
+            "after_ask": "0.04307",
+            "after_bid": "0.04294",
+            "ask": "0.04307",
             "attempt": 1,
-            "before_ask": "0.04447",
-            "before_bid": "0.04431",
-            "bid": "0.04431",
-            "elapsed_seconds": 0.13984089717268944,
+            "before_ask": "0.04307",
+            "before_bid": "0.04294",
+            "bid": "0.04294",
+            "elapsed_seconds": 0.11426619254052639,
+            "ticker_ids_match": true
+          }
+        ],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"ticker_depth\",\"spot\",\"AAVE/EUR\"]",
+        "missing_data": null,
+        "quotes": [
+          {
+            "after_ask": "80.2",
+            "after_bid": "80.16",
+            "ask": "80.48",
+            "attempt": 1,
+            "before_ask": "80.2",
+            "before_bid": "80.16",
+            "bid": "80.43",
+            "elapsed_seconds": 0.13196594174951315,
             "ticker_ids_match": true
           }
         ],
@@ -4312,40 +4332,40 @@
       },
       {
         "code": "native_ticker_quotes",
-        "id": "[\"ticker_depth\",\"spot\",\"A1X/USDC\"]",
+        "id": "[\"ticker_depth\",\"spot\",\"ACT/EUR\"]",
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0001",
-            "after_bid": null,
-            "ask": "0.0",
+            "after_ask": "0.006964",
+            "after_bid": "0.006945",
+            "ask": "0.007005",
             "attempt": 1,
-            "before_ask": "0.0001",
-            "before_bid": null,
-            "bid": "0.0",
-            "elapsed_seconds": 0.11395623814314604,
+            "before_ask": "0.006964",
+            "before_bid": "0.006945",
+            "bid": "0.006977",
+            "elapsed_seconds": 0.10469089727848768,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "0.0001",
-            "after_bid": null,
-            "ask": "0.0",
+            "after_ask": "0.006964",
+            "after_bid": "0.006945",
+            "ask": "0.007005",
             "attempt": 2,
-            "before_ask": "0.0001",
-            "before_bid": null,
-            "bid": "0.0",
-            "elapsed_seconds": 0.12336852308362722,
+            "before_ask": "0.006964",
+            "before_bid": "0.006945",
+            "bid": "0.006977",
+            "elapsed_seconds": 0.11390205938369036,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "0.0001",
-            "after_bid": null,
-            "ask": "0.0",
+            "after_ask": "0.006964",
+            "after_bid": "0.006945",
+            "ask": "0.007005",
             "attempt": 3,
-            "before_ask": "0.0001",
-            "before_bid": null,
-            "bid": "0.0",
-            "elapsed_seconds": 0.1341168829239905,
+            "before_ask": "0.006964",
+            "before_bid": "0.006945",
+            "bid": "0.006977",
+            "elapsed_seconds": 0.12663090135902166,
             "ticker_ids_match": true
           }
         ],
@@ -4354,38 +4374,18 @@
       },
       {
         "code": "ok",
-        "id": "[\"ticker_depth\",\"spot\",\"AAVE/EUR\"]",
-        "missing_data": null,
-        "quotes": [
-          {
-            "after_ask": "81.7",
-            "after_bid": "81.64",
-            "ask": "81.72",
-            "attempt": 1,
-            "before_ask": "81.7",
-            "before_bid": "81.64",
-            "bid": "81.66",
-            "elapsed_seconds": 0.12537283869460225,
-            "ticker_ids_match": true
-          }
-        ],
-        "rfq": null,
-        "status": "pass"
-      },
-      {
-        "code": "ok",
         "id": "[\"ticker_depth\",\"spot\",\"BTC/EUR\"]",
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "43181.3",
-            "after_bid": "43181.2",
-            "ask": "43174.2",
+            "after_ask": "42049.2",
+            "after_bid": "42039.8",
+            "ask": "42045.3",
             "attempt": 1,
-            "before_ask": "43181.3",
-            "before_bid": "43181.2",
-            "bid": "43174.1",
-            "elapsed_seconds": 0.10887202899903059,
+            "before_ask": "42044.1",
+            "before_bid": "42043.4",
+            "bid": "42045.0",
+            "elapsed_seconds": 0.12046920228749514,
             "ticker_ids_match": true
           }
         ],
@@ -4423,7 +4423,6 @@
         "kind": "spot",
         "markets": [
           "1INCH/EUR",
-          "A1X/USDC",
           "AAVE/EUR",
           "ACT/EUR",
           "ADA/EUR",

@@ -243,7 +243,7 @@
         "version": "2026.9.1"
       },
       "sdk-dev": {
-        "files_sha256": "2a32745c46d6f551066f59a6a70b2f7aa93da3017f7507c1516e280d2d35ef5a",
+        "files_sha256": "a5c7007f9566e94abada7d676bcc947e3a3710c2508ac02aa9e59e50f6a8ca3f",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -278,7 +278,7 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "0fcdfe5cc2953571cd6a274776de07b0984fb80277e89ce12bc87f8cd2133361",
+        "files_sha256": "ba1efe15f1698506132725c4991478de19c98a8fb1b75cd748248a03ea583507",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -315,7 +315,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e7862057306d75447645626f6e104f6edbfce194e5f3a33452bc001d7479faef",
+    "source_sha256": "af40fdfea93330a55445c8f1b667c51b288f5d3cb629856034e6c538d07b96a7",
     "venue": "margin-trade"
   },
   "before": {
@@ -562,7 +562,7 @@
         "version": "2026.9.1"
       },
       "sdk-dev": {
-        "files_sha256": "2a32745c46d6f551066f59a6a70b2f7aa93da3017f7507c1516e280d2d35ef5a",
+        "files_sha256": "a5c7007f9566e94abada7d676bcc947e3a3710c2508ac02aa9e59e50f6a8ca3f",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -597,7 +597,7 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "0fcdfe5cc2953571cd6a274776de07b0984fb80277e89ce12bc87f8cd2133361",
+        "files_sha256": "ba1efe15f1698506132725c4991478de19c98a8fb1b75cd748248a03ea583507",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -634,12 +634,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e7862057306d75447645626f6e104f6edbfce194e5f3a33452bc001d7479faef",
+    "source_sha256": "af40fdfea93330a55445c8f1b667c51b288f5d3cb629856034e6c538d07b96a7",
     "venue": "margin-trade"
   },
-  "finished": "2026-12-11T10:35:52.054086Z",
+  "finished": "2026-12-15T18:38:17.164942Z",
   "results_sha256": "608a210e70e85bde927678eae718e32b672a55f9696ee4828f090fdf1ab7c0fd",
   "schema_version": 3,
-  "started": "2026-12-11T10:35:34.106905Z",
-  "summary_sha256": "df814d050958ef9546b631daf045c0763fcb3e101e993a50a339a2455486ceec"
+  "started": "2026-12-15T18:37:58.724831Z",
+  "summary_sha256": "4ff60585ea059d4bab87827cd30fc82863ff1f5cadbd79db3c6056bbda56cf63"
 }

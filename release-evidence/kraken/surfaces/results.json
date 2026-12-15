@@ -5,38 +5,6 @@
     "bitget_uta": null,
     "checks": [
       {
-        "exclusion": "unsupported",
-        "failed": 0,
-        "id": "wallet.test_deposit_methods_can_be_fetched[null, null]",
-        "network": "mainnet",
-        "passed": 0,
-        "skipped": 0
-      },
-      {
-        "exclusion": "unsupported",
-        "failed": 0,
-        "id": "wallet.test_deposit_methods_not_empty[null, null]",
-        "network": "mainnet",
-        "passed": 0,
-        "skipped": 0
-      },
-      {
-        "exclusion": null,
-        "failed": 0,
-        "id": "wallet.test_withdrawal_methods_can_be_fetched[null, null]",
-        "network": "mainnet",
-        "passed": 1,
-        "skipped": 0
-      },
-      {
-        "exclusion": null,
-        "failed": 0,
-        "id": "wallet.test_withdrawal_methods_not_empty[null, null]",
-        "network": "mainnet",
-        "passed": 1,
-        "skipped": 0
-      },
-      {
         "exclusion": null,
         "failed": 0,
         "id": "earn.test_instruments_can_be_fetched[null, null]",
