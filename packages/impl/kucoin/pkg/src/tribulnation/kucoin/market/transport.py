@@ -5,7 +5,7 @@ KuCoin accepts place and cancel on a persistent, authenticated WebSocket
 for Classic). It shares the REST order quota and skips the per-request HTTP overhead, and
 each reply carries the gateway's receive and send times (`inTime`, `outTime`).
 
-The transport is chosen per client (`OrderTransport`). With `'ws'`:
+The transport is chosen per client (`OrderTransport`), `'ws'` by default. With `'ws'`:
 
 1. An order or cancel goes over the socket only when it is already connected and
    logged in. Otherwise it goes over REST and the socket connects in the background,
@@ -61,8 +61,11 @@ Line = Literal['classic', 'uta']
 """Which order-entry connection: Classic (`/v1/private`) or UTA (`/v2/private`)."""
 TRANSPORT_ENV = 'KUCOIN_ORDER_TRANSPORT'
 """Environment variable read when `KucoinMarket.new` gets no `order_transport`."""
-DEFAULT_TRANSPORT: OrderTransport = 'rest'
-"""REST until the WebSocket path has been checked with live orders."""
+DEFAULT_TRANSPORT: OrderTransport = 'ws'
+"""The trade WebSocket, with REST whenever it is not logged in. A few market makers on one
+account reach KuCoin's REST user-level throttle (`429000`); on the socket they have not, in
+live use on a Classic account. `'rest'` stays available, per client or through
+`TRANSPORT_ENV`."""
 RECONNECT_PAUSE = 5.0
 """Seconds to wait before connecting again after a drop or a failed attempt; KuCoin asks
 clients to wait 3-5 s."""

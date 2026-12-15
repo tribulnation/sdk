@@ -74,6 +74,7 @@ def shared_with(*, spot: object = None, futures: object = None) -> Shared:
     spot={'BTC-USDT': pair(), 'ETH-USDT': pair('ETH-USDT')},
     perp={'XBTUSDTM': contract(), 'ETHUSDTM': contract('ETHUSDTM')},
     mode='classic',
+    order_transport='rest',
   )
 
 

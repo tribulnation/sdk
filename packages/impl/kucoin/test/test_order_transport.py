@@ -266,14 +266,18 @@ async def settle(fake: Fake, line: Line):
 # --- choosing the transport ----------------------------------------------------------
 
 
-def test_rest_is_the_default_and_the_environment_can_choose(
+def test_ws_is_the_default_and_the_environment_can_choose(
   monkeypatch: pytest.MonkeyPatch,
 ):
-  """Unset, orders go over REST; `KUCOIN_ORDER_TRANSPORT` or the argument choose."""
+  """Unset, orders go over the trade WebSocket; `KUCOIN_ORDER_TRANSPORT` or the argument
+  choose REST, the argument first."""
   monkeypatch.delenv(transport.TRANSPORT_ENV, raising=False)
-  assert KucoinMarket.new('k', 's', 'p').shared.order_transport == 'rest'
-  monkeypatch.setenv(transport.TRANSPORT_ENV, 'WS')
   assert KucoinMarket.new('k', 's', 'p').shared.order_transport == 'ws'
+  monkeypatch.setenv(transport.TRANSPORT_ENV, 'REST')
+  assert KucoinMarket.new('k', 's', 'p').shared.order_transport == 'rest'
+  venue = KucoinMarket.new('k', 's', 'p', order_transport='ws')
+  assert venue.shared.order_transport == 'ws'
+  monkeypatch.delenv(transport.TRANSPORT_ENV)
   venue = KucoinMarket.new('k', 's', 'p', order_transport='rest')
   assert venue.shared.order_transport == 'rest'
   monkeypatch.setenv(transport.TRANSPORT_ENV, 'grpc')

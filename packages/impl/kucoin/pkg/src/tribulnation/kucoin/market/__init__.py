@@ -59,7 +59,7 @@ class KucoinMarket(Public, TradingVenue):
         on a UTA, `futures.order`/`futures.cancel` and `spot.sync_order`/
         `spot.sync_cancel` on Classic), falling back to REST whenever the socket is not
         logged in, and adding KuCoin's gateway `inTime`/`outTime` to the answers. `None`
-        reads `KUCOIN_ORDER_TRANSPORT`, defaulting to `'rest'`. Batch placement and
+        reads `KUCOIN_ORDER_TRANSPORT`, defaulting to `'ws'`. Batch placement and
         cancels, cancel-all and every read stay on REST.
       hosts: Dedicated hostnames per connection, e.g. the ones KuCoin assigns a
         colocated account (`{'rest': ..., 'futures_rest': ..., 'futures_ws': ...}`);

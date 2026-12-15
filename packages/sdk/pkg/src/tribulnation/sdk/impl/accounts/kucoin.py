@@ -45,7 +45,8 @@ class Kucoin(VenueAccount):
   order_transport: Literal['rest', 'ws'] | None = None
   """How orders and cancels reach KuCoin: `'rest'`, or `'ws'` for the trade WebSocket
   with REST as the fallback whenever it is not logged in. `None` reads
-  `KUCOIN_ORDER_TRANSPORT`, defaulting to `'rest'`. Needs `tribulnation-kucoin>=0.10.0`."""
+  `KUCOIN_ORDER_TRANSPORT`, defaulting to tribulnation-kucoin's default (`'ws'` from 0.14.0,
+  `'rest'` before). Needs `tribulnation-kucoin>=0.10.0`."""
   hosts: dict[KucoinConnection, str] | None = None
   """Dedicated hostnames (no scheme, no path) per connection, e.g. the ones KuCoin
   assigns a colocated account: `{'rest': ..., 'futures_rest': ..., 'futures_ws': ...}`.

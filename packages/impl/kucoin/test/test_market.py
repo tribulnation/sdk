@@ -81,6 +81,7 @@ def shared_client(
     spot={'BTC-USDT': spot_symbol()},
     perp={'XBTUSDTM': contract()},
     mode='classic',
+    order_transport='rest',
   )
 
 

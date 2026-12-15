@@ -103,6 +103,7 @@ def market_pair(
     perp={'XBTUSDTM': contract(), 'XBTUSDCM': contract('XBTUSDCM', 'USDC')},
     account_id='kc',
     mode='classic',
+    order_transport='rest',
   )
   vars(shared)['futures_api'] = futures_api
   return (

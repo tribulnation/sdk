@@ -105,6 +105,7 @@ def shared(
     perp={'XBTUSDTM': contract(), 'XBTUSDCM': contract('XBTUSDCM', 'USDC')},
     account_id='kc',
     mode=mode,
+    order_transport='rest',
   )
 
 
