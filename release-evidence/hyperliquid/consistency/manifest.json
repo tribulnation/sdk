@@ -400,7 +400,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e33f550fee7b4fc4278ccfb7f638cae4756bdcf50ea3c0418fe63ce2b4c47fd2",
+    "source_sha256": "e1c16b20856373edc3de8c74b6a1176e757e13e8a592655e4657699a59586087",
     "venue": "hyperliquid"
   },
   "before": {
@@ -804,12 +804,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e33f550fee7b4fc4278ccfb7f638cae4756bdcf50ea3c0418fe63ce2b4c47fd2",
+    "source_sha256": "e1c16b20856373edc3de8c74b6a1176e757e13e8a592655e4657699a59586087",
     "venue": "hyperliquid"
   },
-  "finished": "2026-12-15T18:55:46.462395Z",
-  "results_sha256": "becb45bd028b03571be175b010b253a03f897070018f0367fe7e61abf89d229c",
+  "finished": "2026-12-15T19:10:58.283550Z",
+  "results_sha256": "90b3c84516eb502712ac9ff4cfd048c72463baf8d342aa9a53a977c0aa013754",
   "schema_version": 3,
-  "started": "2026-12-15T18:54:17.740205Z",
-  "summary_sha256": "4c10218dbe752ee9df67aceb073a3e37518837e9a47686cc965bafdabdb10255"
+  "started": "2026-12-15T19:09:28.054596Z",
+  "summary_sha256": "81b124fadd40bb2a94c4c46069c0157d86499fd8f42d3932fec98909dc31fedb"
 }
