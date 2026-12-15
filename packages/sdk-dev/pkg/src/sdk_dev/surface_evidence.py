@@ -20,17 +20,8 @@ Group = Literal['all', 'public_mainnet', 'report_testnet']
 
 # Required checks are explicit: optional venue-specific tests and skips cannot
 # silently replace required evidence. No trading or transfer methods run here.
+# Wallet is not release evidence (ADR 0079); `sdk-dev test wallet` still runs it.
 TESTS: dict[str, dict[str, tuple[str, ...]]] = {
-  'wallet': {
-    'deposit_methods': (
-      'test_deposit_methods_can_be_fetched',
-      'test_deposit_methods_not_empty',
-    ),
-    'withdrawal_methods': (
-      'test_withdrawal_methods_can_be_fetched',
-      'test_withdrawal_methods_not_empty',
-    ),
-  },
   'earn': {
     'instruments': ('test_instruments_can_be_fetched', 'test_instruments_not_empty'),
   },

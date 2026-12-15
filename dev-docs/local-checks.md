@@ -114,8 +114,6 @@ sdk-dev results verify /path/to/new-run \
    Coinbase `intx` Catalogue rows are excluded the same way since the adapter dropped
    INTX perpetuals ahead of their Advanced Trade retirement; see
    [ADR 0031](adr/0031-coinbase-drop-intx.md).
-   Until 2026-10-09, Bitget's venue-wide withdrawal suspension excludes only the
-   withdrawal-method non-emptiness check; see [ADR 0027](adr/0027-bitget-withdrawal-suspension.md).
    Kraken linear perpetuals are now in scope under `perp`; see
    [ADR 0020](adr/0020-kraken-public-perpetuals.md). Missing Catalogue markets remain
    deferred coverage rather than automatic product exclusions.
@@ -252,8 +250,9 @@ sdk-dev results verify /path/to/new-run/surfaces --catalogue /path/to/catalogue/
 sdk-dev results verify /path/to/new-run/consistency --catalogue /path/to/catalogue/data
 ```
 
-This records the existing market, Wallet/Earn/Report and applicable Bitget-specific
-read-only suites. Non-market implementations need only `surfaces`. Standalone
+This records the existing market, Earn/Report and applicable Bitget-specific
+read-only suites. Wallet is not release evidence
+([ADR 0079](adr/0079-wallet-out-of-release-evidence.md)). Non-market implementations need only `surfaces`. Standalone
 `sdk-dev test market|wallet|earn|report|bitget` remains useful for diagnostics but
 does not write qualification evidence; `surfaces` is the recording wrapper.
 
@@ -311,7 +310,7 @@ sdk-dev test surfaces deribit --accounts sdk.test.toml --account deribit_public 
 ```
 
 The primary account must use `venue = "deribit"`; it may use `public = true`.
-The private account must use `venue = "deribit_testnet"`. Wallet/Earn metadata is
+The private account must use `venue = "deribit_testnet"`. Earn metadata is
 checked on mainnet; only private Report functionality is checked on testnet.
 Every result records its network. Mainnet private-account behavior remains
 unverified and must be noted in the release. This exception cannot qualify market

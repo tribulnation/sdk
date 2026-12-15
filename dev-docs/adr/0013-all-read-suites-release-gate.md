@@ -4,7 +4,8 @@
 
 1. Status: accepted; Report history scope amended by [ADR 0016](0016-report-snapshot-release-scope.md);
    one Bitget Wallet check temporarily excluded by [ADR 0027](0027-bitget-withdrawal-suspension.md);
-   account-scoped market reads added by [ADR 0042](0042-read-only-account-method-qualification.md)
+   account-scoped market reads added by [ADR 0042](0042-read-only-account-method-qualification.md);
+   Wallet removed from release evidence by [ADR 0079](0079-wallet-out-of-release-evidence.md)
 2. Date: 2026-09-11
 3. Amends: ADRs 0003 and 0006. Preserves the Deribit network split in ADR 0012.
 
