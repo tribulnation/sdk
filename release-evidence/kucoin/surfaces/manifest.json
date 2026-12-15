@@ -587,9 +587,9 @@
     "source_sha256": "a8cdd65b23aaf1f11bf90dc2a9672c7f51e1e1f7cb1c98e789ee52aeead9f5bc",
     "venue": "kucoin"
   },
-  "finished": "2026-12-15T18:38:09.797742Z",
+  "finished": "2026-12-15T18:57:50.824527Z",
   "results_sha256": "6d98d817ccd9674df26716bd558f2bc34d530f6645667d84f828a99f13b243ed",
   "schema_version": 3,
-  "started": "2026-12-15T18:37:33.652542Z",
-  "summary_sha256": "5c67299a5c0f22c11714c5894b7a22521bc9a58dac645c92233871bc4c81f07c"
+  "started": "2026-12-15T18:57:14.926102Z",
+  "summary_sha256": "572f3620a7b1dce047db5015d302fd0857a93a2e0f58b0f3b417fb557a5b3956"
 }
