@@ -65,6 +65,7 @@ from tribulnation.sdk.market import (
   FundingRate,
   FundingPayment,
   InterestPayment,
+  VolumeQuota,
 )
 
 from . import codec
@@ -75,6 +76,14 @@ log = logging.getLogger(__name__)
 CANCEL_AFTER_TIMEOUT = 30.0
 """Seconds `ProxyMarket.cancel_all_after` waits for its reply: a dead man's switch must
 not hang silently on a gateway that drops the request."""
+
+VOLUME_QUOTA_TIMEOUT = codec.VOLUME_QUOTA_REPLY_WITHIN + 5.0
+"""Seconds `ProxyExchange.volume_quota` waits for its reply: longer than a gateway that
+knows the request takes to answer it, error included, so silence past it means the
+gateway dropped the request or stopped answering (see `Connection.call_or_dropped`)."""
+PROBE_TIMEOUT = 5.0
+"""Seconds a gateway that went silent on one request has to answer a `venues` probe
+before it counts as unresponsive."""
 
 
 class GatewayError(Exception):
@@ -103,6 +112,8 @@ class Connection:
     subs: dict[str, StreamInbox[Any]] = field(
       default_factory=dict[str, StreamInbox[Any]]
     )
+    dropped: set[str] = field(default_factory=set[str])
+    """Request kinds this gateway dropped unanswered: it predates them."""
 
   url: str
   _ctx: Context | None = None
@@ -194,6 +205,48 @@ class Connection:
       return await fut
     finally:
       ctx.pending.pop(req.id, None)
+
+  async def call_or_dropped(self, req: codec.CallReq, *, timeout: float) -> Any | None:
+    """Send a request a gateway may predate; `None` when this one drops it.
+
+    A gateway older than a request kind cannot decode it and answers nothing. With no
+    reply in `timeout`, a `venues` probe tells the two silences apart: a gateway that
+    answers the probe dropped the request, so the kind is remembered as unknown for
+    the rest of the connection and later calls answer `None` at once; one that answers
+    nothing is unresponsive.
+
+    Args:
+      req: The request; its gateway must answer it, error included, within `timeout`.
+      timeout: Seconds to wait for the reply.
+
+    Raises:
+      NetworkError: Neither the request nor the probe was answered in time.
+    """
+    ctx = await self.ctx
+    kind = codec.tag(req)
+    if kind not in ctx.dropped:
+      try:
+        return await asyncio.wait_for(self.call(req), timeout)
+      except TimeoutError as e:
+        if not await self.responsive():
+          raise NetworkError(
+            f'No {kind} reply in {timeout:g} s and no answer to a probe'
+          ) from e
+        log.warning('gateway dropped %s: it predates the request', kind)
+        ctx.dropped.add(kind)
+
+  async def responsive(self) -> bool:
+    """Whether the gateway answers a `venues` request within `PROBE_TIMEOUT`.
+
+    An error reply is an answer too.
+    """
+    try:
+      await asyncio.wait_for(self.call(codec.VenuesReq(id=str(uuid4()))), PROBE_TIMEOUT)
+      return True
+    except (TimeoutError, GatewayError):
+      return False
+    except Exception:
+      return True
 
   async def subscribe(
     self,
@@ -787,6 +840,28 @@ class ProxyExchange(Exchange):
       )
     )
     return resp.tickers
+
+  async def volume_quota(self, *, ttl: timedelta | None = None) -> VolumeQuota | None:
+    """Forward the account's volume quota through the gateway.
+
+    A gateway that predates the request drops it: after `VOLUME_QUOTA_TIMEOUT` the
+    answer is `None`, as if the venue had no quota, and later calls on the same
+    connection answer `None` at once.
+
+    Raises:
+      NetworkError: The gateway answered neither the request nor a probe in time.
+    """
+    resp: codec.VolumeQuotaResp | None = await self._conn.call_or_dropped(
+      codec.VolumeQuotaReq(
+        id=str(uuid4()),
+        account_id=self._account_id,
+        exchange_id=self._exchange_id,
+        ttl=ttl,
+      ),
+      timeout=VOLUME_QUOTA_TIMEOUT,
+    )
+    if resp is not None:
+      return resp.quota
 
 
 @dataclass

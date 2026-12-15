@@ -30,6 +30,7 @@ from .types import (
   SpotBalances,
   SpotCollateralIds,
   Hold,
+  VolumeQuota,
 )
 from .settings import Settings
 from .market import (
@@ -91,6 +92,7 @@ __all__ = [
   'Trade',
   'TradingMarkets',
   'TradingVenue',
+  'VolumeQuota',
   'candle_width',
   'candle_windows',
   'detached_books',

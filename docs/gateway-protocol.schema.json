@@ -44,6 +44,9 @@
           "$ref": "#/$defs/BalanceReq"
         },
         {
+          "$ref": "#/$defs/VolumeQuotaReq"
+        },
+        {
           "$ref": "#/$defs/BalancesReq"
         },
         {
@@ -147,6 +150,7 @@
           "perp_stats": "#/$defs/PerpStatsReq",
           "exchange_collateral": "#/$defs/ExchangeCollateralReq",
           "balance": "#/$defs/BalanceReq",
+          "volume_quota": "#/$defs/VolumeQuotaReq",
           "balances": "#/$defs/BalancesReq",
           "collateral_id": "#/$defs/CollateralIdReq",
           "rules": "#/$defs/RulesReq",
@@ -270,6 +274,9 @@
           "$ref": "#/$defs/BalanceResp"
         },
         {
+          "$ref": "#/$defs/VolumeQuotaResp"
+        },
+        {
           "$ref": "#/$defs/BalancesResp"
         },
         {
@@ -332,6 +339,7 @@
           "collateral": "#/$defs/CollateralResp",
           "perp_collateral": "#/$defs/PerpCollateralResp",
           "balance": "#/$defs/BalanceResp",
+          "volume_quota": "#/$defs/VolumeQuotaResp",
           "balances": "#/$defs/BalancesResp",
           "collateral_id": "#/$defs/CollateralIdResp",
           "markets": "#/$defs/MarketsResp",
@@ -745,6 +753,45 @@
         "account_id",
         "exchange_id",
         "asset"
+      ]
+    },
+    "VolumeQuotaReq": {
+      "title": "VolumeQuotaReq",
+      "description": "Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`).\n\nA gateway that predates it fails to decode it and drops it unanswered; see\n`VOLUME_QUOTA_REPLY_WITHIN`.",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "enum": [
+            "volume_quota"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "account_id": {
+          "type": "string"
+        },
+        "exchange_id": {
+          "type": "string"
+        },
+        "ttl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "duration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "tag",
+        "id",
+        "account_id",
+        "exchange_id"
       ]
     },
     "BalancesReq": {
@@ -3287,6 +3334,87 @@
       "required": [
         "total",
         "free"
+      ]
+    },
+    "VolumeQuotaResp": {
+      "title": "VolumeQuotaResp",
+      "description": "The account's volume quota; null when the account has none.",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "enum": [
+            "volume_quota"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "quota": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VolumeQuota"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "tag",
+        "id",
+        "quota"
+      ]
+    },
+    "VolumeQuota": {
+      "title": "VolumeQuota",
+      "description": "How many more rate-limited actions the venue lets the account send, as `Exchange.volume_quota` read it.\n\nSome venues budget order actions by trading volume: each action spends one unit, and\ntrading earns more. Units are the venue's own: Lighter counts quota (one per order\ncreate, modify or cancel-all transaction), Hyperliquid counts `/exchange` requests.\nThe budget belongs to the venue account that spends it (a Lighter L1 address with\nall its sub-accounts, a Hyperliquid address), so every exchange of the account\nanswers the same.",
+      "type": "object",
+      "properties": {
+        "remaining": {
+          "type": "integer"
+        },
+        "observed_at": {
+          "type": "string"
+        },
+        "cap": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "used": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "volume": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "decimal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "remaining",
+        "observed_at"
       ]
     },
     "BalancesResp": {

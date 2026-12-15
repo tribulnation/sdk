@@ -15,7 +15,7 @@ from aiohttp.client_exceptions import ClientConnectionResetError
 
 from tribulnation.sdk.gateway.diagnostics import memory_snapshot
 from tribulnation.sdk.gateway.stream_failures import StreamFailureLog
-from tribulnation.sdk import TradingMarkets, Market, PerpMarket
+from tribulnation.sdk import TradingMarkets, Market, PerpMarket, NetworkError
 from tribulnation.sdk.market import (
   Book,
   OrderResponse,
@@ -27,6 +27,7 @@ from tribulnation.sdk.market import (
   is_spot,
   is_perp,
   is_margin,
+  VolumeQuota,
 )
 from tribulnation.sdk.market.market import open_trades_stream, place_on
 from tribulnation.sdk.market.types.book import reading_books_only
@@ -89,6 +90,30 @@ class Gateway:
     if not is_margin(mkt):
       raise ValueError(f'market {market_id} is not a margin market')
     return mkt
+
+  async def _volume_quota(self, msg: codec.VolumeQuotaReq) -> VolumeQuota | None:
+    """The addressed exchange's `volume_quota`, bounded by `codec.VOLUME_QUOTA_REPLY_WITHIN`.
+
+    Answering in time, with an error if need be, is what lets a client tell this
+    gateway from one that predates the request and drops it.
+
+    Raises:
+      NetworkError: The exchange did not answer in time.
+    """
+
+    async def read() -> VolumeQuota | None:
+      """Resolve the exchange and read its quota."""
+      venue = await self._sdk.venue(msg.account_id)
+      exchange = await venue.exchange(msg.exchange_id)
+      return await exchange.volume_quota(ttl=msg.ttl)
+
+    try:
+      return await asyncio.wait_for(read(), codec.VOLUME_QUOTA_REPLY_WITHIN)
+    except TimeoutError as e:
+      raise NetworkError(
+        f'No volume quota from {msg.account_id}:{msg.exchange_id} in '
+        f'{codec.VOLUME_QUOTA_REPLY_WITHIN:g} s'
+      ) from e
 
   async def handler(self, request: web.Request) -> web.StreamResponse:
     """Serve multiplexed requests and streams on one WebSocket.
@@ -348,6 +373,8 @@ class Gateway:
         return codec.BalanceResp(
           id=msg.id, balance=await spot.balance(msg.asset, ttl=msg.ttl)
         )
+      case codec.VolumeQuotaReq():
+        return codec.VolumeQuotaResp(id=msg.id, quota=await self._volume_quota(msg))
       case codec.BalancesReq():
         return codec.BalancesResp(
           id=msg.id,

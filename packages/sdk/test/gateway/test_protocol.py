@@ -43,6 +43,7 @@ from tribulnation.sdk.market import (
   Ticker,
   Trade,
   TradingMarkets,
+  VolumeQuota,
 )
 from tribulnation.sdk.market.venue import TradingVenue
 
@@ -171,6 +172,8 @@ CLIENT_MESSAGES: list[codec.ClientMsg] = [
   codec.ExchangeReq(**EXCHANGE),
   codec.TickersReq(**EXCHANGE, markets=['BTC', 'ETH'], settings=SETTINGS),
   codec.PerpStatsReq(**EXCHANGE, ttl=timedelta(seconds=5)),
+  codec.VolumeQuotaReq(**EXCHANGE),
+  codec.VolumeQuotaReq(**EXCHANGE, ttl=timedelta(seconds=30)),
   codec.ExchangeCollateralReq(**EXCHANGE),
   codec.BalanceReq(
     id='r', account_id='hl', exchange_id='spot', asset='0', ttl=timedelta(seconds=1)
@@ -236,6 +239,20 @@ SERVER_MESSAGES: list[codec.ServerMsg] = [
     ],
   ),
   codec.CancelOpenOrdersResp(id='r', result=None),
+  codec.VolumeQuotaResp(
+    id='r', quota=VolumeQuota(remaining=10780, observed_at=T, cap=15_000_000)
+  ),
+  codec.VolumeQuotaResp(
+    id='r',
+    quota=VolumeQuota(
+      remaining=10_400,
+      observed_at=T_OFFSET,
+      cap=12_345,
+      used=1_945,
+      volume=D('2345.123456789'),
+    ),
+  ),
+  codec.VolumeQuotaResp(id='r', quota=None),
   codec.CancelAfterResp(
     id='r',
     timer=CancelAfter(scope='market', deadline=T, min_after=None, max_after=None),
