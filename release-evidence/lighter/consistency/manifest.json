@@ -385,7 +385,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "8cbd93de9604c7fef966f0a74a7f554eaf2e9b9668febde711d6b6507669e0db",
+    "source_sha256": "4eeadf740f054555a71c9ff1177dd13577999cc9bc443310ffc3e816084424e0",
     "venue": "lighter"
   },
   "before": {
@@ -774,12 +774,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "8cbd93de9604c7fef966f0a74a7f554eaf2e9b9668febde711d6b6507669e0db",
+    "source_sha256": "4eeadf740f054555a71c9ff1177dd13577999cc9bc443310ffc3e816084424e0",
     "venue": "lighter"
   },
-  "finished": "2026-12-15T18:53:52.105562Z",
-  "results_sha256": "81b47d986d3f7ea62dbefea5d646bb7966c1a2f7a9f0c849b44696c1bd3fa07e",
+  "finished": "2026-12-15T19:09:06.993404Z",
+  "results_sha256": "2e2fc5c90733a282e00e4bee84898bcb681155ef941b416db71a35b874f34540",
   "schema_version": 3,
-  "started": "2026-12-15T18:53:40.385954Z",
-  "summary_sha256": "78b0e8c40c0e97112b6f0f08f65b16045f36b54924317a06ed6956a0b833f151"
+  "started": "2026-12-15T19:08:54.831452Z",
+  "summary_sha256": "4df1099920f1d6c2230e3934bed6affc7151534e69452e06b2f01f1b55e8dd53"
 }
