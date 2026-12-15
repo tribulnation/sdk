@@ -281,7 +281,8 @@ def test_adapters_released_with_sdk_4_3_require_it():
 
 def test_adapters_released_with_sdk_4_6_require_it():
   """Adapters released with SDK 4.6 accept `place_order(..., confirm=...)` and confirm
-  through its `confirm_order` (ADR 0076), so none may resolve against SDK 4.5."""
+  through its `confirm_order` (ADR 0076), so none may resolve against SDK 4.5. A later
+  release may raise the floor further."""
   for venue in SDK_4_6_ADAPTERS:
     manifest = ROOT / f'packages/impl/{venue}/pkg/pyproject.toml'
     requirement = next(
@@ -290,7 +291,6 @@ def test_adapters_released_with_sdk_4_6_require_it():
       if Requirement(value).name == 'tribulnation-sdk'
     )
     assert Version('4.5.99') not in requirement.specifier, venue
-    assert Version('4.6.0') in requirement.specifier, venue
 
 
 def test_risex_requires_empty_funding_rates():
