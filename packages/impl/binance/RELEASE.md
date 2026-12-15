@@ -1,19 +1,16 @@
-# tribulnation-binance 0.9.1
+# tribulnation-binance 0.10.0
 
-Requires SDK >=3.0.0 and typed-binance >=1.6.0, unchanged.
+Requires SDK >=4.7.0 (was >=3.0.0) and typed-binance >=1.6.0 (unchanged).
 
-Fixed:
+Added:
 
-1. `depth_stream(levels=N)` on spot and USD-M perpetuals, and USD-M REST `depth(levels=N)`, serve at most `N` levels per side ([ADR 0071](../../../dev-docs/adr/0071-depth-levels-upper-bound.md)): books are trimmed to `levels` instead of returning the whole 5/10/20 stream tier or REST limit tier that covers it.
+1. `cancel_all_after(after)` on USD-M perpetual markets (#475): arms the symbol's
+   `countdownCancelAll` countdown, in milliseconds, and `timedelta(0)` disarms it. Each
+   contract has its own countdown, which cancels only that symbol's orders. The request
+   mirrors Aster's verified one; like the other private USD-M endpoints, it has not been
+   run against an account with USD-M Futures access.
+2. The package ships `py.typed`, and its public names are exported explicitly, so type
+   checkers read its annotations.
 
-Changed:
-
-1. The Market support declaration names the market kinds served, `spot` and `perp` ([ADR 0056](../../../dev-docs/adr/0056-market-kind-aware-support.md)); nothing else in it changed.
-
-README: logo header.
-
-Every other method is unchanged.
-
-Release qualification on 2026-11-19 passed the read suites and market consistency.
-Committed evidence under `release-evidence/binance/` matches pinned Catalogue
-`e3ad9fbd6cd49fb84855c3d3fccbe9f1936a13f1`; offline release verification passes.
+Release qualification re-recorded the read suites and market consistency. Only
+read-only suites ran.
