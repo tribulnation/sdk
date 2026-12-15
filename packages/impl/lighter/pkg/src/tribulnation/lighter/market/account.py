@@ -150,9 +150,22 @@ def check_fraction(fraction: int, detail: PerpsOrderBookDetail):
     )
 
 
-def margin_mode(acct: DetailedAccount, market_id: int) -> Literal['cross', 'isolated']:
-  """The market's margin mode: its position entry's, else cross, the venue's default for
-  a market the account never configured."""
+def isolated_only(detail: PerpsOrderBookDetail) -> bool:
+  """Whether Lighter accepts only isolated margin on the market
+  (`market_config.market_margin_mode`): orders on it are refused (`21613 invalid margin
+  mode`) while the account has it on cross."""
+  config = detail.get('market_config')
+  return config is not None and config.get('market_margin_mode') == ISOLATED
+
+
+def margin_mode(
+  acct: DetailedAccount, market_id: int, detail: PerpsOrderBookDetail
+) -> Literal['cross', 'isolated']:
+  """The margin mode to configure the market with: isolated on an isolated-only market,
+  else its position entry's, else cross, the venue's default for a market the account
+  never configured."""
+  if isolated_only(detail):
+    return 'isolated'
   p = position_of(acct, market_id)
   return 'isolated' if p is not None and p['margin_mode'] == ISOLATED else 'cross'
 

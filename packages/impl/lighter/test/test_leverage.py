@@ -78,19 +78,22 @@ class Client:
   """Any signer: trading checks one is configured."""
 
 
-def detail(*, min_fraction: int = 200) -> dict[str, Any]:
+def detail(
+  *, min_fraction: int = 200, market_margin_mode: int = CROSS
+) -> dict[str, Any]:
   """A perp's details: a 50x maximum and a 10x default."""
   return {
     'market_id': MARKET,
     'min_initial_margin_fraction': min_fraction,
     'default_initial_margin_fraction': 1_000,
+    'market_config': {'market_margin_mode': market_margin_mode},
   }
 
 
-def market(client: Client) -> LighterPerpMarket:
+def market(client: Client, *, market_margin_mode: int = CROSS) -> LighterPerpMarket:
   """The fixture perp over `client`, with its details cached."""
   shared = Shared(client=cast(Lighter, client))
-  shared.perps[MARKET] = cast(Any, detail())
+  shared.perps[MARKET] = cast(Any, detail(market_margin_mode=market_margin_mode))
   return LighterPerpMarket(shared=shared, market_index=MARKET)
 
 
@@ -113,6 +116,22 @@ async def test_keeps_the_positions_margin_mode(mode: int, name: str):
     {'market_index': MARKET, 'initial_margin_fraction': 500, 'margin_mode': name}
   ]
   assert client.api.account.requests == 1
+
+
+@pytest.mark.parametrize('mode', [None, CROSS, ISOLATED])
+async def test_an_isolated_only_market_is_set_isolated(mode: int | None):
+  """On a market Lighter allows only isolated margin on, the leverage goes out
+  isolated, even over a cross position entry (orders would be refused on cross)."""
+  client = Client()
+  client.api.account.mode = mode
+  await market(client, market_margin_mode=ISOLATED).set_leverage(Decimal('2'))
+  assert client.tx.calls == [
+    {
+      'market_index': MARKET,
+      'initial_margin_fraction': 5_000,
+      'margin_mode': 'isolated',
+    }
+  ]
 
 
 @pytest.mark.parametrize('leverage', ['0', '-5', '2.5', '3', '7', '51', '100'])
