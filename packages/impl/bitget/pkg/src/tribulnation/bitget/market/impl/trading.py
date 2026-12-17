@@ -13,6 +13,7 @@ debt first (the account's `repayMode: auto`). Bitget takes no `marginMode` or
 """
 
 from typing_extensions import Any, Literal, TypedDict, cast
+from datetime import timedelta
 from decimal import Decimal
 import logging
 
@@ -32,6 +33,9 @@ from typed_bitget.uta.trade.order.place import LimitOrderRequest
 from .mixin import MarketMixin
 from .orders import open_orders
 from .parse import MARGIN, PERP
+
+SETTINGS = 'uta.account.settings'
+"""Key of the account-wide `account.settings` read in `Cache.reads`."""
 
 log = logging.getLogger(__name__)
 
@@ -345,8 +349,11 @@ async def query_order(self: MarketMixin, id: str) -> OrderState | None:
     return next((o for o in await open_orders(self) if o.id == id), None)
 
 
-async def cross_leverage(self: MarketMixin) -> Decimal:
+async def cross_leverage(self: MarketMixin, *, ttl: timedelta | None = None) -> Decimal:
   """The cross leverage set for this symbol on a UTA account (`account.settings`).
+
+  `account.settings` is one account-wide read, shared by every market of the client:
+  a `ttl` reuses an answer that recent, and concurrent reads share one request.
 
   Bitget lists a symbol's leverage only once it has been set, so a symbol without a
   cross row raises rather than guess the venue's default.
@@ -356,8 +363,10 @@ async def cross_leverage(self: MarketMixin) -> Decimal:
     LeverageNotSet: No cross leverage is set for the symbol.
   """
   await require_perp_trading(self)
-  settings = await self.call(
-    lambda: self.client.uta.account.settings(validate=self.validate)
+  settings = await self.cache.reads.read(
+    SETTINGS,
+    lambda: self.call(lambda: self.client.uta.account.settings(validate=self.validate)),
+    ttl=ttl,
   )
   rows = [
     Decimal(c['leverage'])
@@ -380,8 +389,8 @@ async def set_cross_leverage(self: MarketMixin, leverage: Decimal) -> int:
 
   The SDK trades Bitget on cross margin only, so the cross setting is the one sent;
   an isolated row is left alone. The value must be a whole multiple no higher than
-  the contract's `maxLever`, checked before anything is sent. Leverage reads are not
-  shared, so the next `leverage()` reads the new setting. Returns the value sent.
+  the contract's `maxLever`, checked before anything is sent. The shared
+  `account.settings` read is dropped, so the next `leverage()` reads the new setting. Returns the value sent.
 
   Raises:
     ValueError: `leverage` is not a positive whole number, or exceeds `maxLever`.
@@ -404,4 +413,5 @@ async def set_cross_leverage(self: MarketMixin, leverage: Decimal) -> int:
       validate=self.validate,
     )
   )
+  self.cache.reads.forget(SETTINGS)
   return value
