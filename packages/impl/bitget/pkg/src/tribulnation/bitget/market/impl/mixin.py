@@ -19,9 +19,16 @@ from typing_extensions import (
   cast,
 )
 from dataclasses import dataclass, field
+from datetime import timedelta
 import asyncio
 
-from tribulnation.sdk.core import SDK, NetworkError, OverflowPolicy, Subscription
+from tribulnation.sdk.core import (
+  SDK,
+  NetworkError,
+  OverflowPolicy,
+  SharedReads,
+  Subscription,
+)
 from tribulnation.sdk.market import Book, Fees
 from typed_bitget import Bitget
 from typed_bitget.classic.mix.market.contracts import MixContract
@@ -115,6 +122,10 @@ async def wrapped(stream: AsyncIterable[T]) -> AsyncIterator[T]:
     yield item
 
 
+FEES_TTL = timedelta(days=365)
+"""How long `fees()` reuses an answer without `refetch`: until asked again."""
+
+
 @dataclass
 class Cache:
   """Account key, catalogues and subscriptions shared by every market built off one
@@ -136,6 +147,9 @@ class Cache:
     default_factory=dict[str, 'Subscription[SpotFill | MixFill1]']
   )
   uta_fills: Subscription[FillUpdate] | None = None
+  reads: SharedReads = field(default_factory=SharedReads, repr=False)
+  """Account reads shared by every market and task of the client: fees per symbol,
+  `uta.account.settings`. A gateway's restarting tasks then ask once, not once each."""
   spot_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
   margin_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
   perp_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
@@ -379,27 +393,36 @@ class MarketMixin(VenueMixin):
   async def fees(self, *, refetch: bool = False) -> Fees:
     """Read this account's symbol-specific rates, in its actual account mode.
 
-    Each endpoint returns applicable rates, not the public contract's base tier.
-    Rates are fetched on every call; no optional fee-token discount is applied here.
+    Each endpoint returns applicable rates, not the public contract's base tier; no
+    optional fee-token discount is applied here. The answer is kept for the client:
+    later calls reuse it, and concurrent ones share one request, until `refetch`
+    asks again.
     """
     self.require_account_surface()
-    if await self.is_uta():
-      rates = await self.call(
-        lambda: self.client.uta.account.fee_rate(
-          self.product,
-          symbol=self.symbol,
-          validate=self.validate,
+
+    async def fetch() -> Fees:
+      if await self.is_uta():
+        rates = await self.call(
+          lambda: self.client.uta.account.fee_rate(
+            self.product,
+            symbol=self.symbol,
+            validate=self.validate,
+          )
         )
-      )
-    else:
-      rates = await self.call(
-        lambda: self.client.classic.common.trade_rate(
-          self.symbol,
-          business_type='spot' if self.product == 'SPOT' else 'mix',
-          validate=self.validate,
+      else:
+        rates = await self.call(
+          lambda: self.client.classic.common.trade_rate(
+            self.symbol,
+            business_type='spot' if self.product == 'SPOT' else 'mix',
+            validate=self.validate,
+          )
         )
-      )
-    return Fees.symmetric(maker=rates['makerFeeRate'], taker=rates['takerFeeRate'])
+      return Fees.symmetric(maker=rates['makerFeeRate'], taker=rates['takerFeeRate'])
+
+    ttl = None if refetch else FEES_TTL
+    return await self.cache.reads.read(
+      ('fees', self.product, self.symbol), fetch, ttl=ttl
+    )
 
   @property
   def product(self) -> Product:
