@@ -15,7 +15,7 @@ from tribulnation.mexc.market import SpotMarket
 from tribulnation.mexc.market.impl.mixin import MarketMixin
 from tribulnation.mexc.market.impl.orders import _dump_order
 from tribulnation.mexc.market.impl.trades import _parse_trade, trades_stream
-from tribulnation.sdk.market import Order
+from tribulnation.sdk.market import Order, Rules
 
 TIME = datetime(2026, 9, 4, 12, 0, tzinfo=timezone.utc)
 
@@ -28,7 +28,13 @@ def test_dump_order_sends_client_order_id_only_when_given(
   """`newClientOrderId` carries the caller's id unchanged, and is absent otherwise."""
   order = cast(Order, {'type': order_type, 'qty': '-0.5', 'price': '100'})
   order['client_order_id'] = client_order_id
-  request = _dump_order('BTCUSDT', order, recv_window=None)
+  rules = Rules(
+    fee_asset='USDT',
+    tick_size=Decimal('0.01'),
+    step_size=Decimal('0.001'),
+    api=True,
+  )
+  request = _dump_order('BTCUSDT', order, rules=rules, recv_window=None)
   assert request.get('newClientOrderId') == client_order_id
   assert (request['side'], request['quantity']) == ('SELL', Decimal('0.5'))
 
