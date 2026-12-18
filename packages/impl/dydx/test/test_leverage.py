@@ -102,6 +102,13 @@ async def test_leverage_is_the_inverse_effective_imf_and_cached():
   assert data.get_markets.await_count == 2
 
 
+async def test_unknown_market_raises_value_error():
+  """A market the venue does not list is invalid input, like stats/tickers."""
+  m, _ = market(perpetual(ticker='MISSING-USD'))
+  with pytest.raises(ValueError, match='Market not found: MISSING-USD'):
+    await m.leverage()
+
+
 async def test_available_notional_defaults_to_free_collateral_times_leverage():
   """The SDK default: the subaccount's `freeCollateral` times the leverage."""
   m, data = market(perpetual())

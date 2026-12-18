@@ -179,11 +179,15 @@ class Market(MarketMixin, PerpMarket):
       return f'{self.account_id}:perp.{self.subaccount}'
 
   async def cached_market(self) -> PerpetualMarket:
-    """This market's row of the cached market list (shared with `rules()`)."""
+    """This market's row of the cached market list (shared with `rules()`).
+
+    Raises:
+      ValueError: The venue does not list this market.
+    """
     markets = await self.shared.load_markets()
     market = markets.get(self.market)
     if market is None:
-      raise ApiError(f'dYdX market not found: {self.market}')
+      raise ValueError(f'Market not found: {self.market}')
     return market
 
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
@@ -197,6 +201,7 @@ class Market(MarketMixin, PerpMarket):
     transaction is in a block. `ttl` is accepted and ignored, like on every dYdX read.
 
     Raises:
+      ValueError: The venue does not list this market.
       AuthError: No address is configured.
     """
     address = self.address
