@@ -40,8 +40,9 @@ from .impl import (
   funding_payments,
   funding_rates,
   open_orders,
-  order_request,
   parse_book,
+  place_order,
+  query_order,
   trades_history,
   trades_stream,
 )
@@ -96,6 +97,10 @@ class PerpMarket(MarketMixin, _PerpMarket):
   """One Bybit linear perpetual contract, e.g. `BTCUSDT`."""
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
+  CONFIRM_FIRST_POLL = timedelta(milliseconds=100)
+  CONFIRM_MAX_POLL = timedelta(seconds=1)
+  """A confirmation read can take two requests (live, then history); Bybit allows
+  tens a second per account on each, so this stays far below the limit."""
 
   @property
   def category(self) -> Category:
@@ -334,15 +339,24 @@ class PerpMarket(MarketMixin, _PerpMarket):
     return secrets.token_hex(16)
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Place an order in the market."""
-    response = await self.call_bybit(
-      lambda: self.client.trade.create_order(
-        order_request('linear', self.symbol, order), validate=self.validate
-      )
-    )
-    return OrderResponse(id=response['orderId'], details=response)
+    """Place an order in the market.
+
+    `MARKET` is sent as an `IOC` limit order at `price`, rounded to the tick on the
+    protective side (buys down, sells up): it never rests and never fills worse.
+    Bybit refuses a limit price outside its price band around the last or mark price
+    (`/v5/market/price-limit`), so a protective price set far from the touch raises
+    the venue's `ApiError` and places nothing; it is never clamped into the band.
+    `confirm` as in `Market.place_order`; Bybit's reply only acknowledges the order,
+    so it is confirmed by polling `query_order`.
+    """
+    response = await place_order(self, order)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+
+  async def query_order(self, id: str) -> OrderState | None:
+    """Read one order by ID, open or finished; `None` while Bybit shows none."""
+    return await query_order(self, id)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel an order in the market."""

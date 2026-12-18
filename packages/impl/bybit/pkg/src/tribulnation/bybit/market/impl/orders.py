@@ -1,9 +1,11 @@
-"""Reading this market's resting orders."""
+"""Placing and reading this market's orders."""
 
-from tribulnation.sdk.market import OrderState
+from decimal import Decimal
+
+from tribulnation.sdk.market import Order, OrderResponse, OrderState
 
 from .mixin import MarketMixin
-from .parse import parse_order
+from .parse import order_request, parse_order
 
 
 async def open_orders(self: MarketMixin) -> list[OrderState]:
@@ -21,3 +23,44 @@ async def open_orders(self: MarketMixin) -> list[OrderState]:
     if not cursor:
       break
   return out
+
+
+async def query_order(self: MarketMixin, id: str) -> OrderState | None:
+  """Read one order by `orderId`, active or finished; `None` while Bybit shows none.
+
+  `/v5/order/realtime` answers live orders at once; a finished order may be gone
+  from it, so `/v5/order/history` is read next. History lags placement slightly
+  and keeps unfilled cancelled orders for 24 hours, so an order neither shows yet
+  reads as `None`, which confirmation treats as not final.
+  """
+  live = await self.call_bybit(
+    lambda: self.client.trade.open_orders(
+      self.category, symbol=self.symbol, order_id=id, validate=self.validate
+    )
+  )
+  if rows := [o for o in live['list'] if o['orderId'] == id]:
+    return parse_order(rows[0])
+  history = await self.call_bybit(
+    lambda: self.client.trade.order_history(
+      self.category, symbol=self.symbol, order_id=id, validate=self.validate
+    )
+  )
+  if rows := [o for o in history['list'] if o['orderId'] == id]:
+    return parse_order(rows[0])
+  return None
+
+
+async def place_order(self: MarketMixin, order: Order) -> OrderResponse:
+  """Send one order; the reply only acknowledges it, so `filled_qty` stays unset.
+
+  A `MARKET` order reads the symbol's tick size (from the cached catalogue) to
+  round its protective limit price.
+  """
+  tick_size: Decimal | None = None
+  if order['type'] == 'MARKET':
+    tick_size = await self.tick_size()
+  request = order_request(self.category, self.symbol, order, tick_size=tick_size)
+  response = await self.call_bybit(
+    lambda: self.client.trade.create_order(request, validate=self.validate)
+  )
+  return OrderResponse(id=response['orderId'], details=response)

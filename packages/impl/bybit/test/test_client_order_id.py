@@ -10,12 +10,9 @@ import re
 
 import pytest
 from typed_bybit import Bybit
+from typed_bybit.market.instruments import ContractInstrument, SpotInstrument
 from typed_bybit.private.execution import ExecutionUpdate
-from typed_bybit.trade.create_order import (
-  CreateLimitOrderRequest,
-  CreateMarketOrderRequest,
-  CreateOrderResult,
-)
+from typed_bybit.trade.create_order import CreateLimitOrderRequest, CreateOrderResult
 from typed_bybit.trade.trade_history import Execution, TradeHistoryResult
 
 from tribulnation.bybit.market import PerpMarket, SpotMarket
@@ -90,14 +87,14 @@ def execution_update(order_link_id: str) -> ExecutionUpdate:
 class FakeTrade:
   """A `trade` endpoint recording placements and serving one history page."""
 
-  requests: list[CreateMarketOrderRequest | CreateLimitOrderRequest] = field(
-    default_factory=list[CreateMarketOrderRequest | CreateLimitOrderRequest]
+  requests: list[CreateLimitOrderRequest] = field(
+    default_factory=list[CreateLimitOrderRequest]
   )
   fills: list[Execution] = field(default_factory=list[Execution])
 
   async def create_order(
     self,
-    request: CreateMarketOrderRequest | CreateLimitOrderRequest,
+    request: CreateLimitOrderRequest,
     **kwargs: Any,
   ) -> CreateOrderResult:
     """Record the request and acknowledge it."""
@@ -127,7 +124,12 @@ async def test_place_order_order_link_id(
   """`orderLinkId` carries the ID unchanged, and is absent when none is given."""
   client = FakeClient()
   cls = SpotMarket if category == 'spot' else PerpMarket
-  market = cls(client=cast(Bybit, client), cache=Cache(), symbol='BTCUSDT')
+  tick = {'priceFilter': {'tickSize': Decimal('0.1')}}
+  cache = Cache(
+    spot={'BTCUSDT': cast(SpotInstrument, tick)},
+    perp={'BTCUSDT': cast(ContractInstrument, tick)},
+  )
+  market = cls(client=cast(Bybit, client), cache=cache, symbol='BTCUSDT')
   order: Order = {'type': kind, 'qty': Decimal('0.5'), 'price': Decimal('65000')}
   order['client_order_id'] = client_order_id
   placed = await market.place_order(order)
@@ -137,15 +139,10 @@ async def test_place_order_order_link_id(
     'symbol': 'BTCUSDT',
     'side': 'Buy',
     'qty': '0.5',
+    'orderType': 'Limit',
+    'price': '65000',
+    'timeInForce': {'MARKET': 'IOC', 'POST_ONLY': 'PostOnly', 'LIMIT': 'GTC'}[kind],
   }
-  if kind == 'MARKET':
-    expected |= {'orderType': 'Market', 'timeInForce': 'IOC'}
-  else:
-    expected |= {
-      'orderType': 'Limit',
-      'price': '65000',
-      'timeInForce': 'PostOnly' if kind == 'POST_ONLY' else 'GTC',
-    }
   if client_order_id is not None:
     expected['orderLinkId'] = client_order_id
   assert client.trade.requests == [expected]

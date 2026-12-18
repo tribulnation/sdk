@@ -17,6 +17,7 @@ from typing_extensions import (
   TypeVar,
 )
 from dataclasses import dataclass, field, replace
+from decimal import Decimal
 import asyncio
 
 from tribulnation.sdk.core import OverflowPolicy, Subscription
@@ -274,6 +275,12 @@ class MarketMixin(VenueMixin):
   def category(self) -> Category:
     """The Bybit v5 product category this market is addressed under."""
     raise NotImplementedError
+
+  async def tick_size(self) -> Decimal:
+    """The symbol's price tick, from the cached instrument catalogue."""
+    if self.category == 'spot':
+      return (await self.spot_instruments())[self.symbol]['priceFilter']['tickSize']
+    return (await self.perp_instruments())[self.symbol]['priceFilter']['tickSize']
 
   def subscribe_depth(
     self, *, queue_size: int = 1, overflow: OverflowPolicy = 'latest'
