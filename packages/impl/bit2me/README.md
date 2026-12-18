@@ -39,6 +39,14 @@ Bit2Me splits balances across three sub-products with no shared ledger — Tradi
 Earn, and Wallet pockets — so `Report.snapshot()` returns one subaccount per compartment
 rather than a single merged balance.
 
+## Orders
+
+`MARKET` orders are sent as limit orders with `timeInForce: IOC` at the order's
+`price`, so they never rest and never fill worse than that price; Bit2Me's native
+market order takes no price bound. `place_order(..., confirm=...)` returns the total
+fill once the order is done. See the
+[Bit2Me market docs](https://tribulnation.com/sdk/docs/market/implementations/bit2me).
+
 ## Native ticker quotes
 
 `tickers()` preserves Bit2Me's native values. Its bid/ask can be stale or zero even

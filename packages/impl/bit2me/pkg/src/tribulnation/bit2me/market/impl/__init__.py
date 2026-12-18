@@ -2,12 +2,20 @@
 
 from .depth import depth, depth_stream, parse_book
 from .mixin import ExchangeMixin, MarketMixin, Meta, Shared, SharedMixin
-from .orders import cancel_order, open_orders, place_order, query_order
+from .orders import (
+  FINAL_STATUSES,
+  cancel_order,
+  open_orders,
+  place_order,
+  query_order,
+  settled_fill,
+)
 from .position import available_notional, collateral, position
 from .rules import parse_rules, rules
 from .trades import trades_history, trades_stream
 
 __all__ = [
+  'FINAL_STATUSES',
   'ExchangeMixin',
   'MarketMixin',
   'Meta',
@@ -25,6 +33,7 @@ __all__ = [
   'position',
   'query_order',
   'rules',
+  'settled_fill',
   'trades_history',
   'trades_stream',
 ]

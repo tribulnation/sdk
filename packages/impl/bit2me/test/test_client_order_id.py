@@ -9,6 +9,7 @@ from typed_bit2me.schemas import TradeResponse
 from typed_bit2me.trading_ws.my_trades import MyTradeUpdate
 
 from tribulnation.bit2me.market.impl.orders import dump_order
+from tribulnation.bit2me.market.impl.rules import parse_rules
 from tribulnation.bit2me.market import SpotMarket
 from tribulnation.bit2me.market.impl.trades import parse_trade, parse_update
 from tribulnation.sdk.market import Order
@@ -25,7 +26,7 @@ def test_dump_order_sends_client_order_id_only_when_given(
   """`clientOrderId` carries the caller's id unchanged, and is absent otherwise."""
   order = cast(Order, {'type': order_type, 'qty': '-0.5', 'price': '100'})
   order['client_order_id'] = client_order_id
-  request = dump_order('BTC/EUR', order)
+  request = dump_order('BTC/EUR', order, parse_rules({'symbol': 'BTC/EUR'}))
   if client_order_id is None:
     assert 'clientOrderId' not in request
   else:

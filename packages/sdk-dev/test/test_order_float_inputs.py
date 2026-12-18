@@ -33,8 +33,10 @@ def aster() -> tuple[Any, Any]:
 def bit2me() -> tuple[Any, Any]:
   """Bit2Me's limit request: decimal strings."""
   from tribulnation.bit2me.market.impl.orders import dump_order
+  from tribulnation.bit2me.market.impl.rules import parse_rules
 
-  o = cast(dict[str, Any], dump_order('BTC/EUR', ORDER))
+  rules = parse_rules({'symbol': 'BTC/EUR'})
+  o = cast(dict[str, Any], dump_order('BTC/EUR', ORDER, rules))
   return Decimal(o['amount']), Decimal(o['price'])
 
 
