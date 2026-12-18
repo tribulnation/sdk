@@ -88,14 +88,17 @@ toggles response validation.
   unchanged (GRVT takes integers, and reserves `[2^63, 2^64)` for API clients), else
   `random_client_order_id()`'s; fills report it as both `order_id` and
   `client_order_id`. `query_order` finds filled and cancelled orders too.
-- Orders: `MARKET` is the venue's immediate-or-cancel market order, which takes no limit
-  price, so `price` is not sent. `LIMIT` rests good-till-time and `POST_ONLY` is a
+- Orders: `MARKET` is a limit order immediate-or-cancel at `price` rounded to the tick,
+  down for a buy and up for a sell, so it never rests and never fills worse than
+  `price`. GRVT's own market order is not used: it refuses a limit price (`2020`), so
+  its fill would be unbounded. `LIMIT` rests good-till-time and `POST_ONLY` is a
   post-only good-till-time order; both expire 29 days after signing, since GRVT caps a
   signature at 30 days. `settings={'grvt': {'time_in_force': 'IMMEDIATE_OR_CANCEL'}}`
   sends a `LIMIT` immediate-or-cancel instead: it fills what it can at its price or
   better, and the venue cancels the rest. On mainnet (2026-11-16) one that found nothing
-  ended `REJECTED` with reason `IOC_CANCEL`, nothing filled or resting. Set on `MARKET`
-  or `POST_ONLY` it raises `ValueError` before signing.
+  ended `REJECTED` with reason `IOC_CANCEL`, nothing filled or resting, as a `MARKET`
+  order (the same venue order) does. Set on `MARKET` or `POST_ONLY` it raises
+  `ValueError` before signing.
 - `place_order` raises `OrderRejected` when the venue refuses the order before accepting
   it: an off-tick price (`2064`), a size off the step (`2065`), a notional below the
   minimum (`2066`), a margin or reduce-only check. A client order id already in use
@@ -103,6 +106,11 @@ toggles response validation.
   The reply is the order as accepted (`PENDING`), so `OrderResponse.filled_qty` is
   `None`; a refusal after acceptance, such as a post-only order that would cross, shows
   as a `REJECTED` order state.
+- `place_order(..., confirm=...)` polls `query_order` by client order id until the
+  order is `FILLED`, `CANCELLED` or `REJECTED`, since the reply is never final; an
+  order with no state or status `UNSPECIFIED` keeps polling. An
+  immediate-or-cancel order that matched nothing, or one refused after acceptance,
+  ends `REJECTED` and confirms with `filled_qty` `0`, not `OrderRejected`.
 - The venue acknowledges a cancellation of any id, known or not; read the outcome with
   `query_order`.
 - Trade history trails the fills stream by a few seconds.
@@ -152,9 +160,9 @@ toggles response validation.
 - Spot orders, cancellations and fills use the perpetual paths above, scoped to the
   `SPOT_SWAP` kind (a spot instrument can share its base and quote with a perpetual).
 - Public and account reads are verified on mainnet; perpetual and spot trading on
-  testnet only. A filled `MARKET` order's `query_order` price is `0`: the venue's order
-  has no limit price. A fill reaches the fills stream at once, but trade history a few
-  seconds later.
+  testnet only. A venue market order (placed outside the SDK, or by earlier SDK
+  versions) reads with `query_order` price `0`: it has no limit price. A fill reaches
+  the fills stream at once, but trade history a few seconds later.
 
 <!-- next -->
 

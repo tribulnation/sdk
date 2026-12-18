@@ -1,6 +1,6 @@
 """Order mapping, placement errors, lookups, cancellations and the fills stream."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -55,16 +55,73 @@ def order(
   }
 
 
-def test_market_orders_send_no_price():
-  """`MARKET` is the venue's market order, immediate-or-cancel: a limit price is
-  refused (`2020`), so the SDK `price` is not sent."""
-  new = new_order(BTC, {'type': 'MARKET', 'qty': -0.002, 'price': 81000}, ID)
+@pytest.mark.parametrize(
+  'qty,price,sent',
+  [
+    # A buy rounds down and a sell up: never worse than the SDK price.
+    ('0.002', '81000.07', Decimal('81000.0')),
+    ('-0.002', '81000.01', Decimal('81000.1')),
+    # On the grid already, unchanged.
+    ('0.002', '81000.1', Decimal('81000.1')),
+    ('-0.002', '81000', Decimal('81000')),
+  ],
+)
+def test_market_orders_are_protected_ioc_limits(qty: str, price: str, sent: Decimal):
+  """`MARKET` is a limit order immediate-or-cancel at the SDK price, rounded to the
+  tick protectively: the venue's market order takes no limit price (`2020`)."""
+  new = new_order(
+    BTC, {'type': 'MARKET', 'qty': qty, 'price': price}, ID, tick=Decimal('0.1')
+  )
   assert new == {
-    'is_market': True,
     'time_in_force': 'IMMEDIATE_OR_CANCEL',
+    'post_only': False,
     'metadata': {'client_order_id': ID},
-    'legs': [{'instrument': BTC, 'size': Decimal('0.002'), 'is_buying_asset': False}],
+    'legs': [
+      {
+        'instrument': BTC,
+        'size': Decimal('0.002'),
+        'limit_price': sent,
+        'is_buying_asset': qty[0] != '-',
+      }
+    ],
   }
+  assert 'is_market' not in new
+
+
+@pytest.mark.parametrize(
+  'price,tick', [('0', '0.1'), ('-1', '0.1'), ('0.05', '0.1'), ('81000', None)]
+)
+def test_market_orders_need_a_price_and_a_tick(price: str, tick: str | None):
+  """A non-positive price, one that rounds to zero, or no tick raise before signing."""
+  with pytest.raises(ValueError):
+    new_order(
+      BTC,
+      {'type': 'MARKET', 'qty': '0.002', 'price': price},
+      ID,
+      tick=None if tick is None else Decimal(tick),
+    )
+
+
+async def test_place_order_rounds_market_orders_to_the_instrument_tick(
+  shared: Shared, fake: Any
+):
+  """`place_order` reads the instrument's tick for a `MARKET` order (ETH: `0.01`)."""
+  sent: list[Any] = []
+
+  async def create_order(new: Any) -> Any:
+    """Accept, pending."""
+    sent.append(new)
+    return {**order('PENDING'), 'order_id': '0x00'}
+
+  fake.trading.create_order = create_order
+  eth = GrvtPerpMarket(shared=shared, instrument='ETH_USDT_Perp')
+  await eth.place_order({'type': 'MARKET', 'qty': 1, 'price': '3000.019'})
+  await eth.place_order({'type': 'MARKET', 'qty': -1, 'price': '3000.011'})
+  assert [s['legs'][0]['limit_price'] for s in sent] == [
+    Decimal('3000.01'),
+    Decimal('3000.02'),
+  ]
+  assert [s['time_in_force'] for s in sent] == ['IMMEDIATE_OR_CANCEL'] * 2
 
 
 @pytest.mark.parametrize('kind,post_only', [('LIMIT', False), ('POST_ONLY', True)])
@@ -118,6 +175,7 @@ def test_time_in_force_is_for_limit_orders_only(kind: Any):
       {'type': kind, 'qty': 1, 'price': 2},
       ID,
       {'time_in_force': 'IMMEDIATE_OR_CANCEL'},
+      tick=Decimal('0.1'),
     )
 
 
@@ -284,6 +342,114 @@ async def test_query_order_by_client_id(shared: Shared, fake: Any):
   assert await btc.query_order('1') is None
   assert await btc.query_order(ID) is None
   assert requests[0] == {'client_order_id': ID}
+
+
+class Confirming:
+  """A venue that accepts orders `PENDING` and answers lookups from a script."""
+
+  def __init__(self, fake: Any, *replies: Any):
+    self.replies = list(replies)
+    self.lookups = 0
+    fake.trading.create_order = self.create_order
+    fake.trading.order = self.order
+
+  async def create_order(self, new: Any) -> Any:
+    """Accept, pending, with the placeholder venue id."""
+    return {**order('PENDING'), 'order_id': '0x00'}
+
+  async def order(self, request: Any) -> Any:
+    """Serve the next lookup reply; the last one repeats."""
+    self.lookups += 1
+    reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+    if isinstance(reply, Exception):
+      raise reply
+    return reply
+
+
+@pytest.fixture
+def fast_polls(monkeypatch: pytest.MonkeyPatch):
+  """Confirmation polls without waiting."""
+  monkeypatch.setattr(GrvtPerpMarket, 'CONFIRM_FIRST_POLL', timedelta(0))
+  monkeypatch.setattr(GrvtPerpMarket, 'CONFIRM_MAX_POLL', timedelta(milliseconds=1))
+
+
+def test_markets_confirm_orders(shared: Shared):
+  """`place_order` takes `confirm`, and `query_order` sees finished orders."""
+  assert market(shared).confirms_orders()
+
+
+@pytest.mark.usefixtures('fast_polls')
+async def test_confirm_polls_until_the_order_is_final(shared: Shared, fake: Any):
+  """The `PENDING` reply is not final: lookups by client order id run until the order
+  is no longer active; unknown (`1004`) and live orders keep polling."""
+  venue = Confirming(
+    fake,
+    ClientBadRequest(1004, 'Data Not Found', {'code': 1004}),
+    order('PENDING', buy=False),
+    order('CANCELLED', buy=False, traded='0.001'),
+  )
+  placed = await market(shared).place_order(
+    {'type': 'MARKET', 'qty': '-0.002', 'price': '81000', 'client_order_id': ID},
+    confirm=timedelta(seconds=5),
+  )
+  assert (placed.id, placed.filled_qty, venue.lookups) == (ID, Decimal('0.001'), 3)
+
+
+@pytest.mark.usefixtures('fast_polls')
+async def test_confirm_reads_an_ioc_that_matched_nothing_as_filled_zero(
+  shared: Shared, fake: Any
+):
+  """An immediate-or-cancel order that found nothing ends `REJECTED` (`IOC_CANCEL`):
+  it confirms with `filled_qty` `0`, not `OrderRejected`."""
+  rejected = order('REJECTED')
+  rejected['state']['reject_reason'] = 'IOC_CANCEL'
+  Confirming(fake, rejected)
+  placed = await market(shared).place_order(
+    {'type': 'MARKET', 'qty': '0.002', 'price': '81000'},
+    confirm=timedelta(seconds=5),
+  )
+  assert placed.filled_qty == 0
+
+
+@pytest.mark.usefixtures('fast_polls')
+async def test_confirm_keeps_polling_an_order_not_proven_done(
+  shared: Shared, fake: Any
+):
+  """Status `UNSPECIFIED`, or no `state` at all, is not final: lookups go on until
+  the order is `FILLED`, `CANCELLED` or `REJECTED`."""
+  stateless = order('PENDING')
+  del stateless['state']
+  venue = Confirming(
+    fake,
+    order('UNSPECIFIED'),
+    stateless,
+    order('CANCELLED', traded='0.001'),
+  )
+  placed = await market(shared).place_order(
+    {'type': 'MARKET', 'qty': '0.002', 'price': '81000'},
+    confirm=timedelta(seconds=5),
+  )
+  assert (placed.filled_qty, venue.lookups) == (Decimal('0.001'), 3)
+
+
+@pytest.mark.usefixtures('fast_polls')
+async def test_confirm_times_out_unknown(shared: Shared, fake: Any):
+  """Still active at the deadline: placed, fill unknown (`None`)."""
+  Confirming(fake, order('OPEN'))
+  placed = await market(shared).place_order(
+    {'type': 'MARKET', 'qty': '0.002', 'price': '81000'},
+    confirm=timedelta(milliseconds=20),
+  )
+  assert placed.filled_qty is None
+
+
+async def test_no_confirm_places_without_lookups(shared: Shared, fake: Any):
+  """Without `confirm` the accepted reply is returned as is."""
+  venue = Confirming(fake, order('FILLED', traded='0.002'))
+  placed = await market(shared).place_order(
+    {'type': 'MARKET', 'qty': '0.002', 'price': '81000'}
+  )
+  assert placed.filled_qty is None and venue.lookups == 0
 
 
 async def test_open_orders_are_scoped_to_the_market(shared: Shared, fake: Any):

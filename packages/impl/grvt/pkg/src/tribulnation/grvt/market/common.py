@@ -30,6 +30,10 @@ class Settings(TypedDict, total=False):
 ACTIVE_STATUSES = frozenset({'PENDING', 'OPEN'})
 """Statuses of an order still live: accepted but not yet processed, or resting."""
 
+FINAL_STATUSES = frozenset({'FILLED', 'CANCELLED', 'REJECTED'})
+"""Statuses proving an order done. An order with no `state`, or with status
+`UNSPECIFIED`, is neither live nor proven done: confirmation keeps polling it."""
+
 
 @dataclass(frozen=True, kw_only=True)
 class Public(SDK):

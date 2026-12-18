@@ -7,7 +7,8 @@ import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence, cast
+from typed_grvt.schemas import Order as GrvtOrder
 from tribulnation.sdk.core import MissingData, OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
@@ -36,7 +37,7 @@ from tribulnation.sdk.market import (
 
 from ..core import random_client_order_id
 from . import account, books, history, orders, stats
-from .common import Public
+from .common import FINAL_STATUSES, Public
 
 log = logging.getLogger(__name__)
 
@@ -105,14 +106,32 @@ class OrderBookMarket(Public, Market):
     clients."""
     return random_client_order_id()
 
+  async def final_fill(self, order: Order, response: OrderResponse) -> Decimal | None:
+    """One read of a placed order: its unsigned fill once `FILLED`, `CANCELLED` or
+    `REJECTED`, else `None`. An order with no `state` or with status `UNSPECIFIED`
+    is not proven done, so confirmation keeps polling it."""
+    state = await self.query_order(response.id)
+    if state is None:
+      return None
+    venue_state = cast(GrvtOrder, state.details).get('state')
+    if venue_state is not None and venue_state['status'] in FINAL_STATUSES:
+      return abs(state.filled_qty)
+
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Place a `MARKET` (the venue's immediate-or-cancel market order, `price` not
-    sent), `LIMIT` or `POST_ONLY` order (good-till-time, expiring 29 days after
-    signing); the id is its client order id.
+    """Place a `MARKET`, `LIMIT` or `POST_ONLY` order; the id is its client order id.
+
+    `MARKET` is a limit order immediate-or-cancel at `price` rounded to the tick (down
+    for a buy, up for a sell): it never rests and never fills worse than `price`.
+    `LIMIT` and `POST_ONLY` rest good-till-time, expiring 29 days after signing;
     `settings={'grvt': {'time_in_force': 'IMMEDIATE_OR_CANCEL'}}` sends a `LIMIT`
     order immediate-or-cancel.
+
+    `confirm` as in `Market.place_order`: the reply is the order as accepted
+    (`PENDING`), so confirmation always polls `query_order`. An immediate-or-cancel
+    order that matched nothing, or one the venue refused after accepting it, ends
+    `REJECTED` and confirms with `filled_qty` `0`, not `OrderRejected`.
 
     Raises:
       AuthError: The client has no private key to sign with.
@@ -120,9 +139,10 @@ class OrderBookMarket(Public, Market):
       OrderRejected: The venue refused the order before accepting it (off-tick price,
         size off the step, below the minimum notional, margin or balance, ...).
     """
-    return await orders.place_order(
+    response = await orders.place_order(
       self.shared, self.instrument, order, settings.get('grvt', {})
     )
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by client order id."""
