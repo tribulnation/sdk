@@ -128,6 +128,67 @@ as access to the configured accounts, including their trading operations.
 The ownership decision and release qualification boundaries are recorded in
 [ADR 0032](https://github.com/tribulnation/sdk/blob/main/dev-docs/adr/0032-sdk-gateway.md).
 
+## EVEDEX browser login
+
+Use an already-authorized One-Click key and an API key for the same exchange wallet.
+The owner private key stays in the browser wallet. This is opt-in; existing
+`private_key` accounts continue to sign in automatically.
+
+```toml
+[accounts.evedex]
+venue = "evedex"
+delegate_private_key = "$EVEDEX_DELEGATE_PRIVATE_KEY"
+owner_address = "$EVEDEX_OWNER_ADDRESS"
+api_key = "$EVEDEX_API_KEY"
+login = "browser"
+session_file = ".state/evedex-session.json"
+
+[auth.browser]
+host = "127.0.0.1"
+port = 3122
+```
+
+Start `tn gateway --config accounts.toml`. The gateway prints a temporary wallet-login
+URL. On a VM, forward the port from your laptop:
+
+```sh
+ssh -N -L 3122:127.0.0.1:3122 user@your-vm
+```
+
+Open the printed URL in a browser with an Ethereum wallet extension, connect the
+owner wallet, check the full signing/exchange addresses, then sign in. The page
+requires a personal-sign capable EOA wallet; WalletConnect and embedded-wallet
+export are not implemented. EVEDEX's SIWE message names EVEDEX while this setup page
+runs on your gateway: review the wallet's domain warning. Actual wallet acceptance
+and live fills through expiry/reconnection still require manual verification.
+
+Only the server receives and saves tokens. The path is relative to the config file;
+keep its parent directory private, outside Git, on persistent storage. The token file
+is written atomically with mode 0600 and leased to one process. Do not share that
+file between two gateways or an independent Report process. The saved pair is bound
+to the configured exchange wallet and environment, and owner-JWT/API-key identity
+are checked before use. The injected wallet's EOA can differ from the exchange
+wallet only if EVEDEX maps the login to that account.
+
+The gateway owns automatic refresh, even without REST traffic, after the account is
+first used. Restart restores the saved pair without another owner signature.
+Rejected refresh clears it and prints a fresh login link; transient failures retain
+it for retry. Browser mode never uses an owner key from the environment. Without a
+usable session, new signed order writes fail; API-key reads and cancels remain
+available. An owner session is broad account access, including settings permissions,
+although the delegate client continues to block nontrading writes locally.
+
+Private fills use the supplied session. Reconnect/subscription attempts use its
+current token; an expired subscription request refreshes and retries once. Refresh
+does not update an already-open subscription in place. Stream failures propagate,
+so the consumer must reopen and reconcile history. This feature does not promise
+exactly-once fills or automatically resume a strategy after a gap.
+
+For an HTTPS reverse proxy, set `public_url = "https://login.example.com"`; preserve
+that Host header. A non-loopback bind requires this explicit HTTPS origin. Forwarded
+headers are not trusted. Setup links expire and are consumed after successful login.
+The listener does not expose a generic token-upload or signing API.
+
 <!-- next -->
 
 ---

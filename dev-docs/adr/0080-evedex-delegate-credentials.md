@@ -30,3 +30,6 @@ require a private fills stream must keep delegate mode disabled until they imple
 and verify durable reconciliation or a supported delegated socket authentication.
 No automatic owner login or JWT export is introduced. No release version is selected
 by this feature; integration testing uses the dependent Typed change locally.
+
+Amended by [ADR 0081](0081-browser-owned-evedex-session.md): optional explicit browser
+sessions can supply private-stream authentication; delegate-only mode still refuses it.

@@ -1,7 +1,8 @@
 """EVEDEX account configuration; release evidence scopes this module to its venue."""
 
 from typing_extensions import Literal
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 from .base import VenueAccount, resolve_env_var
 
@@ -24,6 +25,10 @@ class Evedex(VenueAccount):
   """Explicit key or environment reference for an authorized OCT signer."""
   owner_address: str | None = None
   """Expected exchange-wallet identity (literal or environment reference)."""
+  login: Literal['auto', 'browser'] = 'auto'
+  """Browser mode adds a persisted owner session without an owner signing key."""
+  session_file: str | None = None
+  """Private session file; relative to the configuration file on CLI startup."""
   validate: bool = True
   """Whether to type-validate incoming responses."""
 
@@ -74,9 +79,24 @@ class Evedex(VenueAccount):
 
   def verify_env_vars(self):
     """Fail before constructing clients when a private account has neither key."""
+    if self.login == 'browser':
+      if not self.delegated or not self.session_file or self.private_key is not None:
+        raise ValueError(
+          'Browser login requires delegate credentials and session_file, without private_key'
+        )
+    elif self.session_file is not None:
+      raise ValueError('session_file requires login = "browser"')
     if self.delegated:
       if self.public:
         raise ValueError('EVEDEX delegate mode cannot be public')
       self.resolved_delegate_private_key
       self.resolved_owner_address
     self.resolved_api_key
+
+  def relative_to(self, directory: Path) -> 'Evedex':
+    """Resolve session storage against the containing config, independent of cwd."""
+    if self.session_file is not None:
+      path = Path(self.session_file).expanduser()
+      return replace(self, session_file=str((directory / path).resolve()))
+    else:
+      return self

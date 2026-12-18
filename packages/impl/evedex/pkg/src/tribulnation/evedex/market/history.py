@@ -159,8 +159,10 @@ async def trades_stream(
   Raises:
     AuthError: The client has no wallet key.
   """
-  if shared.client.credentials is not None and getattr(
-    shared.client.credentials, 'delegated', False
+  if (
+    shared.client.credentials is not None
+    and getattr(shared.client.credentials, 'delegated', False)
+    and getattr(shared, 'browser_session', None) is None
   ):
     raise AuthError(
       'EVEDEX delegate mode has no private fills stream. Use REST trade history with '

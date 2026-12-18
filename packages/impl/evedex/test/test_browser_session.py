@@ -1,0 +1,198 @@
+"""Offline ownerless login, renewal, restart, identity and credential-file boundaries."""
+
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+import asyncio
+import base64
+import json
+import os
+
+from eth_account import Account
+from eth_account.messages import encode_defunct
+import httpx
+import pytest
+from typed_core.http import HttpClient
+from typed_evedex.core.environments import ENVIRONMENTS
+from typed_evedex.core.exc import AuthError
+from tribulnation.evedex.browser_session import BrowserSession
+from tribulnation.evedex.session_store import SessionStore
+from tribulnation.sdk.impl.accounts import load_accounts
+
+KEY = bytes(range(1, 33))
+"""Deterministic public fixture bytes; never a service credential."""
+OWNER = Account.from_key(KEY)
+OTHER = '0x0000000000000000000000000000000000000001'
+
+
+def token(seconds=900):
+  """An unsigned fixture JWT; only the mock server accepts it."""
+  claims = {'exp': int(datetime.now(timezone.utc).timestamp()) + seconds}
+  body = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip('=')
+  return 'fixture.' + body + '.unsigned'
+
+
+@asynccontextmanager
+async def session_at(path, *, mismatch=False, rejected=False):
+  """Own an HTTP mock and record only requests to this in-memory server."""
+  requests = []
+
+  def handle(request):
+    """Return login/refresh pairs or controlled failures, never use a network."""
+    requests.append(request)
+    if request.url.path == '/auth/nonce':
+      return httpx.Response(200, json={'nonce': 'fixture-nonce-123456'})
+    if request.url.path == '/api/user/me':
+      return httpx.Response(200, json={'wallet': OTHER if mismatch else OWNER.address})
+    if request.url.path == '/auth/refresh' and rejected:
+      return httpx.Response(401, json={'label': 'unauthorized_error'})
+    return httpx.Response(
+      200, json={'token': {'accessToken': token(), 'refreshToken': 'fixture-refresh'}}
+    )
+
+  http = HttpClient()
+  http._client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+  session = BrowserSession(
+    account=None,
+    profile=ENVIRONMENTS['demo'],
+    http=http,
+    expected_wallet=OWNER.address,
+    api_key='TEST_API_KEY',
+    storage=SessionStore(path, OWNER.address, 'demo'),
+    renew_interval=0.01,
+  )
+  try:
+    yield session, requests
+  finally:
+    await http.__aexit__(None, None, None)
+
+
+async def connect(session):
+  """Sign the issued message locally with the deterministic fixture wallet."""
+  message = await session.challenge(OWNER.address)
+  signature = '0x' + OWNER.sign_message(
+    encode_defunct(text=message)
+  ).signature.hex().removeprefix('0x')
+  await session.complete(wallet=OWNER.address, signature=signature)
+
+
+@pytest.mark.asyncio
+async def test_login_persist_restart_and_refresh_without_owner(tmp_path, monkeypatch):
+  """A restarted ownerless session recovers and renews the saved pair without SIWE."""
+  monkeypatch.setenv('EVEDEX_PRIVATE_KEY', 'owner-key-must-never-be-read')
+  path = tmp_path / 'session.json'
+  async with session_at(path) as (session, requests):
+    async with session.lifetime():
+      with pytest.raises(AuthError, match='owner wallet login'):
+        await session.access_token()
+      await connect(session)
+      assert session.account is None
+      assert path.stat().st_mode & 0o777 == 0o600
+      assert 'TEST_API_KEY' not in repr(session)
+      assert session.tokens['refreshToken'] not in repr(session)
+      session.tokens['accessToken'] = token(-1)
+      session.expires_at = datetime.now(timezone.utc)
+      await asyncio.gather(*(session.access_token() for _ in range(10)))
+      assert len([r for r in requests if r.url.path == '/auth/refresh']) == 1
+      refresh = next(r for r in requests if r.url.path == '/auth/refresh')
+      assert refresh.content == b''
+  async with session_at(path) as (session, requests):
+    async with session.lifetime():
+      assert await session.access_token()
+      assert all(r.url.path != '/auth/user/sign-up' for r in requests)
+      assert len(requests) == 2  # Owner JWT and API-key identity reads.
+
+
+@pytest.mark.asyncio
+async def test_background_refresh_and_rejected_pair(tmp_path):
+  """An idle gateway refreshes; a rejected refresh clears the pair and needs login."""
+  path = tmp_path / 'session.json'
+  store = SessionStore(path, OWNER.address, 'demo')
+  store.save({'accessToken': token(-1), 'refreshToken': 'fixture-refresh'})
+  async with session_at(path) as (session, requests):
+    async with session.lifetime():
+      session.expires_at = datetime.now(timezone.utc)
+      for _ in range(100):
+        if len([r for r in requests if r.url.path == '/auth/refresh']) >= 2:
+          break
+        await asyncio.sleep(0.01)
+      assert len([r for r in requests if r.url.path == '/auth/refresh']) >= 2
+  store.save({'accessToken': token(-1), 'refreshToken': 'fixture-refresh'})
+  async with session_at(path, rejected=True) as (session, requests):
+    async with session.lifetime():
+      assert session.tokens is None
+      assert not path.exists()
+      assert all(r.url.path != '/auth/user/sign-up' for r in requests)
+
+
+@pytest.mark.asyncio
+async def test_wrong_account_and_signature_never_persist(tmp_path):
+  """Wrong owner identity and unsigned/malformed callbacks cannot install credentials."""
+  path = tmp_path / 'session.json'
+  async with session_at(path, mismatch=True) as (session, requests):
+    with pytest.raises(AuthError, match='does not match'):
+      await connect(session)
+    assert session.tokens is None and not path.exists()
+    with pytest.raises(AuthError, match='expired'):
+      await session.complete(wallet=OWNER.address, signature='invalid')
+    await session.challenge(OWNER.address)
+    with pytest.raises(AuthError, match='Invalid wallet signature'):
+      await session.complete(wallet=OWNER.address, signature='invalid')
+    assert session.tokens is None and not path.exists()
+
+
+def test_store_rejects_identity_permissions_symlinks_and_concurrent_owner(tmp_path):
+  """Filesystem and account boundaries survive independent process owners."""
+  path = tmp_path / 'session.json'
+  store = SessionStore(path, OWNER.address, 'demo')
+  store.acquire()
+  try:
+    with pytest.raises(AuthError, match='another process'):
+      SessionStore(path, OWNER.address, 'demo').acquire()
+    store.save({'accessToken': token(), 'refreshToken': 'fixture-refresh'})
+    with pytest.raises(AuthError, match='different account'):
+      SessionStore(path, OTHER, 'demo').load()
+    os.chmod(path, 0o644)
+    with pytest.raises(AuthError, match='0600'):
+      store.load()
+    link = tmp_path / 'link'
+    link.symlink_to(path)
+    with pytest.raises(OSError):
+      SessionStore(link, OWNER.address, 'demo').load()
+  finally:
+    store.release()
+
+
+def test_config_relative_browser_session_and_explicit_mode(tmp_path):
+  """The same config resolves its state path independently of process cwd."""
+  path = tmp_path / 'accounts.toml'
+  path.write_text("""[accounts.example]
+venue = "evedex"
+login = "browser"
+session_file = ".state/session.json"
+delegate_private_key = "fixture-reference"
+owner_address = "0x0000000000000000000000000000000000000001"
+api_key = "TEST_API_KEY"
+""")
+  account = load_accounts(path)['example']
+  assert Path(account.session_file) == tmp_path / '.state/session.json'
+
+
+def test_browser_constructors_share_ownerless_http_and_preserve_no_browser_mode(
+  tmp_path,
+):
+  """The runtime session is owned once and shared by transports, never a signer."""
+  from tribulnation.evedex import EvedexMarket
+
+  market = EvedexMarket.new(
+    delegate_private_key='0x' + KEY.hex(),
+    owner_address=OTHER,
+    api_key='TEST_API_KEY',
+    session_file=str(tmp_path / 'session.json'),
+  )
+  shared = market.shared
+  assert shared.browser_session.account is None
+  assert shared.browser_session.http is shared.client.http
+  assert shared.client.streams_client.conn.session is shared.browser_session
+  assert shared.client.exchange_client.session is shared.browser_session
+  assert len(list(shared.resources())) == 2

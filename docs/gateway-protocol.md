@@ -239,6 +239,6 @@ python -c "import json; from tribulnation.sdk.gateway.codec import protocol_sche
 
 ---
 
-← [SDK gateway](gateway.md)
+← [SDK gateway](gateway.md) · **Next:** [Browser-session module boundaries](architecture.md) →
 
 <!-- /next -->

@@ -25,6 +25,7 @@ def market(account: Evedex, id: str) -> 'TradingVenue':
     api_key=account.resolved_api_key,
     delegate_private_key=account.resolved_delegate_private_key,
     owner_address=account.resolved_owner_address,
+    session_file=account.session_file if account.login == 'browser' else None,
     validate=account.validate,
     account_id=id,
   )
@@ -50,4 +51,5 @@ def report(account: Evedex, id: str) -> 'Report':
     validate=account.validate,
     delegate_private_key=account.resolved_delegate_private_key,
     owner_address=account.resolved_owner_address,
+    session_file=account.session_file if account.login == 'browser' else None,
   )

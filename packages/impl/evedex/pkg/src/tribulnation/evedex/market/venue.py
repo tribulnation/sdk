@@ -27,6 +27,7 @@ class EvedexMarket(Public, TradingVenue):
     api_key: str | None = None,
     delegate_private_key: str | None = None,
     owner_address: str | None = None,
+    session_file: str | None = None,
     validate: bool = True,
     account_id: str | None = None,
   ):
@@ -41,6 +42,7 @@ class EvedexMarket(Public, TradingVenue):
       api_key: An API key.
       delegate_private_key: Explicit authorized One-Click Trading signing key.
       owner_address: Expected wallet field of the API key account; requires delegate key.
+      session_file: Private persistent browser-session file; requires delegate mode.
       validate: Validate responses.
       account_id: Root SDK account key, the first segment of every market ID;
         defaults to the venue ID.
@@ -51,6 +53,7 @@ class EvedexMarket(Public, TradingVenue):
         api_key=api_key,
         delegate_private_key=delegate_private_key,
         owner_address=owner_address,
+        session_file=session_file,
         validate=validate,
         account_id=account_id,
       )

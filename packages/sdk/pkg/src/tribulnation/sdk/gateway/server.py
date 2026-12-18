@@ -33,6 +33,7 @@ from tribulnation.sdk.market.market import open_trades_stream, place_on
 from tribulnation.sdk.market.types.book import reading_books_only
 
 from . import codec
+from .config import BrowserConfig
 
 log = logging.getLogger(__name__)
 MAX_CONFIRM = 60.0
@@ -547,7 +548,9 @@ def _replace_result(result: OrderResponse | Exception) -> codec.ReplaceResult:
     return codec.ReplaceResult(response=result)
 
 
-def gateway_app(sdk: TradingMarkets) -> web.Application:
+def gateway_app(
+  sdk: TradingMarkets, *, browser: BrowserConfig | None = None
+) -> web.Application:
   """Own venue resources for exactly the lifetime of the gateway application."""
   gateway = Gateway(sdk)
 
@@ -561,17 +564,33 @@ def gateway_app(sdk: TradingMarkets) -> web.Application:
 
   app = web.Application()
   app.cleanup_ctx.append(sdk_lifetime)
+  if browser is not None:
+
+    async def auth_lifetime(app: web.Application):
+      """Serve browser authentication while borrowing the entered SDK."""
+      from tribulnation.sdk import MarketSDK
+      from .browser import browser_lifetime
+
+      if isinstance(sdk, MarketSDK):
+        async with browser_lifetime(sdk, browser):
+          yield
+      else:
+        yield
+
+    app.cleanup_ctx.append(auth_lifetime)
   app.router.add_get('/', gateway.handler)
   app.router.add_get('/debug/memory', gateway.debug_memory)
   return app
 
 
-async def run_gateway(socket_path: str, sdk: TradingMarkets):
+async def run_gateway(
+  socket_path: str, sdk: TradingMarkets, *, browser: BrowserConfig | None = None
+):
   """Run Gateway as a standalone process on a Unix socket.
 
   Blocks until SIGTERM or SIGINT, then cleans up the socket file.
   """
-  app = gateway_app(sdk)
+  app = gateway_app(sdk, browser=browser)
 
   runner = web.AppRunner(app, shutdown_timeout=1.0)
   await runner.setup()
@@ -582,7 +601,11 @@ async def run_gateway(socket_path: str, sdk: TradingMarkets):
   except FileNotFoundError:
     pass
 
-  await web.UnixSite(runner, socket_path).start()
+  try:
+    await web.UnixSite(runner, socket_path).start()
+  except BaseException:
+    await runner.cleanup()
+    raise
   log.info('gateway start  unix://%s', socket_path)
   print(f'Gateway  unix://{socket_path}', flush=True)
 

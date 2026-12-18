@@ -74,8 +74,8 @@ environment references such as `$EVEDEX_DELEGATE_PRIVATE_KEY`. Delegate mode nev
 resolves `$EVEDEX_PRIVATE_KEY` and never logs in with the delegate. Mixed or partial
 configuration is refused. No owner key belongs on the trading host.
 
-Private `trades_stream` is deliberately unavailable in delegate mode. The upstream
-socket needs an owner JWT. REST `trades_history` remains available, but a polling
+Without an explicitly provisioned browser session, private `trades_stream` is
+unavailable in delegate mode. The upstream socket needs an owner JWT. REST `trades_history` remains available, but a polling
 wrapper without durable consumer acknowledgements cannot guarantee no missed or
 duplicate fills across restarts. Callers must provide durable reconciliation before
 using this mode for automated hedging. Public market streams are unaffected.
@@ -83,3 +83,10 @@ using this mode for automated hedging. Public market streams are unaffected.
 This feature requires a typed-evedex build with delegate credentials and the current
 uint32 leverage signature schema. The dependency floor will be set after that build
 is released; this feature does not publish or select an unreleased package version.
+
+
+For optional persistent ownerless login through `tn gateway`, see
+[EVEDEX browser login](../../../docs/gateway.md#evedex-browser-login). Direct
+constructors accept `session_file` with explicit delegate credentials and require
+an async context for storage ownership and background renewal. The gateway supplies
+the browser interaction; direct library use alone does not start a login listener.

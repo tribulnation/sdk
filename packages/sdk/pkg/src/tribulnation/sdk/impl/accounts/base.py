@@ -132,6 +132,19 @@ def load_accounts(path: Path | str) -> 'dict[str, Account]':
   accounts = pydantic.TypeAdapter(dict[str, Account]).validate_python(
     data.get('accounts', {})
   )
-  for acc in accounts.values():
+  return configured_accounts(accounts, p.parent)
+
+
+def configured_accounts(
+  accounts: 'dict[str, Account]', directory: Path
+) -> 'dict[str, Account]':
+  """Resolve config-relative state paths, then check explicit credential references."""
+  from .evedex import Evedex
+
+  resolved = {
+    id: acc.relative_to(directory) if isinstance(acc, Evedex) else acc
+    for id, acc in accounts.items()
+  }
+  for acc in resolved.values():
     acc.verify_env_vars()
-  return accounts
+  return resolved

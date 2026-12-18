@@ -15,6 +15,7 @@ from .base import (
   BaseAccount as BaseAccount,
   VenueAccount as VenueAccount,
   load_accounts as load_accounts,
+  configured_accounts as configured_accounts,
 )
 from .aster import AsterUrls as AsterUrls, Aster as Aster
 from .binance import BinanceUrls as BinanceUrls, Binance as Binance
