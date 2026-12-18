@@ -67,6 +67,20 @@ atomic snapshot or a guarantee of equal freshness across endpoints.
   on 2026-10-01, moving international derivatives to a Deribit-powered gateway
   ([ADR 0031](https://github.com/tribulnation/sdk/blob/main/dev-docs/adr/0031-coinbase-drop-intx.md)).
 
+## Orders
+
+- `LIMIT` rests (`limit_limit_gtc`), `POST_ONLY` sets `post_only`, and `MARKET` is a
+  smart-order-routed limit IOC (`sor_limit_ioc`) at the order's price: it fills what
+  it can at once, never worse than that price, and the rest is cancelled. It never
+  rests. The price is rounded onto the product's price increment in the protective
+  direction (down for buys, up for sells). Coinbase reads no order `settings`, so
+  none can turn a `MARKET` order into a resting one.
+- Coinbase answers order creation with the order id only. `place_order(...,
+  confirm=...)` reads the order back by id (`query_order`, which also sees finished
+  orders) until it is no longer open, pending or queued, and returns its filled size.
+  An IOC Coinbase accepts but cannot match confirms `0`; a refused creation raises
+  `ApiError`.
+
 <!-- next -->
 
 ---

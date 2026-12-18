@@ -50,7 +50,9 @@ def coinbase() -> tuple[Any, Any]:
   """Coinbase's GTC limit configuration."""
   from tribulnation.coinbase.market.impl.orders import order_configuration
 
-  o = cast(dict[str, Any], order_configuration(ORDER))['limit_limit_gtc']
+  o = cast(dict[str, Any], order_configuration(ORDER, Decimal('0.01')))[
+    'limit_limit_gtc'
+  ]
   return o['base_size'], o['limit_price']
 
 

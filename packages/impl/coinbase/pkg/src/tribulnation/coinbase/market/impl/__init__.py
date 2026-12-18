@@ -6,7 +6,7 @@ from .catalogue import filtered, list_products, tickers
 from .depth import depth, depth_stream
 from .mixin import SPOT_EXCHANGE_ID, VENUE_ID, ExchangeMixin, MarketMixin
 from .numbers import parse_optional_decimal
-from .orders import cancel_order, open_orders, place_order
+from .orders import cancel_order, open_orders, place_order, query_order
 from .rules import fees, rules
 from .trades import trades_history, trades_stream
 
@@ -29,6 +29,7 @@ __all__ = [
   'parse_optional_decimal',
   'place_order',
   'position',
+  'query_order',
   'rules',
   'tickers',
   'trades_history',
