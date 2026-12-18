@@ -48,19 +48,15 @@ async def test_place_order_client_order_id(
   await market(scope).place_order(order)
   assert endpoint.await_args is not None
   request = endpoint.await_args.args[0]
+  tif = {'MARKET': 'IOC', 'LIMIT': 'GTC', 'POST_ONLY': 'GTX'}[kind]
   expected: dict[str, Any] = {
     'symbol': 'ASTERUSDT',
     'side': 'SELL',
     'quantity': Decimal('5'),
+    'type': 'LIMIT',
+    'price': Decimal('0.75'),
+    'timeInForce': tif,
   }
-  if kind == 'MARKET':
-    expected['type'] = 'MARKET'
-  else:
-    expected |= {
-      'type': 'LIMIT',
-      'price': Decimal('0.75'),
-      'timeInForce': 'GTX' if kind == 'POST_ONLY' else 'GTC',
-    }
   if scope == 'perp':
     expected['newOrderRespType'] = 'RESULT'
   if client_order_id is not None:
