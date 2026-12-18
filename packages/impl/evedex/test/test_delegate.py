@@ -9,8 +9,8 @@ from tribulnation.sdk.core import AuthError
 from tribulnation.sdk.impl.accounts.evedex import Evedex as AccountConfig
 from tribulnation.sdk.impl.factories.evedex import market, report
 
-KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcaf784d7bf4f2ff80'  # gitleaks:allow -- public Hardhat test fixture
-"""Public Hardhat fixture key, never a service credential."""
+KEY = '0x' + bytes(range(1, 33)).hex()
+"""Deterministic public test bytes, never a service credential."""
 OWNER = '0x0000000000000000000000000000000000000001'
 
 
@@ -111,3 +111,23 @@ def test_direct_constructors():
       delegate_private_key=KEY, owner_address=OWNER, api_key='TEST_API_KEY'
     )
     assert result.shared.client.credentials.delegated
+
+
+@pytest.mark.asyncio
+async def test_owner_stream_guard_accepts_older_credentials():
+  """Owner streams do not require the new delegate flag on older Typed clients."""
+
+  class OwnerPathReached(Exception):
+    """Stop once the legacy owner-stream path is reached, before any network call."""
+
+  async def instrument(name):
+    raise OwnerPathReached
+
+  shared = SimpleNamespace(
+    client=SimpleNamespace(credentials=SimpleNamespace(account=object())),
+    require_wallet=lambda: None,
+    instrument=instrument,
+  )
+  with pytest.raises(OwnerPathReached):
+    async with trades_stream(shared, 'BTCUSD'):
+      pytest.fail('A network stream must not open in this test')
