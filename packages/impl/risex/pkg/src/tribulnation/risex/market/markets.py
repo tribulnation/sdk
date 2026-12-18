@@ -158,13 +158,15 @@ class RisexPerpMarket(Public, PerpMarket):
     return random_client_order_id()
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Sign and send an order: `LIMIT` rests until cancelled, `POST_ONLY` adds
     `post_only`, `MARKET` is an immediate-or-cancel limit at `price`.
 
     `client_order_id` must be a non-negative decimal integer. `filled_qty` is reported
-    for `MARKET` orders only.
+    for `MARKET` orders only. `confirm` as in `Market.place_order`: the mined reply of a
+    `MARKET` order is already final (`placement_final`), so confirming it sends no
+    further request.
 
     Raises:
       AuthError: The client has no signer key.
@@ -174,7 +176,19 @@ class RisexPerpMarket(Public, PerpMarket):
         `PostOnlyOrderMatched()`): nothing rests.
     """
     market = await self.shared.market(self.index_id)
-    return await orders.place_order(self.shared, market, order)
+    response = await orders.place_order(self.shared, market, order)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Whether the reply already proves the order final: a `MARKET` order's.
+
+    Placement is an on-chain transaction the venue answers once it is mined, so an
+    immediate-or-cancel order's reported fill is all it will ever fill: the rest was
+    cancelled in the same transaction. A resting order can still fill.
+    """
+    return order['type'] == 'MARKET'
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by id; the reply is the mined transaction.

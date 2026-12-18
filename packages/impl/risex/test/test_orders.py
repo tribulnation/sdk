@@ -1,6 +1,8 @@
-"""Order requests built from SDK orders, refusals, cancellation, lookup and open orders."""
+"""Order requests built from SDK orders, refusals, confirmation, cancellation, lookup and
+open orders."""
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -12,6 +14,7 @@ from typed_risex.markets.all import MarketInfo
 
 from tribulnation.risex.core import CLIENT_ORDER_IDS, Shared, random_client_order_id
 from tribulnation.risex.market import orders
+from tribulnation.risex.market.markets import RisexPerpMarket
 from tribulnation.sdk.core import AuthError, BadRequest, OrderNotFound, OrderRejected
 from tribulnation.sdk.market import Order
 
@@ -168,6 +171,62 @@ async def test_place_reports_ioc_fills_only():
     shared(fake), market(), {'type': 'MARKET', 'qty': '0.0001', 'price': '50000'}
   )
   assert filled.filled_qty == Decimal('0.0001')
+
+
+def perp(fake: Orders) -> RisexPerpMarket:
+  """BTC/USDC over a fake client with a signer key, its row cached."""
+  ctx = shared(fake)
+  ctx.markets[1] = market()
+  return RisexPerpMarket(shared=ctx, index_id=1)
+
+
+def reads(fake: Orders) -> int:
+  """How many order lookups were sent."""
+  return sum(1 for name, _ in fake.calls if name == 'get')
+
+
+async def test_market_orders_confirm_from_the_reply():
+  """A mined `MARKET` reply is final: confirming it returns its fill, `0` included,
+  with no lookup."""
+  assert perp(Orders()).confirms_orders()
+  for filled, qty in ((100000000000000, Decimal('0.0001')), (0, Decimal(0))):
+    fake = Orders(placed={'order_id': ORDER_ID, 'filled_quantity': filled})
+    done = await perp(fake).place_order(
+      {'type': 'MARKET', 'qty': '-0.0001', 'price': '50000'},
+      confirm=timedelta(seconds=1),
+    )
+    assert done.filled_qty == qty and reads(fake) == 0
+
+
+async def test_confirm_without_a_reported_fill_polls():
+  """A reply without a fill, as for a resting order, is confirmed by `query_order`;
+  one still open by the deadline is `None`."""
+  fake = Orders(
+    found=order_row(status='ORDER_STATUS_FILLED', filled_size=Decimal('0.0002'))
+  )
+  done = await perp(fake).place_order(
+    {'type': 'LIMIT', 'qty': '0.0002', 'price': '50000'},
+    confirm=timedelta(seconds=1),
+  )
+  assert done.filled_qty == Decimal('0.0002') and reads(fake) >= 1
+  fake = Orders()
+  done = await perp(fake).place_order(
+    {'type': 'MARKET', 'qty': '0.0002', 'price': '50000'},
+    confirm=timedelta(milliseconds=100),
+  )
+  assert done.filled_qty is None and reads(fake) >= 1
+
+
+async def test_confirm_waits_while_the_order_is_unknown():
+  """A lookup reading `ORDER_STATUS_NONE` (an order the venue does not know yet) is
+  not final, so confirming does not stop on it."""
+  fake = Orders(found=order_row(status='ORDER_STATUS_NONE', filled_size=Decimal(0)))
+  assert await perp(fake).query_order(ORDER_ID) is None
+  done = await perp(fake).place_order(
+    {'type': 'LIMIT', 'qty': '0.0002', 'price': '50000'},
+    confirm=timedelta(milliseconds=100),
+  )
+  assert done.filled_qty is None and reads(fake) >= 2
 
 
 async def test_place_needs_a_signer():

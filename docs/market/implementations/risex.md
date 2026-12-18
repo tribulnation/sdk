@@ -82,6 +82,9 @@ trading is invite-only.
   reply is final: `filled_qty` is reported for `MARKET` orders, `None` for resting ones.
   `client_order_id` is a decimal integer (`random_client_order_id()` draws one below
   2^63).
+- `place_order(..., confirm=...)` returns a `MARKET` order's reply at once, with no
+  further request: its `filled_qty` is the whole fill, `0` when nothing matched. A reply
+  without a fill, and every resting order, is confirmed by polling `query_order`.
 - A refused placement raises `OrderRejected`, nothing resting: a crossing `POST_ONLY`
   (`PostOnlyOrderMatched()`), a size below the minimum (`BelowMinOrderSize`), a price
   too far from the mark (`OrderPriceOutsideMatchBand`). Cancelling an order that no

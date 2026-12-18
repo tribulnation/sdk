@@ -165,7 +165,8 @@ async def cancel_open_orders(shared: Shared, market_id: int) -> Any:
 
 async def query_order(shared: Shared, market_id: int, id: str) -> OrderState | None:
   """Look an order up by id, open or closed; `None` when the venue does not know it
-  (`NotFound`) or it belongs to another market."""
+  (`NotFound`, or a row with status `ORDER_STATUS_NONE`) or it belongs to another
+  market."""
   try:
     found = await shared.call(lambda: shared.client.orders.get(id, market_id=market_id))
   except BadRequest as exc:
@@ -173,7 +174,8 @@ async def query_order(shared: Shared, market_id: int, id: str) -> OrderState | N
     if answer is None or answer[0] != 'NotFound':
       raise
   else:
-    if (o := found['order'])['market_id'] == market_id:
+    o = found['order']
+    if o['market_id'] == market_id and o['status'] != 'ORDER_STATUS_NONE':
       return parse_order(o)
 
 
