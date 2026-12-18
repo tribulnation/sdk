@@ -302,6 +302,62 @@ async def test_replace_other_side_cancels_then_places(venue: Venue):
 
 
 @pytest.mark.asyncio
+async def test_replace_with_market_cancels_then_places(venue: Venue):
+  """An edit keeps the time in force, so a `MARKET` replacement (never rests) is a
+  cancel and a fresh IOC, not an `editorder` that would leave it resting."""
+  fake, market_on = venue
+  market = market_on()
+  async with market:
+    placed = await market.place_order(
+      {'type': 'POST_ONLY', 'qty': Decimal(100), 'price': Decimal('0.0270')}
+    )
+    fake.requests.clear()
+    replaced = await market.replace_order(
+      placed.id, {'type': 'MARKET', 'qty': Decimal(100), 'price': Decimal('0.0278')}
+    )
+    assert replaced.filled_qty == 100
+    assert endpoints(fake) == ['cancelorder', 'sendorder']
+    assert fake.requests[-1][2]['orderType'] == 'ioc'
+    assert placed.id not in fake.orders and not await market.open_orders()
+
+
+@pytest.mark.asyncio
+async def test_replace_with_ioc_limit_cancels_then_places(venue: Venue):
+  """A `LIMIT` sent as `ioc` is immediate too: cancelled and placed, never edited."""
+  fake, market_on = venue
+  market = market_on()
+  async with market:
+    placed = await market.place_order(
+      {'type': 'POST_ONLY', 'qty': Decimal(100), 'price': Decimal('0.0270')}
+    )
+    fake.requests.clear()
+    await market.replace_order(
+      placed.id,
+      {'type': 'LIMIT', 'qty': Decimal(100), 'price': Decimal('0.0278')},
+      settings={'kraken': {'time_in_force': 'ioc'}},
+    )
+    assert endpoints(fake) == ['cancelorder', 'sendorder']
+    assert fake.requests[-1][2]['orderType'] == 'ioc'
+    assert placed.id not in fake.orders
+
+
+@pytest.mark.asyncio
+async def test_replace_with_market_keeps_the_ownership_check(venue: Venue):
+  """An ID of another market is not cancelled by a `MARKET` replacement here."""
+  fake, market_on = venue
+  market = market_on()
+  async with market:
+    market.perp.remember('elsewhere', symbol='PF_XBTUSD', side='buy')
+    fake.requests.clear()
+    with pytest.raises(OrderNotFound):
+      await market.replace_order(
+        'elsewhere',
+        {'type': 'MARKET', 'qty': Decimal(100), 'price': Decimal('0.0278')},
+      )
+    assert endpoints(fake) == ['orders/status']
+
+
+@pytest.mark.asyncio
 async def test_account_reads(venue: Venue):
   """Collateral is the flex pool; leverage the retail margin; fees the first tier."""
   fake, market_on = venue

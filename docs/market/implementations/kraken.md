@@ -84,8 +84,11 @@ API key (`futures_api_key`/`futures_private_key`). One account can hold both.
   IOC that matched nothing still raises `OrderRejected` (`iocWouldNotExecute`).
 - Spot `replace_order` amends in place (`AmendOrder`): the txid stays and queue priority
   is kept where Kraken can. Kraken amends the total quantity, so the SDK reads the
-  filled part with `QueryOrders` first. A replacement on the other side cancels and
-  places. `cancel_order` raises `OrderNotFound` for an order Kraken no longer knows.
+  filled part with `QueryOrders` first. A replacement on the other side, or an
+  immediate one (`MARKET`, or a `LIMIT` with `time_in_force` `ioc`), cancels and
+  places, so it never rests. Perpetual `replace_order` edits in
+  place (`editorder`) the same way, except that it never places anything for an order
+  that no longer rests. `cancel_order` raises `OrderNotFound` for an order Kraken no longer knows.
   `cancel_open_orders` cancels this pair's open orders one by one, never the
   account-wide `CancelAll`.
 - Spot `candles` supports `1m`, `5m`, `15m`, `1h`, `4h`, `1d` through validated OHLC rows.

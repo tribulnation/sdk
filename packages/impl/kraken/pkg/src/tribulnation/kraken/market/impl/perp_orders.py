@@ -148,8 +148,9 @@ async def replace_order(
   from now on (Kraken's default `RELATIVE` quantity mode).
 
   The order keeps its ID. Nothing is ever placed for an order that
-  no longer rests. An edit can't change the side, so a replacement on the other
-  side cancels `id`, then places `order`.
+  no longer rests. An edit can't change the side or the time in force, so a
+  replacement on the other side, or an immediate one (`MARKET`, or a `LIMIT` sent as
+  `ioc`), which must never rest, cancels `id`, then places `order`.
 
   Raises:
     OrderNotFound: `id` no longer rests (filled, cancelled or unknown); nothing
@@ -159,7 +160,8 @@ async def replace_order(
       `insufficientAvailableFunds`, ...); the order still rests as it was.
   """
   qty = to_decimal(order['qty'])
-  if await order_side(market, id) != ('buy' if qty > 0 else 'sell'):
+  side = await order_side(market, id)
+  if immediate(order, settings) or side != ('buy' if qty > 0 else 'sell'):
     await cancel_order(market, id, settings=settings)
     return await place_order(market, order, settings=settings)
   result = await market.call_kraken(
