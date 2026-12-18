@@ -2,7 +2,7 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed
+1. Status: proposed; amended by [ADR 0081](0081-market-orders-price-protected.md)
 2. Date: 2026-12-08
 
 ## Context
@@ -66,12 +66,14 @@ re-implement "poll until done" per venue, or read a non-final reply as final.
 1. Confirming venues: Hyperliquid, margin.trade and Kraken Futures answer IOC/`MARKET`
    from the reply; Aster perpetuals only for `FILLED`/`CANCELED`/`EXPIRED`/`REJECTED`;
    KuCoin and Bitget (perpetual, margin) from a reply or read-back that found the
-   order done; Kraken spot, Lighter and Evedex poll. dYdX confirms short-term orders
-   by the indexer height passing `good_til_block`, since its indexer drops unfilled
-   short-term orders, and stateful orders once `FILLED` or `CANCELED`.
-2. Venues not yet confirming (Binance, Bit2Me, Bitget spot, Bybit, Coinbase, Deribit,
-   Extended, GRVT, MEXC, Nado, RISEx) are unchanged; a venue overriding `place_orders`
-   takes `confirm` there (Nado refuses it).
+   order done; RISEx from its mined reply; Bit2Me from a `filled` or `cancelled`
+   reply; Kraken spot, Lighter, Evedex, Bybit, Nado, Extended, GRVT, MEXC spot and
+   Coinbase poll. dYdX confirms short-term orders by the indexer height passing
+   `good_til_block`, since its indexer drops unfilled short-term orders, and stateful
+   orders once `FILLED` or `CANCELED`.
+2. Every venue that trades confirms ([ADR 0081](0081-market-orders-price-protected.md)
+   added the last ones). Binance, Bitget spot, Deribit and MEXC perpetuals do not
+   place orders. A venue overriding `place_orders` takes `confirm` there.
 3. Polling costs one `query_order` per poll, about a dozen over 5 s; bulk confirms
    poll concurrently, which a Standard Lighter account's 60 requests a minute limits.
 4. Release note: Evedex `filled_qty` on a sell is now unsigned, as on every venue

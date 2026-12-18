@@ -401,13 +401,15 @@ class Market(SDK):
       book unless venue settings request a different time-in-force.
     - ``"POST_ONLY"`` places a maker-only limit order at ``price``. The venue
       should reject or cancel it rather than taking liquidity.
-    - ``"MARKET"`` means immediate execution with price protection. The SDK
-      passes ``price`` as the worst acceptable limit price: for buys, the maximum
-      price to pay; for sells, the minimum price to accept. Venues with native
-      market orders may ignore ``price``; venues without native market orders
-      should implement this as an aggressive non-resting limit order, preferably
-      IOC. A market order may partially fill unless venue/settings semantics are
-      stricter, such as FOK.
+    - ``"MARKET"`` is immediate and price-protected: it never rests, and never
+      fills worse than ``price``, the worst acceptable price (for buys, the most
+      to pay; for sells, the least to accept). It may fill partly or not at all;
+      what did not fill is cancelled. Venues send their own IOC limit at
+      ``price``, or a native market order the venue bounds by a sent price, and
+      refuse settings that would make it rest. Lighter's native market order
+      bounds the average fill price: no worse than ``price`` on average, though
+      one fill may be. To put ``price`` on the tick grid without loosening it,
+      round a buy down (`trunc_price`) and a sell up (`ceil_price`).
 
     ``order["client_order_id"]`` is optional, and ``None`` means the same as
     leaving it out. Venues with native client order IDs send it unchanged, so a
@@ -425,10 +427,12 @@ class Market(SDK):
     ``confirm: timedelta | None = None``. Set, the call waits up to that long after
     placement for the order to be final (no longer active on the venue) and returns
     ``filled_qty`` as its total unsigned fill. Not final in time, ``filled_qty`` is
-    ``None``: the order was placed and its fill is unknown. Meant for immediate orders
-    (IOC or ``MARKET``); a resting order waits out ``confirm``. Venues implement it
-    with `confirm_order`. The ID-addressed shortcuts take ``confirm`` for any market
-    and raise `NotImplementedError` before placing where it cannot confirm.
+    ``None``: the order was placed and its fill is unknown. With ``MARKET``, one call
+    therefore places the order and answers its definitive fill, or ``None``. Meant
+    for immediate orders (IOC or ``MARKET``); a resting order waits out ``confirm``.
+    Venues implement it with `confirm_order`; every venue that trades confirms. The
+    ID-addressed shortcuts take ``confirm`` for any market and raise
+    `NotImplementedError` before placing where it cannot confirm.
 
     Raises:
       OrderRejected: The venue definitively refused the order: nothing rests and

@@ -77,8 +77,13 @@ OrderResponse(id='4834937', details={...})
 
 `qty` is signed: positive buys, negative sells. There's no separate `side` field to get out
 of step with it, and the same convention holds for `Position.size`, `OrderState.qty` and
-`Trade.qty`. `price` is required even for `MARKET` orders, because a venue without real
-market orders places a limit order there instead.
+`Trade.qty`. `price` is required even for `MARKET` orders: it is the worst price you
+accept. A `MARKET` order is immediate and never rests: whatever can fill at `price` or
+better fills, and the rest is cancelled. Venues send it as their own immediate-or-cancel
+limit at `price`, or as a native market order bounded by it. Lighter's native market
+order bounds the average fill price, so one fill can be worse than `price` while the
+average is not. To put `price` on the tick grid without loosening it, round a buy down
+with `rules.trunc_price` and a sell up with `rules.ceil_price`.
 
 > [!NOTE]
 > Anything a venue offers on top of the three order types, like a time-in-force, a
@@ -91,8 +96,8 @@ placed. Other errors, like a timeout, can leave you not knowing whether it went 
 see [Error Handling](../reference/error-handling.md#rejected-or-unknown).
 
 For an immediate order (IOC or `MARKET`), pass `confirm` to wait up to that long for the
-order to be done and get how much filled. Not every venue can confirm (MEXC cannot); here
-on a Hyperliquid account `hl`:
+order to be done and get how much filled. Every venue that trades can confirm; here on a
+Hyperliquid account `hl`:
 
 ```python
 from datetime import timedelta
