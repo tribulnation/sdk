@@ -151,13 +151,18 @@ class ExtendedPerpMarket(Public, PerpMarket):
     return orders.random_client_order_id()
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Sign and send an order; RFQ markets go through the RFQ endpoint.
 
     See `orders.place_order` for the mapping.
     `settings={'extended': {'time_in_force': 'IOC'}}` sends a LIMIT order
-    immediate-or-cancel.
+    immediate-or-cancel. `confirm` as in `Market.place_order`: acceptance carries no
+    execution, so the order is polled with `query_order` until it is no longer active
+    (`FILLED`, `CANCELLED`, `REJECTED` or `EXPIRED`). An order the matching engine
+    refuses after acceptance confirms with its fill, `0` when nothing matched, rather
+    than raising `OrderRejected`. On RFQ markets a `MARKET` order walks the quotes for
+    about 1.1 s before it is final, so allow `confirm` at least 1.5 s there.
 
     Raises:
       AuthError: The client cannot sign (no Stark private key).
@@ -166,9 +171,10 @@ class ExtendedPerpMarket(Public, PerpMarket):
       OrderRejected: The venue refused the order with an error code: nothing rests.
     """
     row = await self.shared.perp(self.name)
-    return await orders.place_order(
+    response = await orders.place_order(
       self.shared, row, order, settings.get('extended', {})
     )
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by Extended id; cancellation is asynchronous."""
