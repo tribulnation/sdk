@@ -249,10 +249,18 @@ class Market(MarketMixin, PerpMarket):
   ) -> OrderResponse:
     """Place an order; `confirm` as in `Market.place_order`.
 
+    `MARKET` is a short-term immediate-or-cancel limit at its price, rounded to the tick
+    so it never fills worse (buys down, sells up); the protocol cancels any remainder,
+    so nothing rests.
+
     A short-term order is final once the indexer reports it `FILLED`, or has indexed a
     block past its `good_til_block` (`impl.confirm`). The default expiry is 20 blocks
     ahead: confirm short-term IOCs with a short `short_term_gtb` (e.g. 3) or a longer
     `confirm`. A stateful order is final once `FILLED` or `CANCELED`.
+
+    Raises:
+      ValueError: A `MARKET` order with a `tif` other than `IMMEDIATE_OR_CANCEL`, or
+        `flags` other than `SHORT_TERM`; nothing is sent.
     """
     response = await place_order(self, order, settings=settings)
     return await self.confirm_order(order, response, settings=settings, timeout=confirm)

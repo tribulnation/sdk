@@ -56,9 +56,9 @@ def coinbase() -> tuple[Any, Any]:
 
 def dydx() -> tuple[Any, Any]:
   """dYdX's order parameters, before the client quantizes them."""
-  from tribulnation.dydx.market.impl.orders import export_order
+  from tribulnation.dydx.market.impl.order_params import export_order
 
-  o = cast(dict[str, Any], export_order(ORDER, {}))
+  o = cast(dict[str, Any], export_order(ORDER, {}, cast(Any, {'tickSize': '0.1'})))
   return o['size'], o['price']
 
 

@@ -70,9 +70,12 @@ class Settings(TypedDict, total=False):
   tickers_depth_concurrent: int
   """Maximum concurrent order-book requests used to enrich bulk tickers. Defaults to 20."""
   flags: Flags
-  """Order flags. Defaults to SHORT_TERM for market orders and LONG_TERM for limit/post_only orders."""
+  """Order flags. Defaults to SHORT_TERM for market orders and LONG_TERM for limit/post_only orders.
+  A market order takes only SHORT_TERM (`ValueError` otherwise)."""
   tif: TimeInForce
-  """Time in force for limit orders. Defaults to IOC for market orders and GTC for limit/post_only orders."""
+  """Time in force. Defaults to IOC for market orders, POST_ONLY for post_only orders and
+  GOOD_TIL_TIME for limit orders. A market order takes only IOC (`ValueError` otherwise;
+  the protocol has deprecated FILL_OR_KILL)."""
   short_term_gtb: int
   """GTB delta for short-term orders. The GTB will be `current_block() + short_term_gtb`"""
   long_term_gtbt: int

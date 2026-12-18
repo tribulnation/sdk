@@ -208,7 +208,7 @@ async def place_order(
   s = settings_adapter.validate_python(settings.get('dydx', {}))
   response = await self.client.node.place_order(
     self.perpetual_market,
-    order=await with_expiry(self, export_order(order, s), s),
+    order=await with_expiry(self, export_order(order, s, self.perpetual_market), s),
     subaccount=self.subaccount,
   )
   order_id = response.order.order_id
