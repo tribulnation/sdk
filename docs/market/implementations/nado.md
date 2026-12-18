@@ -72,7 +72,8 @@ order immediate-or-cancel (or fill-or-kill); a `POST_ONLY` order with it raises
 
 - Orders: `LIMIT` rests until cancelled, `POST_ONLY` is post-only; both are signed with
   a 2100-01-01 expiration, Nado's way of resting indefinitely. Nado has no market order:
-  `MARKET` is an immediate-or-cancel limit at `price`, the worst acceptable.
+  `MARKET` is an immediate-or-cancel limit at `price`, the worst acceptable, rounded
+  protectively to the tick (a buy down, a sell up).
   `Order['client_order_id']` must be a decimal integer below `2^64`; it is sent as the
   order's `id`, which open orders and the fills stream report but the archive does not.
   `random_client_order_id()` draws one below `2^63`.
@@ -86,6 +87,13 @@ order immediate-or-cancel (or fill-or-kill); a `POST_ONLY` order with it raises
 - `cancel_order` raises `OrderNotFound` when the venue removed nothing.
 - `query_order` reads a resting order from the book, else from the archive, which
   indexes only orders that filled at least once: an order cancelled unfilled is `None`.
+- `place_order(..., confirm=...)` and `place_orders(..., confirm=...)` poll, since the
+  reply is the digest alone: a `MARKET` order reads only the archive, other orders the
+  book first. An IOC that crossed nothing is refused, so one accepted crossed, and it
+  confirms with its total fill once the archive has indexed it; until then it is not
+  read as unfilled. A resting order confirms only once it is archived fully filled, as
+  the archive may not have indexed its last fill yet; one cancelled unfilled is never
+  archived and confirms `None`. Reads start after 200 ms and slow to one a second.
 - Resting orders hold nothing: Nado checks health when an order is placed and when it
   fills. Spot `free` is the balance (never negative); USDT0's is further capped at the
   initial health.

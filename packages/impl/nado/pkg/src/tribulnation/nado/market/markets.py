@@ -8,7 +8,6 @@ from decimal import Decimal
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
 from typed_nado.schemas import Symbol
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
-from tribulnation.sdk.market.market import check_confirm
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -67,6 +66,12 @@ class OrderBookMarket(Public, Market):
   product_id: int
   """The venue's product id, which every request names."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
+  CONFIRM_FIRST_POLL = timedelta(milliseconds=200)
+  """Confirmation's first read: a filled order is only known once the archive has
+  indexed it."""
+  CONFIRM_MAX_POLL = timedelta(seconds=1)
+  """Confirmation reads at most once a second once it has waited a while: the archive
+  can take longer to index a fill, and every read is a request."""
 
   @property
   def market_id(self) -> str:
@@ -145,14 +150,20 @@ class OrderBookMarket(Public, Market):
     return random_client_order_id()
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Place a `LIMIT` (resting until cancelled), `POST_ONLY` or `MARKET` order (an
-    immediate-or-cancel limit at `price`, the worst acceptable); the id is its digest.
+    immediate-or-cancel limit at `price`, the worst acceptable, rounded protectively to
+    the tick); the id is its digest.
 
     Spot orders never borrow unless `settings={'nado': {'spot_leverage': True}}`;
     `settings={'nado': {'time_in_force': 'ioc' | 'fok'}}` makes a `LIMIT` or `MARKET`
     order immediate-or-cancel or fill-or-kill.
+
+    The reply is the digest alone, so `confirm` polls (`final_fill`): an immediate
+    order the venue did not refuse crossed, and confirms once the archive has indexed
+    it. A resting order cancelled unfilled is never archived, so `confirm` times out
+    with `filled_qty` `None`.
 
     Raises:
       AuthError: The client has no key to sign with.
@@ -160,9 +171,10 @@ class OrderBookMarket(Public, Market):
         below the minimum notional, health, a crossing post-only order, an IOC that
         does not cross, ...).
     """
-    return await ordering.place_order(
+    response = await ordering.place_order(
       self.shared, await self.details(), order, settings
     )
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def place_orders(
     self,
@@ -172,12 +184,21 @@ class OrderBookMarket(Public, Market):
     confirm: timedelta | None = None,
   ) -> Sequence[OrderResponse | Exception]:
     """Place several orders in one `place_orders` request, processed independently;
-    a refused one is its `OrderRejected`. Nado cannot confirm orders: `confirm` raises
-    `NotImplementedError` before placing."""
-    check_confirm(self, confirm)
-    return await ordering.place_orders(
+    a refused one is its `OrderRejected`. `confirm` confirms each placed order as
+    `place_order` does, concurrently."""
+    results = await ordering.place_orders(
       self.shared, await self.details(), orders, settings
     )
+    return await self.confirm_orders(
+      orders, results, settings=settings, timeout=confirm
+    )
+
+  async def final_fill(self, order: Order, response: OrderResponse) -> Decimal | None:
+    """The order's total fill once the archive proves it final: an `ioc` or `fok`
+    order once archived, a resting one once archived fully filled. An order not
+    archived yet is not final, as the archive may lag; a resting order cancelled
+    unfilled never is, so its fill stays unknown (`None`)."""
+    return await ordering.final_fill(self.shared, self.product_id, order, response.id)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by digest.
