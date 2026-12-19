@@ -5,8 +5,10 @@ the placeholder `order_id` `0x00` (the venue assigns the real one when it proces
 order), while order lookups, cancellations and fills all carry the client order id.
 """
 
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+
 from typing_extensions import Any, Sequence, cast
-from typed_grvt.schemas import LimitOrder, MarketOrder, NewOrder, Order as GrvtOrder
+from typed_grvt.schemas import LimitOrder, NewOrder, Order as GrvtOrder
 from tribulnation.sdk.core import BadRequest, OrderRejected
 from tribulnation.sdk.market import Order, OrderResponse, OrderState
 from tribulnation.sdk.util import to_decimal
@@ -43,19 +45,33 @@ def refused(exc: BadRequest) -> bool:
   )
 
 
+def protective_price(price: Decimal, tick: Decimal, *, buy: bool) -> Decimal:
+  """`price` on the tick grid, never worse for the taker: buys round down, sells up."""
+  rounding = ROUND_FLOOR if buy else ROUND_CEILING
+  return ((price / tick).to_integral_value(rounding=rounding) * tick).quantize(tick)
+
+
 def new_order(
-  instrument: str, order: Order, client_order_id: str, settings: Settings = {}
+  instrument: str,
+  order: Order,
+  client_order_id: str,
+  settings: Settings = {},
+  *,
+  tick: Decimal | None = None,
 ) -> NewOrder:
   """The venue order for an SDK order.
 
-  `MARKET` is the venue's market order, immediate-or-cancel: the venue refuses a market
-  order with a limit price (`2020`), so the SDK `price` is not sent. `LIMIT` and
-  `POST_ONLY` rest good-till-time, expiring with their signature (`core.ORDER_TTL`);
+  `MARKET` is a limit order immediate-or-cancel at `price` on the `tick` grid, rounded
+  down for a buy and up for a sell, so it never rests and never fills worse than
+  `price`. The venue's own market order refuses a limit price (`2020`), so it would
+  leave the fill unbounded. `LIMIT` and `POST_ONLY` are sent at `price` as is and rest
+  good-till-time, expiring with their signature (`core.ORDER_TTL`);
   `settings['time_in_force']` sends a `LIMIT` immediate-or-cancel instead.
 
   Raises:
-    ValueError: The quantity is zero or not finite, a limit price is not positive, or
-      `time_in_force` is set on a `MARKET` or `POST_ONLY` order.
+    ValueError: The quantity is zero or not finite, a limit price is not positive (for
+      `MARKET`, once rounded), `MARKET` has no `tick`, or `time_in_force` is set on a
+      `MARKET` or `POST_ONLY` order.
   """
   time_in_force = settings.get('time_in_force')
   if time_in_force is not None and order['type'] != 'LIMIT':
@@ -65,19 +81,16 @@ def new_order(
   qty = to_decimal(order['qty'])
   if not qty.is_finite() or not qty:
     raise ValueError('Order quantity must be finite and nonzero')
-  if order['type'] == 'MARKET':
-    market: MarketOrder = {
-      'is_market': True,
-      'time_in_force': 'IMMEDIATE_OR_CANCEL',
-      'metadata': {'client_order_id': client_order_id},
-      'legs': [
-        {'instrument': instrument, 'size': abs(qty), 'is_buying_asset': qty > 0}
-      ],
-    }
-    return market
   price = to_decimal(order['price'])
   if not price.is_finite() or price <= 0:
     raise ValueError('Limit price must be finite and positive')
+  if order['type'] == 'MARKET':
+    if tick is None:
+      raise ValueError('A GRVT MARKET order needs the instrument tick')
+    price = protective_price(price, tick, buy=qty > 0)
+    if price <= 0:
+      raise ValueError('Limit price must be at least one tick')
+    time_in_force = 'IMMEDIATE_OR_CANCEL'
   limit: LimitOrder = {
     'time_in_force': time_in_force or 'GOOD_TILL_TIME',
     'post_only': order['type'] == 'POST_ONLY',
@@ -100,11 +113,12 @@ async def place_order(
   """Sign and send a single-leg order; its client order id is the SDK id.
 
   The caller's `client_order_id` is sent unchanged (GRVT takes integers, and reserves
-  `[2^63, 2^64)` for API clients), else a fresh one in that range is used. The reply is
-  the order as accepted (`PENDING`, nothing filled yet): a refusal after acceptance,
-  such as a post-only order that would cross or a margin check, only shows as a
-  `REJECTED` state, as does an immediate-or-cancel `LIMIT` that found nothing at its
-  price (reason `IOC_CANCEL`).
+  `[2^63, 2^64)` for API clients), else a fresh one in that range is used. A `MARKET`
+  order reads the instrument's tick (cached) to round its price. The reply is the order
+  as accepted (`PENDING`, nothing filled yet): a refusal after acceptance, such as a
+  post-only order that would cross or a margin check, only shows as a `REJECTED` state,
+  as does an immediate-or-cancel order (`MARKET`, or `LIMIT` sent so) that found
+  nothing at its price (reason `IOC_CANCEL`).
 
   Raises:
     AuthError: The client has no private key to sign with.
@@ -113,7 +127,10 @@ async def place_order(
   """
   shared.require_signer()
   client_order_id = order.get('client_order_id') or random_client_order_id()
-  new = new_order(instrument, order, client_order_id, settings)
+  tick = None
+  if order['type'] == 'MARKET':
+    tick = (await shared.instrument(instrument))['tick_size']
+  new = new_order(instrument, order, client_order_id, settings, tick=tick)
   try:
     reply = await shared.call(lambda: shared.client.trading.create_order(new))
   except BadRequest as exc:
