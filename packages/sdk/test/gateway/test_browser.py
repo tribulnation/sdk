@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 import asyncio
+import os
 import time
 
 from aiohttp.test_utils import TestClient, TestServer
@@ -214,3 +215,39 @@ async def test_revocation_after_restart_prints_a_fresh_link(
     assert login.code != startup and f'/connect/{login.code}' in out
     assert not (tmp_path / 'session.json').exists()
     assert paths[-1] == '/auth/refresh'
+
+
+@pytest.mark.asyncio
+async def test_wire_names_a_session_file_held_by_another_process(tmp_path, caplog):
+  """A lease held elsewhere is logged as such, with the file and holder; other entry
+  failures keep the generic message and never print the exception."""
+  from tribulnation.evedex.session_store import SessionStore
+
+  path = tmp_path / 'session.json'
+  holder = SessionStore(path, '0x' + '1' * 40, 'prod')
+  holder.acquire()
+  try:
+    with pytest.raises(Exception) as held:
+      SessionStore(path, '0x' + '1' * 40, 'prod').acquire()
+  finally:
+    holder.release()
+  entry = RuntimeError('venue entry failed')
+  entry.__cause__ = held.value
+  failures = [entry, RuntimeError('PRIVATE_TOKEN_FIXTURE')]
+
+  async def venue(id):
+    """Fail entry twice, then stop the retry loop."""
+    if failures:
+      raise failures.pop(0)
+    raise asyncio.CancelledError
+
+  sdk = SimpleNamespace(venue=venue)
+  login = Login('example', sdk, BrowserConfig())  # type: ignore[arg-type]
+  with caplog.at_level('WARNING'), pytest.raises(asyncio.CancelledError):
+    await login.wire(retry=0)
+  messages = [record.getMessage() for record in caplog.records]
+  assert messages == [
+    'EVEDEX example: EVEDEX session file session.json is held by another process '
+    f'(pid {os.getpid()}); retrying',
+    'EVEDEX example: browser session not ready; retrying',
+  ]

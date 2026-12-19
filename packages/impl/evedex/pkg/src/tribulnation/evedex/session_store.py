@@ -13,6 +13,10 @@ from pydantic import TypeAdapter, ValidationError
 from typed_evedex.core.exc import AuthError
 
 
+class SessionHeld(AuthError):
+  """Another process holds the session file's lease."""
+
+
 @dataclass
 class SessionStore:
   """Keep renewable credentials out of configuration and reject concurrent owners."""
@@ -34,9 +38,28 @@ class SessionStore:
     try:
       fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
+      holder = self.holder(fd)
       os.close(fd)
-      raise AuthError('EVEDEX session is already owned by another process') from None
+      raise SessionHeld(
+        f'EVEDEX session file {self.path.name} is held by another process'
+        + (f' (pid {holder})' if holder is not None else '')
+      ) from None
+    # Record the owner, so a second process can name it; best effort only.
+    try:
+      os.ftruncate(fd, 0)
+      os.pwrite(fd, str(os.getpid()).encode(), 0)
+    except OSError:
+      pass
     self.lease = fd
+
+  @staticmethod
+  def holder(fd: int) -> int | None:
+    """The pid the lease holder recorded in the lock file, if readable."""
+    try:
+      text = os.pread(fd, 32, 0).decode('ascii').strip()
+      return int(text) if text.isdigit() else None
+    except (OSError, UnicodeDecodeError, ValueError):
+      return None
 
   def release(self):
     """Release the lease without deleting a lock another process may open."""

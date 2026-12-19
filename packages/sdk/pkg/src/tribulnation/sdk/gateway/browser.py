@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing_extensions import TYPE_CHECKING, Awaitable, Callable
+from typing_extensions import TYPE_CHECKING, Awaitable, Callable, cast
 from urllib.parse import urlsplit
 import asyncio
 import html
@@ -81,11 +81,40 @@ class Login:
         return
       except asyncio.CancelledError:
         raise
-      except Exception:
-        # Never serialize a venue exception: it may contain a response body.
-        log.warning('EVEDEX %s: browser session not ready; retrying', self.id)
+      except Exception as error:
+        held = lease_held(error)
+        if held is not None:
+          # Our own message: the file name and the holder's pid, nothing from a venue.
+          log.warning('EVEDEX %s: %s; retrying', self.id, held.args[0])
+        else:
+          # Never serialize a venue exception: it may contain a response body.
+          log.warning('EVEDEX %s: browser session not ready; retrying', self.id)
       await asyncio.sleep(delay)
       delay = min(delay * 2, 300)
+
+
+def lease_held(error: BaseException) -> 'BaseException | None':
+  """The `SessionHeld` behind a failed venue entry, if another process holds the
+  session file: searched through causes, contexts and exception groups."""
+  try:
+    from tribulnation.evedex.session_store import SessionHeld
+  except ImportError:
+    return None
+  pending: list[BaseException] = [error]
+  seen: set[int] = set()
+  while pending:
+    item = pending.pop()
+    if id(item) in seen:
+      continue
+    seen.add(id(item))
+    if isinstance(item, SessionHeld):
+      return item
+    group: object = getattr(item, 'exceptions', None)  # An exception group (3.11+).
+    if isinstance(group, tuple):
+      members = cast('tuple[object, ...]', group)
+      pending.extend(e for e in members if isinstance(e, BaseException))
+    pending.extend(e for e in (item.__cause__, item.__context__) if e is not None)
+  return None
 
 
 def login_app(logins: list[Login], config: BrowserConfig) -> web.Application:

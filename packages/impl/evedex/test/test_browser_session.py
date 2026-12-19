@@ -20,7 +20,7 @@ from tribulnation.evedex.browser_session import (
   BrowserSession,
   WrongApiKey,
 )
-from tribulnation.evedex.session_store import SessionStore
+from tribulnation.evedex.session_store import SessionHeld, SessionStore
 from tribulnation.sdk.impl.accounts import load_accounts
 
 KEY = bytes(range(1, 33))
@@ -162,7 +162,10 @@ def test_store_rejects_identity_permissions_symlinks_and_concurrent_owner(tmp_pa
   store = SessionStore(path, OWNER.address, 'demo')
   store.acquire()
   try:
-    with pytest.raises(AuthError, match='another process'):
+    with pytest.raises(
+      SessionHeld,
+      match=rf'session\.json is held by another process \(pid {os.getpid()}\)',
+    ):
       SessionStore(path, OWNER.address, 'demo').acquire()
     store.save({'accessToken': token(), 'refreshToken': 'fixture-refresh'})
     with pytest.raises(AuthError, match='different account'):
