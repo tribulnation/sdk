@@ -32,7 +32,11 @@ def market(account: Evedex, id: str) -> 'TradingVenue':
 
 
 def report(account: Evedex, id: str) -> 'Report':
-  """Build EVEDEX's snapshots of one account; an API key is enough."""
+  """Build EVEDEX's snapshots of one account; an API key is enough.
+
+  In browser mode the report gets no `session_file`: it must not open the owner session
+  nor take its file lease from a running gateway.
+  """
   if account.delegated:
     account.verify_env_vars()
   try:
@@ -51,5 +55,4 @@ def report(account: Evedex, id: str) -> 'Report':
     validate=account.validate,
     delegate_private_key=account.resolved_delegate_private_key,
     owner_address=account.resolved_owner_address,
-    session_file=account.session_file if account.login == 'browser' else None,
   )

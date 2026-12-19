@@ -131,3 +131,13 @@ async def test_owner_stream_guard_accepts_older_credentials():
   with pytest.raises(OwnerPathReached):
     async with trades_stream(shared, 'BTCUSD'):
       pytest.fail('A network stream must not open in this test')
+
+
+def test_browser_report_never_opens_the_session(tmp_path):
+  """A report reads with the API key; only the market owns the session file's lease."""
+  account = config(login='browser', session_file=str(tmp_path / 'session.json'))
+  assert market(account, 'example').shared.browser_session is not None
+  snapshot = report(account, 'example')
+  assert snapshot.shared.browser_session is None
+  assert snapshot.shared.client.credentials.delegated
+  assert len(list(snapshot.shared.resources())) == 1

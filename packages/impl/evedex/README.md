@@ -86,7 +86,8 @@ is released; this feature does not publish or select an unreleased package versi
 
 
 For optional persistent ownerless login through `tn gateway`, see
-[EVEDEX browser login](../../../docs/gateway.md#evedex-browser-login). Direct
-constructors accept `session_file` with explicit delegate credentials and require
-an async context for storage ownership and background renewal. The gateway supplies
+[EVEDEX browser login](../../../docs/gateway.md#evedex-browser-login).
+`EvedexMarket.new` accepts `session_file` with explicit delegate credentials and
+requires an async context for storage ownership and background renewal. `Report`
+takes no session: it reads with the API key and never takes the file's lease. The gateway supplies
 the browser interaction; direct library use alone does not start a login listener.
