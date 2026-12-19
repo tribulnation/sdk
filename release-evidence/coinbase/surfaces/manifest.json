@@ -78,9 +78,9 @@
         "version": "0.29.0"
       },
       "idna": {
-        "files_sha256": "94d4d82042be26b4702f783378f259342e5f75b285badb8aa96a5d9c98218fbe",
-        "metadata_sha256": "9730b1fe54d519a2f650c2f948d428bc8f03c64e9864abc833fb8c27982c1b2e",
-        "version": "3.22"
+        "files_sha256": "69738c04456cd475be6ef417a09f2876a239b97950144eadfb61f1aafa98bb38",
+        "metadata_sha256": "549428e48d17b56121d2db23ef69c6bb3aeb028920d44f1978ce7564265bc447",
+        "version": "3.21"
       },
       "iniconfig": {
         "files_sha256": "37697daba1d89204d1a1a917556e0879eb78391a266a7af45cb9338bf0c6b244",
@@ -163,9 +163,9 @@
         "version": "26.4"
       },
       "platformdirs": {
-        "files_sha256": "ebcc16f0de7678e16e5cbfa459c573e117f9dae4f6ad7ee07f1c2807be1e10b7",
-        "metadata_sha256": "445e5de7e03dcedba121ee66742d8bb4c1ae2bd94060cb2566e0b8823bbd4161",
-        "version": "4.14.10"
+        "files_sha256": "c508795d7b32197b2b59694f47ed64866ebcabc9846611a72efdada99da75920",
+        "metadata_sha256": "83d3269f1dc23da6271998cee4ffeb1ca623470552c3e33765f8b83a76d71550",
+        "version": "4.14.9"
       },
       "pluggy": {
         "files_sha256": "399b415443856c2ee81c88cdd570a63a2930fc5fbaeb3399913e3588eefc240d",
@@ -263,12 +263,12 @@
         "version": "0.6.0"
       },
       "tribulnation-coinbase": {
-        "files_sha256": "00eda2fd683656e165ad9907a2ddc575a9a8e941f5054d26f1a9f2d8d5932bed",
-        "metadata_sha256": "5dc92e7c9f0f8892a678e559ea117b1ad80ed269969b75b8b3c47fe1d61be7e7",
+        "files_sha256": "5a7beadb7c8c37593ea276b8453d5215c15de2307821312b56edc230441698bf",
+        "metadata_sha256": "f84bb5bd3afa764b0b5abe1e89e75f9d5b8cf7077975aea96a1a081ef7554c5f",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "01c8402e2db38ade3567e2e141a8baf28e6f4ebcf7da8296513ff1de52752b3e",
+        "files_sha256": "fd97144b1a196ccf320bb24e2e12feefb63814dc813905aef479802dca3d3395",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -305,7 +305,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "78317d60fa57bba3af1343fb4f841e8fa7177c775190da7559db9ef9498263d7",
+    "source_sha256": "b4c6864e270d324bbf1f7afe9b9967639c6411be7f07fde349ca90e1f23471bf",
     "venue": "coinbase"
   },
   "before": {
@@ -387,9 +387,9 @@
         "version": "0.29.0"
       },
       "idna": {
-        "files_sha256": "94d4d82042be26b4702f783378f259342e5f75b285badb8aa96a5d9c98218fbe",
-        "metadata_sha256": "9730b1fe54d519a2f650c2f948d428bc8f03c64e9864abc833fb8c27982c1b2e",
-        "version": "3.22"
+        "files_sha256": "69738c04456cd475be6ef417a09f2876a239b97950144eadfb61f1aafa98bb38",
+        "metadata_sha256": "549428e48d17b56121d2db23ef69c6bb3aeb028920d44f1978ce7564265bc447",
+        "version": "3.21"
       },
       "iniconfig": {
         "files_sha256": "37697daba1d89204d1a1a917556e0879eb78391a266a7af45cb9338bf0c6b244",
@@ -472,9 +472,9 @@
         "version": "26.4"
       },
       "platformdirs": {
-        "files_sha256": "ebcc16f0de7678e16e5cbfa459c573e117f9dae4f6ad7ee07f1c2807be1e10b7",
-        "metadata_sha256": "445e5de7e03dcedba121ee66742d8bb4c1ae2bd94060cb2566e0b8823bbd4161",
-        "version": "4.14.10"
+        "files_sha256": "c508795d7b32197b2b59694f47ed64866ebcabc9846611a72efdada99da75920",
+        "metadata_sha256": "83d3269f1dc23da6271998cee4ffeb1ca623470552c3e33765f8b83a76d71550",
+        "version": "4.14.9"
       },
       "pluggy": {
         "files_sha256": "399b415443856c2ee81c88cdd570a63a2930fc5fbaeb3399913e3588eefc240d",
@@ -572,12 +572,12 @@
         "version": "0.6.0"
       },
       "tribulnation-coinbase": {
-        "files_sha256": "00eda2fd683656e165ad9907a2ddc575a9a8e941f5054d26f1a9f2d8d5932bed",
-        "metadata_sha256": "5dc92e7c9f0f8892a678e559ea117b1ad80ed269969b75b8b3c47fe1d61be7e7",
+        "files_sha256": "5a7beadb7c8c37593ea276b8453d5215c15de2307821312b56edc230441698bf",
+        "metadata_sha256": "f84bb5bd3afa764b0b5abe1e89e75f9d5b8cf7077975aea96a1a081ef7554c5f",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "01c8402e2db38ade3567e2e141a8baf28e6f4ebcf7da8296513ff1de52752b3e",
+        "files_sha256": "fd97144b1a196ccf320bb24e2e12feefb63814dc813905aef479802dca3d3395",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -614,12 +614,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "78317d60fa57bba3af1343fb4f841e8fa7177c775190da7559db9ef9498263d7",
+    "source_sha256": "b4c6864e270d324bbf1f7afe9b9967639c6411be7f07fde349ca90e1f23471bf",
     "venue": "coinbase"
   },
-  "finished": "2026-12-15T18:36:06.952956Z",
+  "finished": "2026-12-19T10:44:14.556720Z",
   "results_sha256": "389780a7ac5b845ac36f2b175eec5bed29407ca53f2399803edd14a2823537d9",
   "schema_version": 3,
-  "started": "2026-12-15T18:35:53.144697Z",
-  "summary_sha256": "638a4f420d842e8ef7abeab49c42dca19fc09ef7d64e037684075bd4c77f9540"
+  "started": "2026-12-19T10:44:04.557199Z",
+  "summary_sha256": "2cbeab600ab68a0096ea7a3cec4c709fecdf04c9a10e3fbcb184bd6c280b8ff2"
 }
