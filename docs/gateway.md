@@ -167,7 +167,9 @@ keep its parent directory private, outside Git, on persistent storage. The token
 is written atomically with mode 0600 and leased to one process. Do not share that
 file between two gateways. Reports never open it: they read with the API key. The
 saved pair is bound to the configured exchange wallet and environment, and
-owner-JWT/API-key identity are checked before use. The injected wallet's EOA can
+owner-JWT/API-key identity are checked before use. A saved pair of another wallet
+is removed and the gateway prints a login link; an API key of another wallet stops
+the account from starting until the configuration is fixed. The injected wallet's EOA can
 differ from the exchange wallet only if EVEDEX maps the login to that account.
 
 The gateway enters each browser account at start and owns automatic refresh from

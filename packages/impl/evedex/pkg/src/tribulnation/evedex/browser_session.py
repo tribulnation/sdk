@@ -28,7 +28,11 @@ MAX_BACKOFF = 300
 
 
 class WrongWallet(AuthError):
-  """The owner session or API key belongs to a different exchange wallet."""
+  """The owner session belongs to a different exchange wallet."""
+
+
+class WrongApiKey(AuthError):
+  """The configured API key belongs to a different exchange wallet."""
 
 
 def revoked(error: AuthError) -> bool:
@@ -71,16 +75,24 @@ class BrowserSession(Session):
 
   async def identity(self, access: str):
     """Require the owner session and configured API key to identify the same wallet."""
-    for headers in ({'Authorization': f'Bearer {access}'}, {'X-API-Key': self.api_key}):
+    checks: tuple[tuple[dict[str, str], AuthError], ...] = (
+      (
+        {'Authorization': f'Bearer {access}'},
+        WrongWallet('Wallet login does not match the configured EVEDEX API account'),
+      ),
+      (
+        {'X-API-Key': self.api_key},
+        WrongApiKey('EVEDEX API key does not match the configured exchange wallet'),
+      ),
+    )
+    for headers, mismatch in checks:
       response = await self.http.request(
         'GET', self.profile.exchange_url + '/api/user/me', headers=headers
       )
       me: dict[str, Any] = unwrap(response)
       wallet = me.get('wallet')
       if not isinstance(wallet, str) or wallet.lower() != self.expected_wallet.lower():
-        raise WrongWallet(
-          'Wallet login does not match the configured EVEDEX API account'
-        )
+        raise mismatch
 
   async def challenge(self, wallet: str) -> str:
     """Create the exact expiring message this browser wallet must sign.
@@ -221,6 +233,10 @@ class BrowserSession(Session):
             'EVEDEX saved session belongs to another wallet; wallet login needed'
           )
           self.login_required()
+        except WrongApiKey:
+          log.error(
+            'EVEDEX API key belongs to another wallet; fix the account configuration'
+          )
         except Exception:
           # Never serialize a venue exception: it may contain a response body.
           log.warning(
@@ -247,6 +263,18 @@ class BrowserSession(Session):
         try:
           await self.access_token()
         except WrongWallet:
+          # Same recovery as in `renew`: drop the foreign pair and enter, so the
+          # gateway's login link can replace it without deleting the file by hand.
+          self.forget()
+          log.error(
+            'EVEDEX saved session belonged to another wallet; removed, wallet login '
+            'needed'
+          )
+        except WrongApiKey:
+          # A configuration error that no login can fix: fail entry, keep the pair.
+          log.error(
+            'EVEDEX API key belongs to another wallet; fix the account configuration'
+          )
           raise
         except Exception:
           # A revoked pair is already cleared and waits for wallet login; an outage

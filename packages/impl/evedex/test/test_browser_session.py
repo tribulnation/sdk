@@ -18,7 +18,7 @@ from typed_evedex.core.exc import AuthError, NetworkError
 from tribulnation.evedex.browser_session import (
   CHALLENGE_HOLD,
   BrowserSession,
-  WrongWallet,
+  WrongApiKey,
 )
 from tribulnation.evedex.session_store import SessionStore
 from tribulnation.sdk.impl.accounts import load_accounts
@@ -40,7 +40,8 @@ def token(seconds=900):
 async def session_at(path, *, mismatch=False, rejected=False, refused=None, down=None):
   """Own an HTTP mock and record only requests to this in-memory server.
 
-  `refused` answers `/auth/refresh` with that response; `down` is a list whose
+  `mismatch` makes `/api/user/me` name another wallet: for both identities when true,
+  or only for the `'bearer'` or `'api_key'` one. `refused` answers `/auth/refresh` with that response; `down` is a list whose
   truthiness makes every request fail as unreachable while set.
   """
   requests = []
@@ -53,7 +54,9 @@ async def session_at(path, *, mismatch=False, rejected=False, refused=None, down
     if request.url.path == '/auth/nonce':
       return httpx.Response(200, json={'nonce': 'fixture-nonce-123456'})
     if request.url.path == '/api/user/me':
-      return httpx.Response(200, json={'wallet': OTHER if mismatch else OWNER.address})
+      side = 'api_key' if 'X-API-Key' in request.headers else 'bearer'
+      foreign = mismatch is True or mismatch == side
+      return httpx.Response(200, json={'wallet': OTHER if foreign else OWNER.address})
     if request.url.path == '/auth/refresh' and rejected:
       return httpx.Response(401, json={'label': 'unauthorized_error'})
     if request.url.path == '/auth/refresh' and refused is not None:
@@ -286,16 +289,40 @@ async def test_startup_outage_enters_and_verifies_later(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_restored_pair_of_another_wallet_fails_entry(tmp_path):
-  """A restored pair is identity-checked before any transport can use it."""
+async def test_restored_pair_of_another_wallet_is_dropped(tmp_path):
+  """A restored pair of another wallet is never used: it is removed at entry, and the
+  renew loop asks for a wallet login, as when the mismatch is found during renewal."""
   path = tmp_path / 'session.json'
   SessionStore(path, OWNER.address, 'demo').save(
     {'accessToken': token(), 'refreshToken': 'fixture-refresh'}
   )
-  async with session_at(path, mismatch=True) as (session, _):
-    with pytest.raises(WrongWallet):
+  asked = []
+  async with session_at(path, mismatch='bearer') as (session, requests):
+    session.login_required = lambda: asked.append(True)
+    async with session.lifetime():
+      assert session.tokens is None and not path.exists()
+      with pytest.raises(AuthError, match='owner wallet login'):
+        await session.access_token()
+      for _ in range(100):
+        if asked:
+          break
+        await asyncio.sleep(0.01)
+      assert asked
+    assert [r.url.path for r in requests] == ['/api/user/me']
+
+
+@pytest.mark.asyncio
+async def test_api_key_of_another_wallet_fails_entry(tmp_path):
+  """A foreign API key is a configuration error: entry fails and the pair is kept."""
+  path = tmp_path / 'session.json'
+  SessionStore(path, OWNER.address, 'demo').save(
+    {'accessToken': token(), 'refreshToken': 'fixture-refresh'}
+  )
+  async with session_at(path, mismatch='api_key') as (session, _):
+    with pytest.raises(WrongApiKey):
       async with session.lifetime():
-        pytest.fail('A mismatched session must not be entered')
+        pytest.fail('A mismatched API key must not be entered')
+  assert path.exists()
 
 
 @pytest.mark.asyncio

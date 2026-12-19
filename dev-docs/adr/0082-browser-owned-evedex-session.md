@@ -32,7 +32,9 @@ or logged-out refresh token, clears the pair and requires browser login. Any oth
 failure (another `401`/`403` such as an edge challenge, `5xx`, network) keeps the pair
 and retries with backoff; the unexpired access token is still served meanwhile. A
 pair restored at start is identity-checked before first use, and an outage at start
-leaves that check to the renew loop instead of failing entry. One-time links and
+leaves that check to the renew loop instead of failing entry. A pair that belongs to
+another wallet, found at start or later, is removed and a wallet login is requested;
+an API key of another wallet is a configuration error and fails entry. One-time links and
 challenges expire; a pending challenge is reused for its wallet and cannot be
 replaced by another wallet for a minute. Origin/Host checks do not trust forwarded
 headers. Reports never build a browser session nor take the file lease; they read
