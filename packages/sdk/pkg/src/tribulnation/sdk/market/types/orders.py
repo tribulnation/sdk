@@ -11,8 +11,9 @@ class Order(TypedDict):
   qty: Num
   """Quantity of the order in the base asset. Negative -> sell, positive -> buy."""
   price: Num
+  """Limit price; for `MARKET`, the worst acceptable price."""
   type: Literal['MARKET', 'LIMIT', 'POST_ONLY']
-  """Market orders are only partially supported. If not supported, the market will place a limit order at the indicated price."""
+  """`LIMIT` may rest; `POST_ONLY` only adds liquidity. `MARKET` is immediate and price-protected: it never rests, and never fills worse than `price` (the most a buy pays, the least a sell accepts); it may fill partly or not at all. See `Market.place_order`."""
   client_order_id: NotRequired[str | None]
   """Your own ID for the order, sent unchanged as the venue's client order ID and reported back on its fills as `Trade.client_order_id`. Format and uniqueness rules are the venue's; `Market.random_client_order_id()` generates a valid one. `None` is the same as leaving it out. Venues without client order IDs ignore it."""
 

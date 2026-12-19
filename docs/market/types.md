@@ -33,8 +33,8 @@ An `Order` is what you pass to `place_order`:
 ```python
 {
   'qty': Num,  # signed base units: positive buys, negative sells
-  'price': Num,  # always required by the SDK order shape
-  'type': 'MARKET' | 'LIMIT' | 'POST_ONLY',
+  'price': Num,  # limit price; for MARKET, the worst acceptable price
+  'type': 'MARKET' | 'LIMIT' | 'POST_ONLY',  # MARKET: immediate, never rests
   'client_order_id': str | None,  # optional: your own ID for the order
 }
 ```
