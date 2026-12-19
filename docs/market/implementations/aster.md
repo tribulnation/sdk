@@ -111,7 +111,11 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
   at or after the transaction time `T` of the last change it includes. A message
   without `E` falls back to `T`.
 - Candles support all six SDK intervals in half-open 500-candle windows.
-- Orders: `MARKET` ignores the SDK `price`; `LIMIT` is GTC and `POST_ONLY` is GTX.
+- Orders: `MARKET` is a native `LIMIT` immediate-or-cancel at the SDK `price`, so it
+  never rests and never fills worse than `price`. The price is first rounded to the
+  tick away from the market (buys down, sells up), from the cached `rules`; it is not
+  moved into the `PERCENT_PRICE` band, so a price outside it is refused as
+  `OrderRejected`. `LIMIT` is GTC and `POST_ONLY` is GTX.
   `settings={'aster': {'time_in_force': 'IOC'}}` sends a `LIMIT` order
   immediate-or-cancel, on spot and perpetuals; set on `MARKET` or `POST_ONLY` it raises
   `ValueError`. Other venues' settings keys are ignored; `aster` settings on a
@@ -125,10 +129,10 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
   throttling stays `RateLimited`.
 - `OrderResponse.filled_qty` is the perpetual `RESULT` answer's `executedQty`. It is
   final only when the answer's status is `FILLED`, `CANCELED`, `EXPIRED` or `REJECTED`:
-  Aster may answer a `MARKET` or IOC order `NEW` (`executedQty` 0) or `PARTIALLY_FILLED`
+  Aster may answer an IOC (`MARKET` included) `NEW` (`executedQty` 0) or `PARTIALLY_FILLED`
   before it is done, and a GTC reports what filled on arrival. On spot it is `None`: spot
-  placement takes no `newOrderRespType` and answers `NEW` with `executedQty` 0 even for a
-  `MARKET` order that fills at once.
+  placement takes no `newOrderRespType` and answers `NEW` with `executedQty` 0 even for
+  an order that fills at once.
 - `place_order(..., confirm=...)` returns a final perpetual answer as it is; any other
   answer, and every spot order, is confirmed by polling `query_order`.
 - Fill streams share one account listen key per exchange, renewed every 25 minutes

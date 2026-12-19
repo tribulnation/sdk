@@ -1,7 +1,7 @@
 """Spot and perpetual Market objects over native Aster symbols."""
 
 from abc import abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import asyncio
@@ -188,8 +188,8 @@ def leverage_above_max(exc: OrderRejected) -> bool:
 
 def dead_on_arrival(row: SpotOrder | FuturesOrder) -> bool:
   """Whether a placement result is final with nothing filled, e.g. a GTX that would
-  have crossed, an IOC with nothing to match at its price or a market order with no
-  liquidity."""
+  have crossed or an IOC (a `LIMIT` with the IOC setting, or a `MARKET`) with nothing
+  to match at its price."""
   return row.get('status') in DEAD_STATUSES and row.get('executedQty') == 0
 
 
@@ -387,8 +387,8 @@ class NativeOrder:
 
   side: Literal['BUY', 'SELL']
   quantity: Decimal
-  price: Decimal | None
-  """Limit price; `None` for a market order, which ignores the SDK price."""
+  price: Decimal
+  """Limit price; for a `MARKET` order the protection bound (see `protective_price`)."""
   time_in_force: Literal['GTC', 'GTX', 'IOC']
   client_order_id: str | None = None
   """Sent as `newClientOrderId`; the venue generates one when `None`."""
@@ -438,7 +438,10 @@ def parse_position(row: PositionRisk) -> PerpPosition:
 
 
 def native_order(order: Order, settings: AsterSettings = {}) -> NativeOrder:
-  """Map MARKET, LIMIT (GTC, or the `time_in_force` setting) and POST_ONLY (GTX) orders.
+  """Map MARKET (IOC), LIMIT (GTC, or the `time_in_force` setting) and POST_ONLY (GTX) orders.
+
+  Every order is a native `LIMIT` at the SDK price, which is not rounded here: a
+  `MARKET` order's price is rounded by `protective_price` before it is sent.
 
   Raises:
     ValueError: The quantity or price is invalid, or `time_in_force` is set on an
@@ -454,25 +457,40 @@ def native_order(order: Order, settings: AsterSettings = {}) -> NativeOrder:
     raise ValueError('Order quantity must be finite and nonzero')
   side = 'BUY' if qty > 0 else 'SELL'
   quantity = plain_decimal(abs(qty))
-  client_order_id = order.get('client_order_id')
-  if order['type'] == 'MARKET':
-    return NativeOrder(
-      side=side,
-      quantity=quantity,
-      price=None,
-      time_in_force='GTC',
-      client_order_id=client_order_id,
-    )
   price = to_decimal(order['price'])
   if not price.is_finite() or price <= 0:
     raise ValueError('Limit price must be finite and positive')
+  if order['type'] == 'MARKET':
+    tif = 'IOC'
+  elif order['type'] == 'POST_ONLY':
+    tif = 'GTX'
+  else:
+    tif = time_in_force or 'GTC'
   return NativeOrder(
     side=side,
     quantity=quantity,
     price=plain_decimal(price),
-    time_in_force='GTX' if order['type'] == 'POST_ONLY' else time_in_force or 'GTC',
-    client_order_id=client_order_id,
+    time_in_force=tif,
+    client_order_id=order.get('client_order_id'),
   )
+
+
+def protective_price(order: NativeOrder, rules: Rules) -> NativeOrder:
+  """`order` with its price on the tick grid, rounded so it never fills worse: a buy's
+  down, a sell's up.
+
+  Raises:
+    ValueError: A buy's price is below one tick, so it rounds to zero.
+  """
+  if order.side == 'BUY':
+    price = rules.trunc_price(order.price)
+  else:
+    price = rules.ceil_price(order.price)
+  if price <= 0:
+    raise ValueError(
+      f'Buy price {order.price} is below the tick size {rules.tick_size}'
+    )
+  return replace(order, price=plain_decimal(price))
 
 
 def aster_settings(settings: Settings) -> AsterSettings:
@@ -701,13 +719,19 @@ class NativeMarket(Public, Market):
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Place a MARKET, LIMIT (GTC) or POST_ONLY (GTX) order.
+    """Place a MARKET (IOC limit), LIMIT (GTC) or POST_ONLY (GTX) order.
 
-    Market orders ignore the SDK `price`. `settings={'aster': {'time_in_force': 'IOC'}}`
-    sends a LIMIT order immediate-or-cancel. `confirm` as in `Market.place_order`.
+    A MARKET order is a native `LIMIT` immediate-or-cancel at the SDK `price`, so it
+    never rests and never fills worse than `price`. That price is first rounded to the
+    tick grid away from the market (buys down, sells up; `protective_price`), reading
+    the cached `rules`. It is not moved into the `PERCENT_PRICE` band: a price outside
+    it is refused before matching, as `OrderRejected`.
+    `settings={'aster': {'time_in_force': 'IOC'}}` sends a LIMIT order
+    immediate-or-cancel. `confirm` as in `Market.place_order`.
 
     Raises:
-      ValueError: `time_in_force` is set on a MARKET or POST_ONLY order.
+      ValueError: `time_in_force` is set on a MARKET or POST_ONLY order, or a MARKET
+        buy's price is below one tick.
       OrderRejected: Aster refused the order with a definitive `4XX` code, or answered
         that it ended `EXPIRED`/`REJECTED` with nothing filled (e.g. an IOC that found
         nothing to match).
@@ -715,6 +739,8 @@ class NativeMarket(Public, Market):
         order would take the position past the leverage bracket's notional cap.
     """
     native = native_order(order, aster_settings(settings))
+    if order['type'] == 'MARKET':
+      native = protective_price(native, await self.rules())
     try:
       row = await self.shared.call(lambda: self.submit(native))
     except BadRequest as exc:
@@ -877,30 +903,21 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
 
   def submit(self, order: NativeOrder):
     """Place one spot order."""
-    request: SpotOrderRequest
-    if order.price is None:
-      request = {
-        'symbol': self.symbol,
-        'side': order.side,
-        'type': 'MARKET',
-        'quantity': order.quantity,
-      }
-    else:
-      request = {
-        'symbol': self.symbol,
-        'side': order.side,
-        'type': 'LIMIT',
-        'quantity': order.quantity,
-        'price': order.price,
-        'timeInForce': order.time_in_force,
-      }
+    request: SpotOrderRequest = {
+      'symbol': self.symbol,
+      'side': order.side,
+      'type': 'LIMIT',
+      'quantity': order.quantity,
+      'price': order.price,
+      'timeInForce': order.time_in_force,
+    }
     if order.client_order_id is not None:
       request['newClientOrderId'] = order.client_order_id
     return self.api.trade.place_order(request)
 
   def placement_fill(self, row: SpotOrder | FuturesOrder) -> Decimal | None:
     """`None`: spot placement answers before matching (`NEW`, `executedQty` 0 even for
-    a `MARKET` order that fills at once) and takes no `newOrderRespType`."""
+    an order that fills at once) and takes no `newOrderRespType`."""
     return None
 
   def cancel(self, order_id: int):
@@ -1324,25 +1341,15 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
 
   def submit(self, order: NativeOrder):
     """Place one perpetual order, returning its final state."""
-    request: FuturesOrderRequest
-    if order.price is None:
-      request = {
-        'symbol': self.symbol,
-        'side': order.side,
-        'type': 'MARKET',
-        'quantity': order.quantity,
-        'newOrderRespType': 'RESULT',
-      }
-    else:
-      request = {
-        'symbol': self.symbol,
-        'side': order.side,
-        'type': 'LIMIT',
-        'quantity': order.quantity,
-        'price': order.price,
-        'timeInForce': order.time_in_force,
-        'newOrderRespType': 'RESULT',
-      }
+    request: FuturesOrderRequest = {
+      'symbol': self.symbol,
+      'side': order.side,
+      'type': 'LIMIT',
+      'quantity': order.quantity,
+      'price': order.price,
+      'timeInForce': order.time_in_force,
+      'newOrderRespType': 'RESULT',
+    }
     if order.client_order_id is not None:
       request['newClientOrderId'] = order.client_order_id
     return self.api.trade.place_order(request)
@@ -1350,8 +1357,8 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
   def placement_fill(self, row: SpotOrder | FuturesOrder) -> Decimal | None:
     """`executedQty` of the `RESULT` answer, `None` when the row omits it.
 
-    Final only when the row's status is in `FINAL_STATUSES`. Aster may answer a
-    `MARKET` or IOC order with `NEW` (`executedQty` 0) or `PARTIALLY_FILLED` before it
+    Final only when the row's status is in `FINAL_STATUSES`. Aster may answer an IOC
+    (`MARKET` included) with `NEW` (`executedQty` 0) or `PARTIALLY_FILLED` before it
     is done; that, like a GTC's, is only what filled on arrival.
     """
     return row.get('executedQty')

@@ -21,6 +21,7 @@ from tribulnation.sdk.core import (
   RateLimited,
 )
 from tribulnation.sdk.market import Order, Settings
+from typing_extensions import Literal
 
 ORDER: Order = {'type': 'POST_ONLY', 'qty': Decimal('1'), 'price': Decimal('0.75')}
 
@@ -134,17 +135,22 @@ async def test_live_or_filled_result_is_returned(
   assert response.id == '9'
 
 
+@pytest.mark.parametrize('kind', ['LIMIT', 'MARKET'])
 @pytest.mark.parametrize(
   ('executed', 'rejects'), [(Decimal('0'), True), (Decimal('0.4'), False)]
 )
 async def test_expired_ioc_is_rejected_only_when_unfilled(
-  executed: Decimal, rejects: bool, monkeypatch: pytest.MonkeyPatch
+  kind: Literal['LIMIT', 'MARKET'],
+  executed: Decimal,
+  rejects: bool,
+  monkeypatch: pytest.MonkeyPatch,
 ):
-  """An IOC that expired unfilled is `OrderRejected`; a partial fill is a response."""
+  """An IOC (a LIMIT with the setting, or a MARKET) that expired unfilled is
+  `OrderRejected`; a partial fill is a response."""
   row: dict[str, object] = {'orderId': 9, 'status': 'EXPIRED', 'executedQty': executed}
   patch('perp', monkeypatch, AsyncMock(return_value=row))
-  order: Order = {'type': 'LIMIT', 'qty': Decimal('1'), 'price': Decimal('0.75')}
-  settings: Settings = {'aster': {'time_in_force': 'IOC'}}
+  order: Order = {'type': kind, 'qty': Decimal('1'), 'price': Decimal('0.75')}
+  settings: Settings = {'aster': {'time_in_force': 'IOC'}} if kind == 'LIMIT' else {}
 
   if rejects:
     with pytest.raises(OrderRejected):
