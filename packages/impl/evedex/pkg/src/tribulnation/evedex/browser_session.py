@@ -181,9 +181,9 @@ class BrowserSession(Session):
 
     A `401 unauthorized_error` from `/auth/refresh` (see `revoked`) clears the pair from
     memory and disk. Any other failure, including other `401`/`403` answers and network
-    or `5xx` errors, keeps the pair and backs off: until `retry_at` the current access
-    token is served while it has not expired, and an expired one fails fast without
-    another request.
+    or `5xx` errors, keeps the pair and backs off. While the current access token has
+    not expired it is still served, by the failed attempt itself and until `retry_at`;
+    an expired one makes the attempt raise and then fails fast without another request.
 
     A pair whose refresh is rejected with some other `AuthError` `MAX_REJECTIONS` times in
     a row, each time with the access token already expired, can never be used again, so
@@ -194,7 +194,7 @@ class BrowserSession(Session):
       await self.sign_in()
       return
     if time.monotonic() < self.retry_at:
-      if self.expires_at is not None and datetime.now(timezone.utc) < self.expires_at:
+      if self.live():
         return
       raise AuthError('EVEDEX session refresh failed; retrying shortly')
     try:
@@ -216,10 +216,18 @@ class BrowserSession(Session):
           self.failures, self.rejections, self.retry_at = 0, 0, 0
           self.forget()
           await self.sign_in()
+      if self.live():
+        log.warning(
+          'EVEDEX session refresh rejected; serving the unexpired access token'
+        )
+        return
       raise
     except Error:
       self.rejections = 0
       self.back_off()
+      if self.live():
+        log.warning('EVEDEX session refresh failed; serving the unexpired access token')
+        return
       raise
     else:
       self.failures, self.rejections, self.retry_at = 0, 0, 0
@@ -228,6 +236,10 @@ class BrowserSession(Session):
   def expired(self) -> bool:
     """Whether the current access token is past its `exp` claim."""
     return self.expires_at is not None and datetime.now(timezone.utc) >= self.expires_at
+
+  def live(self) -> bool:
+    """Whether the current access token has a known `exp` claim still in the future."""
+    return self.expires_at is not None and not self.expired()
 
   def back_off(self):
     """Delay the next refresh attempt, doubling up to `MAX_BACKOFF`."""

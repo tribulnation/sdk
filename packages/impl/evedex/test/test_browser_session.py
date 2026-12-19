@@ -267,10 +267,48 @@ async def test_backoff_serves_an_unexpired_token(tmp_path):
       await connect(session)
       live = session.tokens['accessToken']
       session.expires_at = datetime.now(timezone.utc) + timedelta(seconds=10)
-      with pytest.raises(AuthError):
-        await session.access_token()
+      assert await session.access_token() == live
+      assert refreshes(requests) == 1 and session.retry_at > 0
       assert await session.access_token() == live
       assert refreshes(requests) == 1
+      session.retry_at = 0
+      session.expires_at = datetime.now(timezone.utc)
+      with pytest.raises(AuthError):
+        await session.access_token()
+      assert refreshes(requests) == 2
+      assert session.tokens['accessToken'] == live and path.exists()
+
+
+@pytest.mark.asyncio
+async def test_outage_inside_the_refresh_buffer_serves_the_live_token(tmp_path):
+  """A network failure inside the refresh buffer also keeps serving the token."""
+  path = tmp_path / 'session.json'
+  down = []
+  async with session_at(path, down=down) as (session, requests):
+    session.renew_interval = 60
+    async with session.lifetime():
+      await connect(session)
+      live = session.tokens['accessToken']
+      session.expires_at = datetime.now(timezone.utc) + timedelta(seconds=10)
+      down.append(True)
+      assert await session.access_token() == live
+      assert refreshes(requests) == 1 and session.failures == 1
+
+
+@pytest.mark.asyncio
+async def test_revocation_inside_the_refresh_buffer_still_forgets(tmp_path):
+  """A revoked refresh token clears the pair even while the access token is live."""
+  path = tmp_path / 'session.json'
+  asked = []
+  async with session_at(path, rejected=True) as (session, requests):
+    session.renew_interval = 60
+    session.login_required = lambda: asked.append(True)
+    async with session.lifetime():
+      await connect(session)
+      session.expires_at = datetime.now(timezone.utc) + timedelta(seconds=10)
+      with pytest.raises(AuthError, match='owner wallet login'):
+        await session.access_token()
+      assert session.tokens is None and not path.exists() and asked
 
 
 @pytest.mark.asyncio
@@ -418,8 +456,7 @@ async def test_rejection_count_restarts_on_outage_and_skips_unexpired_tokens(tmp
         await refresh_expired(session)
       session.retry_at = 0
       session.expires_at = datetime.now(timezone.utc) + timedelta(seconds=10)
-      with pytest.raises(AuthError):
-        await session.access_token()
+      assert await session.access_token() == session.tokens['accessToken']
       assert refreshes(requests) == 2 * MAX_REJECTIONS  # Includes the failed one.
       assert session.rejections == MAX_REJECTIONS - 1
       assert session.tokens is not None and path.exists()
