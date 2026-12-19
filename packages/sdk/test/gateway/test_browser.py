@@ -2,11 +2,17 @@
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+import asyncio
 import time
 
 from aiohttp.test_utils import TestClient, TestServer
 import pytest
-from tribulnation.sdk.gateway.browser import Login, login_app, browser_lifetime
+from tribulnation.sdk.gateway.browser import (
+  ANNOUNCE_EVERY,
+  Login,
+  login_app,
+  browser_lifetime,
+)
 from tribulnation.sdk.gateway.config import BrowserConfig, browser_config
 from tribulnation.sdk import MarketSDK
 
@@ -109,3 +115,102 @@ async def test_no_browser_accounts_never_bind_a_port(monkeypatch):
   monkeypatch.setattr(web, 'TCPSite', forbidden)
   async with browser_lifetime(MarketSDK(), BrowserConfig()):
     pass
+
+
+def test_announce_prints_a_link_at_most_every_few_minutes(capsys):
+  """Repeated login requests reuse a live link quietly; a used one is replaced."""
+  login = Login('example', MarketSDK(), BrowserConfig())
+  login.announce()
+  first = login.code
+  for _ in range(5):
+    login.announce()
+  assert capsys.readouterr().out.count('/connect/' + first) == 1
+  login.announced -= ANNOUNCE_EVERY
+  login.announce()
+  assert capsys.readouterr().out.count('/connect/' + first) == 1
+  login.used = True
+  login.announce()
+  assert login.code != first and login.code in capsys.readouterr().out
+
+
+@pytest.mark.asyncio
+async def test_revocation_after_restart_prints_a_fresh_link(
+  tmp_path, monkeypatch, capsys
+):
+  """With nobody opening the startup link, a later revoked refresh still announces."""
+  from datetime import datetime, timezone
+
+  from aiohttp import web
+  from eth_account import Account
+  import httpx
+  from tribulnation.evedex import EvedexMarket, core
+  from typed_core.http import HttpClient
+  from typed_evedex.core.exc import AuthError
+  from tribulnation.sdk.impl.accounts import Evedex
+
+  class Site:
+    """Stand-in listener; the test needs no port."""
+
+    def __init__(self, *args, **kwargs):
+      pass
+
+    async def start(self):
+      pass
+
+  monkeypatch.setattr(web, 'TCPSite', Site)
+  delegate = Account.from_key(bytes(range(1, 33)))
+  owner = Account.from_key(bytes(range(2, 34))).address
+  paths = []
+
+  def handle(request):
+    """Answer the venue's identity checks offline; the refresh token was revoked."""
+    paths.append(request.url.path)
+    if request.url.path == '/api/user/me':
+      return httpx.Response(200, json={'wallet': owner})
+    if request.url.path == '/api/user/oct/delegate':
+      return httpx.Response(200, json={'list': [{'delegate': delegate.address}]})
+    if request.url.path == '/auth/refresh':
+      return httpx.Response(401, json={'label': 'unauthorized_error'})
+    raise AssertionError('Unexpected request')
+
+  class Offline(HttpClient):
+    """The venue's HTTP pool, answered in memory; nothing reaches a network."""
+
+    def __init__(self, *args, **kwargs):
+      super().__init__(*args, **kwargs)
+      self._client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+
+  monkeypatch.setattr(core, 'HttpClient', Offline)
+  sdk = MarketSDK(
+    accounts={
+      'example': Evedex(
+        delegate_private_key='0x' + delegate.key.hex().removeprefix('0x'),
+        owner_address=owner,
+        api_key='TEST_API_KEY',
+        login='browser',
+        session_file=str(tmp_path / 'session.json'),
+      )
+    }
+  )
+  async with sdk, browser_lifetime(sdk, BrowserConfig()):
+    venue = await sdk.venue('example')
+    assert isinstance(venue, EvedexMarket)
+    session = venue.shared.browser_session
+    assert session is not None
+    for _ in range(100):
+      if session.login_required.__qualname__ == 'Login.announce':
+        break
+      await asyncio.sleep(0.01)
+    login = session.login_required.__self__
+    startup = login.code
+    login.issued -= 1000  # The startup link expired unused.
+    capsys.readouterr()
+
+    session.store({'token': {'accessToken': 'expired', 'refreshToken': 'revoked'}})
+    session.expires_at = datetime.now(timezone.utc)
+    with pytest.raises(AuthError):
+      await session.access_token()
+    out = capsys.readouterr().out
+    assert login.code != startup and f'/connect/{login.code}' in out
+    assert not (tmp_path / 'session.json').exists()
+    assert paths[-1] == '/auth/refresh'

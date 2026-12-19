@@ -6,6 +6,7 @@ from typing_extensions import TYPE_CHECKING, Awaitable, Callable
 from urllib.parse import urlsplit
 import asyncio
 import html
+import logging
 import secrets
 import time
 
@@ -15,6 +16,12 @@ from .config import BrowserConfig
 
 if TYPE_CHECKING:
   from tribulnation.evedex.browser_session import BrowserSession
+
+log = logging.getLogger(__name__)
+LINK_TTL = 900
+"""Seconds a printed login link stays valid."""
+ANNOUNCE_EVERY = 300
+"""Seconds before the same login link is printed again."""
 
 
 @dataclass
@@ -27,24 +34,29 @@ class Login:
   code: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
   issued: float = field(default_factory=time.monotonic)
   used: bool = False
+  announced: float | None = None
+  """When the current link was last printed; `None` if it never was."""
   session: 'BrowserSession | None' = field(default=None, repr=False)
   lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
   def announce(self):
-    """Print a fresh setup link only when another wallet signature is needed."""
-    if self.used or time.monotonic() - self.issued > 900:
-      self.code, self.issued, self.used = (
-        secrets.token_urlsafe(32),
-        time.monotonic(),
-        False,
-      )
+    """Print a live setup link: a new one if the last was used or expired, and the same
+    one at most once every `ANNOUNCE_EVERY` seconds, since every write or renewal
+    attempt without a session asks again."""
+    now = time.monotonic()
+    if self.used or now - self.issued > LINK_TTL:
+      self.code, self.issued, self.used = secrets.token_urlsafe(32), now, False
+    elif self.announced is not None and now - self.announced < ANNOUNCE_EVERY:
+      return
+    self.announced = now
     print(
       f'EVEDEX {self.id}: wallet login {self.config.origin}/connect/{self.code}',
       flush=True,
     )
 
   async def resolve(self) -> 'BrowserSession':
-    """Borrow the venue's session, whose HTTP pool and renewal task the SDK owns."""
+    """Borrow the venue's session, whose HTTP pool and renewal task the SDK owns, and
+    make it announce a fresh link whenever it needs another wallet login."""
     async with self.lock:
       if self.session is None:
         from tribulnation.evedex import EvedexMarket
@@ -55,6 +67,25 @@ class Login:
         self.session = venue.shared.browser_session
         self.session.login_required = self.announce
       return self.session
+
+  async def wire(self, retry: float = 30):
+    """Enter the venue at gateway start, so its session renews and can announce a
+    fresh link after a later revocation even if nobody opens the page this run.
+
+    Retries in the background, up to every 5 minutes, while entry fails.
+    """
+    delay = retry
+    while True:
+      try:
+        await self.resolve()
+        return
+      except asyncio.CancelledError:
+        raise
+      except Exception:
+        # Never serialize a venue exception: it may contain a response body.
+        log.warning('EVEDEX %s: browser session not ready; retrying', self.id)
+      await asyncio.sleep(delay)
+      delay = min(delay * 2, 300)
 
 
 def login_app(logins: list[Login], config: BrowserConfig) -> web.Application:
@@ -75,7 +106,7 @@ def login_app(logins: list[Login], config: BrowserConfig) -> web.Application:
     login = next(
       (item for item in logins if secrets.compare_digest(item.code, code)), None
     )
-    if login is None or login.used or time.monotonic() - login.issued > 900:
+    if login is None or login.used or time.monotonic() - login.issued > LINK_TTL:
       raise web.HTTPNotFound(
         text='Login link expired; use the current gateway log link'
       )
@@ -101,7 +132,8 @@ def login_app(logins: list[Login], config: BrowserConfig) -> web.Application:
 
   def selected(request: web.Request) -> Login:
     """The capability was validated before the route handler runs."""
-    return next(item for item in logins if item.code == request.match_info['code'])
+    code = request.match_info['code']
+    return next(item for item in logins if secrets.compare_digest(item.code, code))
 
   async def page(request: web.Request) -> web.Response:
     """Render the tiny self-contained wallet page; no third-party scripts or assets."""
@@ -183,6 +215,12 @@ async def browser_lifetime(sdk: MarketSDK, config: BrowserConfig):
       f'VM access: ssh -N -L {config.port}:{config.host}:{config.port} user@your-vm',
       flush=True,
     )
-    yield
+    tasks = [asyncio.create_task(login.wire()) for login in logins]
+    try:
+      yield
+    finally:
+      for task in tasks:
+        task.cancel()
+      await asyncio.gather(*tasks, return_exceptions=True)
   finally:
     await runner.cleanup()
