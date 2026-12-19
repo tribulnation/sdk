@@ -4,15 +4,16 @@ from typing_extensions import TYPE_CHECKING, Sequence
 from decimal import Decimal
 
 from tribulnation.sdk.core import ValidationError
-from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
-from tribulnation.sdk.util import to_decimal
+from tribulnation.sdk.market import Order, OrderResponse, OrderState, Rules, Settings
+from tribulnation.sdk.util import fmt_num, to_decimal
 
 from typed_bit2me.schemas import OrderResponse as Bit2MeOrder, OrderSide
 from typed_bit2me.v1.trading.orders.create import (
   LimitOrderRequest,
-  MarketOrderRequest,
   Request as OrderRequest,
 )
+
+from .rules import rules
 
 if TYPE_CHECKING:
   from .mixin import MarketMixin
@@ -33,7 +34,7 @@ def parse_order(order: Bit2MeOrder) -> OrderState:
     id=id,
     price=Decimal(str(price)) if price is not None else Decimal(0),
     qty=sign * order.get('amount', Decimal(0)),
-    filled_qty=sign * Decimal(str(order.get('filledAmount', 0))),
+    filled_qty=sign * (filled_amount(order) or Decimal(0)),
     # A stop-limit order sits `inactive` until its stop price is reached: not yet in
     # the book, but not finished with either.
     active=order.get('status') in ('open', 'inactive'),
@@ -41,43 +42,63 @@ def parse_order(order: Bit2MeOrder) -> OrderState:
   )
 
 
-def dump_order(symbol: str, order: Order) -> OrderRequest:
+def filled_amount(order: Bit2MeOrder) -> Decimal | None:
+  """The order's unsigned fill: `filledAmount`, or the whole `amount` of a `filled`
+  order that omits it (both are optional in the schema); `None` when unknown."""
+  if (filled := order.get('filledAmount')) is not None:
+    return Decimal(str(filled))
+  if order.get('status') == 'filled' and (amount := order.get('amount')) is not None:
+    return Decimal(str(amount))
+  return None
+
+
+FINAL_STATUSES = ('filled', 'cancelled')
+"""Statuses an order never leaves: a reply carrying one is its final state."""
+
+
+def protected_price(price: Decimal, *, buy: bool, rules: Rules) -> Decimal:
+  """`price` on the tick grid, rounded so the bound never loosens: buys down, sells up.
+
+  A market without a known tick size (`tick_size` 0) keeps `price` as given.
+  """
+  if not rules.tick_size:
+    return price
+  return rules.trunc_price(price) if buy else rules.ceil_price(price)
+
+
+def dump_order(symbol: str, order: Order, rules: Rules) -> OrderRequest:
   """Map an SDK order onto Bit2Me's order request.
 
-  `MARKET` becomes a native market order, which executes at the best available price
-  and ignores the SDK's `price` protection -- Bit2Me offers no worst-price bound on
-  one. A `client_order_id` is sent as `clientOrderId`.
+  `MARKET` becomes an immediate-or-cancel limit (`timeInForce: IOC`) at the SDK
+  `price`, rounded to the tick in the protective direction: it takes what it can at
+  that price or better and never rests. Bit2Me's native market order takes no price
+  bound, so it is not used. A `client_order_id` is sent as `clientOrderId`.
   """
   qty = to_decimal(order['qty'])
-  side: OrderSide = 'buy' if qty > 0 else 'sell'
-  amount = str(abs(qty))
-  client_order_id = order.get('client_order_id')
+  buy = qty > 0
+  side: OrderSide = 'buy' if buy else 'sell'
+  price = to_decimal(order['price'])
   match order['type']:
     case 'MARKET':
-      market: MarketOrderRequest = {
-        'side': side,
-        'symbol': symbol,
-        'amount': amount,
-        'orderType': 'market',
-      }
-      if client_order_id is not None:
-        market['clientOrderId'] = client_order_id
-      return market
+      price = protected_price(price, buy=buy, rules=rules)
     case 'LIMIT' | 'POST_ONLY':
-      limit: LimitOrderRequest = {
-        'side': side,
-        'symbol': symbol,
-        'amount': amount,
-        'orderType': 'limit',
-        'price': str(to_decimal(order['price'])),
-      }
-      if order['type'] == 'POST_ONLY':
-        limit['postOnly'] = True
-      if client_order_id is not None:
-        limit['clientOrderId'] = client_order_id
-      return limit
+      pass
     case _:
       raise ValidationError(f'Unknown order type: {order["type"]}')
+  request: LimitOrderRequest = {
+    'side': side,
+    'symbol': symbol,
+    'amount': fmt_num(abs(qty)),
+    'orderType': 'limit',
+    'price': fmt_num(price),
+  }
+  if order['type'] == 'MARKET':
+    request['timeInForce'] = 'IOC'
+  elif order['type'] == 'POST_ONLY':
+    request['postOnly'] = True
+  if (client_order_id := order.get('client_order_id')) is not None:
+    request['clientOrderId'] = client_order_id
+  return request
 
 
 async def open_orders(self: 'MarketMixin') -> Sequence[OrderState]:
@@ -98,21 +119,36 @@ async def open_orders(self: 'MarketMixin') -> Sequence[OrderState]:
 
 
 async def query_order(self: 'MarketMixin', id: str) -> OrderState | None:
-  """Fetch one order by id, whatever its status."""
+  """Fetch one order by id, whatever its status: finished orders are found too."""
   order = await self.call_bit2me(lambda: self.client.v1.trading.orders.get(id))
   return parse_order(order)
+
+
+def settled_fill(order: Bit2MeOrder) -> Decimal | None:
+  """The order's unsigned fill when its status is final and the fill is known, else
+  `None`, so the order is read (again) instead of confirmed as unfilled.
+
+  Used for both the placement reply and each confirming read.
+  """
+  if order.get('status') in FINAL_STATUSES:
+    return filled_amount(order)
+  return None
 
 
 async def place_order(
   self: 'MarketMixin', order: Order, *, settings: Settings = {}
 ) -> OrderResponse:
-  """Place an order in the market."""
-  request = dump_order(self.symbol, order)
+  """Place an order in the market.
+
+  `filled_qty` is set only when the reply already shows the order `filled` or
+  `cancelled`.
+  """
+  request = dump_order(self.symbol, order, await rules(self))
   placed = await self.call_bit2me(lambda: self.client.v1.trading.orders.create(request))
   id = placed.get('id')
   if id is None:
     raise ValidationError('Bit2Me order response is missing its id')
-  return OrderResponse(id=id, details=placed)
+  return OrderResponse(id=id, details=placed, filled_qty=settled_fill(placed))
 
 
 async def cancel_order(

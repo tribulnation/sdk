@@ -213,6 +213,6 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
 
 ---
 
-← [Coinbase Market](coinbase.md) · **Next:** [Deribit Market](deribit.md) →
+← [Coinbase Market](coinbase.md) · **Next:** [Bit2Me Market](bit2me.md) →
 
 <!-- /next -->

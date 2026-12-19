@@ -23,6 +23,7 @@ from tribulnation.sdk.market import (
 )
 
 from .impl import (
+  FINAL_STATUSES,
   MarketMixin,
   available_notional,
   cancel_order,
@@ -34,6 +35,7 @@ from .impl import (
   position,
   query_order,
   rules,
+  settled_fill,
   trades_history,
   trades_stream,
 )
@@ -111,10 +113,33 @@ class SpotMarket(MarketMixin, Market):
     """Generate 128 random bits as 32 hex digits, sent as `clientOrderId`."""
     return secrets.token_hex(16)
 
+  CONFIRM_MAX_POLL = timedelta(seconds=1)
+  """Bit2Me's private endpoints rate-limit tightly (see `BALANCE_TTL`), so confirming
+  reads the order at most once a second once the first quick reads miss."""
+
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    return await place_order(self, order, settings=settings)
+    """Place a MARKET (IOC limit at `price`), LIMIT or POST_ONLY order.
+
+    `confirm` as in `Market.place_order`: a reply already `filled` or `cancelled`
+    answers at once, any other is confirmed by polling `query_order`.
+    """
+    response = await place_order(self, order, settings=settings)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+
+  def placement_final(
+    self, order: Order, response: OrderResponse, *, settings: Settings
+  ) -> bool:
+    """Whether the reply's status is `filled` or `cancelled`, which an order never
+    leaves; an `open` reply, even for an IOC, is confirmed by polling."""
+    return response.details.get('status') in FINAL_STATUSES
+
+  async def final_fill(self, order: Order, response: OrderResponse) -> Decimal | None:
+    """One read of the order: its fill only once `filled` or `cancelled` with the fill
+    known (`filledAmount`, or the whole `amount` of a `filled` row), else `None`."""
+    state = await self.query_order(response.id)
+    return None if state is None else settled_fill(state.details)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     return await cancel_order(self, id, settings=settings)
