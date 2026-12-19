@@ -31,7 +31,7 @@ async def test_broadcast_failure_is_not_rejected(error: Exception):
       client=SimpleNamespace(
         node=SimpleNamespace(place_order=AsyncMock(side_effect=error))
       ),
-      perpetual_market=object(),
+      perpetual_market={'tickSize': '1'},
       subaccount=0,
     ),
   )

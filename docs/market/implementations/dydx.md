@@ -89,8 +89,8 @@ by the dYdX `Settings` TypedDict (`market/impl/mixin.py`). All keys are optional
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `flags` | `'SHORT_TERM' \| 'LONG_TERM' \| 'CONDITIONAL'` | `'SHORT_TERM'` for `MARKET`, else `'LONG_TERM'` | dYdX order flags. |
-| `tif` | `TimeInForce` | `'IMMEDIATE_OR_CANCEL'` for `MARKET`, `'POST_ONLY'` for `POST_ONLY`, else `'GOOD_TIL_TIME'` | Time-in-force, for any order type. |
+| `flags` | `'SHORT_TERM' \| 'LONG_TERM' \| 'CONDITIONAL'` | `'SHORT_TERM'` for `MARKET`, else `'LONG_TERM'` | dYdX order flags. A `MARKET` order takes only `'SHORT_TERM'`. |
+| `tif` | `TimeInForce` | `'IMMEDIATE_OR_CANCEL'` for `MARKET`, `'POST_ONLY'` for `POST_ONLY`, else `'GOOD_TIL_TIME'` | Time-in-force. A `MARKET` order takes only `'IMMEDIATE_OR_CANCEL'` (the protocol has deprecated `'FILL_OR_KILL'`). |
 | `short_term_gtb` | `int` | — | GTB delta for short-term orders: good-til-block = `latest_block + short_term_gtb`. Only applied to `SHORT_TERM` orders. |
 | `long_term_gtbt` | `int` | — | GTBT delta (seconds) for stateful orders: good-til-block-time = `latest_block_time + long_term_gtbt`. Only applied to `LONG_TERM`/`CONDITIONAL` orders. |
 | `good_til_block` | `int` | — | Absolute good-til-block for `SHORT_TERM` orders, sent as is; see [Order expiry](#order-expiry). |
@@ -100,7 +100,16 @@ by the dYdX `Settings` TypedDict (`market/impl/mixin.py`). All keys are optional
 | `tickers_depth_concurrent` | `int` | `20` | Maximum concurrent order-book requests used to enrich bulk tickers. |
 | `trades_source` | `'indexer' \| 'node' \| 'socket' \| 'fastest'` | the account's `fill_source`, else `'indexer'` | Where `trades_stream` reads fills from; see [Fill sources](#fill-sources). |
 
-Unknown keys are rejected.
+Unknown keys are rejected. A `MARKET` order given a `tif` or `flags` that could rest
+raises `ValueError` before anything is sent (see [Order types](#order-types)).
+
+## Order types
+
+- **`MARKET`** is a short-term immediate-or-cancel limit order at the order's price, so
+  the price bounds every fill and the protocol cancels any remainder: it never rests. The
+  price is rounded to the tick so it never fills worse: down for buys, up for sells.
+- **`LIMIT`** is a long-term good-til-time order, and **`POST_ONLY`** a long-term
+  post-only one; `flags` and `tif` change both.
 
 ## Order expiry
 
@@ -286,7 +295,9 @@ guarantee ordering. `volume` is `baseTokenVolume`, `quote_volume` is
   it can return filled/canceled states, not just open ones. The indexer keeps a
   short-term order only while a node holds it or once it filled: an unfilled short-term
   order that expired or was cancelled is not found (`None`).
-- **`place_order(..., confirm=...)`** confirms a short-term order when the indexer
+- **`place_order(..., confirm=...)`** returns the definitive filled quantity, or
+  `filled_qty=None` when `confirm` runs out first. It confirms a short-term order (every
+  `MARKET` order) when the indexer
   reports it `FILLED`, or once the indexer has indexed a block past its
   `good_til_block`: its fill is then the order's `totalFilled`, or `0` when the indexer
   has no row. `BEST_EFFORT_CANCELED` is not final, as another node's block can still
@@ -304,7 +315,8 @@ guarantee ordering. `volume` is `baseTokenVolume`, `quote_volume` is
 
 ## Example: short-term IOC order
 
-The `settings` payload maps directly onto dYdX order flags and expiry:
+A `MARKET` order is already a short-term IOC; for a `LIMIT` order, the `settings` payload
+maps directly onto dYdX order flags and expiry:
 
 ```python
 import os

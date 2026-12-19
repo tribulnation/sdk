@@ -31,7 +31,7 @@ SUBACCOUNT_0 = 'c2b49dd5-8487-502a-9364-ebda4f356ac0'
 SUBACCOUNT_128 = str(uuid.uuid5(INDEXER_NAMESPACE, f'{ADDRESS}-128'))
 """The indexer's id of its first child subaccount."""
 TIME = datetime(2026, 3, 15, 8, 28, 41, tzinfo=timezone.utc)
-MARKET = cast(PerpetualMarket, {'ticker': 'XMR-USD'})
+MARKET = cast(PerpetualMarket, {'ticker': 'XMR-USD', 'tickSize': '0.1'})
 
 
 def sdk_id(*, client_id: int, flags: int, number: int) -> str:
