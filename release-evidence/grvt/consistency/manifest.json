@@ -338,12 +338,12 @@
         "version": "0.6.0"
       },
       "tribulnation-grvt": {
-        "files_sha256": "d12eb6c002e1e27276d3465c327676ee669420d8a4815793bab3720bf21ddf2a",
-        "metadata_sha256": "db9ef169aa42134cd81a210bdcb6cb2ee52336625fe4559705fea9ce46355bd9",
+        "files_sha256": "e56131a3e58bc4387d774fbfa4fa585366313d70dd480b490dd66c4b38fe7bb5",
+        "metadata_sha256": "0fe4d9d3accfbd8a6c7873e91ed1cb8813750febbe378a2b6cfe384a74c14f83",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "c0ee493e7f99a76a5e0d49a8b8232f1bc501e70db5846535c1ba5b2b50f0eef7",
+        "files_sha256": "0f879eb5d009031bffc9f6e8e60a4e2ff16cd8f610bf0e252110148e0367d17c",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -380,7 +380,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e59b302727620826d1ba9a113d07ce73c34c068aefc0266847c346197c70830e",
+    "source_sha256": "c9dc9f54f99cc460d6ce6a86cf41c4032147cb12afa26d9bd110e858b8f0011d",
     "venue": "grvt"
   },
   "before": {
@@ -722,12 +722,12 @@
         "version": "0.6.0"
       },
       "tribulnation-grvt": {
-        "files_sha256": "d12eb6c002e1e27276d3465c327676ee669420d8a4815793bab3720bf21ddf2a",
-        "metadata_sha256": "db9ef169aa42134cd81a210bdcb6cb2ee52336625fe4559705fea9ce46355bd9",
+        "files_sha256": "e56131a3e58bc4387d774fbfa4fa585366313d70dd480b490dd66c4b38fe7bb5",
+        "metadata_sha256": "0fe4d9d3accfbd8a6c7873e91ed1cb8813750febbe378a2b6cfe384a74c14f83",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "c0ee493e7f99a76a5e0d49a8b8232f1bc501e70db5846535c1ba5b2b50f0eef7",
+        "files_sha256": "0f879eb5d009031bffc9f6e8e60a4e2ff16cd8f610bf0e252110148e0367d17c",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -764,12 +764,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e59b302727620826d1ba9a113d07ce73c34c068aefc0266847c346197c70830e",
+    "source_sha256": "c9dc9f54f99cc460d6ce6a86cf41c4032147cb12afa26d9bd110e858b8f0011d",
     "venue": "grvt"
   },
-  "finished": "2026-12-15T18:37:30.479120Z",
-  "results_sha256": "d3ba62b58d512b89ec798666529e4a8f92cb42e7f0aba7488e2fa1dadabbbab1",
+  "finished": "2026-12-19T11:07:04.792623Z",
+  "results_sha256": "8fe78c54dceb555f76dbf492dba3ce3d076843e0a4f3933058afc7a2a340608f",
   "schema_version": 3,
-  "started": "2026-12-15T18:37:18.015276Z",
-  "summary_sha256": "76289250019f76615e9c6f4f6fd3a123f2bb755a5a4bee2d562deb605a152f0d"
+  "started": "2026-12-19T11:06:51.803703Z",
+  "summary_sha256": "0e39c84f4ff8a5678e256135b3f8d72e1bb775723dffdd95ac1a97253b85ecea"
 }
