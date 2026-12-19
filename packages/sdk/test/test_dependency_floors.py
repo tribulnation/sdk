@@ -102,6 +102,18 @@ def test_ethereum_requires_the_renamed_typed_namespace():
   )
 
 
+def test_evedex_requires_full_instrument_records():
+  """typed-evedex 0.3.0 and earlier trimmed every instrument to the summary shape
+  when one row missed the full one, so `rules()` raised KeyError on its step."""
+  requirement = next(
+    Requirement(value)
+    for value in dependencies(ROOT / 'packages/impl/evedex/pkg/pyproject.toml')
+    if Requirement(value).name == 'typed-evedex'
+  )
+  assert Version('0.3.0') not in requirement.specifier
+  assert Version('0.3.1') in requirement.specifier
+
+
 def test_funding_adapters_require_received_positive_sdk():
   """Do not install the cash-flow adapters against the old paid-positive contract."""
   for venue in ('hyperliquid', 'dydx', 'bybit', 'aster', 'lighter'):

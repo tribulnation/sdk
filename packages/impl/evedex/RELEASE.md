@@ -1,3 +1,23 @@
+# tribulnation-evedex 0.2.1
+
+Requires typed-evedex >=0.3.1 (was >=0.1.0) and SDK >=4.6.0 (unchanged). A patch
+release with no code change: it raises the typed-evedex floor past a bug that stopped
+every EVEDEX market before it could quote.
+
+Fixed:
+
+1. **`rules()` no longer raises `KeyError: 'quantityIncrement'`.** typed-evedex 0.3.0
+   and earlier validated the instrument list against every record shape at once, so
+   when a single instrument (one with `trading: closeOrMarketMaker`) did not match the
+   full shape, every row came back trimmed to the 12-key summary. The adapter's cached
+   instruments then had no `quantityIncrement`, `minQuantity`, `minVolume` or
+   `markPriceLimit`, and `rules()`, `place_order` and anything else that reads the
+   instrument's tick, step or bounds failed. typed-evedex 0.3.1 validates the instrument
+   list against the shape the request selects, so full records stay full.
+
+Upgrade with `pip install -U tribulnation-evedex`; an environment that already has
+typed-evedex 0.3.1 or later is not affected. Every method is unchanged.
+
 # tribulnation-evedex 0.2.0
 
 Requires SDK >=4.6.0 (was >=4.1.0) and typed-evedex >=0.1.0 (unchanged). A minor
