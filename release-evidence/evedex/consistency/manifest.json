@@ -338,12 +338,12 @@
         "version": "0.6.0"
       },
       "tribulnation-evedex": {
-        "files_sha256": "006c04d3460dc1329298db9673f2880a511c7e6edd8addbe96461c771b5db818",
-        "metadata_sha256": "289af189489224cb050c14b2e267d934d4f8d582c15b017161606f1ea168aa78",
+        "files_sha256": "ab853ab7da89356a3a2a8f1c62a6274fd24e21323cdf12a7128aadb8bc7ac814",
+        "metadata_sha256": "b6836643a58accaa0126222530a4417967600662d3377339a8d0b5f4fe7a7153",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "817ade3161be6696f973560912eafd8073997daef09fe3f061bb88ebfb9fd888",
+        "files_sha256": "b8c0046678dfbbcc64ce7b8a92ec28271115b329a7c174557e5328a8ec432563",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -353,9 +353,9 @@
         "version": "0.17.0"
       },
       "typed-evedex": {
-        "files_sha256": "46c71c09ade8ce82b4614596615d6b27ce0e55cf3e8a7ce53c73e346cc407391",
-        "metadata_sha256": "3cc7fba6b17722029e757ef73ef111d50aa57d140ae146cb02d73c1878618b3f",
-        "version": "0.3.1"
+        "files_sha256": "f31c5639a2523130fd39daf7fb8e66439ef107e0f00d6522d2632f5019c3049e",
+        "metadata_sha256": "89a70ba1596196d7ebb6cb310e430217b2b8b95b559db0c17ade063518a5cee4",
+        "version": "0.4.0"
       },
       "typer": {
         "files_sha256": "a3d0d5ca6adb4d1ff98fa8f5140a04a8c45abf6c41fae56cb55dd3920980dd8d",
@@ -380,7 +380,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "36272c34bac7e061f82f75fde039aa7515fce939a2d3632b78f471b37dbe8cd1",
+    "source_sha256": "7fc006248ff3a4c731daa87b2539d571ed784b81fa26fec9b45079b3dba31073",
     "venue": "evedex"
   },
   "before": {
@@ -722,12 +722,12 @@
         "version": "0.6.0"
       },
       "tribulnation-evedex": {
-        "files_sha256": "006c04d3460dc1329298db9673f2880a511c7e6edd8addbe96461c771b5db818",
-        "metadata_sha256": "289af189489224cb050c14b2e267d934d4f8d582c15b017161606f1ea168aa78",
+        "files_sha256": "ab853ab7da89356a3a2a8f1c62a6274fd24e21323cdf12a7128aadb8bc7ac814",
+        "metadata_sha256": "b6836643a58accaa0126222530a4417967600662d3377339a8d0b5f4fe7a7153",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "817ade3161be6696f973560912eafd8073997daef09fe3f061bb88ebfb9fd888",
+        "files_sha256": "b8c0046678dfbbcc64ce7b8a92ec28271115b329a7c174557e5328a8ec432563",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -737,9 +737,9 @@
         "version": "0.17.0"
       },
       "typed-evedex": {
-        "files_sha256": "46c71c09ade8ce82b4614596615d6b27ce0e55cf3e8a7ce53c73e346cc407391",
-        "metadata_sha256": "3cc7fba6b17722029e757ef73ef111d50aa57d140ae146cb02d73c1878618b3f",
-        "version": "0.3.1"
+        "files_sha256": "f31c5639a2523130fd39daf7fb8e66439ef107e0f00d6522d2632f5019c3049e",
+        "metadata_sha256": "89a70ba1596196d7ebb6cb310e430217b2b8b95b559db0c17ade063518a5cee4",
+        "version": "0.4.0"
       },
       "typer": {
         "files_sha256": "a3d0d5ca6adb4d1ff98fa8f5140a04a8c45abf6c41fae56cb55dd3920980dd8d",
@@ -764,12 +764,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "36272c34bac7e061f82f75fde039aa7515fce939a2d3632b78f471b37dbe8cd1",
+    "source_sha256": "7fc006248ff3a4c731daa87b2539d571ed784b81fa26fec9b45079b3dba31073",
     "venue": "evedex"
   },
-  "finished": "2026-12-19T11:27:15.658072Z",
-  "results_sha256": "58d7128610c414eb1465b92905c999e77f901a610c3d8515dc500ef0b12a449d",
+  "finished": "2026-12-19T12:11:29.550517Z",
+  "results_sha256": "68d7d8d0f033fb06382dabfdfc1fe981fd0ba2629b4dafa2ee1cd135c126f41b",
   "schema_version": 3,
-  "started": "2026-12-19T11:27:10.795558Z",
-  "summary_sha256": "f36fb8b894b43997c408c234724dbe1b590b0beacd38f251ab153956e97c8a27"
+  "started": "2026-12-19T12:11:24.134829Z",
+  "summary_sha256": "1781f9e806b2c325e71f588495b1acff229a54adc2cadf4ff29f423300cdf5dd"
 }
