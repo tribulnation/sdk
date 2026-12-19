@@ -338,12 +338,12 @@
         "version": "0.6.0"
       },
       "tribulnation-risex": {
-        "files_sha256": "debce98060a642c0911733a42a5ceffed24e378cd4b19c1cab806c7a826d192f",
-        "metadata_sha256": "c350eb578c53997bab5bf147502cb6aff6f800f616d94f8f0feffa812090198e",
+        "files_sha256": "3dd5695b03ee07b2de9b69abefa13106026154b483569d20921161825f035c9a",
+        "metadata_sha256": "43fff24957ce61d603ddd7d4cc01455388dbde726585ba4679980cd324ec4693",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "dbeeaae6c59ca4221d09748bee8730cd67e431dfc47878156d9f9a7e028d9b51",
+        "files_sha256": "60532b6f9cc9ec3a2be7241e7ed9a79a878beeba2dbd2a747eac4ee86beccba3",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -380,7 +380,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "aa93f890b93fa0e235a2b48ed42c9c86ae095bc91c7149413d6bdda0b1d80a4d",
+    "source_sha256": "4e00383cbdb8083205a81f662c0025e4155e519b1a3aa2511422b58eb726583a",
     "venue": "risex"
   },
   "before": {
@@ -722,12 +722,12 @@
         "version": "0.6.0"
       },
       "tribulnation-risex": {
-        "files_sha256": "debce98060a642c0911733a42a5ceffed24e378cd4b19c1cab806c7a826d192f",
-        "metadata_sha256": "c350eb578c53997bab5bf147502cb6aff6f800f616d94f8f0feffa812090198e",
+        "files_sha256": "3dd5695b03ee07b2de9b69abefa13106026154b483569d20921161825f035c9a",
+        "metadata_sha256": "43fff24957ce61d603ddd7d4cc01455388dbde726585ba4679980cd324ec4693",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "dbeeaae6c59ca4221d09748bee8730cd67e431dfc47878156d9f9a7e028d9b51",
+        "files_sha256": "60532b6f9cc9ec3a2be7241e7ed9a79a878beeba2dbd2a747eac4ee86beccba3",
         "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
         "version": "0"
       },
@@ -764,12 +764,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "aa93f890b93fa0e235a2b48ed42c9c86ae095bc91c7149413d6bdda0b1d80a4d",
+    "source_sha256": "4e00383cbdb8083205a81f662c0025e4155e519b1a3aa2511422b58eb726583a",
     "venue": "risex"
   },
-  "finished": "2026-12-15T18:39:13.345764Z",
-  "results_sha256": "cb2792e3f3f5e5144ecbbaafb25e68eda2da29983cdc77389cf5e37395bf85f7",
+  "finished": "2026-12-19T11:07:43.318063Z",
+  "results_sha256": "1bb9462f7685ed8640150fe8510fcd5e9daf6dcdfc8783148097d3d88d3ede56",
   "schema_version": 3,
-  "started": "2026-12-15T18:38:55.074359Z",
-  "summary_sha256": "d2c9adede369755f8c941d108e84a9c4f98536cb2889c7048096877b75b3f587"
+  "started": "2026-12-19T11:07:23.721470Z",
+  "summary_sha256": "f41378400118ea762a0547e48d0d03aaf5b8f7e10c06d9fb58fd81ef1ed7eceb"
 }
