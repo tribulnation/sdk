@@ -30,7 +30,10 @@ startup one. Links print at most every 5 minutes unless replaced.
 Only a refresh answered `401 unauthorized_error`, which EVEDEX returns for a revoked
 or logged-out refresh token, clears the pair and requires browser login. Any other
 failure (another `401`/`403` such as an edge challenge, `5xx`, network) keeps the pair
-and retries with backoff; the unexpired access token is still served meanwhile. A
+and retries with backoff; the unexpired access token is still served meanwhile.
+Three consecutive refresh rejections (`AuthError`) with the access token already
+expired also clear the pair and request a login, so an unrecognized rejection cannot
+keep a dead pair forever; a network or server error restarts that count. A
 pair restored at start is identity-checked before first use, and an outage at start
 leaves that check to the renew loop instead of failing entry. A pair that belongs to
 another wallet, found at start or later, is removed and a wallet login is requested;

@@ -17,6 +17,7 @@ from typed_evedex.core.environments import ENVIRONMENTS
 from typed_evedex.core.exc import AuthError, NetworkError
 from tribulnation.evedex.browser_session import (
   CHALLENGE_HOLD,
+  MAX_REJECTIONS,
   BrowserSession,
   WrongApiKey,
 )
@@ -357,3 +358,68 @@ async def test_pending_challenge_cannot_be_reset_by_another_wallet(tmp_path):
     assert await session.challenge(OTHER) != message
     with pytest.raises(AuthError, match='expired'):
       await session.complete(wallet=OWNER.address, signature='0x00')
+
+
+async def refresh_expired(session):
+  """One refresh attempt on an expired access token, past any back-off."""
+  session.retry_at = 0
+  session.expires_at = datetime.now(timezone.utc)
+  with pytest.raises(Exception):
+    await session.access_token()
+
+
+@pytest.mark.asyncio
+async def test_repeated_rejections_of_an_expired_pair_ask_for_login(tmp_path):
+  """A refresh rejected without a recognized revocation, a few times in a row with the
+  access token expired, is a dead pair: it is removed and a login link is requested."""
+  path = tmp_path / 'session.json'
+  SessionStore(path, OWNER.address, 'demo').save(
+    {'accessToken': token(-1), 'refreshToken': 'fixture-refresh'}
+  )
+  asked = []
+  refused = httpx.Response(403, json={'label': 'forbidden_error'})
+  async with session_at(path, refused=refused) as (session, requests):
+    session.renew_interval = 60
+    session.login_required = lambda: asked.append(True)
+    async with session.lifetime():
+      assert refreshes(requests) == 1 and session.tokens is not None
+      for _ in range(MAX_REJECTIONS - 2):
+        await refresh_expired(session)
+      assert session.tokens is not None and path.exists() and not asked
+      await refresh_expired(session)
+      assert refreshes(requests) == MAX_REJECTIONS
+      assert session.tokens is None and not path.exists() and asked
+      with pytest.raises(AuthError, match='owner wallet login'):
+        await session.access_token()
+      assert refreshes(requests) == MAX_REJECTIONS
+
+
+@pytest.mark.asyncio
+async def test_rejection_count_restarts_on_outage_and_skips_unexpired_tokens(tmp_path):
+  """A network failure breaks the streak, and a rejection while the access token is
+  still valid is not counted."""
+  path = tmp_path / 'session.json'
+  SessionStore(path, OWNER.address, 'demo').save(
+    {'accessToken': token(-1), 'refreshToken': 'fixture-refresh'}
+  )
+  down = []
+  refused = httpx.Response(401, text='transient')
+  async with session_at(path, refused=refused, down=down) as (session, requests):
+    session.renew_interval = 60
+    async with session.lifetime():
+      assert session.rejections == 1
+      for _ in range(MAX_REJECTIONS - 2):
+        await refresh_expired(session)
+      down.append(True)
+      await refresh_expired(session)
+      down.clear()
+      assert session.rejections == 0
+      for _ in range(MAX_REJECTIONS - 1):
+        await refresh_expired(session)
+      session.retry_at = 0
+      session.expires_at = datetime.now(timezone.utc) + timedelta(seconds=10)
+      with pytest.raises(AuthError):
+        await session.access_token()
+      assert refreshes(requests) == 2 * MAX_REJECTIONS  # Includes the failed one.
+      assert session.rejections == MAX_REJECTIONS - 1
+      assert session.tokens is not None and path.exists()

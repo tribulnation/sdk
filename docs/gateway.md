@@ -176,10 +176,12 @@ The gateway enters each browser account at start and owns automatic refresh from
 then on, even without REST traffic. Restart restores the saved pair without another
 owner signature. An EVEDEX outage at start keeps the saved pair, and the gateway
 retries entering the account in the background. Only a refresh rejected as revoked (`401
-unauthorized_error`, as after a logout) clears the pair. Other failures, such as a
-`403` from the network edge, keep it and retry with backoff, up to every 5 minutes.
-If another process holds the token file, the gateway logs that, with the holder's
-pid when known, and retries.
+unauthorized_error`, as after a logout) clears the pair at once. Other failures, such
+as a `403` from the network edge, keep it and retry with backoff, up to every 5
+minutes; after 3 rejections in a row (any `401`/`403`) with the access token already
+expired, the pair is treated as dead and cleared too. A network or server error
+between them restarts that count. If another process holds the token file, the
+gateway logs that, with the holder's pid when known, and retries.
 Whenever a wallet login is needed, the gateway prints a live login link, the same one
 at most every 5 minutes and a new one once it is used or expired. Browser mode never
 uses an owner key from the environment. Order writes, reads and cancels authenticate

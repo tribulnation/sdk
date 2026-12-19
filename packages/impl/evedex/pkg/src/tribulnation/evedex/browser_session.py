@@ -25,6 +25,9 @@ CHALLENGE_HOLD = 60
 """Seconds a pending challenge is kept before a different wallet may replace it."""
 MAX_BACKOFF = 300
 """Upper bound, in seconds, between refresh attempts after a failure."""
+MAX_REJECTIONS = 3
+"""Consecutive refresh rejections, with the access token expired, after which the pair
+is treated as dead even though none of them was a recognized revocation."""
 
 
 class WrongWallet(AuthError):
@@ -63,6 +66,9 @@ class BrowserSession(Session):
   """Seconds between freshness checks; network failures retain the saved pair."""
   failures: int = field(default=0, init=False, repr=False)
   """Consecutive refresh attempts that failed without a revocation."""
+  rejections: int = field(default=0, init=False, repr=False)
+  """Consecutive refreshes the server rejected (`AuthError`) while the access token
+  had already expired; see `MAX_REJECTIONS`."""
   retry_at: float = field(default=0, init=False, repr=False)
   """Monotonic time before which no new refresh is attempted after a failure."""
   unverified: bool = field(default=False, init=False, repr=False)
@@ -178,6 +184,11 @@ class BrowserSession(Session):
     or `5xx` errors, keeps the pair and backs off: until `retry_at` the current access
     token is served while it has not expired, and an expired one fails fast without
     another request.
+
+    A pair whose refresh is rejected with some other `AuthError` `MAX_REJECTIONS` times in
+    a row, each time with the access token already expired, can never be used again, so
+    it is cleared as well and a wallet login is requested. A success or any failure that
+    is not an `AuthError` (a network or server error) restarts that count.
     """
     if self.tokens is None:
       await self.sign_in()
@@ -189,18 +200,34 @@ class BrowserSession(Session):
     try:
       payload = await self.post('/auth/refresh', bearer=self.tokens['refreshToken'])
     except AuthError as error:
-      if not revoked(error):
-        self.back_off()
-        raise
-      self.failures = 0
-      self.forget()
-      await self.sign_in()
+      if revoked(error):
+        self.failures, self.rejections = 0, 0
+        self.forget()
+        await self.sign_in()
+      self.back_off()
+      if self.expired():
+        self.rejections += 1
+        if self.rejections >= MAX_REJECTIONS:
+          log.error(
+            'EVEDEX session refresh rejected %d times in a row with the access token '
+            'expired; session removed, wallet login needed',
+            self.rejections,
+          )
+          self.failures, self.rejections, self.retry_at = 0, 0, 0
+          self.forget()
+          await self.sign_in()
+      raise
     except Error:
+      self.rejections = 0
       self.back_off()
       raise
     else:
-      self.failures, self.retry_at = 0, 0
+      self.failures, self.rejections, self.retry_at = 0, 0, 0
       self.store(payload)
+
+  def expired(self) -> bool:
+    """Whether the current access token is past its `exp` claim."""
+    return self.expires_at is not None and datetime.now(timezone.utc) >= self.expires_at
 
   def back_off(self):
     """Delay the next refresh attempt, doubling up to `MAX_BACKOFF`."""
