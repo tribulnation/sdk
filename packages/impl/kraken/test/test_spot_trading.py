@@ -303,6 +303,44 @@ async def test_maker_lifecycle(fake: FakeSpot):
 
 
 @pytest.mark.asyncio
+async def test_replace_with_market_cancels_then_places(fake: FakeSpot):
+  """An amend keeps the order's time in force, so a `MARKET` replacement is a cancel
+  and a fresh IOC, never an `AmendOrder` that would leave it resting."""
+  market = spot_on(fake)
+  async with market:
+    placed = await market.place_order(
+      {'type': 'POST_ONLY', 'qty': Decimal(100), 'price': Decimal('0.0790')}
+    )
+    fake.requests.clear()
+    replaced = await market.replace_order(
+      placed.id, {'type': 'MARKET', 'qty': Decimal(100), 'price': Decimal('0.0791')}
+    )
+    paths = [path.removeprefix('/0/private/') for path, _ in fake.requests]
+    assert paths == ['CancelOrder', 'AddOrder']
+    assert fake.requests[-1][1]['timeinforce'] == 'IOC'
+    assert replaced.id != placed.id and await market.open_orders() == []
+
+
+@pytest.mark.asyncio
+async def test_replace_with_ioc_limit_cancels_then_places(fake: FakeSpot):
+  """A `LIMIT` sent as `ioc` is immediate too: cancelled and placed, never amended."""
+  market = spot_on(fake)
+  async with market:
+    placed = await market.place_order(
+      {'type': 'POST_ONLY', 'qty': Decimal(100), 'price': Decimal('0.0790')}
+    )
+    fake.requests.clear()
+    await market.replace_order(
+      placed.id,
+      {'type': 'LIMIT', 'qty': Decimal(100), 'price': Decimal('0.0791')},
+      settings={'kraken': {'time_in_force': 'ioc'}},
+    )
+    paths = [path.removeprefix('/0/private/') for path, _ in fake.requests]
+    assert paths == ['CancelOrder', 'AddOrder']
+    assert fake.requests[-1][1]['timeinforce'] == 'IOC'
+
+
+@pytest.mark.asyncio
 async def test_ioc_sell_through_the_book(fake: FakeSpot):
   """`MARKET` and an IOC-settings `LIMIT` are IOC limits; the fill is read back."""
   market = spot_on(fake)

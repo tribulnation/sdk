@@ -14,7 +14,7 @@ from typed_kraken.spot.account import query_orders as queried
 from typed_kraken.spot.trading.add_order import AddOrderLimit
 
 from .perp_account import KrakenSettings, order_type
-from .perp_orders import venue_settings
+from .perp_orders import immediate, venue_settings
 
 if TYPE_CHECKING:
   from .mixin import MarketMixin
@@ -178,12 +178,16 @@ async def replace_order(
   amends the order's total quantity, so the new total is what `id` already filled
   plus `|qty|`, read fresh with `QueryOrders`. An order already gone is placed afresh;
   one on the other side is cancelled and placed, since an amend cannot change the
-  side.
+  side. An immediate replacement (`MARKET`, or a `LIMIT` sent as `ioc`) is cancelled
+  and placed too: an amend keeps the order's time in force, so it would rest at
+  `price`.
 
   Raises:
     OrderRejected: The order was gone and the new one was refused.
     ApiError: Kraken refused the amend; `id` still rests as it was.
   """
+  if immediate(order, settings):
+    return await BaseSpotMarket.replace_order(self, id, order, settings=settings)
   qty = to_decimal(order['qty'])
   state = await query_order(self, id)
   if state is None or not state.active:

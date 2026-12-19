@@ -50,7 +50,12 @@ same names prefixed `MARGIN_TRADE_TESTNET_`.
   is not what fills pay.
 - `LIMIT` is `Gtc` (see Settings) and `POST_ONLY` `Alo`. `MARKET` is an `Ioc` limit at
   the order's `price`; the venue refuses one priced too far through the book
-  (`slippage exceeded`, raised as `OrderRejected`).
+  (`slippage exceeded`, raised as `OrderRejected`). It never rests: `limit_tif` applies
+  to `LIMIT` only.
+- `place_order(..., confirm=...)` returns at once on a `filled` status, the usual answer
+  for `MARKET` and IOC orders, with no further request. A `resting` order is confirmed
+  by polling `orderStatus` (`query_order`), which also answers finished orders. An IOC
+  that matched nothing raises `OrderRejected`.
 - `query_order` trails placement and cancellation by about a second; `open_orders` is
   current.
 - Tickers carry no best-level sizes; markets missing from the venue's CoinGecko feed
