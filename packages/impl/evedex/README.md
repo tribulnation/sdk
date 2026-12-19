@@ -80,10 +80,9 @@ wrapper without durable consumer acknowledgements cannot guarantee no missed or
 duplicate fills across restarts. Callers must provide durable reconciliation before
 using this mode for automated hedging. Public market streams are unaffected.
 
-This feature requires a typed-evedex build with delegate credentials and the current
-uint32 leverage signature schema. The dependency floor will be set after that build
-is released; this feature does not publish or select an unreleased package version.
-
+Delegate credentials need typed-evedex 0.4.0 or later (the first release with them
+and the current uint32 leverage signature schema), which tribulnation-evedex 0.3.0
+requires.
 
 For optional persistent ownerless login through `tn gateway`, see
 [EVEDEX browser login](../../../docs/gateway.md#evedex-browser-login).

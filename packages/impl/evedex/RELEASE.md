@@ -1,3 +1,76 @@
+# tribulnation-evedex 0.3.0
+
+Requires typed-evedex >=0.4.0 (was >=0.3.1) and SDK >=4.6.0 (unchanged). A minor
+release: EVEDEX markets can trade with a One-Click Trading key instead of the wallet's
+private key, and can keep an owner login alive from one browser signature. Accounts
+built with `private_key` behave as in 0.2.1.
+
+Added:
+
+1. **Delegate (One-Click Trading) credentials** (#473, ADR 0080).
+   `EvedexMarket.new(delegate_private_key=..., owner_address=..., api_key=...)` trades
+   with a key already authorized through EVEDEX One-Click Trading; the wallet's private
+   key never reaches the trading host. `owner_address` is the exchange account's
+   `wallet`: the client checks it against the API key and checks the delegate's
+   registration before any private REST call. Orders, cancels and account reads work;
+   withdrawals and other owner-only calls fail locally, before any request. Delegate
+   mode never reads `$EVEDEX_PRIVATE_KEY` and never logs in with the delegate key; a
+   mixed or partial set of credentials is refused.
+   `Report.new` takes the same three fields.
+2. **Browser login for private streams** (#473, ADR 0082). Without an owner login,
+   delegate mode refuses `trades_stream` with `AuthError` before connecting, since the
+   EVEDEX fills socket needs an owner JWT; `trades_history` still works, but a polling
+   loop without durable acknowledgements can miss or repeat fills across restarts. To
+   get the stream, pass `session_file` with the delegate credentials (inside an
+   `async with`), or set `login = "browser"` and `session_file` on the account in
+   `tn gateway`:
+   1. The gateway prints a one-time login link. Open it in a browser with an Ethereum
+      wallet extension and sign EVEDEX's login message with the owner wallet, once.
+      The key stays in the wallet; only the gateway receives the tokens.
+   2. The token pair is saved to `session_file` (mode 0600, written atomically, leased
+      to one process, bound to the wallet and environment), so a restart resumes
+      without another signature. The gateway enters each browser account at start and
+      refreshes the session in the background, even with no traffic; an EVEDEX outage
+      at start keeps the saved pair and retries.
+   3. Only a refresh answered `401 unauthorized_error` (a logout or revocation) clears
+      the pair at once. Other failures keep it, serve the unexpired access token and
+      retry with backoff, up to every 5 minutes; three rejected refreshes in a row
+      after the access token expired also clear it. A saved pair of another wallet is
+      removed.
+   4. Whenever a login is needed, including days after a restart, the gateway prints a
+      fresh link: the same link at most every 5 minutes, a new one once it is used or
+      expired.
+   5. The login page needs an EOA wallet that can `personal_sign`; WalletConnect is
+      not supported. EVEDEX's login message names EVEDEX while the page runs on your
+      gateway, so the wallet shows a domain warning.
+
+   A saved session authenticates the private fills stream only. Refreshing does not
+   update an open subscription: a broken stream raises, and the consumer reopens it and
+   reconciles from history. Exactly-once fills are not promised.
+
+Changed:
+
+1. **Order writes do not wait on the owner session.** In delegate mode, orders,
+   cancels and REST reads sign with the One-Click key and authenticate with the API
+   key, so an EVEDEX Auth outage or a revoked login does not block hedges or closes.
+2. `Report` never opens the browser session or takes the session file's lease: it
+   reads with the API key, so a report can run next to a gateway that holds the file.
+
+Owner mode is unchanged: an account with `private_key` (and optionally `api_key`)
+still signs in by itself, signs orders with the wallet key and opens `trades_stream`
+with no browser step. Every other method is unchanged.
+
+The SDK account fields (`delegate_private_key`, `owner_address`, `login`,
+`session_file`) and the gateway's login listener (`[auth.browser]`) ship in the next
+tribulnation-sdk release; with SDK 4.7.0, delegate mode is available through
+`EvedexMarket.new` only. See
+[EVEDEX browser login](../../../docs/gateway.md#evedex-browser-login) for the gateway
+configuration and VM port forwarding.
+
+Delegate trading, browser login and session renewal are tested offline only; a live
+wallet login and private fills through a token expiry and reconnection are still to be
+checked by hand. Release evidence stays public-only (ADR 0072).
+
 # tribulnation-evedex 0.2.1
 
 Requires typed-evedex >=0.3.1 (was >=0.1.0) and SDK >=4.6.0 (unchanged). A patch
