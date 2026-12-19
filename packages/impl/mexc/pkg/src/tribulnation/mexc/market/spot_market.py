@@ -103,6 +103,7 @@ class SpotMarket(MarketMixin, Market):
     return await open_orders(self)
 
   async def query_order(self, id: str) -> OrderState | None:
+    """The state of an order, resting or done; `None` if MEXC does not know it."""
     return await query_order(self, id)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
@@ -143,9 +144,19 @@ class SpotMarket(MarketMixin, Market):
     return secrets.token_hex(16)
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    return await place_order(self, order, settings=settings)
+    """Place an order; `MARKET` is an `IMMEDIATE_OR_CANCEL` limit at its price.
+
+    MEXC refuses a price outside its `PERCENT_PRICE_BY_SIDE` band (``rules()``
+    ``rel_min_price``/``rel_max_price`` times the current price, about 0.5% on BTCUSDT),
+    so a `MARKET` price needs to stay within it.
+
+    MEXC answers before matching, so ``confirm`` polls `query_order` until the order is
+    done; see `impl.orders.place_order`.
+    """
+    response = await place_order(self, order, settings=settings)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}):
     return await cancel_order(self, id, settings=settings)

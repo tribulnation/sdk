@@ -42,8 +42,25 @@ Mainnet only, no testnet. `validate` toggles pydantic validation of API response
 - `collateral` (spot) reports the quote-asset balance: `equity = free + locked`,
   `free_collateral = free`. There is no perp bucket, so only the base `Collateral` type
   applies (no `maintenance_margin`/`leverage`/`margin_mode`).
-- `MARKET` order support follows the generic contract: where a native market order isn't
-  used, an aggressive limit at the supplied `price` is placed instead.
+- Spot `MARKET` is never a native market order: it is sent as an `IMMEDIATE_OR_CANCEL`
+  limit at the order's `price`, rounded to the tick so it never fills worse (buys down,
+  sells up). It fills what it can at that price or better and never rests. `LIMIT` is a
+  GTC `LIMIT` and `POST_ONLY` a `LIMIT_MAKER`.
+- Because spot `MARKET` is a limit, MEXC's `PERCENT_PRICE_BY_SIDE` band applies to its
+  `price`: `rules()` gives it as `rel_min_price`/`rel_max_price`, relative to MEXC's
+  current price (about ±0.5% on BTCUSDT and ETHUSDT, wider on most other symbols). A
+  price outside the band is expected to be refused, so nothing trades (inferred from
+  `exchangeInfo`, not verified live). The SDK does not clamp it,
+  because the reference price would need another request; keep the protective price
+  within the band.
+- MEXC answers a placement before matching, so `filled_qty` is `None`.
+  `place_order(..., confirm=...)` polls `query_order` until the order is done and
+  returns its total fill (`None` if it is not done in time).
+  An IOC that matched nothing is expected to read as `CANCELED` with `executedQty` `0`
+  and confirm `0` (not yet verified live); if MEXC instead forgets it and answers
+  not-found, `confirm` ends with `filled_qty` `None`.
+- `query_order` returns `None` for an order MEXC does not know (codes `-2011` and
+  `-2013`), including just after placement.
 - `place_order`/`cancel_order` take no MEXC-specific `settings` keys today (there is no
   MEXC entry in the shared `Settings` TypedDict).
 - `candles` serves every `CandleInterval` (`CANDLE_INTERVALS` is the full set; the hour is

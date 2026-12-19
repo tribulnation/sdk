@@ -15,7 +15,7 @@ from typing_extensions import Any, Callable, cast
 
 import pytest
 
-from tribulnation.sdk.market import Order
+from tribulnation.sdk.market import Order, Rules
 
 ORDER: Order = {'type': 'LIMIT', 'qty': 0.1, 'price': 2345.6}
 """A buy of `0.1` at `2345.6`: neither float is exactly representable in binary."""
@@ -111,7 +111,10 @@ def mexc() -> tuple[Any, Any]:
   """MEXC's spot order request."""
   from tribulnation.mexc.market.impl.orders import _dump_order
 
-  o = cast(dict[str, Any], _dump_order('BTCUSDT', ORDER, recv_window=None))
+  rules = Rules(
+    fee_asset='USDT', tick_size=Decimal('0.1'), step_size=Decimal('0.1'), api=True
+  )
+  o = cast(dict[str, Any], _dump_order('BTCUSDT', ORDER, rules=rules, recv_window=None))
   return o['quantity'], o['price']
 
 
