@@ -1,7 +1,7 @@
 """The perpetual Market object; market ids are the venue's instrument names."""
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import asyncio
@@ -9,6 +9,7 @@ import asyncio
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
 from typed_evedex.schemas import Instrument, TradingFees, User
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -88,11 +89,6 @@ class EvedexPerpMarket(Public, PerpMarket):
   name: str
   """The instrument's name (`BTCUSD`)."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
-  CONFIRM_FIRST_POLL = timedelta(milliseconds=200)
-  """The venue knows a placed order only 0.1 to 0.2 s after accepting it, and an IOC
-  ended within 0.4 s (demo, 2026-12-01): an earlier poll only spends requests."""
-  CONFIRM_MAX_POLL = timedelta(seconds=1)
-  """Polls back off to one a second, sparing the account's request limit."""
 
   @property
   def market_id(self) -> str:
@@ -211,7 +207,9 @@ class EvedexPerpMarket(Public, PerpMarket):
     (`random_client_order_id()`). The leverage is the one `set_leverage` set, else the
     last positions answer read, of any age (`account.order_leverage`), so an order is
     one request once either is stored (the instrument record is cached). `confirm` as
-    in `Market.place_order`.
+    in `Market.place_order`: a reply that already shows the order done (`FILLED`,
+    `CANCELLED`, `EXPIRED`) is its fill; the usual `NEW` is confirmed by polling
+    `query_order`.
 
     Raises:
       RateLimited: The venue refused the request for its rate limit; not an
@@ -223,14 +221,26 @@ class EvedexPerpMarket(Public, PerpMarket):
     response = await orders.place_order(
       self.shared, row, order, leverage=leverage, settings=settings.get('evedex', {})
     )
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    if confirm is None or (
+      response.filled_qty is not None and response.details['status'] in FINAL
+    ):
+      return response
 
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether the reply already shows the order done (`FILLED`, `CANCELLED`,
-    `EXPIRED`); the usual `NEW` is confirmed by polling `query_order`."""
-    return response.details['status'] in FINAL
+    async def read() -> Decimal | None:
+      state = await self.query_order(response.id)
+      return abs(state.filled_qty) if state is not None and not state.active else None
+
+    # The venue knows a placed order only 0.1 to 0.2 s after accepting it, and an IOC
+    # ended within 0.4 s (demo, 2026-12-01): an earlier poll only spends requests.
+    # Polls back off to one a second, sparing the account's request limit.
+    fill = await wait_final(
+      response.id,
+      read,
+      confirm,
+      first=timedelta(milliseconds=200),
+      cap=timedelta(seconds=1),
+    )
+    return replace(response, filled_qty=fill)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

@@ -188,7 +188,6 @@ def reads(fake: Orders) -> int:
 async def test_market_orders_confirm_from_the_reply():
   """A mined `MARKET` reply is final: confirming it returns its fill, `0` included,
   with no lookup."""
-  assert perp(Orders()).confirms_orders()
   for filled, qty in ((100000000000000, Decimal('0.0001')), (0, Decimal(0))):
     fake = Orders(placed={'order_id': ORDER_ID, 'filled_quantity': filled})
     done = await perp(fake).place_order(

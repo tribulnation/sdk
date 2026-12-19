@@ -101,7 +101,9 @@ class FakeMarket(Market):
   async def available_notional(self) -> Any:
     raise NotImplementedError
 
-  async def place_order(self, order: Any, *, settings: Any = {}) -> Any:
+  async def place_order(
+    self, order: Any, *, settings: Any = {}, confirm: Any = None
+  ) -> Any:
     raise NotImplementedError
 
   async def cancel_order(self, id: str, *, settings: Any = {}) -> Any:

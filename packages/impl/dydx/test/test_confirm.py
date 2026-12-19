@@ -23,8 +23,10 @@ from tribulnation.dydx.market.impl.orders import (
   indexer_subaccount_id,
   serialize_id,
 )
+from tribulnation.dydx.market import market as market_module
 from tribulnation.dydx.market.market import Market
 from tribulnation.sdk.market import Order, OrderResponse, Settings
+from tribulnation.sdk.market._confirm import wait_final
 
 WAIT = timedelta(seconds=5)
 """A confirmation timeout far above the stubs' answers."""
@@ -46,8 +48,13 @@ SHORT = timedelta(milliseconds=300)
 @pytest.fixture(autouse=True)
 def fast_polls(monkeypatch: pytest.MonkeyPatch):
   """Poll without the production backoff."""
-  monkeypatch.setattr(Market, 'CONFIRM_FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(Market, 'CONFIRM_MAX_POLL', timedelta(milliseconds=10))
+
+  def fast(id: str, read: Any, timeout: timedelta, **_: Any) -> Any:
+    return wait_final(
+      id, read, timeout, first=timedelta(0), cap=timedelta(milliseconds=10)
+    )
+
+  monkeypatch.setattr(market_module, 'wait_final', fast)
 
 
 def order_id(*, flags: int = 0, number: int = 0, owner: str = ADDRESS) -> clob.OrderId:
@@ -241,8 +248,8 @@ async def test_read_errors_are_retried():
 
 async def test_a_failed_last_read_gives_no_fill(monkeypatch: pytest.MonkeyPatch):
   """A read error at the timeout leaves the fill unknown. With no time left there is
-  one read, which gets a whole `CONFIRM_MAX_POLL`, so it is not timed out."""
-  monkeypatch.setattr(Market, 'CONFIRM_MAX_POLL', timedelta(seconds=1))
+  one read, which gets a whole poll cap (production timing), so it is not timed out."""
+  monkeypatch.setattr(market_module, 'wait_final', wait_final)
   indexer = Indexer([core.RateLimited(429, {'errors': []})])
 
   response = await market(indexer).place_order(SELL, settings=IOC, confirm=timedelta(0))

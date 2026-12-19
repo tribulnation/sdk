@@ -1,10 +1,12 @@
-"""`place_order(..., confirm=...)`: wait for a placed order to be final, with its total fill."""
+"""`place_order(..., confirm=...)`: the polling helper venues confirm with, and the
+default `place_orders` (ADR 0083)."""
 
-from typing_extensions import Any, ClassVar, Sequence
+from typing_extensions import Any, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
 import asyncio
+import logging
 
 import pytest
 
@@ -17,30 +19,107 @@ from tribulnation.sdk.market import (
   OrderState,
   Settings,
 )
-from tribulnation.sdk.market.market import place_on
+from tribulnation.sdk.market import _confirm
+from tribulnation.sdk.market._confirm import wait_final
 
 FAST = timedelta(milliseconds=60)
-"""A timeout far above the fakes' poll delays."""
+"""A timeout far above the polls' delays."""
 SHORT = timedelta(milliseconds=20)
+FIRST = timedelta(milliseconds=1)
+CAP = timedelta(milliseconds=4)
 IOC: Order = {'type': 'MARKET', 'qty': Decimal('-2'), 'price': Decimal('100')}
 
 
-def state(*, filled: str, active: bool) -> OrderState:
-  """An order state of a sell of 2, with a signed fill."""
-  return OrderState(
-    id='1',
-    price=Decimal('100'),
-    qty=Decimal('-2'),
-    filled_qty=Decimal(filled),
-    active=active,
-  )
+@dataclass
+class Reads:
+  """An order read playing a script: each call takes the next entry (a final fill,
+  `None` for not final yet, or an exception to raise); the last entry repeats."""
+
+  script: list[Decimal | None | Exception]
+  calls: int = 0
+
+  async def __call__(self) -> Decimal | None:
+    entry = self.script[min(self.calls, len(self.script) - 1)]
+    self.calls += 1
+    if isinstance(entry, Exception):
+      raise entry
+    return entry
+
+
+async def wait(reads: Reads, timeout: timedelta = FAST) -> Decimal | None:
+  return await wait_final('order-1', reads, timeout, first=FIRST, cap=CAP)
+
+
+async def test_a_final_read_answers_its_fill():
+  reads = Reads([Decimal('2')])
+
+  assert await wait(reads) == 2
+  assert reads.calls == 1
+
+
+async def test_a_final_zero_fill_is_an_answer():
+  reads = Reads([Decimal('0')])
+
+  assert await wait(reads) == 0
+  assert reads.calls == 1
+
+
+async def test_not_final_and_failed_reads_keep_polling():
+  """`None` is not final (or venue lag), and a failed read, even a bug, is not an answer."""
+  reads = Reads([None, NetworkError('reset'), KeyError('status'), Decimal('0.5')])
+
+  assert await wait(reads) == Decimal('0.5')
+  assert reads.calls == 4
+
+
+@pytest.mark.parametrize('script', [[None], [NetworkError('down')]])
+async def test_not_final_in_time_is_none(script: list[Decimal | None | Exception]):
+  reads = Reads(script)
+
+  assert await wait(reads, SHORT) is None
+  assert reads.calls >= 2
+
+
+async def test_only_the_last_failed_read_is_logged(caplog: pytest.LogCaptureFixture):
+  reads = Reads([NetworkError('down')])
+
+  with caplog.at_level(logging.WARNING, logger=_confirm.__name__):
+    assert await wait(reads, SHORT) is None
+
+  assert reads.calls >= 2
+  assert [r.getMessage() for r in caplog.records] == [
+    "Order order-1: confirmation read failed: NetworkError('down')"
+  ]
+
+
+async def test_the_wait_doubles_from_first_up_to_cap(monkeypatch: pytest.MonkeyPatch):
+  delays: list[float] = []
+  sleep = asyncio.sleep
+
+  async def record(delay: float) -> None:
+    delays.append(delay)
+    await sleep(0)
+
+  monkeypatch.setattr(asyncio, 'sleep', record)
+  reads = Reads([None, None, None, None, Decimal('1')])
+
+  assert await wait(reads, timedelta(seconds=10)) == 1
+  assert delays == pytest.approx([0.001, 0.002, 0.004, 0.004, 0.004])
+
+
+async def test_a_hanging_read_does_not_outlast_the_timeout():
+  async def hang() -> Decimal | None:
+    await asyncio.sleep(60)
+
+  loop = asyncio.get_running_loop()
+  start = loop.time()
+
+  assert await wait_final('order-1', hang, SHORT, first=FIRST, cap=CAP) is None
+  assert loop.time() - start < 1
 
 
 class Stub(Market):
   """The abstract surface every fake leaves unimplemented."""
-
-  CONFIRM_FIRST_POLL: ClassVar[timedelta] = timedelta(milliseconds=1)
-  CONFIRM_MAX_POLL: ClassVar[timedelta] = timedelta(milliseconds=4)
 
   @property
   def market_id(self) -> str:
@@ -85,181 +164,50 @@ class Stub(Market):
 
 @dataclass(eq=False)
 class FakeMarket(Stub):
-  """A venue whose placement answers `reply` and whose `query_order` plays a script.
+  """A venue that keeps the default `place_orders`. Its `place_order` records each
+  call's `confirm`, raises per order price from `refuse`, and answers `confirm` set
+  with a fill of 2 once every order of the batch has been placed."""
 
-  Each read takes the next script entry (an `OrderState`, `None` for an order the venue
-  does not know yet, or an exception to raise); the last entry repeats.
-  """
-
-  reply: OrderResponse = field(
-    default_factory=lambda: OrderResponse(id='1', details={'status': 'ack'})
-  )
-  script: list[OrderState | None | Exception] = field(
-    default_factory=list[OrderState | None | Exception]
-  )
-  final: bool = False
-  """What `placement_final` declares."""
-  polls: int = 0
   refuse: dict[Decimal, Exception] = field(default_factory=dict[Decimal, Exception])
-  """What `place_order` raises, per order price."""
+  confirms: list[timedelta | None] = field(default_factory=list[timedelta | None])
+  placed: int = 0
+  batch: int = 1
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
+    self.confirms.append(confirm)
     if (error := self.refuse.get(Decimal(order['price']))) is not None:
       raise error
-    return await self.confirm_order(
-      order, self.reply, settings=settings, timeout=confirm
-    )
-
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    return self.final
-
-  async def query_order(self, id: str) -> OrderState | None:
-    entry = self.script[min(self.polls, len(self.script) - 1)] if self.script else None
-    self.polls += 1
-    if isinstance(entry, Exception):
-      raise entry
-    return entry
+    self.placed += 1
+    if confirm is None:
+      return OrderResponse(id=str(self.placed))
+    while self.placed < self.batch:
+      await asyncio.sleep(0)
+    return OrderResponse(id=str(self.placed), filled_qty=Decimal('2'))
 
 
-async def test_without_confirm_the_reply_is_returned_as_is():
-  market = FakeMarket(script=[state(filled='-2', active=False)])
-
-  assert await market.place_order(IOC) is market.reply
-  assert market.polls == 0
+REFUSED: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('99')}
 
 
-async def test_a_final_reply_confirms_without_a_read():
-  reply = OrderResponse(id='1', details={'status': 'filled'}, filled_qty=Decimal('2'))
-  market = FakeMarket(reply=reply, final=True)
+async def test_place_orders_confirms_each_order_concurrently():
+  """Each order is placed with `confirm`; one confirming does not hold up the next."""
+  market = FakeMarket(refuse={Decimal('99'): OrderRejected('would cross')}, batch=2)
 
-  assert await market.place_order(IOC, confirm=FAST) is reply
-  assert market.polls == 0
-
-
-async def test_a_final_declaration_without_a_fill_polls():
-  market = FakeMarket(final=True, script=[state(filled='0', active=False)])
-
-  assert (await market.place_order(IOC, confirm=FAST)).filled_qty == 0
-  assert market.polls == 1
-
-
-async def test_a_non_final_reply_with_a_fill_is_not_read_as_final():
-  """A fill on a reply the venue does not declare final (an ACK with 0) is polled."""
-  reply = OrderResponse(id='1', details={'status': 'NEW'}, filled_qty=Decimal('0'))
-  market = FakeMarket(
-    reply=reply,
-    script=[state(filled='-1', active=True), state(filled='-1.5', active=False)],
+  first, second, third = await asyncio.wait_for(
+    market.place_orders([IOC, REFUSED, IOC], confirm=FAST), 1
   )
-
-  confirmed = await market.place_order(IOC, confirm=FAST)
-
-  assert confirmed == OrderResponse(
-    id='1', details={'status': 'NEW'}, filled_qty=Decimal('1.5')
-  )
-  assert market.polls == 2
-
-
-async def test_unknown_orders_and_failed_reads_keep_polling():
-  """`None` is venue lag, and a failed read, even a bug, is not an answer either."""
-  market = FakeMarket(
-    script=[
-      None,
-      NetworkError('reset'),
-      KeyError('status'),
-      state(filled='-0.5', active=False),
-    ]
-  )
-
-  assert (await market.place_order(IOC, confirm=FAST)).filled_qty == Decimal('0.5')
-  assert market.polls == 4
-
-
-@pytest.mark.parametrize(
-  'script',
-  [[None], [state(filled='-1', active=True)], [NetworkError('down')]],
-)
-async def test_not_final_in_time_returns_the_reply_without_a_fill(
-  script: list[OrderState | None | Exception],
-):
-  """Unknown, still active or unreadable at the deadline: the order, with no fill."""
-  reply = OrderResponse(id='1', details={'status': 'NEW'}, filled_qty=Decimal('0'))
-  market = FakeMarket(reply=reply, script=script)
-
-  response = await market.place_order(IOC, confirm=SHORT)
-
-  assert response == OrderResponse(id='1', details={'status': 'NEW'})
-  assert market.polls >= 2
-
-
-@dataclass(eq=False)
-class HangingMarket(FakeMarket):
-  """A venue whose order reads never answer."""
-
-  async def query_order(self, id: str) -> OrderState | None:
-    await asyncio.sleep(60)
-
-
-async def test_a_hanging_read_does_not_outlast_the_timeout():
-  loop = asyncio.get_running_loop()
-  start = loop.time()
-
-  response = await HangingMarket().place_order(IOC, confirm=SHORT)
-
-  assert response.filled_qty is None
-  assert loop.time() - start < 1
-
-
-async def test_place_orders_confirms_each_placed_order():
-  market = FakeMarket(
-    script=[state(filled='-2', active=False)],
-    refuse={Decimal('99'): OrderRejected('would cross')},
-  )
-  refused: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('99')}
-
-  first, second = await market.place_orders([IOC, refused], confirm=FAST)
 
   assert isinstance(first, OrderResponse) and first.filled_qty == 2
   assert isinstance(second, OrderRejected)
+  assert isinstance(third, OrderResponse) and third.filled_qty == 2
+  assert market.confirms == [FAST, FAST, FAST]
 
 
-@dataclass(eq=False)
-class Unconfirming(Stub):
-  """A venue without `confirm`: it keeps `place_order(order, *, settings)`."""
+async def test_place_orders_without_confirm_passes_none():
+  market = FakeMarket()
 
-  async def place_order(
-    self, order: Order, *, settings: Settings = {}
-  ) -> OrderResponse:
-    return OrderResponse(id='1')
+  results = await market.place_orders([IOC, IOC])
 
-  async def query_order(self, id: str) -> OrderState | None:
-    return None
-
-
-@dataclass(eq=False)
-class OpenOrdersOnly(FakeMarket):
-  """A venue with `confirm` that keeps the default `query_order` (open orders only)."""
-
-  query_order = Market.query_order
-
-
-@pytest.mark.parametrize('market', [Unconfirming(), OpenOrdersOnly()])
-async def test_confirm_on_a_market_that_cannot_is_refused_before_placing(
-  market: Market,
-):
-  assert not market.confirms_orders()
-
-  with pytest.raises(NotImplementedError):
-    await place_on(market, IOC, settings={}, confirm=FAST)
-  with pytest.raises(NotImplementedError):
-    await market.place_orders([IOC], confirm=FAST)
-
-  assert (await place_on(market, IOC, settings={}, confirm=None)).id == '1'
-  assert len(await market.place_orders([IOC])) == 1
-
-
-def test_confirming_markets_say_so():
-  assert FakeMarket().confirms_orders()
+  assert [r.filled_qty for r in results if isinstance(r, OrderResponse)] == [None, None]
+  assert market.confirms == [None, None]

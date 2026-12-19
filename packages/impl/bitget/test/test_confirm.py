@@ -14,7 +14,7 @@ import httpx
 import pytest
 
 from tribulnation.sdk.core import OrderRejected
-from tribulnation.sdk.market import Order, OrderResponse, Settings
+from tribulnation.sdk.market import Settings
 from tribulnation.bitget.market import MarginMarket
 from tribulnation.bitget.market.perp_market import PerpMarket
 
@@ -138,13 +138,3 @@ async def test_a_margin_ioc_confirms_from_its_read_back(
   )
   assert r.filled_qty == 4
   assert infos(margin_fake) == 1
-
-
-def test_placement_final_follows_the_time_in_force(market: PerpMarket):
-  """Only an `ioc`/`fok` placement is read back, so only its fill is final."""
-  response = OrderResponse(id='1001', filled_qty=Decimal(1))
-  limit: Order = {'type': 'LIMIT', 'qty': Decimal(1), 'price': Decimal(1)}
-  taker: Order = {'type': 'MARKET', 'qty': Decimal(1), 'price': Decimal(1)}
-  assert market.placement_final(limit, response, settings=IOC)
-  assert not market.placement_final(limit, response, settings={})
-  assert market.placement_final(taker, response, settings={})

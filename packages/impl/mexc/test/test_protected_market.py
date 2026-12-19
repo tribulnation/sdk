@@ -93,7 +93,6 @@ async def test_confirm_polls_until_the_order_is_done(monkeypatch: pytest.MonkeyP
     spot = market(venue)
     order = cast(Order, {'type': 'MARKET', 'qty': '0.5', 'price': '100.01'})
     response = await spot.place_order(order, confirm=timedelta(seconds=5))
-  assert spot.confirms_orders()
   assert response.filled_qty == Decimal('0.3')
   assert reads.await_count == 3
 
@@ -118,8 +117,6 @@ async def test_confirm_ends_unknown_while_the_order_is_not_found(
   monkeypatch: pytest.MonkeyPatch,
 ):
   """Not found until the deadline is not a fill of 0: `filled_qty` stays `None`."""
-  monkeypatch.setattr(SpotMarket, 'CONFIRM_FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(SpotMarket, 'CONFIRM_MAX_POLL', timedelta(milliseconds=10))
   async with MexcMarket.public() as venue:
     monkeypatch.setattr(
       venue.client.spot.http.trade, 'place_order', AsyncMock(return_value=PLACED)
@@ -129,7 +126,7 @@ async def test_confirm_ends_unknown_while_the_order_is_not_found(
     monkeypatch.setattr(venue.client.spot.http.account, 'order', reads)
     order = cast(Order, {'type': 'MARKET', 'qty': '0.5', 'price': '100.01'})
     response = await market(venue).place_order(
-      order, confirm=timedelta(milliseconds=50)
+      order, confirm=timedelta(milliseconds=200)
     )
   assert response.filled_qty is None
   assert reads.await_count >= 2

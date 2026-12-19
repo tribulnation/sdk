@@ -127,7 +127,7 @@ class SpotMarket(MarketMixin, Market):
     return (await self.collateral()).free_collateral
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Not implemented: trading is not supported for Bitget."""
     raise NotImplementedError('Trading is not implemented for Bitget.')

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tribulnation-sdk"
-version = "4.7.0"
+version = "5.0.0"
 authors = [
   {name="Marcel Claramunt", email="marcel@tribulnation.com"}
 ]
@@ -33,26 +33,26 @@ gateway = "tribulnation.sdk.gateway.cli:app"
 
 [project.optional-dependencies]
 gateway = ["aiohttp>=3.12,<4", "msgspec>=0.23,<1", "python-dotenv>=1,<2"]
-aster = ["tribulnation-aster>=0.16.1"]
-extended = ["tribulnation-extended>=0.5.2"]
-lighter = ["tribulnation-lighter>=0.15.1"]
-margin-trade = ["tribulnation-margin-trade>=0.4.1"]
-grvt = ["tribulnation-grvt>=0.5.1"]
-nado = ["tribulnation-nado>=0.2.1"]
-risex = ["tribulnation-risex>=0.2.1"]
-evedex = ["tribulnation-evedex>=0.1.0"]
-mexc = ["tribulnation-mexc>=3.0.2"]
-dydx = ["tribulnation-dydx>=0.22.1"]
-hyperliquid = ["tribulnation-hyperliquid>=0.22.2"]
-binance = ["tribulnation-binance>=0.9.1"]
-bitget = ["tribulnation-bitget>=0.15.0"]
-bit2me = ["tribulnation-bit2me>=0.10.2"]
-ethereum = ["tribulnation-ethereum>=0.6.2"]
-bybit = ["tribulnation-bybit>=0.10.3"]
-coinbase = ["tribulnation-coinbase>=0.6.2"]
-kraken = ["tribulnation-kraken>=0.9.2"]
-kucoin = ["tribulnation-kucoin>=0.11.0"]
-deribit = ["tribulnation-deribit>=0.7.1"]
+aster = ["tribulnation-aster>=0.20.0"]
+extended = ["tribulnation-extended>=0.7.0"]
+lighter = ["tribulnation-lighter>=0.18.0"]
+margin-trade = ["tribulnation-margin-trade>=0.6.0"]
+grvt = ["tribulnation-grvt>=0.7.0"]
+nado = ["tribulnation-nado>=0.5.0"]
+risex = ["tribulnation-risex>=0.4.0"]
+evedex = ["tribulnation-evedex>=0.4.0"]
+mexc = ["tribulnation-mexc>=3.2.0"]
+dydx = ["tribulnation-dydx>=0.25.0"]
+hyperliquid = ["tribulnation-hyperliquid>=0.25.0"]
+binance = ["tribulnation-binance>=0.11.0"]
+bitget = ["tribulnation-bitget>=0.17.0"]
+bit2me = ["tribulnation-bit2me>=0.12.0"]
+ethereum = ["tribulnation-ethereum>=0.7.0"]
+bybit = ["tribulnation-bybit>=0.12.0"]
+coinbase = ["tribulnation-coinbase>=0.8.0"]
+kraken = ["tribulnation-kraken>=0.13.0"]
+kucoin = ["tribulnation-kucoin>=0.15.0"]
+deribit = ["tribulnation-deribit>=0.8.0"]
 
 [project.urls]
 Github = "https://github.com/tribulnation/sdk.git"

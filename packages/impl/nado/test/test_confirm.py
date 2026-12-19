@@ -10,6 +10,7 @@ from typed_core.exceptions import BadRequest as ClientBadRequest
 from typed_nado import order_appendix
 
 from tribulnation.nado.core import Shared
+from tribulnation.nado.market import orders as ordering
 from tribulnation.nado.market.markets import NadoPerpMarket
 from tribulnation.sdk import OrderRejected
 from tribulnation.sdk.market import Order
@@ -28,8 +29,8 @@ LIMIT: Order = {'type': 'LIMIT', 'qty': '0.003', 'price': '30000'}
 @pytest.fixture(autouse=True)
 def fast(monkeypatch: pytest.MonkeyPatch):
   """Poll every few milliseconds, so tests take no time."""
-  monkeypatch.setattr(NadoPerpMarket, 'CONFIRM_FIRST_POLL', timedelta(milliseconds=5))
-  monkeypatch.setattr(NadoPerpMarket, 'CONFIRM_MAX_POLL', timedelta(milliseconds=20))
+  monkeypatch.setattr(ordering, 'CONFIRM_FIRST', timedelta(milliseconds=5))
+  monkeypatch.setattr(ordering, 'CONFIRM_CAP', timedelta(milliseconds=20))
 
 
 def archived(amount: int, filled: int, type: Any = 'ioc') -> Any:
@@ -81,11 +82,6 @@ class Venue:
 def btc(shared: Shared) -> NadoPerpMarket:
   """BTC-PERP over `shared`."""
   return NadoPerpMarket(shared=shared, symbol='BTC-PERP', product_id=2)
-
-
-async def test_nado_confirms_orders(shared: Shared):
-  """`place_order` takes `confirm` and `query_order` sees finished orders."""
-  assert btc(shared).confirms_orders()
 
 
 async def test_a_market_order_waits_out_archive_lag(shared: Shared, fake: Fake):

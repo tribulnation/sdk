@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -54,6 +54,7 @@ from tribulnation.sdk.market import (
   TradingMarkets,
   VolumeQuota,
 )
+from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market.types.book import reading_books_only
 from tribulnation.sdk.market.exchange import PerpExchange
 from tribulnation.sdk.market.venue import ExchangeDescription, TradingVenue
@@ -282,7 +283,14 @@ class MockMarket(PerpMarket):
     if (error := self.state.place_errors.get(Decimal(order['price']))) is not None:
       raise error
     response = OrderResponse(id='order-1', filled_qty=Decimal('0.5'))
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    if confirm is None:
+      return response
+
+    async def read() -> Decimal | None:
+      state = self.state.order_state
+      return abs(state.filled_qty) if state and not state.active else None
+
+    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
 
   async def query_order(self, id: str) -> OrderState | None:
     return self.state.order_state

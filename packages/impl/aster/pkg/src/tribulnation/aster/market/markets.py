@@ -42,6 +42,7 @@ from tribulnation.sdk.core import (
   PositionLimitExceeded,
   PaginatedResponse,
 )
+from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -752,7 +753,18 @@ class NativeMarket(Public, Market):
     response = OrderResponse(
       id=str(row['orderId']), details=row, filled_qty=self.placement_fill(row)
     )
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    # A fill in a final status is the order's total; `NEW` or `PARTIALLY_FILLED`, even
+    # for an IOC, is polled.
+    if confirm is None or (
+      response.filled_qty is not None and row.get('status') in FINAL_STATUSES
+    ):
+      return response
+
+    async def read() -> Decimal | None:
+      state = await self.query_order(response.id)
+      return abs(state.filled_qty) if state is not None and not state.active else None
+
+    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel one order and return the native acknowledgement.
@@ -1362,16 +1374,6 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
     is done; that, like a GTC's, is only what filled on arrival.
     """
     return row.get('executedQty')
-
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether the `RESULT` answer's status is in `FINAL_STATUSES`.
-
-    A `NEW` or `PARTIALLY_FILLED` answer, even for an IOC, is confirmed by polling
-    `query_order` instead of being read as the order's fill.
-    """
-    return response.details.get('status') in FINAL_STATUSES
 
   async def cancel_all_after(self, after: timedelta) -> CancelAfter:
     """Count this symbol's orders down with `countdownCancelAll`, in milliseconds; `timedelta(0)` disarms.

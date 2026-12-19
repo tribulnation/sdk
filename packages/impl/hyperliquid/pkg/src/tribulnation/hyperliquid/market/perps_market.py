@@ -1,11 +1,12 @@
 import logging
 from typing_extensions import AsyncContextManager, AsyncIterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 import secrets
 
 from tribulnation.sdk.core import PaginatedResponse, OverflowPolicy
+from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market import (
   CancelAfter,
   POSITION_LIMIT_TTL,
@@ -176,13 +177,14 @@ class PerpMarket(PerpMarketMixin, _PerpMarket):
   ) -> OrderResponse:
     """Send one order in an `order` action; `confirm` as in `Market.place_order`."""
     response = await place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    if confirm is None or placement_final(response):
+      return response
 
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """A `filled` status is final: confirming an IOC or `MARKET` order costs no request."""
-    return placement_final(response)
+    async def read() -> Decimal | None:
+      state = await self.query_order(response.id)
+      return abs(state.filled_qty) if state is not None and not state.active else None
+
+    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
 
   async def query_order(self, id: str) -> OrderState | None:
     return await query_order(self, id)
