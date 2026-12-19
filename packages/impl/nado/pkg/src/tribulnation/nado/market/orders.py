@@ -5,16 +5,18 @@ The SDK order id is the order's digest, the id Nado queries and cancels by. A
 queries and fill events but does not keep unique.
 """
 
+from decimal import Decimal
+
 from typing_extensions import Any, Mapping, Sequence
 from typed_nado import order_appendix
-from typed_nado.core.appendix import OrderType
+from typed_nado.core.appendix import ORDER_TYPES as APPENDIX_CODES, OrderType
 from typed_nado import schemas
 from typed_nado.schemas import PlaceOrderRequest, Symbol
 from tribulnation.sdk.core import BadRequest, OrderNotFound, OrderRejected
 from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
-from tribulnation.sdk.util import to_decimal
+from tribulnation.sdk.util import ceil2tick, to_decimal, trunc2tick
 
-from ..core import CLIENT_ORDER_IDS, GTC_EXPIRATION, Shared, to_x18
+from ..core import CLIENT_ORDER_IDS, GTC_EXPIRATION, Shared, to_x18, x18
 from .common import parse_archived_order, parse_open_order
 
 NOT_FOUND = 2020
@@ -26,6 +28,11 @@ ORDER_TYPES: Mapping[str, OrderType] = {
 }
 """The appendix order type of each SDK order type: Nado has no market order, so
 `MARKET` is an immediate-or-cancel limit at the SDK `price`, the worst acceptable."""
+TYPE_SHIFT = 9
+"""The appendix's order type is the 2-bit field at bits 9-10 (`typed_nado.core.appendix`
+packs it at `<< 9` and has no decoder)."""
+IMMEDIATE = (APPENDIX_CODES['ioc'], APPENDIX_CODES['fok'])
+"""The appendix codes of `ioc` and `fok`, the order types that never rest."""
 
 
 def spot_leverage(symbol: Symbol, settings: Settings) -> bool | None:
@@ -93,13 +100,28 @@ def nado_order(order: Order, settings: Settings = {}) -> schemas.Order:
   }
 
 
+def on_tick(symbol: Symbol, order: Order) -> Order:
+  """The order, a `MARKET` one with its price rounded protectively to the tick (a buy
+  down, a sell up), as the venue refuses an off-tick price; others unchanged."""
+  if order['type'] != 'MARKET':
+    return order
+  tick = x18(symbol['price_increment_x18'])
+  price = to_decimal(order['price'])
+  qty = to_decimal(order['qty'])
+  if not price.is_finite() or not qty.is_finite():
+    return order
+  rounded = trunc2tick if qty > 0 else ceil2tick
+  return {**order, 'price': rounded(price, tick)}
+
+
 def place_request(
   symbol: Symbol, order: Order, settings: Settings
 ) -> PlaceOrderRequest:
-  """One `place_orders`/`cancel_and_place` entry for an SDK order."""
+  """One `place_orders`/`cancel_and_place` entry for an SDK order, a `MARKET` price
+  rounded protectively to the tick (`on_tick`)."""
   request: PlaceOrderRequest = {
     'product_id': symbol['product_id'],
-    'order': nado_order(order, settings),
+    'order': nado_order(on_tick(symbol, order), settings),
   }
   if (borrow := spot_leverage(symbol, settings)) is not None:
     request['spot_leverage'] = borrow
@@ -258,6 +280,16 @@ async def open_orders(shared: Shared, product_id: int) -> Sequence[OrderState]:
   return [parse_open_order(o) for o in reply['orders']]
 
 
+async def archived_order(shared: Shared, product_id: int, id: str) -> OrderState | None:
+  """An order by digest from the archive, which indexes only orders that filled at
+  least once; `None` for any other, or one on another product or subaccount."""
+  sender = shared.require_sender()
+  archived = await shared.call(lambda: shared.client.archive.orders(digests=[id]))
+  for row in archived['orders']:
+    if row['product_id'] == product_id and row['subaccount'].lower() == sender.lower():
+      return parse_archived_order(row)
+
+
 async def query_order(shared: Shared, product_id: int, id: str) -> OrderState | None:
   """An order by digest: from the book while it rests, else from the archive, which
   indexes only orders that filled at least once.
@@ -273,7 +305,36 @@ async def query_order(shared: Shared, product_id: int, id: str) -> OrderState | 
       raise
   else:
     return parse_open_order(o) if o['sender'].lower() == sender.lower() else None
-  archived = await shared.call(lambda: shared.client.archive.orders(digests=[id]))
-  for row in archived['orders']:
-    if row['product_id'] == product_id and row['subaccount'].lower() == sender.lower():
-      return parse_archived_order(row)
+  return await archived_order(shared, product_id, id)
+
+
+def immediate(state: OrderState) -> bool:
+  """Whether an archived order was `ioc` or `fok`, by its appendix: it never rested,
+  so every fill it got came from its own submission."""
+  appendix = int(state.details['appendix'])
+  return ((appendix >> TYPE_SHIFT) & 3) in IMMEDIATE
+
+
+async def final_fill(
+  shared: Shared, product_id: int, order: Order, id: str
+) -> Decimal | None:
+  """One confirmation read: the order's total unsigned fill once Nado proves it final,
+  else `None`.
+
+  A `MARKET` order never rests, so only the archive is read. The archive is the only
+  record of a finished order and lists one only once it has indexed a fill: a missing
+  order is not read as unfilled, since it may not be indexed yet (an IOC that crossed
+  nothing was refused at placement). An archived `ioc` or `fok` order filled only in
+  its own submission, so its row is its total; a resting order's row is final only
+  once fully filled, as a later fill may not be indexed yet.
+  """
+  if order['type'] == 'MARKET':
+    state = await archived_order(shared, product_id, id)
+  else:
+    state = await query_order(shared, product_id, id)
+  if (
+    state is not None
+    and not state.active
+    and (immediate(state) or state.filled_qty == state.qty)
+  ):
+    return abs(state.filled_qty)

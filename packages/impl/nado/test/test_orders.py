@@ -92,6 +92,31 @@ async def test_place_order_sends_the_client_id_and_returns_the_digest(
   assert 'spot_leverage' not in sent[0]
 
 
+@pytest.mark.parametrize(
+  'kind,qty,price,sent_price',
+  [
+    ('MARKET', '0.001', '30000.37', 30000 * X18),
+    ('MARKET', '-0.001', '30000.37', 30001 * X18),
+    ('MARKET', '0.001', '30000', 30000 * X18),
+    ('LIMIT', '0.001', '30000.37', 3000037 * X18 // 100),
+  ],
+)
+async def test_market_prices_round_protectively_to_the_tick(
+  shared: Shared, fake: Any, kind: Any, qty: str, price: str, sent_price: int
+):
+  """A `MARKET` price goes out on the tick, a buy rounded down and a sell up, so it
+  never fills worse than `price`; other orders go out as given."""
+  sent: list[dict[str, Any]] = []
+
+  async def place_order(**request: Any) -> Any:
+    sent.append(request)
+    return {'digest': DIGEST}
+
+  fake.gateway.place_order = place_order
+  await btc(shared).place_order({'type': kind, 'qty': qty, 'price': price})
+  assert sent[0]['order']['priceX18'] == sent_price
+
+
 async def test_spot_orders_never_borrow_unless_asked(shared: Shared, fake: Any):
   """Spot orders send `spot_leverage=False`, or the setting's value."""
   sent: list[dict[str, Any]] = []
