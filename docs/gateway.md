@@ -130,7 +130,8 @@ The ownership decision and release qualification boundaries are recorded in
 
 ## EVEDEX browser login
 
-Use an already-authorized One-Click key and an API key for the same exchange wallet.
+Follow [Export an EVEDEX One-Click Trading key](evedex-export.md) to obtain the
+authorized key, then create an API key for the same exchange wallet.
 The owner private key stays in the browser wallet. This is opt-in; existing
 `private_key` accounts continue to sign in automatically.
 
@@ -205,6 +206,6 @@ The listener does not expose a generic token-upload or signing API.
 
 ---
 
-← [Reference Context, Logging & Retries](reference/context.md) · **Next:** [Gateway wire protocol](gateway-protocol.md) →
+← [Export an EVEDEX One-Click Trading key](evedex-export.md) · **Next:** [Gateway wire protocol](gateway-protocol.md) →
 
 <!-- /next -->

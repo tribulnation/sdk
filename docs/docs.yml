@@ -38,5 +38,6 @@
     - async-usage.md
     - error-handling.md
     - context.md
+- evedex-export.md
 - gateway.md
 - gateway-protocol.md
