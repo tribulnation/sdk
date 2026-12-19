@@ -12,12 +12,35 @@ from eth_account import Account
 from eth_account.messages import encode_defunct
 from typed_evedex.core.auth import Session, Tokens, siwe_message
 from pydantic import TypeAdapter, ValidationError
-from typed_evedex.core.exc import AuthError
+from typed_evedex.core.exc import AuthError, Error
 from typed_evedex.core.wire import unwrap
 
 from .session_store import SessionStore
 
 log = logging.getLogger(__name__)
+
+CHALLENGE_TTL = 300
+"""Seconds a signed challenge stays acceptable."""
+CHALLENGE_HOLD = 60
+"""Seconds a pending challenge is kept before a different wallet may replace it."""
+MAX_BACKOFF = 300
+"""Upper bound, in seconds, between refresh attempts after a failure."""
+
+
+class WrongWallet(AuthError):
+  """The owner session or API key belongs to a different exchange wallet."""
+
+
+def revoked(error: AuthError) -> bool:
+  """Whether `/auth/refresh` rejected the refresh token itself.
+
+  EVEDEX answers a logged-out or revoked refresh token with `401` labelled
+  `unauthorized_error` (its Auth OpenAPI and a demo logout check). Any other `401`/`403`,
+  such as a CDN challenge page or a `forbidden_error`, is not proof of revocation.
+  """
+  return (
+    bool(error.args) and error.args[0] == 401 and error.code == 'unauthorized_error'
+  )
 
 
 @dataclass(kw_only=True)
@@ -34,6 +57,12 @@ class BrowserSession(Session):
   login_required: Callable[[], None] = field(default=lambda: None, repr=False)
   renew_interval: float = 15
   """Seconds between freshness checks; network failures retain the saved pair."""
+  failures: int = field(default=0, init=False, repr=False)
+  """Consecutive refresh attempts that failed without a revocation."""
+  retry_at: float = field(default=0, init=False, repr=False)
+  """Monotonic time before which no new refresh is attempted after a failure."""
+  unverified: bool = field(default=False, init=False, repr=False)
+  """A restored pair whose owner/API-key identity has not been checked yet."""
 
   async def sign_in(self):
     """Request user interaction without ever falling back to an owner key."""
@@ -49,15 +78,28 @@ class BrowserSession(Session):
       me: dict[str, Any] = unwrap(response)
       wallet = me.get('wallet')
       if not isinstance(wallet, str) or wallet.lower() != self.expected_wallet.lower():
-        raise AuthError('Wallet login does not match the configured EVEDEX API account')
+        raise WrongWallet(
+          'Wallet login does not match the configured EVEDEX API account'
+        )
 
   async def challenge(self, wallet: str) -> str:
-    """Create the exact expiring message this browser wallet must sign."""
+    """Create the exact expiring message this browser wallet must sign.
+
+    A pending challenge is returned again to the same wallet while it is valid, and a
+    different wallet may replace it only after `CHALLENGE_HOLD` seconds, so a leaked
+    link cannot keep invalidating the owner's pending signature.
+    """
     async with self.lock:
       if self.tokens is not None:
         raise AuthError(
           'Already connected; restart with the saved session removed to replace it'
         )
+      age = time.monotonic() - self.challenged_at
+      if self.message is not None and self.nonce is not None:
+        if self.challenged_wallet == wallet.lower() and age < CHALLENGE_TTL - 60:
+          return self.message
+        if age < CHALLENGE_HOLD:
+          raise AuthError('Another login is in progress; retry in a minute')
       response = await self.http.request('GET', self.profile.auth_url + '/auth/nonce')
       nonce: str = unwrap(response)['nonce']
       self.nonce = nonce
@@ -78,7 +120,7 @@ class BrowserSession(Session):
         self.message is None
         or self.nonce is None
         or self.challenged_wallet != wallet.lower()
-        or time.monotonic() - self.challenged_at > 300
+        or time.monotonic() - self.challenged_at > CHALLENGE_TTL
       ):
         raise AuthError('Login request expired; reconnect your wallet')
       try:
@@ -117,31 +159,79 @@ class BrowserSession(Session):
     super().store(payload)
 
   async def refresh(self):
-    """Refresh without a signature; rejected credentials require browser login."""
+    """Refresh without a signature; only a revoked refresh token needs browser login.
+
+    A `401 unauthorized_error` from `/auth/refresh` (see `revoked`) clears the pair from
+    memory and disk. Any other failure, including other `401`/`403` answers and network
+    or `5xx` errors, keeps the pair and backs off: until `retry_at` the current access
+    token is served while it has not expired, and an expired one fails fast without
+    another request.
+    """
     if self.tokens is None:
       await self.sign_in()
+      return
+    if time.monotonic() < self.retry_at:
+      if self.expires_at is not None and datetime.now(timezone.utc) < self.expires_at:
+        return
+      raise AuthError('EVEDEX session refresh failed; retrying shortly')
+    try:
+      payload = await self.post('/auth/refresh', bearer=self.tokens['refreshToken'])
+    except AuthError as error:
+      if not revoked(error):
+        self.back_off()
+        raise
+      self.failures = 0
+      self.forget()
+      await self.sign_in()
+    except Error:
+      self.back_off()
+      raise
     else:
-      try:
-        payload = await self.post('/auth/refresh', bearer=self.tokens['refreshToken'])
-      except AuthError:
-        self.tokens = None
-        self.storage.clear()
-        await self.sign_in()
-      else:
-        self.store(payload)
+      self.failures, self.retry_at = 0, 0
+      self.store(payload)
+
+  def back_off(self):
+    """Delay the next refresh attempt, doubling up to `MAX_BACKOFF`."""
+    delay = min(MAX_BACKOFF, self.renew_interval * 2**self.failures)
+    self.failures += 1
+    self.retry_at = time.monotonic() + delay
+
+  async def access_token(self) -> str:
+    """A usable access token; a pair restored from disk is identity-checked first."""
+    access = await super().access_token()
+    if self.unverified:
+      await self.identity(access)
+      self.unverified = False
+    return access
 
   async def renew(self):
-    """Keep live streams supplied with a renewable session even without REST traffic."""
+    """Keep live streams supplied with a renewable session even without REST traffic,
+    and keep asking for a wallet login (`login_required`, which rate-limits itself)
+    while there is no session."""
     while True:
       await asyncio.sleep(self.renew_interval)
-      if self.tokens is not None:
+      if self.tokens is None:
+        self.login_required()
+      else:
         try:
           await self.access_token()
+        except WrongWallet:
+          self.forget()
+          log.error(
+            'EVEDEX saved session belongs to another wallet; wallet login needed'
+          )
+          self.login_required()
         except Exception:
           # Never serialize a venue exception: it may contain a response body.
           log.warning(
             'EVEDEX session renewal needs attention; retrying or awaiting wallet login'
           )
+
+  def forget(self):
+    """Drop the pair from memory and disk."""
+    self.tokens = None
+    self.unverified = False
+    self.storage.clear()
 
   @asynccontextmanager
   async def lifetime(self):
@@ -153,12 +243,17 @@ class BrowserSession(Session):
       pair = self.storage.load()
       if pair is not None:
         super().store({'token': pair})
+        self.unverified = True
         try:
-          access = await self.access_token()
-        except AuthError:
-          pass
-        else:
-          await self.identity(access)
+          await self.access_token()
+        except WrongWallet:
+          raise
+        except Exception:
+          # A revoked pair is already cleared and waits for wallet login; an outage
+          # leaves the pair, still unverified, for the renew loop to retry instead
+          # of failing venue entry.
+          if self.tokens is not None:
+            log.warning('EVEDEX saved session not usable yet; retrying in background')
       task = asyncio.create_task(self.renew())
       try:
         yield

@@ -1,7 +1,7 @@
 """Offline ownerless login, renewal, restart, identity and credential-file boundaries."""
 
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import asyncio
 import base64
@@ -14,8 +14,12 @@ import httpx
 import pytest
 from typed_core.http import HttpClient
 from typed_evedex.core.environments import ENVIRONMENTS
-from typed_evedex.core.exc import AuthError
-from tribulnation.evedex.browser_session import BrowserSession
+from typed_evedex.core.exc import AuthError, NetworkError
+from tribulnation.evedex.browser_session import (
+  CHALLENGE_HOLD,
+  BrowserSession,
+  WrongWallet,
+)
 from tribulnation.evedex.session_store import SessionStore
 from tribulnation.sdk.impl.accounts import load_accounts
 
@@ -33,19 +37,27 @@ def token(seconds=900):
 
 
 @asynccontextmanager
-async def session_at(path, *, mismatch=False, rejected=False):
-  """Own an HTTP mock and record only requests to this in-memory server."""
+async def session_at(path, *, mismatch=False, rejected=False, refused=None, down=None):
+  """Own an HTTP mock and record only requests to this in-memory server.
+
+  `refused` answers `/auth/refresh` with that response; `down` is a list whose
+  truthiness makes every request fail as unreachable while set.
+  """
   requests = []
 
   def handle(request):
     """Return login/refresh pairs or controlled failures, never use a network."""
     requests.append(request)
+    if down:
+      raise httpx.ConnectError('fixture outage')
     if request.url.path == '/auth/nonce':
       return httpx.Response(200, json={'nonce': 'fixture-nonce-123456'})
     if request.url.path == '/api/user/me':
       return httpx.Response(200, json={'wallet': OTHER if mismatch else OWNER.address})
     if request.url.path == '/auth/refresh' and rejected:
       return httpx.Response(401, json={'label': 'unauthorized_error'})
+    if request.url.path == '/auth/refresh' and refused is not None:
+      return refused
     return httpx.Response(
       200, json={'token': {'accessToken': token(), 'refreshToken': 'fixture-refresh'}}
     )
@@ -196,3 +208,122 @@ def test_browser_constructors_share_ownerless_http_and_preserve_no_browser_mode(
   assert shared.client.streams_client.conn.session is shared.browser_session
   assert shared.client.exchange_client.session is shared.browser_session
   assert len(list(shared.resources())) == 2
+
+
+def refreshes(requests):
+  """How many refresh requests reached the mock server."""
+  return len([r for r in requests if r.url.path == '/auth/refresh'])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+  'refused',
+  [
+    httpx.Response(403, text='<html>edge challenge</html>'),
+    httpx.Response(403, json={'label': 'forbidden_error'}),
+    httpx.Response(401, text='transient'),
+    httpx.Response(503, json={'label': 'internal_server_error'}),
+  ],
+)
+async def test_refresh_failure_without_revocation_keeps_pair_and_backs_off(
+  tmp_path, refused
+):
+  """Only `401 unauthorized_error` is revocation; anything else retries later."""
+  path = tmp_path / 'session.json'
+  store = SessionStore(path, OWNER.address, 'demo')
+  store.save({'accessToken': token(-1), 'refreshToken': 'fixture-refresh'})
+  async with session_at(path, refused=refused) as (session, requests):
+    session.renew_interval = 60
+    async with session.lifetime():
+      assert session.tokens is not None and path.exists()
+      assert refreshes(requests) == 1
+      with pytest.raises(AuthError, match='retrying shortly'):
+        await session.access_token()
+      assert refreshes(requests) == 1
+      session.retry_at = 0
+      with pytest.raises(Exception):
+        await session.access_token()
+      assert refreshes(requests) == 2
+      assert session.tokens['refreshToken'] == 'fixture-refresh' and path.exists()
+
+
+@pytest.mark.asyncio
+async def test_backoff_serves_an_unexpired_token(tmp_path):
+  """Inside the refresh buffer, a failed refresh still serves the live access token."""
+  path = tmp_path / 'session.json'
+  async with session_at(path, refused=httpx.Response(403, text='edge')) as (
+    session,
+    requests,
+  ):
+    session.renew_interval = 60
+    async with session.lifetime():
+      await connect(session)
+      live = session.tokens['accessToken']
+      session.expires_at = datetime.now(timezone.utc) + timedelta(seconds=10)
+      with pytest.raises(AuthError):
+        await session.access_token()
+      assert await session.access_token() == live
+      assert refreshes(requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_startup_outage_enters_and_verifies_later(tmp_path):
+  """A network failure at venue entry leaves the restored pair for a later retry."""
+  path = tmp_path / 'session.json'
+  store = SessionStore(path, OWNER.address, 'demo')
+  store.save({'accessToken': token(), 'refreshToken': 'fixture-refresh'})
+  down = [True]
+  async with session_at(path, down=down) as (session, requests):
+    session.renew_interval = 60
+    async with session.lifetime():
+      assert session.tokens is not None and session.unverified
+      with pytest.raises(NetworkError):
+        await session.access_token()
+      down.clear()
+      assert await session.access_token()
+      assert not session.unverified
+      assert [r.url.path for r in requests][-2:] == ['/api/user/me'] * 2
+
+
+@pytest.mark.asyncio
+async def test_restored_pair_of_another_wallet_fails_entry(tmp_path):
+  """A restored pair is identity-checked before any transport can use it."""
+  path = tmp_path / 'session.json'
+  SessionStore(path, OWNER.address, 'demo').save(
+    {'accessToken': token(), 'refreshToken': 'fixture-refresh'}
+  )
+  async with session_at(path, mismatch=True) as (session, _):
+    with pytest.raises(WrongWallet):
+      async with session.lifetime():
+        pytest.fail('A mismatched session must not be entered')
+
+
+@pytest.mark.asyncio
+async def test_logged_out_renewal_keeps_asking_for_login(tmp_path):
+  """Without a session, the renew loop calls the login hook, which rate-limits."""
+  path = tmp_path / 'session.json'
+  asked = []
+  async with session_at(path) as (session, requests):
+    session.login_required = lambda: asked.append(True)
+    async with session.lifetime():
+      for _ in range(100):
+        if len(asked) >= 2:
+          break
+        await asyncio.sleep(0.01)
+    assert len(asked) >= 2 and not requests
+
+
+@pytest.mark.asyncio
+async def test_pending_challenge_cannot_be_reset_by_another_wallet(tmp_path):
+  """The owner's pending challenge is reused, and another wallet must wait."""
+  path = tmp_path / 'session.json'
+  async with session_at(path) as (session, requests):
+    message = await session.challenge(OWNER.address)
+    assert await session.challenge(OWNER.address) == message
+    with pytest.raises(AuthError, match='in progress'):
+      await session.challenge(OTHER)
+    assert len([r for r in requests if r.url.path == '/auth/nonce']) == 1
+    session.challenged_at -= CHALLENGE_HOLD
+    assert await session.challenge(OTHER) != message
+    with pytest.raises(AuthError, match='expired'):
+      await session.complete(wallet=OWNER.address, signature='0x00')
