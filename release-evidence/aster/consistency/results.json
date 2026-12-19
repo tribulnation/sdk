@@ -1883,12 +1883,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"GUAUSDT\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -2435,12 +2435,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"LYNUSDT\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -3107,12 +3107,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"PNUTUSDT\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "coverage_deferred",
@@ -10336,14 +10336,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0724000",
-            "after_bid": "0.0722000",
-            "ask": "0.0724000",
+            "after_ask": "0.0726000",
+            "after_bid": "0.0725000",
+            "ask": "0.0726000",
             "attempt": 1,
-            "before_ask": "0.0724000",
-            "before_bid": "0.0722000",
-            "bid": "0.0722000",
-            "elapsed_seconds": 2.706881799735129,
+            "before_ask": "0.0726000",
+            "before_bid": "0.0725000",
+            "bid": "0.0725000",
+            "elapsed_seconds": 2.3080901242792606,
             "ticker_ids_match": true
           }
         ],
@@ -10356,14 +10356,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0018070",
-            "after_bid": "0.0017790",
-            "ask": "0.0018070",
+            "after_ask": "0.0020580",
+            "after_bid": "0.0020540",
+            "ask": "0.0020570",
             "attempt": 1,
-            "before_ask": "0.0018070",
-            "before_bid": "0.0017790",
-            "bid": "0.0017790",
-            "elapsed_seconds": 1.7773413555696607,
+            "before_ask": "0.0020570",
+            "before_bid": "0.0020540",
+            "bid": "0.0020540",
+            "elapsed_seconds": 3.402292961254716,
             "ticker_ids_match": true
           }
         ],
@@ -10376,14 +10376,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0010920",
-            "after_bid": "0.0010850",
-            "ask": "0.0010920",
+            "after_ask": "0.0011930",
+            "after_bid": "0.0011880",
+            "ask": "0.0011930",
             "attempt": 1,
-            "before_ask": "0.0010920",
-            "before_bid": "0.0010850",
-            "bid": "0.0010850",
-            "elapsed_seconds": 2.2528693256899714,
+            "before_ask": "0.0011930",
+            "before_bid": "0.0011880",
+            "bid": "0.0011880",
+            "elapsed_seconds": 1.7872942304238677,
             "ticker_ids_match": true
           }
         ],
@@ -10396,14 +10396,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "45528.1",
-            "after_bid": "45528.0",
-            "ask": "45528.6",
+            "after_ask": "47026.1",
+            "after_bid": "47026.0",
+            "ask": "47026.1",
             "attempt": 1,
-            "before_ask": "45516.9",
-            "before_bid": "45516.8",
-            "bid": "45528.0",
-            "elapsed_seconds": 1.7925215307623148,
+            "before_ask": "47034.8",
+            "before_bid": "47034.7",
+            "bid": "47026.0",
+            "elapsed_seconds": 2.5804402017965913,
             "ticker_ids_match": true
           }
         ],
@@ -10417,13 +10417,13 @@
         "quotes": [
           {
             "after_ask": "0.01299",
-            "after_bid": "0.00513",
+            "after_bid": "0.00511",
             "ask": "0.01299",
             "attempt": 1,
             "before_ask": "0.01299",
-            "before_bid": "0.00513",
-            "bid": "0.00513",
-            "elapsed_seconds": 2.18029928766191,
+            "before_bid": "0.00511",
+            "bid": "0.00511",
+            "elapsed_seconds": 2.656381974928081,
             "ticker_ids_match": true
           }
         ],
@@ -10436,14 +10436,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.000200",
+            "after_ask": "0.000160",
             "after_bid": null,
-            "ask": "0.000200",
+            "ask": "0.000160",
             "attempt": 1,
-            "before_ask": "0.000200",
+            "before_ask": "0.000160",
             "before_bid": null,
             "bid": null,
-            "elapsed_seconds": 2.4142259089276195,
+            "elapsed_seconds": 2.425542112439871,
             "ticker_ids_match": true
           }
         ],
@@ -10451,24 +10451,46 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "empty_book",
         "id": "[\"ticker_depth\",\"spot\",\"ALLOUSDT\"]",
         "missing_data": null,
         "quotes": [
           {
             "after_ask": null,
-            "after_bid": "0.050000",
+            "after_bid": null,
             "ask": null,
             "attempt": 1,
             "before_ask": null,
-            "before_bid": "0.050000",
-            "bid": "0.050000",
-            "elapsed_seconds": 2.8818813441321254,
+            "before_bid": null,
+            "bid": null,
+            "elapsed_seconds": 2.887760599143803,
+            "ticker_ids_match": true
+          },
+          {
+            "after_ask": null,
+            "after_bid": null,
+            "ask": null,
+            "attempt": 2,
+            "before_ask": null,
+            "before_bid": null,
+            "bid": null,
+            "elapsed_seconds": 1.7188595226034522,
+            "ticker_ids_match": true
+          },
+          {
+            "after_ask": null,
+            "after_bid": null,
+            "ask": null,
+            "attempt": 3,
+            "before_ask": null,
+            "before_bid": null,
+            "bid": null,
+            "elapsed_seconds": 2.1034619892016053,
             "ticker_ids_match": true
           }
         ],
         "rfq": null,
-        "status": "pass"
+        "status": "unavailable"
       },
       {
         "code": "ok",
@@ -10476,14 +10498,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "45506.93",
-            "after_bid": "45506.48",
-            "ask": "45506.93",
+            "after_ask": "47053.29",
+            "after_bid": "47052.82",
+            "ask": "47053.29",
             "attempt": 1,
-            "before_ask": "45495.58",
-            "before_bid": "45495.13",
-            "bid": "45506.48",
-            "elapsed_seconds": 3.3369430480524898,
+            "before_ask": "47053.29",
+            "before_bid": "47052.82",
+            "bid": "47052.82",
+            "elapsed_seconds": 3.334679118357599,
             "ticker_ids_match": true
           }
         ],
@@ -10775,7 +10797,6 @@
           "ZECUSDT",
           "2ZUSDT",
           "EVAAUSDT",
-          "LYNUSDT",
           "COAIUSDT",
           "KGENUSDT",
           "4USDT",
@@ -10829,7 +10850,6 @@
           "IRYSUSDT",
           "BIOUSDT",
           "PIPPINUSDT",
-          "GUAUSDT",
           "SKYAIUSDT",
           "POWERUSDT",
           "1000LUNCUSDT",
@@ -10858,7 +10878,6 @@
           "ZAMAUSDT",
           "TAOUSDT",
           "HBARUSDT",
-          "PNUTUSDT",
           "BOMEUSDT",
           "POLUSDT",
           "SPXUSDT",
@@ -11215,7 +11234,8 @@
           "ZHONGJIUSDT",
           "CSOPSKHYNIX2LUSDT",
           "STRNUSDT",
-          "ICNTUSDT"
+          "ICNTUSDT",
+          "ARKUSDT"
         ]
       }
     ],
