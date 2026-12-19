@@ -85,7 +85,8 @@ class Login:
         held = lease_held(error)
         if held is not None:
           # Our own message: the file name and the holder's pid, nothing from a venue.
-          log.warning('EVEDEX %s: %s; retrying', self.id, held.args[0])
+          message = str(held.args[0]).removeprefix('EVEDEX ')
+          log.warning('EVEDEX %s: %s; retrying', self.id, message)
         else:
           # Never serialize a venue exception: it may contain a response body.
           log.warning('EVEDEX %s: browser session not ready; retrying', self.id)

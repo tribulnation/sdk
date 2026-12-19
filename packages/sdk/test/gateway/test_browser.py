@@ -247,7 +247,7 @@ async def test_wire_names_a_session_file_held_by_another_process(tmp_path, caplo
     await login.wire(retry=0)
   messages = [record.getMessage() for record in caplog.records]
   assert messages == [
-    'EVEDEX example: EVEDEX session file session.json is held by another process '
+    'EVEDEX example: session file session.json is held by another process '
     f'(pid {os.getpid()}); retrying',
     'EVEDEX example: browser session not ready; retrying',
   ]
