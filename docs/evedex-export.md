@@ -29,26 +29,12 @@ on-chain operation and needs the applicable gas funding. See EVEDEX's
 Keep using that browser for the export: each device/browser has its own generated
 OCT key. Clearing browser data is not an on-chain revocation.
 
-![EVEDEX Settings with One click trading enabled](https://media.respondo.ai/kb/9b7d8d87-50ed-4c20-af32-69a56c74ea80/d47f4d283567ecfc7953cdbf452f8bd726a76608b76c1c073a2d353cc0866b14.png)
-
-*Screenshot hosted by Bitsgap, from its [EVEDEX setup guide](https://bitsgap.com/helpdesk/article/23395965391644-How-to-Create-and-Set-Up-Evedex-API-Key).
-Third-party image; not covered by this repository's MIT licence. UI labels may change.*
-
 ## Export the key
 
 1. In EVEDEX, open **Settings → Security**.
 2. Find **Private key** and use the export control.
 3. Save the exported OCT key directly in your protected local credential file or
    credential manager. Do not send it in chat, screenshots, issue reports or commits.
-
-[Bitsgap's illustrated manual-connection guide](https://bitsgap.com/helpdesk/article/23395965391644-How-to-Create-and-Set-Up-Evedex-API-Key)
-shows the Settings, OCT and Security/private-key controls. Its account-connection
-steps are for Bitsgap; the steps below configure the SDK instead.
-
-![EVEDEX Security showing One Click Trading key export and Export Wallet, before revealing a key](https://media.respondo.ai/kb/9b7d8d87-50ed-4c20-af32-69a56c74ea80/05fcfb4ab01398b210c6702a2b1c3c7682fe40c5fb8b6dda6bc1ae3a67e357ca.png)
-
-*Screenshot hosted by Bitsgap; same source and third-party licence notice as above.
-The screenshot shows the export control, not an exported private key.*
 
 For social/embedded-wallet accounts, the export control follows a different wallet
 provider path and may export an owner key. Do not assume that export is the OCT
