@@ -35,14 +35,22 @@ SDK_4_1_ADAPTERS = tuple(
   if venue not in ('binance', 'deribit', 'ethereum', 'kucoin')
 )
 """Adapters released with SDK 4.1, which require it."""
-SDK_4_2_ADAPTERS = (
-  'extended',
-  'risex',
-)
+SDK_4_2_ADAPTERS = ()
 """Adapters released with SDK 4.2, which require it."""
 SDK_4_3_ADAPTERS = ()
 """Adapters released with SDK 4.3, which require it."""
-SDK_4_6_ADAPTERS = ('aster', 'bitget', 'grvt', 'hyperliquid', 'lighter', 'nado')
+SDK_4_6_ADAPTERS = (
+  'aster',
+  'bit2me',
+  'bitget',
+  'coinbase',
+  'extended',
+  'grvt',
+  'hyperliquid',
+  'lighter',
+  'nado',
+  'risex',
+)
 """Adapters released with SDK 4.6, which require it."""
 
 
