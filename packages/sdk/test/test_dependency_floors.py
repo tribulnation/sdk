@@ -8,26 +8,26 @@ from typing_extensions import cast
 
 ROOT = Path(__file__).resolve().parents[3]
 COMPATIBLE_IMPLEMENTATIONS = {
-  'aster': '0.16.1',
-  'binance': '0.9.1',
-  'bit2me': '0.10.2',
-  'bitget': '0.15.0',
-  'bybit': '0.10.3',
-  'coinbase': '0.6.2',
-  'deribit': '0.7.1',
-  'dydx': '0.22.1',
-  'ethereum': '0.6.2',
-  'extended': '0.5.2',
-  'grvt': '0.5.1',
-  'hyperliquid': '0.22.2',
-  'kraken': '0.9.2',
-  'kucoin': '0.10.0',
-  'lighter': '0.15.1',
-  'margin-trade': '0.4.1',
-  'mexc': '3.0.2',
-  'nado': '0.2.1',
-  'risex': '0.2.1',
-  'evedex': '0.1.0',
+  'aster': '0.20.0',
+  'binance': '0.11.0',
+  'bit2me': '0.12.0',
+  'bitget': '0.17.0',
+  'bybit': '0.12.0',
+  'coinbase': '0.8.0',
+  'deribit': '0.8.0',
+  'dydx': '0.25.0',
+  'ethereum': '0.7.0',
+  'extended': '0.7.0',
+  'grvt': '0.7.0',
+  'hyperliquid': '0.25.0',
+  'kraken': '0.13.0',
+  'kucoin': '0.15.0',
+  'lighter': '0.18.0',
+  'margin-trade': '0.6.0',
+  'mexc': '3.2.0',
+  'nado': '0.5.0',
+  'risex': '0.4.0',
+  'evedex': '0.4.0',
 }
 SDK_4_1_ADAPTERS = tuple(
   venue
@@ -309,9 +309,8 @@ def test_adapters_released_with_sdk_4_3_require_it():
 
 
 def test_adapters_released_with_sdk_4_6_require_it():
-  """Adapters released with SDK 4.6 accept `place_order(..., confirm=...)` and confirm
-  through its `confirm_order` (ADR 0076), so none may resolve against SDK 4.5. A later
-  release may raise the floor further."""
+  """Adapters released with SDK 4.6 accept `place_order(..., confirm=...)` (ADR 0076), so
+  none may resolve against SDK 4.5. A later release may raise the floor further."""
   for venue in SDK_4_6_ADAPTERS:
     manifest = ROOT / f'packages/impl/{venue}/pkg/pyproject.toml'
     requirement = next(
@@ -320,6 +319,23 @@ def test_adapters_released_with_sdk_4_6_require_it():
       if Requirement(value).name == 'tribulnation-sdk'
     )
     assert Version('4.5.99') not in requirement.specifier, venue
+
+
+def test_adapters_require_sdk_5():
+  """SDK 5.0 makes `confirm` a parameter of the abstract `place_order` that every market
+  takes, and removes the confirm helpers adapters released before it call (ADR 0083),
+  so none may resolve against SDK 4."""
+  for manifest in sorted((ROOT / 'packages/impl').glob('*/pkg/pyproject.toml')):
+    if manifest.parents[1].name.startswith('.'):
+      continue
+    requirement = next(
+      Requirement(value)
+      for value in dependencies(manifest)
+      if Requirement(value).name == 'tribulnation-sdk'
+    )
+    assert Version('4.99.0') not in requirement.specifier, manifest
+    assert Version('5.0.0') in requirement.specifier, manifest
+    assert Version('6.0.0') not in requirement.specifier, manifest
 
 
 def test_risex_requires_empty_funding_rates():

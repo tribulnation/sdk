@@ -63,12 +63,6 @@ def market(
   return ExtendedPerpMarket(shared=shared(client), name=ETH), client, lookups
 
 
-def test_extended_confirms_orders():
-  """`place_order` takes `confirm` and `query_order` reads finished orders."""
-  m, _, _ = market([None])
-  assert m.confirms_orders()
-
-
 async def test_without_confirm_the_acceptance_is_returned_as_is():
   """No `confirm`: no lookup, and `filled_qty` stays `None`."""
   m, client, lookups = market([row('FILLED', '0.5')])

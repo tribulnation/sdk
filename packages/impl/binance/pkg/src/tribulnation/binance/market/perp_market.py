@@ -308,7 +308,7 @@ class PerpMarket(SharedMixin, _PerpMarket):
     raise futures_permission_error('available_notional', self.id)
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     raise not_implemented('place_order', self.id)
 

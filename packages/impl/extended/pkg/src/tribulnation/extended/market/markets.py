@@ -1,13 +1,14 @@
 """The perpetual Market object; market ids are the venue's market names (`BTC-USD`)."""
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -174,7 +175,14 @@ class ExtendedPerpMarket(Public, PerpMarket):
     response = await orders.place_order(
       self.shared, row, order, settings.get('extended', {})
     )
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    if confirm is None:
+      return response
+
+    async def read() -> Decimal | None:
+      state = await self.query_order(response.id)
+      return abs(state.filled_qty) if state is not None and not state.active else None
+
+    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by Extended id; cancellation is asynchronous."""

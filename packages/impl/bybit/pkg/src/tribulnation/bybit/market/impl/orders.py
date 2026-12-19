@@ -1,11 +1,19 @@
 """Placing and reading this market's orders."""
 
+from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
 
 from tribulnation.sdk.market import Order, OrderResponse, OrderState
+from tribulnation.sdk.market._confirm import wait_final
 
 from .mixin import MarketMixin
 from .parse import order_request, parse_order
+
+FIRST_POLL = timedelta(milliseconds=100)
+MAX_POLL = timedelta(seconds=1)
+"""`confirm`'s poll timing: a read can take two requests (live, then history); Bybit
+allows tens a second per account on each, so this stays far below the limit."""
 
 
 async def open_orders(self: MarketMixin) -> list[OrderState]:
@@ -50,8 +58,13 @@ async def query_order(self: MarketMixin, id: str) -> OrderState | None:
   return None
 
 
-async def place_order(self: MarketMixin, order: Order) -> OrderResponse:
+async def place_order(
+  self: MarketMixin, order: Order, *, confirm: timedelta | None = None
+) -> OrderResponse:
   """Send one order; the reply only acknowledges it, so `filled_qty` stays unset.
+
+  `confirm` as in `Market.place_order`: the order is final once `query_order` reads
+  it inactive.
 
   A `MARKET` order reads the symbol's tick size (from the cached catalogue) to
   round its protective limit price.
@@ -63,4 +76,13 @@ async def place_order(self: MarketMixin, order: Order) -> OrderResponse:
   response = await self.call_bybit(
     lambda: self.client.trade.create_order(request, validate=self.validate)
   )
-  return OrderResponse(id=response['orderId'], details=response)
+  placed = OrderResponse(id=response['orderId'], details=response)
+  if confirm is None:
+    return placed
+
+  async def read() -> Decimal | None:
+    state = await query_order(self, placed.id)
+    return abs(state.filled_qty) if state is not None and not state.active else None
+
+  fill = await wait_final(placed.id, read, confirm, first=FIRST_POLL, cap=MAX_POLL)
+  return replace(placed, filled_qty=fill)

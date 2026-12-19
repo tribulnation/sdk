@@ -2,7 +2,7 @@
 
 import logging
 from abc import abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import asyncio
@@ -33,6 +33,7 @@ from tribulnation.sdk.core import (
   OverflowPolicy,
   PaginatedResponse,
 )
+from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market.types.rules import valid_price
 from tribulnation.sdk.util import whole_leverage
 from tribulnation.sdk.market import (
@@ -316,7 +317,10 @@ class NativeMarket(Public, Market):
     in force instead (`'Gtc'`, `'Ioc'` or `'Alo'`); other order types ignore it.
 
     `filled_qty` is reported for orders that fill on placement; a resting order reports
-    none. `confirm` as in `Market.place_order`.
+    none. `confirm` as in `Market.place_order`: a `filled` status is final (an `Ioc`
+    filled in whole or in part, the rest cancelled, or another order filled in whole;
+    nothing of it rests); a `resting` order is confirmed by polling `query_order`,
+    which trails the venue by about a second.
 
     Raises:
       ValueError: The price is off the venue's grid; round it with the market's `Rules`.
@@ -332,18 +336,14 @@ class NativeMarket(Public, Market):
     if 'error' in status:
       raise OrderRejected(status['error'], result)
     response = placed(status)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    if confirm is None or 'filled' in status:
+      return response
 
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether the order's status is `filled`: an `Ioc` filled in whole or in part, the
-    rest cancelled, or another order filled in whole; nothing of it rests.
+    async def read() -> Decimal | None:
+      state = await self.query_order(response.id)
+      return abs(state.filled_qty) if state is not None and not state.active else None
 
-    A `resting` order is confirmed by polling `query_order`, which trails the venue by
-    about a second.
-    """
-    return 'filled' in response.details
+    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
 
   async def replace_orders(
     self, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}

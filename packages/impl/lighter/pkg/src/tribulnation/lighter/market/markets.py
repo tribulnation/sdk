@@ -1,7 +1,7 @@
 """Perpetual and spot Market objects; market ids are the venue's numeric `market_id`."""
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 import asyncio
@@ -12,6 +12,7 @@ from typed_lighter.tx.cancel_all_orders import (
   ScheduleCancelAll,
 )
 from tribulnation.sdk.core import ApiError, OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -48,6 +49,12 @@ log = logging.getLogger(__name__)
 MIN_SCHEDULE = timedelta(seconds=301)
 """Least `after` for a scheduled cancel-all: Lighter wants the time at least 5 minutes
 ahead, plus 1 s for the request's latency."""
+CONFIRM_FIRST = timedelta(milliseconds=100)
+"""Confirmation's first `accountOrders` read: about when the sequencer has executed."""
+CONFIRM_CAP = timedelta(seconds=1)
+"""Confirmation reads at most once a second once it has waited a while: a finished
+order can take seconds to be indexed, and a Standard account has 60 requests a
+minute."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -57,12 +64,6 @@ class MarketBase(Public, Market):
   market_index: int
   """The venue's market id."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
-  CONFIRM_FIRST_POLL = timedelta(milliseconds=100)
-  """Confirmation's first `accountOrders` read: about when the sequencer has executed."""
-  CONFIRM_MAX_POLL = timedelta(seconds=1)
-  """Confirmation reads at most once a second once it has waited a while: a finished
-  order can take seconds to be indexed, and a Standard account has 60 requests a
-  minute."""
 
   @property
   def market_id(self) -> str:
@@ -158,7 +159,17 @@ class MarketBase(Public, Market):
     response = await orders.place_order(
       self.shared, self.market_index, order, settings=settings
     )
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    if confirm is None:
+      return response
+
+    async def read() -> Decimal | None:
+      state = await self.query_order(response.id)
+      return abs(state.filled_qty) if state is not None and not state.active else None
+
+    fill = await wait_final(
+      response.id, read, confirm, first=CONFIRM_FIRST, cap=CONFIRM_CAP
+    )
+    return replace(response, filled_qty=fill)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by client order index."""

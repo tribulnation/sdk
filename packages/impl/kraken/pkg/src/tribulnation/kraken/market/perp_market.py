@@ -2,7 +2,7 @@
 orders and feeds."""
 
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import asyncio
@@ -17,6 +17,7 @@ from typing_extensions import (
 )
 
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -295,7 +296,7 @@ class PerpMarket(SharedMixin, BasePerpMarket):
         with nothing to fill, insufficient funds, an invalid price or size, ...
     """
     response = await perp_orders.place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await self._confirm(order, response, settings, confirm)
 
   async def place_orders(
     self,
@@ -306,20 +307,41 @@ class PerpMarket(SharedMixin, BasePerpMarket):
   ) -> Sequence[OrderResponse | Exception]:
     """Place several orders in one `batchorder`; one result per order."""
     results = await perp_orders.place_orders(self, orders, settings=settings)
-    return await self.confirm_orders(
-      orders, results, settings=settings, timeout=confirm
+
+    async def one(
+      order: Order, result: OrderResponse | Exception
+    ) -> OrderResponse | Exception:
+      if isinstance(result, Exception):
+        return result
+      return await self._confirm(order, result, settings, confirm)
+
+    return await asyncio.gather(
+      *[one(order, result) for order, result in zip(orders, results, strict=True)]
     )
 
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether `order` was immediate (`ioc`): `sendorder` answers after matching,
-    with the rest of an IOC cancelled, so what filled on arrival is its total fill.
-
-    A resting `lmt` that filled in part on arrival also reports a fill, which is
-    not final, hence the order type rather than the fill decides.
+  async def _confirm(
+    self,
+    order: Order,
+    response: OrderResponse,
+    settings: Settings,
+    confirm: timedelta | None,
+  ) -> OrderResponse:
+    """`confirm` one placed order. An immediate (`ioc`) order is final at its reply:
+    `sendorder` answers after matching, with the rest of an IOC cancelled, so what
+    filled on arrival is its total fill. A resting `lmt` that filled in part on
+    arrival also reports a fill, which is not final, hence the order type rather than
+    the fill decides; such an order is polled through `query_order`.
     """
-    return perp_orders.immediate(order, settings)
+    if confirm is None or (
+      response.filled_qty is not None and perp_orders.immediate(order, settings)
+    ):
+      return response
+
+    async def read() -> Decimal | None:
+      state = await self.query_order(response.id)
+      return abs(state.filled_qty) if state is not None and not state.active else None
+
+    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

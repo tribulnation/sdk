@@ -54,7 +54,9 @@ class RecordingMarket(Market):
 
     yield gen()
 
-  async def place_order(self, order: Any, *, settings: Any = {}) -> Any:
+  async def place_order(
+    self, order: Any, *, settings: Any = {}, confirm: Any = None
+  ) -> Any:
     raise NotImplementedError
 
   async def depth(self, *, levels: int | None = None, settings: Any = {}) -> Any:

@@ -29,7 +29,7 @@ from tribulnation.sdk.market import (
   is_margin,
   VolumeQuota,
 )
-from tribulnation.sdk.market.market import open_trades_stream, place_on
+from tribulnation.sdk.market.market import open_trades_stream
 from tribulnation.sdk.market.types.book import reading_books_only
 
 from . import codec
@@ -415,11 +415,8 @@ class Gateway:
         confirm = parse_confirm(msg.confirm)
         return codec.PlaceOrderResp(
           id=msg.id,
-          response=await place_on(
-            await self._market(msg.market_id),
-            msg.order,
-            settings=msg.settings,
-            confirm=confirm,
+          response=await (await self._market(msg.market_id)).place_order(
+            msg.order, settings=msg.settings, confirm=confirm
           ),
           confirmed=confirm is not None,
         )

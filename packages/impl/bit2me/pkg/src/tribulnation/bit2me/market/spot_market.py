@@ -1,7 +1,7 @@
 """One Bit2Me Trading Spot market."""
 
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 import secrets
@@ -21,9 +21,9 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
+from tribulnation.sdk.market._confirm import wait_final
 
 from .impl import (
-  FINAL_STATUSES,
   MarketMixin,
   available_notional,
   cancel_order,
@@ -40,6 +40,10 @@ from .impl import (
   trades_stream,
 )
 from .impl.candles import CANDLE_INTERVALS, candles
+
+MAX_POLL = timedelta(seconds=1)
+"""Bit2Me's private endpoints rate-limit tightly (see `BALANCE_TTL`), so `confirm`
+reads the order at most once a second once the first quick reads miss."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -113,10 +117,6 @@ class SpotMarket(MarketMixin, Market):
     """Generate 128 random bits as 32 hex digits, sent as `clientOrderId`."""
     return secrets.token_hex(16)
 
-  CONFIRM_MAX_POLL = timedelta(seconds=1)
-  """Bit2Me's private endpoints rate-limit tightly (see `BALANCE_TTL`), so confirming
-  reads the order at most once a second once the first quick reads miss."""
-
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
@@ -126,20 +126,19 @@ class SpotMarket(MarketMixin, Market):
     answers at once, any other is confirmed by polling `query_order`.
     """
     response = await place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    # `filled_qty` is set only for a `filled` or `cancelled` reply, which an order
+    # never leaves; an `open` reply, even for an IOC, is polled.
+    if confirm is None or response.filled_qty is not None:
+      return response
 
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether the reply's status is `filled` or `cancelled`, which an order never
-    leaves; an `open` reply, even for an IOC, is confirmed by polling."""
-    return response.details.get('status') in FINAL_STATUSES
+    async def read() -> Decimal | None:
+      # Final once `filled` or `cancelled` with the fill known (`filledAmount`, or
+      # the whole `amount` of a `filled` row).
+      state = await self.query_order(response.id)
+      return None if state is None else settled_fill(state.details)
 
-  async def final_fill(self, order: Order, response: OrderResponse) -> Decimal | None:
-    """One read of the order: its fill only once `filled` or `cancelled` with the fill
-    known (`filledAmount`, or the whole `amount` of a `filled` row), else `None`."""
-    state = await self.query_order(response.id)
-    return None if state is None else settled_fill(state.details)
+    fill = await wait_final(response.id, read, confirm, cap=MAX_POLL)
+    return replace(response, filled_qty=fill)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     return await cancel_order(self, id, settings=settings)

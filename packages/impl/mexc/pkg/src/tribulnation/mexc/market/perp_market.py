@@ -277,7 +277,7 @@ class PerpMarket(ExchangeMixin, BasePerpMarket):
     raise unsupported('available_notional')
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Perpetual trading is deliberately not enabled."""
     raise unsupported('place_order')

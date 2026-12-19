@@ -44,10 +44,6 @@ class SpotMarket(MarketMixin, Market):
   """One Bybit spot pair, e.g. `BTCUSDT`."""
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
-  CONFIRM_FIRST_POLL = timedelta(milliseconds=100)
-  CONFIRM_MAX_POLL = timedelta(seconds=1)
-  """A confirmation read can take two requests (live, then history); Bybit allows
-  tens a second per account on each, so this stays far below the limit."""
 
   @property
   def category(self) -> Category:
@@ -180,8 +176,7 @@ class SpotMarket(MarketMixin, Market):
     `confirm` as in `Market.place_order`; Bybit's reply only acknowledges the order,
     so it is confirmed by polling `query_order`.
     """
-    response = await place_order(self, order)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await place_order(self, order, confirm=confirm)
 
   async def query_order(self, id: str) -> OrderState | None:
     """Read one order by ID, open or finished; `None` while Bybit shows none."""

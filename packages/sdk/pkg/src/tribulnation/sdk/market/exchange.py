@@ -50,7 +50,6 @@ from .market import (
   MarginMarket,
   PerpMarket,
   open_trades_stream,
-  place_on,
 )
 
 
@@ -313,7 +312,7 @@ class Exchange(SDK):
         nothing filled. Other errors may be ambiguous.
     """
     market = await self.market(market_id)
-    return await place_on(market, order, settings=settings, confirm=confirm)
+    return await market.place_order(order, settings=settings, confirm=confirm)
 
   @SDK.method
   async def cancel_order(

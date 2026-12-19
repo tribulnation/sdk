@@ -134,7 +134,7 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
       base=spot_balance(rows, rules.base), quote=spot_balance(rows, rules.quote)
     )
 
-  def placement_final(
+  def reply_final(
     self, order: Order, response: OrderResponse, *, settings: Settings
   ) -> bool:
     """Whether the synchronous reply is final: it is sent after matching, so an IOC

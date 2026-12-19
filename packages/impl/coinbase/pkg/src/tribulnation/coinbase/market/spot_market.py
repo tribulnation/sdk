@@ -1,12 +1,13 @@
 """One Coinbase Advanced Trade spot market."""
 
 from typing_extensions import AsyncContextManager, AsyncIterable, Any, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 import uuid
 
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -108,7 +109,14 @@ class SpotMarket(impl.MarketMixin, Market):
     only, so the fill is read back with `query_order` until the order is done.
     """
     response = await impl.place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    if confirm is None:
+      return response
+
+    async def read() -> Decimal | None:
+      state = await self.query_order(response.id)
+      return abs(state.filled_qty) if state is not None and not state.active else None
+
+    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     return await impl.cancel_order(self, id, settings=settings)

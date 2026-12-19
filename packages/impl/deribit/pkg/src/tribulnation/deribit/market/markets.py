@@ -99,7 +99,7 @@ class SpotMarket(Public, Market):
     raise NotImplementedError('Deribit Market supports public data only')
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """This adapter does not place orders."""
     raise NotImplementedError('Deribit Market supports public data only')

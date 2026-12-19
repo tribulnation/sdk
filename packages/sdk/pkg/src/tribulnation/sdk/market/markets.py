@@ -45,8 +45,6 @@ from .market import (
   MarginMarket,
   PerpMarket,
   open_trades_stream,
-  place_many_on,
-  place_on,
 )
 from .exchange import Exchange, SpotExchange, MarginExchange, PerpExchange
 from .venue import TradingVenue
@@ -464,15 +462,14 @@ class TradingMarkets(SDK):
     Raises:
       OrderRejected: The venue definitively refused the order: nothing rests and
         nothing filled, so it is safe to treat as dead.
-      NotImplementedError: `confirm` on a market that cannot confirm orders; nothing
-        was placed.
+      NotImplementedError: The market does not trade; nothing was placed.
       ApiError: Any other venue error; it may be ambiguous (e.g. a 5xx), so the order
         may have been placed.
       NetworkError: The venue could not be reached or timed out; the order may have
         been placed.
     """
     market = await self.market(market_id)
-    return await place_on(market, order, settings=settings, confirm=confirm)
+    return await market.place_order(order, settings=settings, confirm=confirm)
 
   @SDK.method
   async def place_orders(
@@ -495,7 +492,7 @@ class TradingMarkets(SDK):
       confirm: Confirm each placed order, as for `place_order`.
     """
     market = await self.market(market_id)
-    return await place_many_on(market, orders, settings=settings, confirm=confirm)
+    return await market.place_orders(orders, settings=settings, confirm=confirm)
 
   @SDK.method
   async def cancel_order(

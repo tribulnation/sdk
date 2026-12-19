@@ -13,7 +13,7 @@ from typed_bybit.trade.open_orders import OpenOrder, OpenOrdersResult
 from typed_bybit.trade.order_history import OrderHistoryResult
 
 from tribulnation.bybit.market import PerpMarket, SpotMarket
-from tribulnation.bybit.market.impl import Cache, order_request
+from tribulnation.bybit.market.impl import Cache, order_request, orders
 from tribulnation.sdk.market import Order
 
 ORDER_ID = '1f1a8b6c'
@@ -22,9 +22,8 @@ ORDER_ID = '1f1a8b6c'
 @pytest.fixture(autouse=True)
 def fast_polls(monkeypatch: pytest.MonkeyPatch):
   """Poll without real waits."""
-  for cls in (PerpMarket, SpotMarket):
-    monkeypatch.setattr(cls, 'CONFIRM_FIRST_POLL', timedelta(0))
-    monkeypatch.setattr(cls, 'CONFIRM_MAX_POLL', timedelta(milliseconds=10))
+  monkeypatch.setattr(orders, 'FIRST_POLL', timedelta(0))
+  monkeypatch.setattr(orders, 'MAX_POLL', timedelta(milliseconds=10))
 
 
 def row(status: str, *, side: str = 'Sell', filled: str = '0.3') -> OpenOrder:
@@ -187,12 +186,6 @@ async def test_query_order_maps_signed_quantities():
     Decimal('-0.3'),
     False,
   )
-
-
-@pytest.mark.parametrize('category', ['spot', 'linear'])
-def test_markets_confirm_orders(category: Literal['spot', 'linear']):
-  """Both markets take `confirm` and read finished orders."""
-  assert market(FakeTrade(), category).confirms_orders()
 
 
 @pytest.mark.parametrize(

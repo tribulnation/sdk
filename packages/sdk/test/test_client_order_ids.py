@@ -42,7 +42,9 @@ class FakeMarket(Market):
   def account_id(self) -> str:
     return 'fake'
 
-  async def place_order(self, order: Order, *, settings: Any = {}) -> OrderResponse:
+  async def place_order(
+    self, order: Order, *, settings: Any = {}, confirm: Any = None
+  ) -> OrderResponse:
     self.placed.append(order)
     return OrderResponse(id=str(len(self.placed)))
 
