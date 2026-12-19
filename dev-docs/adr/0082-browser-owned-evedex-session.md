@@ -1,4 +1,4 @@
-# ADR 0081: Gateway-owned EVEDEX browser sessions
+# ADR 0082: Gateway-owned EVEDEX browser sessions
 
 1. Status: proposed; offline implemented and tested, live wallet/fills verification pending
 2. Date: 2026-12-18

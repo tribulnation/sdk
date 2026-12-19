@@ -103,4 +103,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0079](0079-wallet-out-of-release-evidence.md) | Wallet reads are not release evidence | Accepted; amends 0013; supersedes 0027 |
 | [0080](0080-evedex-delegate-credentials.md) | EVEDEX delegated trading credentials and explicit private-stream refusal | Proposed; implemented, not live-verified |
 | [0081](0081-market-orders-price-protected.md) | `MARKET` orders are price-protected and immediate | Proposed; amends the `place_order` contract and 0076 |
-| [0081](0081-browser-owned-evedex-session.md) | Gateway-owned persistent EVEDEX browser login and automatic refresh | Proposed; offline tested, live verification pending |
+| [0082](0082-browser-owned-evedex-session.md) | Gateway-owned persistent EVEDEX browser login and automatic refresh | Proposed; offline tested, live verification pending |
