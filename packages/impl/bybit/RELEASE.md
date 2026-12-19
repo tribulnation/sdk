@@ -30,3 +30,9 @@ Added:
    `Rejected`, `Deactivated`).
 
 Every other method is unchanged.
+
+Release qualification on 2026-12-19 passed the read suites and market consistency
+(account `bybit`). Committed evidence under `release-evidence/bybit/` matches pinned
+Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3`; offline release verification
+passes. The protected `MARKET` path and confirmation are unit-tested against a fake
+typed client (`test_confirm.py`); no order was placed for this release.
