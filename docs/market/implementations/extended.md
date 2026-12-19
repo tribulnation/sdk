@@ -69,13 +69,21 @@ market data only.
   and sizes raise `ValueError` before signing. `client_order_id` is the order's client
   id (`externalId`), 32 hex digits from `random_client_order_id()`. The venue does not
   keep client ids unique: reusing one places a second order.
-- Acceptance is asynchronous: `OrderResponse.filled_qty` is `None`, and an order the
-  matching engine refuses later shows as `REJECTED` in `query_order` (a crossing
-  `POST_ONLY` ends `REJECTED` with `statusReason` `POST_ONLY_FAILED`). `OrderRejected` is
-  raised only for a refusal the venue answers with an error code, such as `1140` (the
-  order's cost exceeds the available balance) or `1120` (a size below the minimum),
-  other than `1134` (the same signed order sent twice, so the first may rest) and `1006`
-  (unhandled error).
+- Acceptance is asynchronous: without `confirm`, `OrderResponse.filled_qty` is `None`,
+  and an order the matching engine refuses later shows as `REJECTED` in `query_order`
+  (a crossing `POST_ONLY` ends `REJECTED` with `statusReason` `POST_ONLY_FAILED`).
+  `OrderRejected` is raised only for a refusal the venue answers with an error code,
+  such as `1140` (the order's cost exceeds the available balance) or `1120` (a size
+  below the minimum), other than `1134` (the same signed order sent twice, so the first
+  may rest) and `1006` (unhandled error).
+- `place_order(..., confirm=...)` polls `query_order` (open or closed, by id), since
+  the acceptance carries no execution, until the order is `FILLED`, `CANCELLED`,
+  `REJECTED` or `EXPIRED`. An order the matching engine refuses after acceptance, or an
+  IOC that matched nothing, confirms with `filled_qty` `0` rather than raising
+  `OrderRejected`; should the venue not serve such an order by id, confirm ends at the
+  timeout with `None`. On RFQ markets a `MARKET` order walks the quotes (11 steps of
+  100 ms) and is final only about 1.1 s after acceptance, so allow `confirm` at least
+  1.5 s there.
 - `open_orders` lists the market's open `LIMIT` orders, and `cancel_open_orders` cancels
   exactly those, in one mass cancel: conditional, TP/SL and TWAP orders placed elsewhere
   are neither listed nor cancelled. `cancel_order` takes any order id, a conditional
