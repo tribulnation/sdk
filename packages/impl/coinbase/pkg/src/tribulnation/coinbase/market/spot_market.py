@@ -70,6 +70,10 @@ class SpotMarket(impl.MarketMixin, Market):
   async def open_orders(self) -> Sequence[OrderState]:
     return await impl.open_orders(self)
 
+  async def query_order(self, id: str) -> OrderState | None:
+    """Read one order of this product by id, finished ones too."""
+    return await impl.query_order(self, id)
+
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
     return PaginatedResponse(impl.trades_history(self, start, end))
 
@@ -96,9 +100,15 @@ class SpotMarket(impl.MarketMixin, Market):
     return str(uuid.uuid4())
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    return await impl.place_order(self, order, settings=settings)
+    """Place a `LIMIT` (GTC), `POST_ONLY` or `MARKET` (limit IOC at the price) order.
+
+    `confirm` as in `Market.place_order`: Coinbase answers creation with the order id
+    only, so the fill is read back with `query_order` until the order is done.
+    """
+    response = await impl.place_order(self, order, settings=settings)
+    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     return await impl.cancel_order(self, id, settings=settings)

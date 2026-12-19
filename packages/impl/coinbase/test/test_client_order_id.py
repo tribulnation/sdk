@@ -26,7 +26,12 @@ def market(create: AsyncMock) -> MarketMixin:
   app = SimpleNamespace(
     advanced_trade=SimpleNamespace(http=SimpleNamespace(orders=orders))
   )
-  return cast(MarketMixin, SimpleNamespace(product_id='BTC-USD', app=app))
+  shared = SimpleNamespace(
+    load_product=AsyncMock(return_value={'quote_increment': Decimal('0.01')})
+  )
+  return cast(
+    MarketMixin, SimpleNamespace(product_id='BTC-USD', app=app, shared=shared)
+  )
 
 
 def created(client_order_id: str) -> CreateOrderSuccess:

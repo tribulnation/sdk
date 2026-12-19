@@ -6,19 +6,28 @@ import uuid
 
 from tribulnation.sdk.core import ApiError
 from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
-from tribulnation.sdk.util import to_decimal
+from tribulnation.sdk.util import ceil2tick, fmt_num, to_decimal, trunc2tick
 
 from typed_coinbase.schemas import (
   Order as PlacedOrder,
   LimitLimitGtcConfiguration,
-  MarketMarketIocConfiguration,
   OrderConfiguration,
+  SorLimitIocConfiguration,
 )
 
 from tribulnation.coinbase.core import wrap_exceptions
 from .mixin import MarketMixin
 
-ACTIVE_STATUSES = ('OPEN', 'PENDING', 'QUEUED')
+ACTIVE_STATUSES = (
+  'OPEN',
+  'PENDING',
+  'QUEUED',
+  'CANCEL_QUEUED',
+  'EDIT_QUEUED',
+  'UNKNOWN_ORDER_STATUS',
+)
+"""Statuses of an order that may still fill. Queued cancels and edits have not taken
+effect yet, and an unknown status proves nothing, so none of them reads as final."""
 
 
 def parse_order(order: PlacedOrder) -> OrderState:
@@ -51,13 +60,39 @@ async def open_orders(self: MarketMixin) -> Sequence[OrderState]:
   return [parse_order(order) for order in await paging.via(self.call_app)]
 
 
-def order_configuration(order: Order) -> OrderConfiguration:
-  """Map an SDK order onto the Advanced Trade order configuration it asks for."""
-  base_size = abs(to_decimal(order['qty']))
+@wrap_exceptions
+async def query_order(self: MarketMixin, id: str) -> OrderState | None:
+  """Read one order of the product by id, finished ones too.
+
+  `None` when Coinbase returns no order, or one on another product.
+  """
+  response = await self.call_app(
+    lambda: self.app.advanced_trade.http.orders.historical.get(order_id=id)
+  )
+  order = response.get('order')
+  if order is None or order['product_id'] != self.product_id:
+    return None
+  return parse_order(order)
+
+
+def order_configuration(order: Order, tick_size: Decimal) -> OrderConfiguration:
+  """Map an SDK order onto the Advanced Trade order configuration it asks for.
+
+  `MARKET` is a smart-order-routed limit IOC (`sor_limit_ioc`) at the SDK price: it
+  fills what it can at once, never worse than that price, and cancels the rest. The
+  price is rounded onto `tick_size` in the protective direction: down for buys, up
+  for sells. The rounding normalizes it (`87000.00` becomes `8.7E+4`), so it is
+  rebuilt from its plain-notation string: typed-coinbase before 0.6.0 sends a
+  `Decimal` as `str()` gives it.
+  """
+  qty = to_decimal(order['qty'])
+  base_size = abs(qty)
   price = to_decimal(order['price'])
   if order['type'] == 'MARKET':
-    market: MarketMarketIocConfiguration = {
-      'market_market_ioc': {'base_size': base_size}
+    rounded = trunc2tick(price, tick_size) if qty > 0 else ceil2tick(price, tick_size)
+    limit_price = Decimal(fmt_num(rounded))
+    market: SorLimitIocConfiguration = {
+      'sor_limit_ioc': {'base_size': base_size, 'limit_price': limit_price}
     }
     return market
   limit: LimitLimitGtcConfiguration = {
@@ -74,18 +109,23 @@ async def place_order(
 ) -> OrderResponse:
   """Place an order on the product.
 
-  Advanced Trade requires a client order id on every order, so a fresh UUID stands in
-  when `order` carries none. Reusing an id does not place a second order: Coinbase
-  answers with the order already placed under it.
+  `LIMIT` rests (GTC), `POST_ONLY` sets `post_only`, and `MARKET` is a limit IOC at
+  its price rounded protectively onto the product's price increment (see
+  `order_configuration`). Coinbase reads no order settings, so none can make a
+  `MARKET` order rest. Advanced Trade requires a client order id on every order, so
+  a fresh UUID stands in when `order` carries none. Reusing an id does not place a
+  second order: Coinbase answers with the order already placed under it.
   """
   client_order_id = order.get('client_order_id')
   if client_order_id is None:
     client_order_id = str(uuid.uuid4())
+  product = await self.shared.load_product(self.product_id)
+  tick_size = product.get('price_increment') or product['quote_increment']
   response = await self.app.advanced_trade.http.orders.create(
     client_order_id=client_order_id,
     product_id=self.product_id,
     side='BUY' if to_decimal(order['qty']) > 0 else 'SELL',
-    order_configuration=order_configuration(order),
+    order_configuration=order_configuration(order, tick_size),
   )
   # `create` returns a `CreateOrderSuccess | CreateOrderFailure` union discriminated by
   # the literal `success` field; compare against it explicitly, as plain truthiness
