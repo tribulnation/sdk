@@ -91,3 +91,6 @@ For optional persistent ownerless login through `tn gateway`, see
 requires an async context for storage ownership and background renewal. `Report`
 takes no session: it reads with the API key and never takes the file's lease. The gateway supplies
 the browser interaction; direct library use alone does not start a login listener.
+
+See [Export an EVEDEX One-Click Trading key](../../../docs/evedex-export.md) for
+the external-wallet Settings → Security export workflow and account validation.
