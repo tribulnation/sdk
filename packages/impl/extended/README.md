@@ -48,7 +48,8 @@ With no arguments, the client reads `EXTENDED_API_KEY`, `EXTENDED_STARK_PRIVATE_
    `externalId`.
 4. Acceptance is asynchronous: an order the matching engine refuses after acceptance
    shows as `REJECTED` in `query_order`; `OrderRejected` is raised for refusals the venue
-   answers with an error code.
+   answers with an error code. `place_order(..., confirm=...)` polls `query_order` until
+   the order is final; on RFQ markets allow it at least 1.5 s.
 5. `funding_payments` raises `NotImplementedError` until the sign of the venue's payment
    amount is observed.
 
