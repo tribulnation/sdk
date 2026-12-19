@@ -165,18 +165,24 @@ and live fills through expiry/reconnection still require manual verification.
 Only the server receives and saves tokens. The path is relative to the config file;
 keep its parent directory private, outside Git, on persistent storage. The token file
 is written atomically with mode 0600 and leased to one process. Do not share that
-file between two gateways or an independent Report process. The saved pair is bound
-to the configured exchange wallet and environment, and owner-JWT/API-key identity
-are checked before use. The injected wallet's EOA can differ from the exchange
-wallet only if EVEDEX maps the login to that account.
+file between two gateways. Reports never open it: they read with the API key. The
+saved pair is bound to the configured exchange wallet and environment, and
+owner-JWT/API-key identity are checked before use. The injected wallet's EOA can
+differ from the exchange wallet only if EVEDEX maps the login to that account.
 
-The gateway owns automatic refresh, even without REST traffic, after the account is
-first used. Restart restores the saved pair without another owner signature.
-Rejected refresh clears it and prints a fresh login link; transient failures retain
-it for retry. Browser mode never uses an owner key from the environment. Without a
-usable session, new signed order writes fail; API-key reads and cancels remain
-available. An owner session is broad account access, including settings permissions,
-although the delegate client continues to block nontrading writes locally.
+The gateway enters each browser account at start and owns automatic refresh from
+then on, even without REST traffic. Restart restores the saved pair without another
+owner signature. An EVEDEX outage at start keeps the saved pair, and the gateway
+retries entering the account in the background. Only a refresh rejected as revoked (`401
+unauthorized_error`, as after a logout) clears the pair. Other failures, such as a
+`403` from the network edge, keep it and retry with backoff, up to every 5 minutes.
+Whenever a wallet login is needed, the gateway prints a live login link, the same one
+at most every 5 minutes and a new one once it is used or expired. Browser mode never
+uses an owner key from the environment. Order writes, reads and cancels authenticate
+with the One-Click key and the API key, so they do not depend on the owner session;
+the session only authenticates private streams. An owner session is broad account
+access, including settings permissions, although the delegate client continues to
+block nontrading writes locally.
 
 Private fills use the supplied session. Reconnect/subscription attempts use its
 current token; an expired subscription request refreshes and retries once. Refresh
