@@ -91,7 +91,7 @@ def test_cli_defaults_overrides_and_account_loading(tmp_path: Path, monkeypatch)
 
   seen = []
 
-  async def run_gateway(socket_path, sdk):
+  async def run_gateway(socket_path, sdk, *, browser=None):
     """Capture startup without connecting to a venue."""
     seen.append((socket_path, sdk))
 

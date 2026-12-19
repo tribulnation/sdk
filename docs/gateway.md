@@ -128,6 +128,79 @@ as access to the configured accounts, including their trading operations.
 The ownership decision and release qualification boundaries are recorded in
 [ADR 0032](https://github.com/tribulnation/sdk/blob/main/dev-docs/adr/0032-sdk-gateway.md).
 
+## EVEDEX browser login
+
+Use an already-authorized One-Click key and an API key for the same exchange wallet.
+The owner private key stays in the browser wallet. This is opt-in; existing
+`private_key` accounts continue to sign in automatically.
+
+```toml
+[accounts.evedex]
+venue = "evedex"
+delegate_private_key = "$EVEDEX_DELEGATE_PRIVATE_KEY"
+owner_address = "$EVEDEX_OWNER_ADDRESS"
+api_key = "$EVEDEX_API_KEY"
+login = "browser"
+session_file = ".state/evedex-session.json"
+
+[auth.browser]
+host = "127.0.0.1"
+port = 3122
+```
+
+Start `tn gateway --config accounts.toml`. The gateway prints a temporary wallet-login
+URL. On a VM, forward the port from your laptop:
+
+```sh
+ssh -N -L 3122:127.0.0.1:3122 user@your-vm
+```
+
+Open the printed URL in a browser with an Ethereum wallet extension, connect the
+owner wallet, check the full signing/exchange addresses, then sign in. The page
+requires a personal-sign capable EOA wallet; WalletConnect and embedded-wallet
+export are not implemented. EVEDEX's SIWE message names EVEDEX while this setup page
+runs on your gateway: review the wallet's domain warning. Actual wallet acceptance
+and live fills through expiry/reconnection still require manual verification.
+
+Only the server receives and saves tokens. The path is relative to the config file;
+keep its parent directory private, outside Git, on persistent storage. The token file
+is written atomically with mode 0600 and leased to one process. Do not share that
+file between two gateways. Reports never open it: they read with the API key. The
+saved pair is bound to the configured exchange wallet and environment, and
+owner-JWT/API-key identity are checked before use. A saved pair of another wallet
+is removed and the gateway prints a login link; an API key of another wallet stops
+the account from starting until the configuration is fixed. The injected wallet's EOA can
+differ from the exchange wallet only if EVEDEX maps the login to that account.
+
+The gateway enters each browser account at start and owns automatic refresh from
+then on, even without REST traffic. Restart restores the saved pair without another
+owner signature. An EVEDEX outage at start keeps the saved pair, and the gateway
+retries entering the account in the background. Only a refresh rejected as revoked (`401
+unauthorized_error`, as after a logout) clears the pair at once. Other failures, such
+as a `403` from the network edge, keep it and retry with backoff, up to every 5
+minutes; after 3 rejections in a row (any `401`/`403`) with the access token already
+expired, the pair is treated as dead and cleared too. A network or server error
+between them restarts that count. If another process holds the token file, the
+gateway logs that, with the holder's pid when known, and retries.
+Whenever a wallet login is needed, the gateway prints a live login link, the same one
+at most every 5 minutes and a new one once it is used or expired. Browser mode never
+uses an owner key from the environment. Order writes, reads and cancels authenticate
+with the One-Click key and the API key, so they do not depend on the owner session;
+the session only authenticates private streams. An owner session is broad account
+access, including settings permissions, although the delegate client continues to
+block nontrading writes locally.
+
+Private fills use the supplied session. Reconnect/subscription attempts use its
+current token; an expired subscription request refreshes and retries once. Refresh
+does not update an already-open subscription in place. Stream failures propagate,
+so the consumer must reopen and reconcile history. This feature does not promise
+exactly-once fills or automatically resume a strategy after a gap.
+
+For an HTTPS reverse proxy, set `public_url = "https://login.example.com"`; preserve
+that Host header. A non-loopback bind requires this explicit HTTPS origin. Forwarded
+headers are not trusted. Setup links expire and are consumed after successful login.
+The listener does not expose a generic token-upload or signing API.
+
 <!-- next -->
 
 ---

@@ -32,3 +32,6 @@ examples/
 
 # Local checkouts of sibling repos referenced during dev (e.g. landing, for /sdk docs).
 refs/
+
+# Private renewable browser sessions and their process leases
+.state/

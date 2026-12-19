@@ -48,13 +48,13 @@ def gateway(
       'Install gateway dependencies with: pip install "tribulnation-sdk[gateway]"'
     ) from error
 
-  from .config import gateway_socket
+  from .config import gateway_socket, browser_config
 
   _configure_logging(verbose)
   load_dotenv(config.parent / '.env')
   sdk = MarketSDK.load(config)
   sock = socket or gateway_socket(config)
-  asyncio.run(run_gateway(sock, sdk))
+  asyncio.run(run_gateway(sock, sdk, browser=browser_config(config)))
 
 
 def _configure_logging(verbose: int):

@@ -3,9 +3,15 @@
 from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import cached_property
+from pathlib import Path
 import asyncio
 import re
 import time
+
+from typed_core.http import HttpClient
+from typed_evedex.core.environments import ENVIRONMENTS
+from .browser_session import BrowserSession
+from .session_store import SessionStore
 
 from typing_extensions import (
   AsyncContextManager,
@@ -151,6 +157,7 @@ class Shared(SDK):
   """Own one client for one account; cache instruments and share reads and streams."""
 
   client: Evedex
+  browser_session: BrowserSession | None = field(default=None, repr=False)
   account_id: str | None = None
   """Root SDK account key; `None` when built directly, reporting `venue_id` instead."""
   instruments: dict[str, InstrumentInfo] = field(
@@ -181,6 +188,9 @@ class Shared(SDK):
     *,
     private_key: str | None = None,
     api_key: str | None = None,
+    delegate_private_key: str | None = None,
+    owner_address: str | None = None,
+    session_file: str | None = None,
     validate: bool = True,
     account_id: str | None = None,
   ):
@@ -191,18 +201,52 @@ class Shared(SDK):
 
     Args:
       private_key: The wallet's private key: every read, orders and private channels.
-      api_key: An API key: every REST account read, without the wallet.
+      api_key: An API key for account reads and unsigned actions.
+      delegate_private_key: Explicit authorized OCT signing key.
+      owner_address: Expected wallet field of the API key account.
+      session_file: Browser session storage; no owner key is used.
       validate: Validate responses.
       account_id: Root SDK account key, the first segment of every market ID;
         defaults to the venue ID.
     """
-    if private_key or api_key:
+    browser_session = None
+    if session_file is not None:
+      if (
+        not delegate_private_key
+        or not owner_address
+        or not api_key
+        or private_key is not None
+      ):
+        raise AuthError(
+          'Browser login requires explicit delegate, owner identity and API key'
+        )
+      pool = HttpClient()
+      browser_session = BrowserSession(
+        account=None,
+        profile=ENVIRONMENTS['prod'],
+        http=pool,
+        expected_wallet=owner_address,
+        api_key=api_key,
+        storage=SessionStore(Path(session_file), owner_address, 'prod'),
+      )
+    if delegate_private_key is not None or owner_address is not None:
+      client = Evedex.new(
+        env='prod',
+        private_key=private_key,
+        api_key=api_key,
+        validate=validate,
+        delegate_private_key=delegate_private_key,
+        owner_address=owner_address,
+        stream_session=browser_session,
+        http=browser_session.http if browser_session is not None else None,
+      )
+    elif private_key or api_key:
       client = Evedex.new(
         env='prod', private_key=private_key, api_key=api_key, validate=validate
       )
     else:
       client = Evedex.new(env='prod', public=True, validate=validate)
-    return cls(client=client, account_id=account_id)
+    return cls(client=client, account_id=account_id, browser_session=browser_session)
 
   @property
   def venue_id(self) -> VenueId:
@@ -219,6 +263,12 @@ class Shared(SDK):
   def resources(self) -> Iterable[AsyncContextManager[object]]:
     """The client root owns every transport."""
     yield self.client_resource
+    if self.browser_session is not None:
+      yield ManagedResource(
+        resource=self.browser_session.lifetime(),
+        wrap_enter=wrap_exceptions,
+        wrap_exit=wrap_exceptions,
+      )
 
   @SDK.method
   @wrap_exceptions

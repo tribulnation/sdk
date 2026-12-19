@@ -60,3 +60,34 @@ async with Report.new(api_key='…') as report:
 
 See [EVEDEX Market](../../../docs/market/implementations/evedex.md) for account
 configuration through `MarketSDK` and venue-specific semantics.
+
+## One-Click Trading credentials
+
+Use `EvedexMarket.new(delegate_private_key=..., owner_address=..., api_key=...)`.
+The key must already be authorized through EVEDEX One-Click Trading. The identity
+is the exchange account's `wallet` field; the client validates it against the API
+key and verifies the delegate registration before private REST calls. Withdrawals
+and owner-only calls fail locally. Existing owner-key construction is unchanged.
+
+The SDK account configuration accepts the same three fields, including explicit
+environment references such as `$EVEDEX_DELEGATE_PRIVATE_KEY`. Delegate mode never
+resolves `$EVEDEX_PRIVATE_KEY` and never logs in with the delegate. Mixed or partial
+configuration is refused. No owner key belongs on the trading host.
+
+Without an explicitly provisioned browser session, private `trades_stream` is
+unavailable in delegate mode. The upstream socket needs an owner JWT. REST `trades_history` remains available, but a polling
+wrapper without durable consumer acknowledgements cannot guarantee no missed or
+duplicate fills across restarts. Callers must provide durable reconciliation before
+using this mode for automated hedging. Public market streams are unaffected.
+
+This feature requires a typed-evedex build with delegate credentials and the current
+uint32 leverage signature schema. The dependency floor will be set after that build
+is released; this feature does not publish or select an unreleased package version.
+
+
+For optional persistent ownerless login through `tn gateway`, see
+[EVEDEX browser login](../../../docs/gateway.md#evedex-browser-login).
+`EvedexMarket.new` accepts `session_file` with explicit delegate credentials and
+requires an async context for storage ownership and background renewal. `Report`
+takes no session: it reads with the API key and never takes the file's lease. The gateway supplies
+the browser interaction; direct library use alone does not start a login listener.

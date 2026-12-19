@@ -221,7 +221,9 @@ class Fake:
       return Pages(fake.candle_pages)
 
     credentials = (
-      SimpleNamespace(account=object() if wallet else None) if keyed else None
+      SimpleNamespace(account=object() if wallet else None, delegated=False)
+      if keyed
+      else None
     )
     client = SimpleNamespace(
       credentials=credentials,
