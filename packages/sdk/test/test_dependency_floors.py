@@ -111,7 +111,17 @@ def test_evedex_requires_full_instrument_records():
     if Requirement(value).name == 'typed-evedex'
   )
   assert Version('0.3.0') not in requirement.specifier
-  assert Version('0.3.1') in requirement.specifier
+  assert Version('0.4.0') in requirement.specifier
+
+
+def test_evedex_requires_delegate_credentials():
+  """Delegate keys and the ownerless stream session first ship in typed-evedex 0.4.0."""
+  requirement = next(
+    Requirement(value)
+    for value in dependencies(ROOT / 'packages/impl/evedex/pkg/pyproject.toml')
+    if Requirement(value).name == 'typed-evedex'
+  )
+  assert Version('0.3.1') not in requirement.specifier
 
 
 def test_funding_adapters_require_received_positive_sdk():
