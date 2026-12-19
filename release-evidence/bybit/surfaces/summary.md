@@ -1,5 +1,5 @@
 # Local SDK evidence: bybit
 
-Run completed: 2026-12-15T18:36:06.990676+00:00
+Run completed: 2026-12-19T10:38:09.691819+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
