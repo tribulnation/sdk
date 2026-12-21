@@ -10,7 +10,6 @@ from types import SimpleNamespace
 from typing_extensions import Any, cast
 from unittest.mock import AsyncMock
 
-import pytest
 from typed_core import exceptions as core
 from typed_dydx.indexer.schemas import PerpetualMarket
 from typed_dydx.node.orders.place_order import PlacedOrder

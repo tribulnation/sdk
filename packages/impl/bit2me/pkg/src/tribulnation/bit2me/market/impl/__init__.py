@@ -3,7 +3,6 @@
 from .depth import depth, depth_stream, parse_book
 from .mixin import ExchangeMixin, MarketMixin, Meta, Shared, SharedMixin
 from .orders import (
-  FINAL_STATUSES,
   cancel_order,
   open_orders,
   place_order,
@@ -15,7 +14,6 @@ from .rules import parse_rules, rules
 from .trades import trades_history, trades_stream
 
 __all__ = [
-  'FINAL_STATUSES',
   'ExchangeMixin',
   'MarketMixin',
   'Meta',

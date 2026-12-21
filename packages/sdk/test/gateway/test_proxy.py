@@ -1065,7 +1065,7 @@ async def test_gateway_refuses_out_of_range_confirm_before_placing(
 
 
 def test_unconfirmed_place_order_frames_are_unchanged() -> None:
-  """Without `confirm`, the request frame carries no new field."""
+  """Without `confirm`, the request frame has no `confirm` key."""
   order: Order = {'type': 'LIMIT', 'qty': Decimal('1'), 'price': Decimal('100')}
   req = codec.PlaceOrderReq(id='p', market_id=MARKET_ID, order=order)
   confirmed = codec.PlaceOrderReq(id='p', market_id=MARKET_ID, order=order, confirm=2.5)

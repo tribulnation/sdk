@@ -1,7 +1,7 @@
 """Order entry on a Kraken perpetual: send, batch, edit and cancel."""
 
-from datetime import timedelta
 from typing_extensions import TYPE_CHECKING, Any, Literal, Sequence, cast
+from datetime import timedelta
 
 from tribulnation.sdk.core import OrderNotFound, OrderRejected
 from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings

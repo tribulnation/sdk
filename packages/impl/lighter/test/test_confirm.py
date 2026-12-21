@@ -7,7 +7,6 @@ from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
-import pytest
 from typing_extensions import Any, cast
 from typed_lighter import Lighter
 from typed_lighter.scaling import Scaler
