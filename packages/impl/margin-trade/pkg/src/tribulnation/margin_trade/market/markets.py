@@ -335,7 +335,7 @@ class NativeMarket(Public, Market):
     if 'error' in status:
       raise OrderRejected(status['error'], result)
     response = placed(status)
-    if confirm is None or 'filled' in status:
+    if 'filled' in status:
       return response
     else:
       return await wait_final(

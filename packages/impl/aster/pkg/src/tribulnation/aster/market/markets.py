@@ -755,9 +755,7 @@ class NativeMarket(Public, Market):
     )
     # A fill in a final status is the order's total; `NEW` or `PARTIALLY_FILLED`, even
     # for an IOC, is polled.
-    if confirm is None or (
-      response.filled_qty is not None and row.get('status') in FINAL_STATUSES
-    ):
+    if response.filled_qty is not None and row.get('status') in FINAL_STATUSES:
       return response
     else:
       return await wait_final(

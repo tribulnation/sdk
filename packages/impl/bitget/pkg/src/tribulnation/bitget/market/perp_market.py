@@ -233,7 +233,7 @@ class PerpMarket(MarketMixin, _PerpMarket):
   ) -> OrderResponse:
     """Place an order; see `impl.trading.place_order`."""
     response = await trading.place_order(self, order, settings=settings)
-    if confirm is None or response.filled_qty is not None:
+    if response.filled_qty is not None:
       return response
     else:
       return await wait_final(

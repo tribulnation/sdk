@@ -193,10 +193,7 @@ class NativeMarket(Public, Market):
       if refused(exc):
         raise refusal(exc) from exc
       raise
-    if confirm is None:
-      return response
-    else:
-      return await confirmed(self, response, confirm)
+    return await confirmed(self, response, confirm)
 
   async def reconcile(self, order: NativeOrder, exc: Unacknowledged) -> OrderResponse:
     """The order an unanswered placement created, found by its client order ID.
@@ -238,13 +235,9 @@ class NativeMarket(Public, Market):
     for offset in range(0, len(orders), BATCH):
       batch = orders[offset : offset + BATCH]
       results.extend(await self.place_batch(batch, settings=settings, venue=venue))
-
-    if confirm is None:
-      return results
-    else:
-      return await confirm_each(
-        orders, results, lambda _, response: confirmed(self, response, confirm)
-      )
+    return await confirm_each(
+      orders, results, lambda _, response: confirmed(self, response, confirm)
+    )
 
   async def place_batch(
     self, orders: Sequence[Order], *, settings: Settings, venue: KucoinSettings
@@ -280,7 +273,7 @@ class NativeMarket(Public, Market):
     kucoin_settings(settings, scope=self.scope)
     return await super().replace_orders(orders, settings=settings)
 
-  def reply_final(self, response: OrderResponse) -> bool:
+  def placement_final(self, response: OrderResponse) -> bool:
     """Whether a placement's `filled_qty` is final: here always once it is set.
 
     Perpetual and UTA placements set it only from a read-back that found the IOC
@@ -343,11 +336,11 @@ class NativeMarket(Public, Market):
 
 
 async def confirmed(
-  market: NativeMarket, response: OrderResponse, confirm: timedelta
+  market: NativeMarket, response: OrderResponse, confirm: timedelta | None
 ) -> OrderResponse:
-  """`response` once final, waiting up to `confirm`: a reply `market.reply_final`
+  """`response` once final, waiting up to `confirm`: a reply `market.placement_final`
   declares final answers at once, any other is polled through `query_order`."""
-  if response.filled_qty is not None and market.reply_final(response):
+  if response.filled_qty is not None and market.placement_final(response):
     return response
   else:
     return await wait_final(

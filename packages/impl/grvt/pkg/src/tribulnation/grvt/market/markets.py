@@ -132,21 +132,7 @@ class OrderBookMarket(Public, Market):
     response = await orders.place_order(
       self.shared, self.instrument, order, settings.get('grvt', {})
     )
-
-    async def read() -> Decimal | None:
-      """Its unsigned fill once `FILLED`, `CANCELLED` or `REJECTED`, else `None`: an
-      order with no `state` or with status `UNSPECIFIED` is not proven done."""
-      if (
-        (state := await self.query_order(response.id)) is not None
-        and (venue := cast(GrvtOrder, state.details).get('state')) is not None
-        and venue['status'] in FINAL_STATUSES
-      ):
-        return abs(state.filled_qty)
-
-    if confirm is None:
-      return response
-    else:
-      return await wait_final(response, read, confirm)
+    return await wait_final(response, lambda: final_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by client order id."""
@@ -360,3 +346,15 @@ class GrvtSpotMarket(OrderBookMarket, SpotMarket):
       base=account.spot_balance(rows, i['base']),
       quote=account.spot_balance(rows, i['quote']),
     )
+
+
+async def final_fill(market: Market, id: str) -> Decimal | None:
+  """One read of order `id`: its unsigned fill once `FILLED`, `CANCELLED` or
+  `REJECTED`, else `None`. An order with no `state` or with status `UNSPECIFIED` is
+  not proven done."""
+  if (
+    (state := await market.query_order(id)) is not None
+    and (venue := cast(GrvtOrder, state.details).get('state')) is not None
+    and venue['status'] in FINAL_STATUSES
+  ):
+    return abs(state.filled_qty)

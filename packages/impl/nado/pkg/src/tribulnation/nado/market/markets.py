@@ -169,14 +169,7 @@ class OrderBookMarket(Public, Market):
     response = await ordering.place_order(
       self.shared, await self.details(), order, settings
     )
-    if confirm is None:
-      return response
-    else:
-      return await wait_final(
-        response,
-        lambda: ordering.final_fill(self.shared, self.product_id, order, response.id),
-        confirm,
-      )
+    return await confirmed(self, order, response, confirm)
 
   async def place_orders(
     self,
@@ -191,18 +184,9 @@ class OrderBookMarket(Public, Market):
     results = await ordering.place_orders(
       self.shared, await self.details(), orders, settings
     )
-    if confirm is None:
-      return results
-    else:
-      return await confirm_each(
-        orders,
-        results,
-        lambda order, response: wait_final(
-          response,
-          lambda: ordering.final_fill(self.shared, self.product_id, order, response.id),
-          confirm,
-        ),
-      )
+    return await confirm_each(
+      orders, results, lambda order, response: confirmed(self, order, response, confirm)
+    )
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by digest.
@@ -350,3 +334,17 @@ class NadoSpotMarket(OrderBookMarket, SpotMarket):
       base=account.spot_balance(info, self.product_id),
       quote=account.spot_balance(info, QUOTE_PRODUCT),
     )
+
+
+async def confirmed(
+  market: OrderBookMarket,
+  order: Order,
+  response: OrderResponse,
+  confirm: timedelta | None,
+) -> OrderResponse:
+  """`response` once final, waiting up to `confirm`; see `ordering.final_fill`."""
+  return await wait_final(
+    response,
+    lambda: ordering.final_fill(market.shared, market.product_id, order, response.id),
+    confirm,
+  )

@@ -56,6 +56,14 @@ async def test_a_final_read_answers_its_fill():
   assert reads.calls == 1
 
 
+async def test_no_timeout_returns_the_response_unread():
+  reads = Reads([Decimal('2')])
+  response = OrderResponse(id='order-1', filled_qty=Decimal('1'))
+
+  assert await wait_final(response, reads, None) is response
+  assert reads.calls == 0
+
+
 async def test_a_final_zero_fill_is_an_answer():
   reads = Reads([Decimal('0')])
 

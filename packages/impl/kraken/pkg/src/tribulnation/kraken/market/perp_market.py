@@ -296,12 +296,9 @@ class PerpMarket(SharedMixin, BasePerpMarket):
         with nothing to fill, insufficient funds, an invalid price or size, ...
     """
     response = await perp_orders.place_order(self, order, settings=settings)
-    if confirm is None:
-      return response
-    else:
-      return await perp_orders.confirmed(
-        self, order, response, settings=settings, confirm=confirm
-      )
+    return await perp_orders.confirmed(
+      self, order, response, settings=settings, confirm=confirm
+    )
 
   async def place_orders(
     self,
@@ -312,16 +309,13 @@ class PerpMarket(SharedMixin, BasePerpMarket):
   ) -> Sequence[OrderResponse | Exception]:
     """Place several orders in one `batchorder`; one result per order."""
     results = await perp_orders.place_orders(self, orders, settings=settings)
-    if confirm is None:
-      return results
-    else:
-      return await confirm_each(
-        orders,
-        results,
-        lambda order, response: perp_orders.confirmed(
-          self, order, response, settings=settings, confirm=confirm
-        ),
-      )
+    return await confirm_each(
+      orders,
+      results,
+      lambda order, response: perp_orders.confirmed(
+        self, order, response, settings=settings, confirm=confirm
+      ),
+    )
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

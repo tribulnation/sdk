@@ -127,7 +127,7 @@ class SpotMarket(SpotMarketMixin, _SpotMarket):
   ) -> OrderResponse:
     """Send one order in an `order` action; `confirm` as in `Market.place_order`."""
     response = await place_order(self, order, settings=settings)
-    if confirm is None or placement_final(response):
+    if placement_final(response):
       return response
     else:
       return await wait_final(

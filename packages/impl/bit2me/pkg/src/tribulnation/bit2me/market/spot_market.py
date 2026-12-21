@@ -122,15 +122,16 @@ class SpotMarket(MarketMixin, Market):
     answers at once, any other is confirmed by polling `query_order`.
     """
     response = await place_order(self, order, settings=settings)
-
-    async def read() -> Decimal | None:
-      if (state := await self.query_order(response.id)) is not None:
-        return settled_fill(state.details)
-
-    if confirm is None or response.filled_qty is not None:
+    if response.filled_qty is not None:
       return response
     else:
-      return await wait_final(response, read, confirm)
+      return await wait_final(response, lambda: final_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     return await cancel_order(self, id, settings=settings)
+
+
+async def final_fill(market: Market, id: str) -> Decimal | None:
+  """One read of order `id`: its settled fill once final, else `None`."""
+  if (state := await market.query_order(id)) is not None:
+    return settled_fill(state.details)

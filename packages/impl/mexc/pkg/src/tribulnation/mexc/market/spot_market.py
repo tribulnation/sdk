@@ -157,12 +157,7 @@ class SpotMarket(MarketMixin, Market):
     done; see `impl.orders.place_order`.
     """
     response = await place_order(self, order, settings=settings)
-    if confirm is None:
-      return response
-    else:
-      return await wait_final(
-        response, lambda: inactive_fill(self, response.id), confirm
-      )
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}):
     return await cancel_order(self, id, settings=settings)

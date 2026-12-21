@@ -153,12 +153,7 @@ class MarketBase(Public, Market):
     response = await orders.place_order(
       self.shared, self.market_index, order, settings=settings
     )
-    if confirm is None:
-      return response
-    else:
-      return await wait_final(
-        response, lambda: inactive_fill(self, response.id), confirm
-      )
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by client order index."""

@@ -26,7 +26,7 @@ async def inactive_fill(market: Market, id: str) -> Decimal | None:
 async def wait_final(
   response: OrderResponse,
   read: Callable[[], Awaitable[Decimal | None]],
-  timeout: timedelta,
+  timeout: timedelta | None,
 ) -> OrderResponse:
   """`response` with the order's total unsigned fill, polling `read` for up to `timeout`.
 
@@ -35,22 +35,25 @@ async def wait_final(
   after `FIRST_POLL`, the wait doubling up to `MAX_POLL`. A failed read is logged and
   retried until the deadline; nothing raises, so the caller keeps its placement
   response. Each read gets at least `MAX_POLL`, so the last may end that much past the
-  deadline.
+  deadline. With `timeout` `None`, `response` is returned unchanged, unread.
   """
-  loop = asyncio.get_running_loop()
-  deadline = loop.time() + timeout.total_seconds()
-  delay = FIRST_POLL.total_seconds()
-  limit = MAX_POLL.total_seconds()
-  while True:
-    await asyncio.sleep(max(0.0, min(delay, deadline - loop.time())))
-    try:
-      fill = await asyncio.wait_for(read(), max(deadline - loop.time(), limit))
-    except Exception:
-      fill = None
-      log.warning('Order %s: confirmation read failed', response.id, exc_info=True)
-    if fill is not None or loop.time() >= deadline:
-      return replace(response, filled_qty=fill)
-    delay = min(delay * 2, limit)
+  if timeout is None:
+    return response
+  else:
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout.total_seconds()
+    delay = FIRST_POLL.total_seconds()
+    limit = MAX_POLL.total_seconds()
+    while True:
+      await asyncio.sleep(max(0.0, min(delay, deadline - loop.time())))
+      try:
+        fill = await asyncio.wait_for(read(), max(deadline - loop.time(), limit))
+      except Exception:
+        fill = None
+        log.warning('Order %s: confirmation read failed', response.id, exc_info=True)
+      if fill is not None or loop.time() >= deadline:
+        return replace(response, filled_qty=fill)
+      delay = min(delay * 2, limit)
 
 
 async def confirm_each(

@@ -261,9 +261,7 @@ class Market(MarketMixin, PerpMarket):
         `flags` other than `SHORT_TERM`; nothing is sent.
     """
     response = await place_order(self, order, settings=settings)
-    if confirm is None:
-      return response
-    elif (good_til_block := short_term_expiry(response)) is not None:
+    if (good_til_block := short_term_expiry(response)) is not None:
       return await wait_final(
         response,
         lambda: short_term_fill(self, response, good_til_block=good_til_block),

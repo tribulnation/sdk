@@ -38,7 +38,7 @@ async def confirmed(
   response: OrderResponse,
   *,
   settings: Settings,
-  confirm: timedelta,
+  confirm: timedelta | None,
 ) -> OrderResponse:
   """`response` once final, waiting up to `confirm`. An `ioc` is final at its reply:
   `sendorder` answers after matching, with the rest cancelled. A resting `lmt` that

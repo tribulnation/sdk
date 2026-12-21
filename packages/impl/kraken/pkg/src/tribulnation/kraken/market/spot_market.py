@@ -155,12 +155,7 @@ class SpotMarket(MarketMixin, BaseSpotMarket):
         post-only that would cross, an invalid price or size, ...
     """
     response = await orders.place_order(self, order, settings=settings)
-    if confirm is None:
-      return response
-    else:
-      return await wait_final(
-        response, lambda: inactive_fill(self, response.id), confirm
-      )
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

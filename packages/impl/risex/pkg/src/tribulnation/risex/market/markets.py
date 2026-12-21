@@ -179,9 +179,7 @@ class RisexPerpMarket(Public, PerpMarket):
     """
     market = await self.shared.market(self.index_id)
     response = await orders.place_order(self.shared, market, order)
-    if confirm is None or (
-      order['type'] == 'MARKET' and response.filled_qty is not None
-    ):
+    if order['type'] == 'MARKET' and response.filled_qty is not None:
       return response
     else:
       return await wait_final(

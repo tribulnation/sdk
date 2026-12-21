@@ -178,12 +178,7 @@ class SpotMarket(MarketMixin, Market):
     so it is confirmed by polling `query_order`.
     """
     response = await place_order(self, order)
-    if confirm is None:
-      return response
-    else:
-      return await wait_final(
-        response, lambda: inactive_fill(self, response.id), confirm
-      )
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def query_order(self, id: str) -> OrderState | None:
     """Read one order by ID, open or finished; `None` while Bybit shows none."""

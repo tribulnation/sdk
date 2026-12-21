@@ -221,9 +221,7 @@ class EvedexPerpMarket(Public, PerpMarket):
     response = await orders.place_order(
       self.shared, row, order, leverage=leverage, settings=settings.get('evedex', {})
     )
-    if confirm is None or (
-      response.filled_qty is not None and response.details['status'] in FINAL
-    ):
+    if response.filled_qty is not None and response.details['status'] in FINAL:
       return response
     else:
       return await wait_final(

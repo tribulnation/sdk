@@ -12,7 +12,7 @@ description = "Tribulnation SDK implementation for Ethereum."
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-  "tribulnation-sdk>=5.0.0,<6",
+  "tribulnation-sdk>=2.0.2",
   "web3",
   "httpx",
   "pydantic",

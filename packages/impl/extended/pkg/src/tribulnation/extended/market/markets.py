@@ -175,12 +175,7 @@ class ExtendedPerpMarket(Public, PerpMarket):
     response = await orders.place_order(
       self.shared, row, order, settings.get('extended', {})
     )
-    if confirm is None:
-      return response
-    else:
-      return await wait_final(
-        response, lambda: inactive_fill(self, response.id), confirm
-      )
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by Extended id; cancellation is asynchronous."""

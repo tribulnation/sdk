@@ -109,12 +109,7 @@ class SpotMarket(impl.MarketMixin, Market):
     only, so the fill is read back with `query_order` until the order is done.
     """
     response = await impl.place_order(self, order, settings=settings)
-    if confirm is None:
-      return response
-    else:
-      return await wait_final(
-        response, lambda: inactive_fill(self, response.id), confirm
-      )
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     return await impl.cancel_order(self, id, settings=settings)
