@@ -1,38 +1,46 @@
-# tribulnation-bybit 0.11.0
+# tribulnation-bybit 0.12.0
 
-Requires SDK >=4.6.0 (was >=4.1.0) and typed-bybit >=0.3.5 (unchanged).
+Requires SDK >=5.0.0,<6 (was >=4.6.0) and typed-bybit >=0.3.5 (unchanged). A minor
+release for tribulnation-sdk 5.0.0: placing, cancelling and every read work as in
+0.11.0, and confirming keeps 0.11.0's poll timing, except that every failed
+confirmation read is now logged; the confirm helpers are removed.
 
 Changed:
 
-1. **`MARKET` orders honour `price`**, on spot and linear perpetuals. They are sent as
-   `Limit` orders with `timeInForce=IOC` at `price`, rounded to the symbol's tick on the
-   protective side (buys down, sells up), so they never rest and never fill worse than
-   `price`. They used to go out as Bybit `Market` orders that ignored `price`.
-   - **Fills:** a tight `price` can now fill partly or not at all, where it used to fill
-     in full.
-   - **Price band:** Bybit refuses a limit price outside its band around the last or
-     mark price (`/v5/market/price-limit`). A protective price that far from the touch
-     raises the venue's `ApiError` and places nothing; it is never clamped.
-   - **Spot buys:** `qty` is now base units. A spot `MARKET` buy used to send no
-     `marketUnit`, so Bybit read `qty` as quote value.
-   - The first `MARKET` order on a client reads the instrument catalogue once, for the
-     tick size.
+1. **`confirm` is a `place_order` parameter, and nothing more** (SDK 5.0, #521,
+   [ADR 0083](../../../dev-docs/adr/0083-confirm-is-a-place-order-parameter.md)). The
+   whole confirmation API is `place_order(order, *, settings, confirm: timedelta | None =
+   None)` and `confirm` on `place_orders`: with a `timedelta` the call waits up to that
+   long for the order to be final and returns its total unsigned fill in `filled_qty`,
+   or `None` if no read finds the order final in time, as in 0.11.0. Bybit's reply only
+   acknowledges the order, so it is polled with `query_order` until final, on the SDK's
+   one schedule for every venue: first read after 100 ms, the wait doubling up to 1 s,
+   each read given at least 1 s, so a call can end up to about 1 s past `confirm`.
+   These are the values 0.11.0 already used (it overrode the SDK 4.x defaults of 50 ms /
+   500 ms with 100 ms / 1 s), so the timing does not change.
+2. **The confirm helpers are removed** from this package's markets, as from the SDK's
+   `Market`: `confirms_orders()`, `confirm_order`, `confirm_orders`, `placement_final`,
+   `final_fill`, `CONFIRM_FIRST_POLL` and `CONFIRM_MAX_POLL`. Code that called them
+   calls `place_order(..., confirm=...)` instead.
+3. **Every failed confirmation read is logged.** A `query_order` read that fails while
+   confirming is logged at `WARNING` with its traceback and retried until the deadline;
+   0.11.0 logged only a read that failed at the deadline, without a traceback. Nothing
+   raises: the call still returns the placement response, with `filled_qty` `None` only
+   if no read finds the order final in time.
 
-Added:
+Upgrade: install this release in the same command as tribulnation-sdk 5.0.0, for example
+`pip install -U "tribulnation-sdk[bybit]"`; never upgrade the SDK alone. Releases before
+this one set no upper bound on `tribulnation-sdk` (0.11.0 requires `>=4.6.0`), so pip
+lets SDK 5.0.0 in next to them. 0.11.0's `place_order` sends the order and only then
+calls `confirm_order`, a helper 5.0.0 removed: the call raises `AttributeError` for an
+order that is live on the venue, and a retry places it twice. This release requires
+`<6`, so the next major SDK cannot slip in under it the same way.
 
-1. **`place_order(confirm=timedelta)`** on spot and linear perpetuals. Bybit's reply only
-   acknowledges the order, so it is confirmed by polling `query_order` (first after
-   100 ms, then at most every second) until the order is final; `filled_qty` is `None`
-   on timeout.
-2. **`query_order` reads finished orders**: `/v5/order/realtime` by `orderId`, then
-   `/v5/order/history`. It used to scan open orders only. An order counts as active
-   until Bybit reports a final status (`Filled`, `Cancelled`, `PartiallyFilledCanceled`,
-   `Rejected`, `Deactivated`).
+Unchanged: the price-protected `MARKET` (0.11.0), `query_order` of finished orders,
+`LIMIT`, `POST_ONLY`, cancels and every read, on spot and linear perpetuals.
 
-Every other method is unchanged.
-
-Release qualification on 2026-12-19 passed the read suites and market consistency
-(account `bybit`). Committed evidence under `release-evidence/bybit/` matches pinned
-Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3`; offline release verification
-passes. The protected `MARKET` path and confirmation are unit-tested against a fake
-typed client (`test_confirm.py`); no order was placed for this release.
+Release qualification on 2026-12-21 passed the read suites (43 passed, 20 excluded) and
+market consistency (2649 pass, 52 deferred) with tribulnation-sdk 5.0.0 against pinned
+Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3` (account `bybit`, `private` mode);
+only read-only suites ran, and no order was placed. The package's offline tests pass
+against SDK 5.0.0.
