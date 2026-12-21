@@ -12,9 +12,8 @@ from typed_bit2me.v1.trading.markets import Entry as MarketInfo
 from tribulnation.bit2me.market.impl.mixin import Shared
 from tribulnation.bit2me.market.impl.orders import dump_order
 from tribulnation.bit2me.market.impl.rules import parse_rules
-from tribulnation.bit2me.market import spot_market
 from tribulnation.bit2me.market.spot_market import SpotMarket
-from tribulnation.sdk.market import Order
+from tribulnation.sdk.market import Order, _confirm
 
 WAIT = timedelta(seconds=5)
 """A confirmation timeout far above the stubs' answers."""
@@ -26,7 +25,8 @@ SELL: Order = {'type': 'MARKET', 'qty': Decimal('-0.2'), 'price': Decimal('100.2
 @pytest.fixture(autouse=True)
 def fast_polls(monkeypatch: pytest.MonkeyPatch):
   """Poll without the production backoff."""
-  monkeypatch.setattr(spot_market, 'MAX_POLL', timedelta(milliseconds=10))
+  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(0))
+  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=10))
 
 
 def order_row(status: str, filled: float, side: str = 'buy') -> dict[str, Any]:

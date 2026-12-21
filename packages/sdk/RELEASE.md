@@ -19,7 +19,8 @@ Breaking changes:
    `placement_final`, `final_fill`, `CONFIRM_FIRST_POLL`, `CONFIRM_MAX_POLL`, and the
    module functions `check_confirm`, `place_on` and `place_many_on` in
    `tribulnation.sdk.market.market`. Call `place_order(..., confirm=...)` directly; a
-   venue's finality rule and poll timing now live in its own `place_order`.
+   venue's finality rule now lives in its own `place_order`, and every venue polls on
+   one schedule (first read after 100 ms, doubling up to 1 s).
 3. **No capability check.** The shortcuts no longer raise `NotImplementedError` before
    placing when a market cannot confirm: every market that trades confirms.
 4. **Adapter floors.** Venue packages released before 5.0 call the removed helpers or

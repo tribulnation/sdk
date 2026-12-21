@@ -36,12 +36,6 @@ TYPE_SHIFT = 9
 packs it at `<< 9` and has no decoder)."""
 IMMEDIATE = (APPENDIX_CODES['ioc'], APPENDIX_CODES['fok'])
 """The appendix codes of `ioc` and `fok`, the order types that never rest."""
-CONFIRM_FIRST = timedelta(milliseconds=200)
-"""Confirmation's first read: a filled order is only known once the archive has
-indexed it."""
-CONFIRM_CAP = timedelta(seconds=1)
-"""Confirmation reads at most once a second once it has waited a while: the archive
-can take longer to index a fill, and every read is a request."""
 
 
 def spot_leverage(symbol: Symbol, settings: Settings) -> bool | None:
@@ -362,7 +356,5 @@ async def confirmed(
     response.id,
     lambda: final_fill(shared, product_id, order, response.id),
     timeout,
-    first=CONFIRM_FIRST,
-    cap=CONFIRM_CAP,
   )
   return replace(response, filled_qty=fill)

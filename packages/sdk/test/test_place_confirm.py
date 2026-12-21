@@ -25,8 +25,6 @@ from tribulnation.sdk.market._confirm import wait_final
 FAST = timedelta(milliseconds=60)
 """A timeout far above the polls' delays."""
 SHORT = timedelta(milliseconds=20)
-FIRST = timedelta(milliseconds=1)
-CAP = timedelta(milliseconds=4)
 IOC: Order = {'type': 'MARKET', 'qty': Decimal('-2'), 'price': Decimal('100')}
 
 
@@ -46,8 +44,15 @@ class Reads:
     return entry
 
 
+@pytest.fixture(autouse=True)
+def fast_polls(monkeypatch: pytest.MonkeyPatch):
+  """Poll every few milliseconds, so several reads fit in a short timeout."""
+  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(milliseconds=1))
+  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=4))
+
+
 async def wait(reads: Reads, timeout: timedelta = FAST) -> Decimal | None:
-  return await wait_final('order-1', reads, timeout, first=FIRST, cap=CAP)
+  return await wait_final('order-1', reads, timeout)
 
 
 async def test_a_final_read_answers_its_fill():
@@ -92,7 +97,7 @@ async def test_only_the_last_failed_read_is_logged(caplog: pytest.LogCaptureFixt
   ]
 
 
-async def test_the_wait_doubles_from_first_up_to_cap(monkeypatch: pytest.MonkeyPatch):
+async def test_the_wait_doubles_up_to_the_max_poll(monkeypatch: pytest.MonkeyPatch):
   delays: list[float] = []
   sleep = asyncio.sleep
 
@@ -114,7 +119,7 @@ async def test_a_hanging_read_does_not_outlast_the_timeout():
   loop = asyncio.get_running_loop()
   start = loop.time()
 
-  assert await wait_final('order-1', hang, SHORT, first=FIRST, cap=CAP) is None
+  assert await wait_final('order-1', hang, SHORT) is None
   assert loop.time() - start < 1
 
 

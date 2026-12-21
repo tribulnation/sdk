@@ -2,7 +2,6 @@
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from functools import partial
 
 import pytest
 from typing_extensions import Any, AsyncIterator
@@ -14,12 +13,10 @@ from typed_core.exceptions import (
 from typed_core.util import Stream
 
 from tribulnation.grvt.core import CLIENT_ORDER_IDS, Shared
-from tribulnation.grvt.market import markets
 from tribulnation.grvt.market.markets import GrvtPerpMarket
 from tribulnation.grvt.market.orders import new_order
 from tribulnation.sdk import ApiError, AuthError, BadRequest, OrderRejected
-from tribulnation.sdk.market import Trade
-from tribulnation.sdk.market._confirm import wait_final
+from tribulnation.sdk.market import Trade, _confirm
 
 BTC = 'BTC_USDT_Perp'
 ID = '9759235347865617030'
@@ -372,8 +369,8 @@ class Confirming:
 @pytest.fixture
 def fast_polls(monkeypatch: pytest.MonkeyPatch):
   """Confirmation polls without waiting."""
-  fast = partial(wait_final, first=timedelta(0), cap=timedelta(milliseconds=1))
-  monkeypatch.setattr(markets, 'wait_final', fast)
+  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(0))
+  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=1))
 
 
 @pytest.mark.usefixtures('fast_polls')

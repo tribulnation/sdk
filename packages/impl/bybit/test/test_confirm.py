@@ -13,17 +13,17 @@ from typed_bybit.trade.open_orders import OpenOrder, OpenOrdersResult
 from typed_bybit.trade.order_history import OrderHistoryResult
 
 from tribulnation.bybit.market import PerpMarket, SpotMarket
-from tribulnation.bybit.market.impl import Cache, order_request, orders
-from tribulnation.sdk.market import Order
+from tribulnation.bybit.market.impl import Cache, order_request
+from tribulnation.sdk.market import Order, _confirm
 
 ORDER_ID = '1f1a8b6c'
 
 
 @pytest.fixture(autouse=True)
 def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Poll without real waits."""
-  monkeypatch.setattr(orders, 'FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(orders, 'MAX_POLL', timedelta(milliseconds=10))
+  """Poll without the production backoff."""
+  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(0))
+  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=10))
 
 
 def row(status: str, *, side: str = 'Sell', filled: str = '0.3') -> OpenOrder:

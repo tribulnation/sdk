@@ -33,12 +33,13 @@ stable for one keyword argument.
    `confirm_orders`, `placement_final`, `final_fill`, `CONFIRM_FIRST_POLL`,
    `CONFIRM_MAX_POLL`, and the module functions `check_confirm`, `place_on` and
    `place_many_on`.
-3. One private helper, `tribulnation.sdk.market._confirm.wait_final(id, read, timeout,
-   *, first, cap)`, polls a venue's `read` (the order's final unsigned fill, or `None`
-   while not final), the wait doubling from `first` up to `cap`; failed reads are
-   retried until the deadline and only the last is logged, with the order `id`, so the
-   response is never lost. Each venue decides in its own `place_order` whether its reply is already
-   final, and puts its own finality rule (and poll timing) in the `read` it passes.
+3. One private helper, `tribulnation.sdk.market._confirm.wait_final(id, read, timeout)`,
+   polls a venue's `read` (the order's final unsigned fill, or `None` while not final)
+   on one schedule for every venue: the first read after 100 ms, the wait doubling up
+   to 1 s. Failed reads are retried until the deadline and only the last is logged,
+   with the order `id`, so the response is never lost. Each venue decides in its own
+   `place_order` whether its reply is already final, and puts its own finality rule in
+   the `read` it passes; poll timing is not tunable per venue.
    The default `place_orders` places and confirms each order concurrently.
 4. Markets that do not trade (Binance, Bitget spot, Deribit, MEXC perpetuals) keep
    raising `NotImplementedError` from `place_order`, whatever `confirm` is.
@@ -59,7 +60,8 @@ stable for one keyword argument.
 1. SDK 5.0.0, a major release: venue packages built on the removed API break against
    it, and every venue package is re-released requiring `tribulnation-sdk>=5,<6`; the
    SDK's extras require those releases.
-2. Per-venue finality rules and poll timing are as in ADR 0076's consequences 1 to 3,
-   now inside each venue's `place_order`.
+2. Per-venue finality rules are as in ADR 0076's consequences 1 to 3, now inside each
+   venue's `place_order`. Poll timing is no longer per venue: every venue polls on
+   decision 3's one schedule.
 3. The gateway wire protocol is unchanged (`confirm` in seconds, `confirmed: true`), so
    gateways and proxies of 4.6 and later interoperate.

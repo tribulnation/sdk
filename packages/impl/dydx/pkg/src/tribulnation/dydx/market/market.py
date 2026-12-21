@@ -271,10 +271,7 @@ class Market(MarketMixin, PerpMarket):
       else:
         return await stateful_fill(self, response)
 
-    # The first read about when a block holding the order is indexed.
-    fill = await wait_final(
-      response.id, read, confirm, first=timedelta(milliseconds=250)
-    )
+    fill = await wait_final(response.id, read, confirm)
     return replace(response, filled_qty=fill)
 
   async def query_order(self, id: str) -> OrderState | None:

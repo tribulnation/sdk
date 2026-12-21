@@ -13,9 +13,8 @@ from typed_lighter import Lighter
 from typed_lighter.scaling import Scaler
 
 from tribulnation.lighter.core import ClientIndexes, Shared
-from tribulnation.lighter.market import markets
 from tribulnation.lighter.market.markets import LighterPerpMarket
-from tribulnation.sdk.market import Order, Settings
+from tribulnation.sdk.market import Order, Settings, _confirm
 
 WAIT = timedelta(seconds=5)
 """A confirmation timeout far above the stubs' answers."""
@@ -30,8 +29,8 @@ SHORT = timedelta(milliseconds=300)
 @pytest.fixture(autouse=True)
 def fast_polls(monkeypatch: pytest.MonkeyPatch):
   """Poll without the production backoff."""
-  monkeypatch.setattr(markets, 'CONFIRM_FIRST', timedelta(0))
-  monkeypatch.setattr(markets, 'CONFIRM_CAP', timedelta(milliseconds=10))
+  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(0))
+  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=10))
 
 
 class FixedIndexes(ClientIndexes):

@@ -4,7 +4,6 @@ reaches the network."""
 
 from datetime import timedelta
 from decimal import Decimal
-from functools import partial
 from types import SimpleNamespace
 from typing_extensions import Any, cast
 from unittest.mock import AsyncMock
@@ -12,13 +11,11 @@ from unittest.mock import AsyncMock
 import pytest
 from typed_hyperliquid import Hyperliquid
 
-from tribulnation.hyperliquid.market import perps_market, spot_market
 from tribulnation.hyperliquid.market.impl.mixin import PerpMeta, Shared, SpotMeta
 from tribulnation.hyperliquid.market.perps_market import PerpMarket
 from tribulnation.hyperliquid.market.spot_market import SpotMarket
 from tribulnation.sdk.core import OrderRejected
-from tribulnation.sdk.market import Order, Settings
-from tribulnation.sdk.market._confirm import wait_final
+from tribulnation.sdk.market import Order, Settings, _confirm
 
 WAIT = timedelta(seconds=5)
 """A confirmation timeout far above the stubs' answers."""
@@ -33,9 +30,8 @@ IOC_NO_MATCH = 'Order could not immediately match against any resting orders. as
 @pytest.fixture(autouse=True)
 def fast_polls(monkeypatch: pytest.MonkeyPatch):
   """Poll without the production backoff."""
-  fast = partial(wait_final, first=timedelta(0), cap=timedelta(milliseconds=10))
-  for module in (perps_market, spot_market):
-    monkeypatch.setattr(module, 'wait_final', fast)
+  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(0))
+  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=10))
 
 
 def placed(*statuses: Any) -> dict[str, Any]:

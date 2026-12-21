@@ -41,10 +41,6 @@ from .impl import (
 )
 from .impl.candles import CANDLE_INTERVALS, candles
 
-MAX_POLL = timedelta(seconds=1)
-"""Bit2Me's private endpoints rate-limit tightly (see `BALANCE_TTL`), so `confirm`
-reads the order at most once a second once the first quick reads miss."""
-
 
 @dataclass(frozen=True, kw_only=True)
 class SpotMarket(MarketMixin, Market):
@@ -137,7 +133,7 @@ class SpotMarket(MarketMixin, Market):
       state = await self.query_order(response.id)
       return None if state is None else settled_fill(state.details)
 
-    fill = await wait_final(response.id, read, confirm, cap=MAX_POLL)
+    fill = await wait_final(response.id, read, confirm)
     return replace(response, filled_qty=fill)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:

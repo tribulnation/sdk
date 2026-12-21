@@ -49,12 +49,6 @@ log = logging.getLogger(__name__)
 MIN_SCHEDULE = timedelta(seconds=301)
 """Least `after` for a scheduled cancel-all: Lighter wants the time at least 5 minutes
 ahead, plus 1 s for the request's latency."""
-CONFIRM_FIRST = timedelta(milliseconds=100)
-"""Confirmation's first `accountOrders` read: about when the sequencer has executed."""
-CONFIRM_CAP = timedelta(seconds=1)
-"""Confirmation reads at most once a second once it has waited a while: a finished
-order can take seconds to be indexed, and a Standard account has 60 requests a
-minute."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -166,9 +160,7 @@ class MarketBase(Public, Market):
       state = await self.query_order(response.id)
       return abs(state.filled_qty) if state is not None and not state.active else None
 
-    fill = await wait_final(
-      response.id, read, confirm, first=CONFIRM_FIRST, cap=CONFIRM_CAP
-    )
+    fill = await wait_final(response.id, read, confirm)
     return replace(response, filled_qty=fill)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:

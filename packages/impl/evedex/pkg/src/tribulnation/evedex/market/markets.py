@@ -230,16 +230,7 @@ class EvedexPerpMarket(Public, PerpMarket):
       state = await self.query_order(response.id)
       return abs(state.filled_qty) if state is not None and not state.active else None
 
-    # The venue knows a placed order only 0.1 to 0.2 s after accepting it, and an IOC
-    # ended within 0.4 s (demo, 2026-12-01): an earlier poll only spends requests.
-    # Polls back off to one a second, sparing the account's request limit.
-    fill = await wait_final(
-      response.id,
-      read,
-      confirm,
-      first=timedelta(milliseconds=200),
-      cap=timedelta(seconds=1),
-    )
+    fill = await wait_final(response.id, read, confirm)
     return replace(response, filled_qty=fill)
 
   async def replace_order(

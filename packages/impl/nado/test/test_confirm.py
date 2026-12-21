@@ -10,10 +10,9 @@ from typed_core.exceptions import BadRequest as ClientBadRequest
 from typed_nado import order_appendix
 
 from tribulnation.nado.core import Shared
-from tribulnation.nado.market import orders as ordering
 from tribulnation.nado.market.markets import NadoPerpMarket
 from tribulnation.sdk import OrderRejected
-from tribulnation.sdk.market import Order
+from tribulnation.sdk.market import Order, _confirm
 
 from .conftest import SENDER, X18, Fake
 
@@ -29,8 +28,8 @@ LIMIT: Order = {'type': 'LIMIT', 'qty': '0.003', 'price': '30000'}
 @pytest.fixture(autouse=True)
 def fast(monkeypatch: pytest.MonkeyPatch):
   """Poll every few milliseconds, so tests take no time."""
-  monkeypatch.setattr(ordering, 'CONFIRM_FIRST', timedelta(milliseconds=5))
-  monkeypatch.setattr(ordering, 'CONFIRM_CAP', timedelta(milliseconds=20))
+  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(milliseconds=5))
+  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=20))
 
 
 def archived(amount: int, filled: int, type: Any = 'ioc') -> Any:

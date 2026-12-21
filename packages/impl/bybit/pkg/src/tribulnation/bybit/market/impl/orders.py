@@ -10,11 +10,6 @@ from tribulnation.sdk.market._confirm import wait_final
 from .mixin import MarketMixin
 from .parse import order_request, parse_order
 
-FIRST_POLL = timedelta(milliseconds=100)
-MAX_POLL = timedelta(seconds=1)
-"""`confirm`'s poll timing: a read can take two requests (live, then history); Bybit
-allows tens a second per account on each, so this stays far below the limit."""
-
 
 async def open_orders(self: MarketMixin) -> list[OrderState]:
   """Fetch every resting order on this market, one cursor page at a time."""
@@ -84,5 +79,5 @@ async def place_order(
     state = await query_order(self, placed.id)
     return abs(state.filled_qty) if state is not None and not state.active else None
 
-  fill = await wait_final(placed.id, read, confirm, first=FIRST_POLL, cap=MAX_POLL)
+  fill = await wait_final(placed.id, read, confirm)
   return replace(placed, filled_qty=fill)
