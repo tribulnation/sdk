@@ -1,3 +1,68 @@
+# tribulnation-evedex 0.4.0
+
+Requires SDK >=5.0.0,<6 (was >=4.6.0) and typed-evedex >=0.4.0 (unchanged). A minor
+release for tribulnation-sdk 5.0.0 (SDK 5.0, #521,
+[ADR 0083](../../../dev-docs/adr/0083-confirm-is-a-place-order-parameter.md)): placing,
+cancelling and every read work as in 0.3.0; confirming returns the same results on the
+SDK's shared poll schedule, which reads sooner and logs every failed read, and the API
+around `confirm` shrinks.
+
+Changed:
+
+1. **`confirm` is a `place_order` parameter, and nothing more** (SDK 5.0). The whole
+   confirmation API is `place_order(order, *, settings, confirm: timedelta | None =
+   None)` and `confirm` on `place_orders`: with a `timedelta` the call waits up to that
+   long for the order to be final and returns its total unsigned fill in `filled_qty`,
+   or `None` if it is not final in time, as in 0.3.0. A reply that already shows the
+   order done (`FILLED`, `CANCELLED`, `EXPIRED`) is its fill; the usual `NEW` is polled
+   with `query_order` on the SDK's poll schedule, the same for every venue: the first
+   read after 100 ms (was 200 ms), the wait doubling up to 1 s, and each read given at
+   least 1 s, so a call can end up to about 1 s past `confirm` (the 1 s cap and read
+   time are as in 0.3.0, which overrode the SDK 4.x defaults of 50 ms and 500 ms with
+   200 ms and 1 s). A lookup the venue
+   answers `order_not_found_error` just after placement is looked up again, not read
+   as an answer.
+2. **Every failed confirmation read is logged.** A `query_order` that fails while
+   `place_order` confirms is logged at `WARNING` with its traceback and retried until
+   the deadline; before, failed reads were retried silently and only one that failed
+   at the deadline was logged, without a traceback. A failed read never makes
+   `place_order` raise: `filled_qty` is `None` only if no read finds the order final
+   by the deadline.
+3. **The confirm helpers are removed** from this package's markets, as from the SDK's
+   `Market`: `confirms_orders()`, `confirm_order`, `confirm_orders`, `placement_final`,
+   `final_fill`, `CONFIRM_FIRST_POLL` and `CONFIRM_MAX_POLL`. Code that called them
+   calls `place_order(..., confirm=...)` instead.
+
+The SDK account fields of 0.3.0 (`delegate_private_key`, `owner_address`, `login`,
+`session_file`) and the gateway's login listener (`[auth.browser]`) ship in
+tribulnation-sdk 5.0.0, so `tn gateway` can now run EVEDEX delegate accounts and the
+browser login from an `accounts.Evedex` entry, not only through `EvedexMarket.new`.
+
+Upgrade: install this release in the same command as tribulnation-sdk 5.0.0, for example
+`pip install -U "tribulnation-sdk[evedex]"`; never upgrade the SDK alone. Releases
+before this one set no upper bound on `tribulnation-sdk` (0.1.x require `>=4.1.0`, 0.2.0
+to 0.3.0 `>=4.6.0`), so pip lets SDK 5.0.0 in next to them. The `place_order` of 0.2.0,
+0.2.1 and 0.3.0 sends the order and only then calls `confirm_order`, which 5.0.0
+removed, on every call with or without `confirm`: the call raises `AttributeError` for
+an order that is live on the venue, and a retry places it twice. 0.1.x `place_order`
+takes no `confirm`; SDK 5.0.0 passes `confirm` on every placement through its exchange,
+venue and markets shortcuts and `place_orders`, so there they raise `TypeError`
+(`place_orders` returns it per order) before anything is sent. The gateway passes it
+too. This release requires `<6`, so the next major SDK cannot slip in under it the same
+way.
+
+Unchanged: delegate (One-Click Trading) credentials and the browser login (0.3.0), owner
+mode, `LIMIT` with its `time_in_force` setting, `MARKET`, `replace_order`, cancels and
+every read.
+
+Release qualification on 2026-12-21 passed the read suites (12 passed, 20 excluded) and
+market consistency (135 pass, 1 deferred) with tribulnation-sdk 5.0.0 against pinned
+Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3` (account `evedex`, `public` mode),
+on a public account only, by policy ([ADR
+0072](../../../dev-docs/adr/0072-public-only-release-qualification.md)): account reads,
+orders and Report are NOT verified by release evidence. Only read-only suites ran, and
+no order was placed. The package's offline tests pass against SDK 5.0.0.
+
 # tribulnation-evedex 0.3.0
 
 Requires typed-evedex >=0.4.0 (was >=0.3.1) and SDK >=4.6.0 (unchanged). A minor
