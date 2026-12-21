@@ -4,7 +4,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-import asyncio
 
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
 from typed_nado.schemas import Symbol
@@ -33,6 +32,7 @@ from tribulnation.sdk.market import (
   SpotRules,
   Trade,
 )
+from tribulnation.sdk.util import confirm_each, wait_final
 
 from ..core import QUOTE_ASSET, QUOTE_PRODUCT, random_client_order_id, x18
 from . import account, books, history, stats
@@ -171,9 +171,12 @@ class OrderBookMarket(Public, Market):
     )
     if confirm is None:
       return response
-    return await ordering.confirmed(
-      self.shared, self.product_id, order, response, confirm
-    )
+    else:
+      return await wait_final(
+        response,
+        lambda: ordering.final_fill(self.shared, self.product_id, order, response.id),
+        confirm,
+      )
 
   async def place_orders(
     self,
@@ -190,19 +193,16 @@ class OrderBookMarket(Public, Market):
     )
     if confirm is None:
       return results
-
-    async def one(
-      order: Order, result: OrderResponse | Exception
-    ) -> OrderResponse | Exception:
-      if isinstance(result, Exception):
-        return result
-      return await ordering.confirmed(
-        self.shared, self.product_id, order, result, confirm
+    else:
+      return await confirm_each(
+        orders,
+        results,
+        lambda order, response: wait_final(
+          response,
+          lambda: ordering.final_fill(self.shared, self.product_id, order, response.id),
+          confirm,
+        ),
       )
-
-    return await asyncio.gather(
-      *[one(order, result) for order, result in zip(orders, results, strict=True)]
-    )
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by digest.

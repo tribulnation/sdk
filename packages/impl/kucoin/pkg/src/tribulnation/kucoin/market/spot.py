@@ -134,9 +134,7 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
       base=spot_balance(rows, rules.base), quote=spot_balance(rows, rules.quote)
     )
 
-  def reply_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
+  def reply_final(self, response: OrderResponse) -> bool:
     """Whether the synchronous reply is final: it is sent after matching, so an IOC
     (`MARKET`, or `LIMIT` with the `IOC` setting) comes back `done` with its total
     `dealSize`, while a resting order comes back `open` with only what filled on

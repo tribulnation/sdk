@@ -12,7 +12,7 @@ from typed_nado import order_appendix
 from tribulnation.nado.core import Shared
 from tribulnation.nado.market.markets import NadoPerpMarket
 from tribulnation.sdk import OrderRejected
-from tribulnation.sdk.market import Order, _confirm
+from tribulnation.sdk.market import Order
 
 from .conftest import SENDER, X18, Fake
 
@@ -23,13 +23,6 @@ SHORT = timedelta(milliseconds=300)
 """A timeout the stubs never answer within."""
 SELL: Order = {'type': 'MARKET', 'qty': '-0.003', 'price': '30000'}
 LIMIT: Order = {'type': 'LIMIT', 'qty': '0.003', 'price': '30000'}
-
-
-@pytest.fixture(autouse=True)
-def fast(monkeypatch: pytest.MonkeyPatch):
-  """Poll every few milliseconds, so tests take no time."""
-  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(milliseconds=5))
-  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=20))
 
 
 def archived(amount: int, filled: int, type: Any = 'ioc') -> Any:

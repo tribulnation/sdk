@@ -2,7 +2,7 @@
 
 from typing_extensions import Any, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from tribulnation.sdk.impl.accounts import VenueId
@@ -43,7 +43,7 @@ class FakeMarket(Market):
     return 'fake'
 
   async def place_order(
-    self, order: Order, *, settings: Any = {}, confirm: Any = None
+    self, order: Order, *, settings: Any = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     self.placed.append(order)
     return OrderResponse(id=str(len(self.placed)))

@@ -126,7 +126,7 @@ async def test_confirm_ends_unknown_while_the_order_is_not_found(
     monkeypatch.setattr(venue.client.spot.http.account, 'order', reads)
     order = cast(Order, {'type': 'MARKET', 'qty': '0.5', 'price': '100.01'})
     response = await market(venue).place_order(
-      order, confirm=timedelta(milliseconds=200)
+      order, confirm=timedelta(milliseconds=50)
     )
   assert response.filled_qty is None
   assert reads.await_count >= 2

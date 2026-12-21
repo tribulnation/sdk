@@ -22,6 +22,7 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
+from tribulnation.sdk.util import inactive_fill, wait_final
 
 from tribulnation.bybit.core import num
 from .impl import (
@@ -176,7 +177,13 @@ class SpotMarket(MarketMixin, Market):
     `confirm` as in `Market.place_order`; Bybit's reply only acknowledges the order,
     so it is confirmed by polling `query_order`.
     """
-    return await place_order(self, order, confirm=confirm)
+    response = await place_order(self, order)
+    if confirm is None:
+      return response
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def query_order(self, id: str) -> OrderState | None:
     """Read one order by ID, open or finished; `None` while Bybit shows none."""

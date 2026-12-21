@@ -16,7 +16,7 @@ from tribulnation.grvt.core import CLIENT_ORDER_IDS, Shared
 from tribulnation.grvt.market.markets import GrvtPerpMarket
 from tribulnation.grvt.market.orders import new_order
 from tribulnation.sdk import ApiError, AuthError, BadRequest, OrderRejected
-from tribulnation.sdk.market import Trade, _confirm
+from tribulnation.sdk.market import Trade
 
 BTC = 'BTC_USDT_Perp'
 ID = '9759235347865617030'
@@ -366,14 +366,6 @@ class Confirming:
     return reply
 
 
-@pytest.fixture
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Confirmation polls without waiting."""
-  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=1))
-
-
-@pytest.mark.usefixtures('fast_polls')
 async def test_confirm_polls_until_the_order_is_final(shared: Shared, fake: Any):
   """The `PENDING` reply is not final: lookups by client order id run until the order
   is no longer active; unknown (`1004`) and live orders keep polling."""
@@ -390,7 +382,6 @@ async def test_confirm_polls_until_the_order_is_final(shared: Shared, fake: Any)
   assert (placed.id, placed.filled_qty, venue.lookups) == (ID, Decimal('0.001'), 3)
 
 
-@pytest.mark.usefixtures('fast_polls')
 async def test_confirm_reads_an_ioc_that_matched_nothing_as_filled_zero(
   shared: Shared, fake: Any
 ):
@@ -406,7 +397,6 @@ async def test_confirm_reads_an_ioc_that_matched_nothing_as_filled_zero(
   assert placed.filled_qty == 0
 
 
-@pytest.mark.usefixtures('fast_polls')
 async def test_confirm_keeps_polling_an_order_not_proven_done(
   shared: Shared, fake: Any
 ):
@@ -427,7 +417,6 @@ async def test_confirm_keeps_polling_an_order_not_proven_done(
   assert (placed.filled_qty, venue.lookups) == (Decimal('0.001'), 3)
 
 
-@pytest.mark.usefixtures('fast_polls')
 async def test_confirm_times_out_unknown(shared: Shared, fake: Any):
   """Still active at the deadline: placed, fill unknown (`None`)."""
   Confirming(fake, order('OPEN'))

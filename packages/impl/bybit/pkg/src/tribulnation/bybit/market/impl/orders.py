@@ -1,11 +1,8 @@
 """Placing and reading this market's orders."""
 
-from dataclasses import replace
-from datetime import timedelta
 from decimal import Decimal
 
 from tribulnation.sdk.market import Order, OrderResponse, OrderState
-from tribulnation.sdk.market._confirm import wait_final
 
 from .mixin import MarketMixin
 from .parse import order_request, parse_order
@@ -53,13 +50,8 @@ async def query_order(self: MarketMixin, id: str) -> OrderState | None:
   return None
 
 
-async def place_order(
-  self: MarketMixin, order: Order, *, confirm: timedelta | None = None
-) -> OrderResponse:
+async def place_order(self: MarketMixin, order: Order) -> OrderResponse:
   """Send one order; the reply only acknowledges it, so `filled_qty` stays unset.
-
-  `confirm` as in `Market.place_order`: the order is final once `query_order` reads
-  it inactive.
 
   A `MARKET` order reads the symbol's tick size (from the cached catalogue) to
   round its protective limit price.
@@ -71,13 +63,4 @@ async def place_order(
   response = await self.call_bybit(
     lambda: self.client.trade.create_order(request, validate=self.validate)
   )
-  placed = OrderResponse(id=response['orderId'], details=response)
-  if confirm is None:
-    return placed
-
-  async def read() -> Decimal | None:
-    state = await query_order(self, placed.id)
-    return abs(state.filled_qty) if state is not None and not state.active else None
-
-  fill = await wait_final(placed.id, read, confirm)
-  return replace(placed, filled_qty=fill)
+  return OrderResponse(id=response['orderId'], details=response)

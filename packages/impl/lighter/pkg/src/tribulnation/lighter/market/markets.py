@@ -1,7 +1,7 @@
 """Perpetual and spot Market objects; market ids are the venue's numeric `market_id`."""
 
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 import asyncio
@@ -12,7 +12,7 @@ from typed_lighter.tx.cancel_all_orders import (
   ScheduleCancelAll,
 )
 from tribulnation.sdk.core import ApiError, OverflowPolicy, PaginatedResponse
-from tribulnation.sdk.market._confirm import wait_final
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -155,13 +155,10 @@ class MarketBase(Public, Market):
     )
     if confirm is None:
       return response
-
-    async def read() -> Decimal | None:
-      state = await self.query_order(response.id)
-      return abs(state.filled_qty) if state is not None and not state.active else None
-
-    fill = await wait_final(response.id, read, confirm)
-    return replace(response, filled_qty=fill)
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by client order index."""

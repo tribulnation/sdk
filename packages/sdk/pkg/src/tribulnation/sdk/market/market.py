@@ -55,26 +55,6 @@ POSITION_LIMIT_TTL = timedelta(seconds=30)
 are polled for every market of an account, so its reads share by default."""
 
 
-def open_trades_stream(
-  market: 'Market',
-  *,
-  queue_size: int,
-  overflow: OverflowPolicy,
-  settings: Settings,
-) -> AsyncContextManager[AsyncIterable[Trade]]:
-  """Call `market.trades_stream`, passing `settings` only when there are any.
-
-  Venue packages released before `trades_stream` took `settings` have no such
-  parameter; leaving it out when empty keeps them working with this core until a caller
-  actually asks for a venue option.
-  """
-  if not settings:
-    return market.trades_stream(queue_size=queue_size, overflow=overflow)
-  return market.trades_stream(
-    queue_size=queue_size, overflow=overflow, settings=settings
-  )
-
-
 class Market(SDK):
   """An abstract market interface: books, trades, orders, rules and fees.
 
@@ -382,10 +362,8 @@ class Market(SDK):
     unsigned fill. Not final in time, ``filled_qty`` is ``None``: the order was placed
     and its fill is unknown. With ``MARKET``, one call therefore places the order and
     answers its definitive fill, or ``None``. Meant for immediate orders (IOC or
-    ``MARKET``); a resting order waits out ``confirm``. Each venue decides in its own
-    ``place_order`` whether its reply is already final or it must read the order
-    until it is (ADR 0083). Markets that do not trade raise `NotImplementedError`
-    whatever ``confirm`` is.
+    ``MARKET``); a resting order waits out ``confirm``. Markets that do not trade
+    raise `NotImplementedError` whatever ``confirm`` is.
 
     Raises:
       OrderRejected: The venue definitively refused the order: nothing rests and

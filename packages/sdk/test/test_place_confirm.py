@@ -1,7 +1,7 @@
 """`place_order(..., confirm=...)`: the polling helper venues confirm with, and the
 default `place_orders` (ADR 0083)."""
 
-from typing_extensions import Any, Sequence
+from typing_extensions import Any, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -19,8 +19,7 @@ from tribulnation.sdk.market import (
   OrderState,
   Settings,
 )
-from tribulnation.sdk.market import _confirm
-from tribulnation.sdk.market._confirm import wait_final
+from tribulnation.sdk.util import confirm, wait_final
 
 FAST = timedelta(milliseconds=60)
 """A timeout far above the polls' delays."""
@@ -44,15 +43,10 @@ class Reads:
     return entry
 
 
-@pytest.fixture(autouse=True)
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Poll every few milliseconds, so several reads fit in a short timeout."""
-  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(milliseconds=1))
-  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=4))
-
-
-async def wait(reads: Reads, timeout: timedelta = FAST) -> Decimal | None:
-  return await wait_final('order-1', reads, timeout)
+async def wait(
+  read: Callable[[], Awaitable[Decimal | None]], timeout: timedelta = FAST
+) -> Decimal | None:
+  return (await wait_final(OrderResponse(id='order-1'), read, timeout)).filled_qty
 
 
 async def test_a_final_read_answers_its_fill():
@@ -85,16 +79,19 @@ async def test_not_final_in_time_is_none(script: list[Decimal | None | Exception
   assert reads.calls >= 2
 
 
-async def test_only_the_last_failed_read_is_logged(caplog: pytest.LogCaptureFixture):
-  reads = Reads([NetworkError('down')])
+async def test_every_failed_read_is_logged_with_its_traceback(
+  caplog: pytest.LogCaptureFixture,
+):
+  down, missing = NetworkError('down'), KeyError('status')
+  reads = Reads([down, missing, Decimal('1')])
 
-  with caplog.at_level(logging.WARNING, logger=_confirm.__name__):
-    assert await wait(reads, SHORT) is None
+  with caplog.at_level(logging.WARNING, logger=confirm.__name__):
+    assert await wait(reads) == 1
 
-  assert reads.calls >= 2
   assert [r.getMessage() for r in caplog.records] == [
-    "Order order-1: confirmation read failed: NetworkError('down')"
-  ]
+    'Order order-1: confirmation read failed'
+  ] * 2
+  assert [r.exc_info[1] for r in caplog.records if r.exc_info] == [down, missing]
 
 
 async def test_the_wait_doubles_up_to_the_max_poll(monkeypatch: pytest.MonkeyPatch):
@@ -109,7 +106,7 @@ async def test_the_wait_doubles_up_to_the_max_poll(monkeypatch: pytest.MonkeyPat
   reads = Reads([None, None, None, None, Decimal('1')])
 
   assert await wait(reads, timedelta(seconds=10)) == 1
-  assert delays == pytest.approx([0.001, 0.002, 0.004, 0.004, 0.004])
+  assert delays == pytest.approx([0.001, 0.002, 0.004, 0.008, 0.01])
 
 
 async def test_a_hanging_read_does_not_outlast_the_timeout():
@@ -119,7 +116,7 @@ async def test_a_hanging_read_does_not_outlast_the_timeout():
   loop = asyncio.get_running_loop()
   start = loop.time()
 
-  assert await wait_final('order-1', hang, SHORT) is None
+  assert await wait(hang, SHORT) is None
   assert loop.time() - start < 1
 
 

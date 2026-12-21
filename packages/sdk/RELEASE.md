@@ -20,7 +20,9 @@ Breaking changes:
    module functions `check_confirm`, `place_on` and `place_many_on` in
    `tribulnation.sdk.market.market`. Call `place_order(..., confirm=...)` directly; a
    venue's finality rule now lives in its own `place_order`, and every venue polls on
-   one schedule (first read after 100 ms, doubling up to 1 s).
+   one schedule (first read after 100 ms, doubling up to 1 s), logging every failed
+   read. Venue implementations confirm with `wait_final`, `inactive_fill` and
+   `confirm_each` from `tribulnation.sdk.util`.
 3. **No capability check.** The shortcuts no longer raise `NotImplementedError` before
    placing when a market cannot confirm: every market that trades confirms.
 4. **Adapter floors.** Venue packages released before 5.0 call the removed helpers or
@@ -53,8 +55,10 @@ New since 4.7.0:
    Reports read with the API key and never open the session file. The EVEDEX factory
    passes the new fields, so it needs tribulnation-evedex 0.3.0 or later.
 
-The gateway wire protocol is unchanged: `confirm` travels in seconds and the reply
-carries `confirmed: true`, so gateways and proxies from 4.6 on interoperate.
+The gateway's `place_order` reply no longer carries `confirmed`. Run gateway and proxy
+on 5.x together: a 4.6 or 4.7 proxy reads a 5.0 gateway's confirmed fill as `None`
+(unknown), and a gateway older than 4.6 ignores `confirm`, so a 5.0 proxy would read its
+placement reply as final.
 
 This release goes with tribulnation-aster 0.20.0, -binance 0.11.0, -bit2me 0.12.0,
 -bitget 0.17.0, -bybit 0.12.0, -coinbase 0.8.0, -deribit 0.8.0, -dydx 0.25.0,

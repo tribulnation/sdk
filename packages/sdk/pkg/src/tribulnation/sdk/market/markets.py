@@ -44,7 +44,6 @@ from .market import (
   SpotMarket,
   MarginMarket,
   PerpMarket,
-  open_trades_stream,
 )
 from .exchange import Exchange, SpotExchange, MarginExchange, PerpExchange
 from .venue import TradingVenue
@@ -373,8 +372,8 @@ class TradingMarkets(SDK):
         each venue reads only its own key.
     """
     market = await self.market(market_id)
-    async with open_trades_stream(
-      market, queue_size=queue_size, overflow=overflow, settings=settings
+    async with market.trades_stream(
+      queue_size=queue_size, overflow=overflow, settings=settings
     ) as stream:
       yield stream
 

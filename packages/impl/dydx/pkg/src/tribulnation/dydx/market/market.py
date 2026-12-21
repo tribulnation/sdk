@@ -6,13 +6,12 @@ from typing_extensions import (
   Sequence,
 )
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 import logging
 
 from tribulnation.sdk.core import PaginatedResponse, ApiError, OverflowPolicy
-from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market import (
   Book,
   detached_books,
@@ -32,6 +31,7 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
+from tribulnation.sdk.util import wait_final
 
 from typed_dydx.indexer.schemas import PerpetualMarket
 
@@ -263,16 +263,14 @@ class Market(MarketMixin, PerpMarket):
     response = await place_order(self, order, settings=settings)
     if confirm is None:
       return response
-
-    async def read() -> Decimal | None:
-      """The order's fill once final (`impl.confirm`), else `None`."""
-      if (good_til_block := short_term_expiry(response)) is not None:
-        return await short_term_fill(self, response, good_til_block=good_til_block)
-      else:
-        return await stateful_fill(self, response)
-
-    fill = await wait_final(response.id, read, confirm)
-    return replace(response, filled_qty=fill)
+    elif (good_til_block := short_term_expiry(response)) is not None:
+      return await wait_final(
+        response,
+        lambda: short_term_fill(self, response, good_til_block=good_til_block),
+        confirm,
+      )
+    else:
+      return await wait_final(response, lambda: stateful_fill(self, response), confirm)
 
   async def query_order(self, id: str) -> OrderState | None:
     return await query_order(self, id)

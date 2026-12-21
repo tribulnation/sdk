@@ -5,8 +5,6 @@ The SDK order id is the order's digest, the id Nado queries and cancels by. A
 queries and fill events but does not keep unique.
 """
 
-from dataclasses import replace
-from datetime import timedelta
 from decimal import Decimal
 
 from typing_extensions import Any, Mapping, Sequence
@@ -16,7 +14,6 @@ from typed_nado import schemas
 from typed_nado.schemas import PlaceOrderRequest, Symbol
 from tribulnation.sdk.core import BadRequest, OrderNotFound, OrderRejected
 from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
-from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.util import ceil2tick, to_decimal, trunc2tick
 
 from ..core import CLIENT_ORDER_IDS, GTC_EXPIRATION, Shared, to_x18, x18
@@ -341,20 +338,3 @@ async def final_fill(
     and (immediate(state) or state.filled_qty == state.qty)
   ):
     return abs(state.filled_qty)
-
-
-async def confirmed(
-  shared: Shared,
-  product_id: int,
-  order: Order,
-  response: OrderResponse,
-  timeout: timedelta,
-) -> OrderResponse:
-  """`response` with the order's final fill, polling `final_fill` for up to `timeout`;
-  `filled_qty` is `None` if it is not final in time."""
-  fill = await wait_final(
-    response.id,
-    lambda: final_fill(shared, product_id, order, response.id),
-    timeout,
-  )
-  return replace(response, filled_qty=fill)

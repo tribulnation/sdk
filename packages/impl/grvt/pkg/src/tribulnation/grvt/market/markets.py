@@ -2,7 +2,7 @@
 (`BTC_USDT_Perp`, `GRVT_USDT_SpotSwap`)."""
 
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -10,7 +10,6 @@ from decimal import Decimal
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence, cast
 from typed_grvt.schemas import Order as GrvtOrder
 from tribulnation.sdk.core import MissingData, OverflowPolicy, PaginatedResponse
-from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -35,6 +34,7 @@ from tribulnation.sdk.market import (
   SpotRules,
   Trade,
 )
+from tribulnation.sdk.util import wait_final
 
 from ..core import random_client_order_id
 from . import account, books, history, orders, stats
@@ -132,21 +132,21 @@ class OrderBookMarket(Public, Market):
     response = await orders.place_order(
       self.shared, self.instrument, order, settings.get('grvt', {})
     )
-    if confirm is None:
-      return response
 
     async def read() -> Decimal | None:
-      """Its unsigned fill once `FILLED`, `CANCELLED` or `REJECTED`, else `None`. An
-      order with no `state` or with status `UNSPECIFIED` is not proven done, so
-      confirmation keeps polling it."""
-      state = await self.query_order(response.id)
-      if state is None:
-        return None
-      venue_state = cast(GrvtOrder, state.details).get('state')
-      if venue_state is not None and venue_state['status'] in FINAL_STATUSES:
+      """Its unsigned fill once `FILLED`, `CANCELLED` or `REJECTED`, else `None`: an
+      order with no `state` or with status `UNSPECIFIED` is not proven done."""
+      if (
+        (state := await self.query_order(response.id)) is not None
+        and (venue := cast(GrvtOrder, state.details).get('state')) is not None
+        and venue['status'] in FINAL_STATUSES
+      ):
         return abs(state.filled_qty)
 
-    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
+    if confirm is None:
+      return response
+    else:
+      return await wait_final(response, read, confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by client order id."""

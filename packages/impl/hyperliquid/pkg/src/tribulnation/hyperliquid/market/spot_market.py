@@ -1,11 +1,10 @@
 from typing_extensions import AsyncContextManager, AsyncIterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import Decimal
 import secrets
 
 from tribulnation.sdk.core import PaginatedResponse, OverflowPolicy
-from tribulnation.sdk.market._confirm import wait_final
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   CancelAfter,
   Candle,
@@ -130,12 +129,10 @@ class SpotMarket(SpotMarketMixin, _SpotMarket):
     response = await place_order(self, order, settings=settings)
     if confirm is None or placement_final(response):
       return response
-
-    async def read() -> Decimal | None:
-      state = await self.query_order(response.id)
-      return abs(state.filled_qty) if state is not None and not state.active else None
-
-    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   @wrap_exceptions
   async def cancel_order(self, id: str, *, settings: Settings = {}):

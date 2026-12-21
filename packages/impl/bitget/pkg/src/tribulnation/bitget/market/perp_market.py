@@ -25,6 +25,7 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
+from tribulnation.sdk.util import inactive_fill, wait_final
 
 from .impl import (
   CANDLE_INTERVALS,
@@ -231,7 +232,13 @@ class PerpMarket(MarketMixin, _PerpMarket):
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     """Place an order; see `impl.trading.place_order`."""
-    return await trading.place_order(self, order, settings=settings, confirm=confirm)
+    response = await trading.place_order(self, order, settings=settings)
+    if confirm is None or response.filled_qty is not None:
+      return response
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel an order; see `impl.trading.cancel_order`."""

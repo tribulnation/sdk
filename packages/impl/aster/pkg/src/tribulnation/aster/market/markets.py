@@ -42,7 +42,7 @@ from tribulnation.sdk.core import (
   PositionLimitExceeded,
   PaginatedResponse,
 )
-from tribulnation.sdk.market._confirm import wait_final
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -759,12 +759,10 @@ class NativeMarket(Public, Market):
       response.filled_qty is not None and row.get('status') in FINAL_STATUSES
     ):
       return response
-
-    async def read() -> Decimal | None:
-      state = await self.query_order(response.id)
-      return abs(state.filled_qty) if state is not None and not state.active else None
-
-    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel one order and return the native acknowledgement.

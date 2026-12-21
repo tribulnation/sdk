@@ -1,8 +1,7 @@
 """Market methods whose shape is the same on KuCoin spot and linear perpetuals."""
 
 from abc import abstractmethod
-import asyncio
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing_extensions import (
@@ -22,7 +21,7 @@ from tribulnation.sdk.core import (
   OverflowPolicy,
   PositionLimitExceeded,
 )
-from tribulnation.sdk.market._confirm import wait_final
+from tribulnation.sdk.util import confirm_each, inactive_fill, wait_final
 from tribulnation.sdk.market import (
   Book,
   Market,
@@ -194,7 +193,10 @@ class NativeMarket(Public, Market):
       if refused(exc):
         raise refusal(exc) from exc
       raise
-    return await self._confirm(order, response, settings, confirm)
+    if confirm is None:
+      return response
+    else:
+      return await self.confirmed(response, confirm=confirm)
 
   async def reconcile(self, order: NativeOrder, exc: Unacknowledged) -> OrderResponse:
     """The order an unanswered placement created, found by its client order ID.
@@ -237,37 +239,24 @@ class NativeMarket(Public, Market):
       batch = orders[offset : offset + BATCH]
       results.extend(await self.place_batch(batch, settings=settings, venue=venue))
 
-    async def one(
-      order: Order, result: OrderResponse | Exception
-    ) -> OrderResponse | Exception:
-      if isinstance(result, Exception):
-        return result
-      return await self._confirm(order, result, settings, confirm)
+    if confirm is None:
+      return results
+    else:
+      return await confirm_each(
+        orders, results, lambda _, response: self.confirmed(response, confirm=confirm)
+      )
 
-    return await asyncio.gather(
-      *[one(order, result) for order, result in zip(orders, results, strict=True)]
-    )
-
-  async def _confirm(
-    self,
-    order: Order,
-    response: OrderResponse,
-    settings: Settings,
-    confirm: timedelta | None,
+  async def confirmed(
+    self, response: OrderResponse, *, confirm: timedelta
   ) -> OrderResponse:
-    """`confirm` one placed order: a reply `reply_final` declares final answers at
-    once, any other is polled through `query_order` until no longer active."""
-    if confirm is None or (
-      response.filled_qty is not None
-      and self.reply_final(order, response, settings=settings)
-    ):
+    """`response` once final, waiting up to `confirm`: a reply `reply_final` declares
+    final answers at once, any other is polled through `query_order`."""
+    if response.filled_qty is not None and self.reply_final(response):
       return response
-
-    async def read() -> Decimal | None:
-      state = await self.query_order(response.id)
-      return abs(state.filled_qty) if state is not None and not state.active else None
-
-    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def place_batch(
     self, orders: Sequence[Order], *, settings: Settings, venue: KucoinSettings
@@ -303,9 +292,7 @@ class NativeMarket(Public, Market):
     kucoin_settings(settings, scope=self.scope)
     return await super().replace_orders(orders, settings=settings)
 
-  def reply_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
+  def reply_final(self, response: OrderResponse) -> bool:
     """Whether a placement's `filled_qty` is final: here always once it is set.
 
     Perpetual and UTA placements set it only from a read-back that found the IOC

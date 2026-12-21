@@ -215,9 +215,10 @@ inferred from the code.
 
 Every Market takes `confirm` in `place_order` (and in `place_orders`, if it overrides
 it). A Market that trades returns its placement response as is where that response is
-already final, and otherwise reads the order back until it is, through the private
-`tribulnation.sdk.market._confirm.wait_final`; a Market that does not trade raises
-`NotImplementedError` ([ADR 0083](dev-docs/adr/0083-confirm-is-a-place-order-parameter.md)).
+already final, and otherwise reads the order back until it is with
+`tribulnation.sdk.util.wait_final` (`inactive_fill` is the usual read, `confirm_each`
+confirms a batch); a Market that does not trade raises `NotImplementedError`
+([ADR 0083](dev-docs/adr/0083-confirm-is-a-place-order-parameter.md)).
 
 For Market, declare `kinds = ["spot"]`, `["perp"]` or `["spot", "perp"]`: the kinds of
 market the venue serves. A contract method with a `kind` (`docs/contract/market.yml`)

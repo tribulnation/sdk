@@ -176,7 +176,7 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `collateral_id` | `value`: collateral ID string |
 | `perp_position` | `position`: `PerpPosition`, `{"size", "entry_price", "liquidation_price"}`; `liquidation_price` is a Decimal or `null` when there is none, and gateways predating it omit it (read as `null`) |
 | `remaining_position_limit` | `limit`: `RemainingPositionLimit`, `{"long", "short"}`, each a Decimal or `null` when no limit is known |
-| `place_order` | `response`: `OrderResponse`, `confirmed`?: `true` when the gateway honoured `confirm`; absent otherwise, and from gateways predating it (clients then read `filled_qty` as `null`) |
+| `place_order` | `response`: `OrderResponse` |
 | `replace_order` | `response`: `OrderResponse` |
 | `replace_orders` | `results`: list of `{"response"?, "error"?, "exc"?}`, one per entry in request order: the order now resting, or the entry's error and exception class |
 | `cancel_order`, `cancel_open_orders` | `result`: venue-specific JSON |
@@ -209,7 +209,7 @@ An IOC sell confirmed within 5 seconds, with its total fill:
 
 ```json
 {"tag":"place_order","id":"5d2a…","market_id":"hl:perp:BTC","order":{"type":"LIMIT","qty":"-0.02","price":"63900"},"settings":{"hyperliquid":{"limit_tif":"Ioc"}},"confirm":5.0}
-{"tag":"place_order","id":"5d2a…","response":{"id":"184920371","details":{…},"filled_qty":"0.013"},"confirmed":true}
+{"tag":"place_order","id":"5d2a…","response":{"id":"184920371","details":{…},"filled_qty":"0.013"}}
 ```
 
 A rejected order:

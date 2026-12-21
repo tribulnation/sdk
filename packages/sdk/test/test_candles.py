@@ -102,7 +102,7 @@ class FakeMarket(Market):
     raise NotImplementedError
 
   async def place_order(
-    self, order: Any, *, settings: Any = {}, confirm: Any = None
+    self, order: Any, *, settings: Any = {}, confirm: timedelta | None = None
   ) -> Any:
     raise NotImplementedError
 

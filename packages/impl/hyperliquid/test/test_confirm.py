@@ -15,7 +15,7 @@ from tribulnation.hyperliquid.market.impl.mixin import PerpMeta, Shared, SpotMet
 from tribulnation.hyperliquid.market.perps_market import PerpMarket
 from tribulnation.hyperliquid.market.spot_market import SpotMarket
 from tribulnation.sdk.core import OrderRejected
-from tribulnation.sdk.market import Order, Settings, _confirm
+from tribulnation.sdk.market import Order, Settings
 
 WAIT = timedelta(seconds=5)
 """A confirmation timeout far above the stubs' answers."""
@@ -25,13 +25,6 @@ GTC: Order = {'qty': Decimal('2'), 'price': Decimal('10'), 'type': 'LIMIT'}
 IOC: Settings = {'hyperliquid': {'limit_tif': 'Ioc'}}
 SHORT = timedelta(milliseconds=300)
 IOC_NO_MATCH = 'Order could not immediately match against any resting orders. asset=3'
-
-
-@pytest.fixture(autouse=True)
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Poll without the production backoff."""
-  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=10))
 
 
 def placed(*statuses: Any) -> dict[str, Any]:

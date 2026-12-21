@@ -2,7 +2,7 @@
 
 from typing_extensions import Any, AsyncIterable, Sequence, Collection, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from decimal import Decimal
 from datetime import datetime, timedelta
 import asyncio
@@ -463,11 +463,7 @@ class ProxyMarket(Market):
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Forward place order through the gateway; the gateway's market confirms.
-
-    A gateway that ignores `confirm` (an older one) answers unconfirmed: `filled_qty`
-    is then `None`, as for an order not final in time.
-    """
+    """Forward place order through the gateway; the gateway's market confirms."""
     resp: codec.PlaceOrderResp = await self._conn.call(
       codec.PlaceOrderReq(
         id=self._mid(),
@@ -477,27 +473,7 @@ class ProxyMarket(Market):
         confirm=confirm.total_seconds() if confirm is not None else msgspec.UNSET,
       )
     )
-    if confirm is None or resp.confirmed:
-      return resp.response
-    else:
-      return replace(resp.response, filled_qty=None)
-
-  async def place_orders(
-    self,
-    orders: Sequence[Order],
-    *,
-    settings: Settings = {},
-    confirm: timedelta | None = None,
-  ) -> Sequence[OrderResponse | Exception]:
-    """Forward place orders through the gateway: one result per order, the response or its error."""
-
-    async def one(order: Order) -> OrderResponse | Exception:
-      try:
-        return await self.place_order(order, settings=settings, confirm=confirm)
-      except Exception as e:
-        return e
-
-    return list(await asyncio.gather(*[one(o) for o in orders]))
+    return resp.response
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Forward cancel order through the gateway."""

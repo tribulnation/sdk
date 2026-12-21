@@ -29,7 +29,6 @@ from tribulnation.sdk.market import (
   is_margin,
   VolumeQuota,
 )
-from tribulnation.sdk.market.market import open_trades_stream
 from tribulnation.sdk.market.types.book import reading_books_only
 
 from . import codec
@@ -222,8 +221,7 @@ class Gateway:
           )
         case codec.TradesStreamReq():
           market = await self._market(msg.market_id)
-          stream_cm = open_trades_stream(
-            market,
+          stream_cm = market.trades_stream(
             queue_size=msg.queue_size,
             overflow=msg.overflow,
             settings=msg.settings,
@@ -412,13 +410,11 @@ class Gateway:
           ).remaining_position_limit(ttl=msg.ttl),
         )
       case codec.PlaceOrderReq():
-        confirm = parse_confirm(msg.confirm)
         return codec.PlaceOrderResp(
           id=msg.id,
           response=await (await self._market(msg.market_id)).place_order(
-            msg.order, settings=msg.settings, confirm=confirm
+            msg.order, settings=msg.settings, confirm=parse_confirm(msg.confirm)
           ),
-          confirmed=confirm is not None,
         )
       case codec.CancelOrderReq():
         return codec.CancelOrderResp(

@@ -14,7 +14,7 @@ from typed_lighter.scaling import Scaler
 
 from tribulnation.lighter.core import ClientIndexes, Shared
 from tribulnation.lighter.market.markets import LighterPerpMarket
-from tribulnation.sdk.market import Order, Settings, _confirm
+from tribulnation.sdk.market import Order, Settings
 
 WAIT = timedelta(seconds=5)
 """A confirmation timeout far above the stubs' answers."""
@@ -24,13 +24,6 @@ INDEX = 1764000000000001
 SELL: Order = {'qty': '-0.5', 'price': '2500', 'type': 'LIMIT'}
 IOC: Settings = {'lighter': {'time_in_force': 'immediate-or-cancel'}}
 SHORT = timedelta(milliseconds=300)
-
-
-@pytest.fixture(autouse=True)
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Poll without the production backoff."""
-  monkeypatch.setattr(_confirm, 'FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(_confirm, 'MAX_POLL', timedelta(milliseconds=10))
 
 
 class FixedIndexes(ClientIndexes):

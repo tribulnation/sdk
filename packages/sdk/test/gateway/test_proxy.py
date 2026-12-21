@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -54,7 +54,6 @@ from tribulnation.sdk.market import (
   TradingMarkets,
   VolumeQuota,
 )
-from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.market.types.book import reading_books_only
 from tribulnation.sdk.market.exchange import PerpExchange
 from tribulnation.sdk.market.venue import ExchangeDescription, TradingVenue
@@ -282,15 +281,10 @@ class MockMarket(PerpMarket):
       raise self.state.place_order_error
     if (error := self.state.place_errors.get(Decimal(order['price']))) is not None:
       raise error
-    response = OrderResponse(id='order-1', filled_qty=Decimal('0.5'))
-    if confirm is None:
-      return response
-
-    async def read() -> Decimal | None:
-      state = self.state.order_state
-      return abs(state.filled_qty) if state and not state.active else None
-
-    return replace(response, filled_qty=await wait_final(response.id, read, confirm))
+    if confirm is not None and (state := self.state.order_state) is not None:
+      return OrderResponse(id='order-1', filled_qty=abs(state.filled_qty))
+    else:
+      return OrderResponse(id='order-1', filled_qty=Decimal('0.5'))
 
   async def query_order(self, id: str) -> OrderState | None:
     return self.state.order_state
@@ -1070,31 +1064,10 @@ async def test_gateway_refuses_out_of_range_confirm_before_placing(
   assert mock_state.confirms == []
 
 
-@pytest.mark.asyncio
-async def test_a_gateway_ignoring_confirm_answers_no_fill(
-  sdk: ProxySDK, monkeypatch: pytest.MonkeyPatch
-) -> None:
-  """An older gateway places the order unconfirmed: its fill is unknown."""
-  market = await sdk.perp_market(MARKET_ID)
-
-  async def old_gateway(req: codec.CallReq) -> codec.PlaceOrderResp:
-    return codec.PlaceOrderResp(
-      id=req.id, response=OrderResponse(id='o', filled_qty=Decimal('0'))
-    )
-
-  monkeypatch.setattr(sdk._conn, 'call', old_gateway)
-  order: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('100')}
-
-  response = await market.place_order(order, confirm=timedelta(seconds=1))
-
-  assert response == OrderResponse(id='o')
-
-
 def test_unconfirmed_place_order_frames_are_unchanged() -> None:
-  """Without `confirm`, request and reply frames carry no new fields."""
+  """Without `confirm`, the request frame carries no new field."""
   order: Order = {'type': 'LIMIT', 'qty': Decimal('1'), 'price': Decimal('100')}
   req = codec.PlaceOrderReq(id='p', market_id=MARKET_ID, order=order)
-  resp = codec.PlaceOrderResp(id='p', response=OrderResponse(id='o'))
   confirmed = codec.PlaceOrderReq(id='p', market_id=MARKET_ID, order=order, confirm=2.5)
 
   assert set(json.loads(codec.encode_client(req))) == {
@@ -1104,7 +1077,6 @@ def test_unconfirmed_place_order_frames_are_unchanged() -> None:
     'order',
     'settings',
   }
-  assert 'confirmed' not in json.loads(codec.encode_server(resp))
   assert json.loads(codec.encode_client(confirmed))['confirm'] == 2.5
   assert codec.decode_client(codec.encode_client(confirmed)) == confirmed
 
@@ -1450,62 +1422,3 @@ def test_account_requests_roundtrip(msg: codec.CallReq) -> None:
   wire = json.loads(codec.encode_client(msg))
   assert wire['account_id'] == ALIAS
   assert 'venue_id' not in wire
-
-
-@dataclass
-class LegacyTradesMarket(MockMarket):
-  """A venue market from before `trades_stream` took `settings`."""
-
-  @asynccontextmanager
-  async def trades_stream(  # type: ignore[override]
-    self, *, queue_size: int = 1000, overflow: OverflowPolicy = 'fail'
-  ):
-    async def gen() -> AsyncIterator[Trade]:
-      yield Trade(
-        id='t1',
-        price=Decimal('100'),
-        qty=Decimal('1'),
-        time=datetime(2026, 10, 9, tzinfo=timezone.utc),
-        maker=True,
-      )
-
-    yield gen()
-
-
-class LegacyTradesGateway(Gateway):
-  def __init__(self, sdk: TradingMarkets, market: LegacyTradesMarket):
-    super().__init__(sdk)
-    self.market = market
-
-  async def _market(self, market_id: str) -> PerpMarket:
-    assert market_id == MARKET_ID
-    return self.market
-
-
-@pytest.mark.asyncio
-async def test_gateway_trades_stream_serves_a_market_without_settings() -> None:
-  """Without settings the gateway leaves the argument out, so a venue released before
-  `trades_stream` took `settings` keeps streaming; asking for settings fails it."""
-  gateway = LegacyTradesGateway(
-    MockSDK(MockState()),  # type: ignore[arg-type]
-    market=LegacyTradesMarket(MockState()),
-  )
-  results: list[list[codec.ServerMsg]] = []
-  for req in [
-    codec.TradesStreamReq(id='plain', market_id=MARKET_ID),
-    codec.TradesStreamReq(
-      id='dydx', market_id=MARKET_ID, settings={'dydx': {'trades_source': 'node'}}
-    ),
-  ]:
-    ws = FakeWebSocket()
-    sub_tasks: dict[str, asyncio.Task[None]] = {}
-    task = asyncio.create_task(gateway._stream(ws, req, sub_tasks))  # pyright: ignore[reportArgumentType]
-    sub_tasks[req.id] = task
-    await asyncio.wait_for(task, timeout=1)
-    results.append(ws.sent)
-
-  plain, dydx = results
-  assert [type(m) for m in plain] == [codec.TradesDataMsg, codec.EndMsg]
-  assert isinstance(plain[-1], codec.EndMsg) and plain[-1].exc is None
-  end = dydx[-1]
-  assert isinstance(end, codec.EndMsg) and end.exc is not None

@@ -33,14 +33,18 @@ stable for one keyword argument.
    `confirm_orders`, `placement_final`, `final_fill`, `CONFIRM_FIRST_POLL`,
    `CONFIRM_MAX_POLL`, and the module functions `check_confirm`, `place_on` and
    `place_many_on`.
-3. One private helper, `tribulnation.sdk.market._confirm.wait_final(id, read, timeout)`,
-   polls a venue's `read` (the order's final unsigned fill, or `None` while not final)
-   on one schedule for every venue: the first read after 100 ms, the wait doubling up
-   to 1 s. Failed reads are retried until the deadline and only the last is logged,
-   with the order `id`, so the response is never lost. Each venue decides in its own
-   `place_order` whether its reply is already final, and puts its own finality rule in
-   the `read` it passes; poll timing is not tunable per venue.
-   The default `place_orders` places and confirms each order concurrently.
+3. Venue implementations confirm with three functions in `tribulnation.sdk.util`, not
+   part of the user-facing API. `wait_final(response, read, timeout)` polls a venue's
+   `read` (the order's final unsigned fill, or `None` while not final) on one schedule
+   for every venue, the first read after 100 ms and the wait doubling up to 1 s, and
+   returns `response` with that fill. Every failed read is logged with its traceback
+   and retried until the deadline, so the placement response is never lost.
+   `inactive_fill(market, id)` is the common `read`: the fill once `query_order` shows
+   the order no longer active. `confirm_each` confirms each order of a batch placement
+   concurrently. Each venue decides in its own `place_order` whether its reply is
+   already final, and passes its own `read` where `inactive_fill` is not its finality
+   rule; poll timing is not tunable per venue. The default `place_orders` places and
+   confirms each order concurrently.
 4. Markets that do not trade (Binance, Bitget spot, Deribit, MEXC perpetuals) keep
    raising `NotImplementedError` from `place_order`, whatever `confirm` is.
 5. `TradingMarkets`, `TradingVenue`, `Exchange` and the gateway server pass `confirm`
@@ -63,5 +67,8 @@ stable for one keyword argument.
 2. Per-venue finality rules are as in ADR 0076's consequences 1 to 3, now inside each
    venue's `place_order`. Poll timing is no longer per venue: every venue polls on
    decision 3's one schedule.
-3. The gateway wire protocol is unchanged (`confirm` in seconds, `confirmed: true`), so
-   gateways and proxies of 4.6 and later interoperate.
+3. The `place_order` reply no longer carries ADR 0076's `confirmed` flag, which only
+   told a proxy whether a gateway older than 4.6 had ignored `confirm`. Run gateway and
+   proxy on 5.x: a 4.6 or 4.7 proxy reads a 5.0 gateway's confirmed fill as `None`
+   (unknown), and a gateway older than 4.6 ignores `confirm`, so a 5.0 proxy would
+   read its placement reply as final.

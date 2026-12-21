@@ -1,7 +1,7 @@
 """The perpetual Market object; market ids are the venue's instrument names."""
 
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import asyncio
@@ -9,7 +9,7 @@ import asyncio
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
 from typed_evedex.schemas import Instrument, TradingFees, User
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
-from tribulnation.sdk.market._confirm import wait_final
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -225,13 +225,10 @@ class EvedexPerpMarket(Public, PerpMarket):
       response.filled_qty is not None and response.details['status'] in FINAL
     ):
       return response
-
-    async def read() -> Decimal | None:
-      state = await self.query_order(response.id)
-      return abs(state.filled_qty) if state is not None and not state.active else None
-
-    fill = await wait_final(response.id, read, confirm)
-    return replace(response, filled_qty=fill)
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

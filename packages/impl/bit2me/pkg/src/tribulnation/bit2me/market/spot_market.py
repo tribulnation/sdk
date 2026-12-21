@@ -1,7 +1,7 @@
 """One Bit2Me Trading Spot market."""
 
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 import secrets
@@ -21,7 +21,7 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
-from tribulnation.sdk.market._confirm import wait_final
+from tribulnation.sdk.util import wait_final
 
 from .impl import (
   MarketMixin,
@@ -122,19 +122,15 @@ class SpotMarket(MarketMixin, Market):
     answers at once, any other is confirmed by polling `query_order`.
     """
     response = await place_order(self, order, settings=settings)
-    # `filled_qty` is set only for a `filled` or `cancelled` reply, which an order
-    # never leaves; an `open` reply, even for an IOC, is polled.
-    if confirm is None or response.filled_qty is not None:
-      return response
 
     async def read() -> Decimal | None:
-      # Final once `filled` or `cancelled` with the fill known (`filledAmount`, or
-      # the whole `amount` of a `filled` row).
-      state = await self.query_order(response.id)
-      return None if state is None else settled_fill(state.details)
+      if (state := await self.query_order(response.id)) is not None:
+        return settled_fill(state.details)
 
-    fill = await wait_final(response.id, read, confirm)
-    return replace(response, filled_qty=fill)
+    if confirm is None or response.filled_qty is not None:
+      return response
+    else:
+      return await wait_final(response, read, confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     return await cancel_order(self, id, settings=settings)

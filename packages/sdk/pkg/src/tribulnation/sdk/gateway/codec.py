@@ -640,12 +640,10 @@ class RemainingPositionLimitResp(Msg, kw_only=True, tag='remaining_position_limi
   limit: RemainingPositionLimit
 
 
-class PlaceOrderResp(Msg, kw_only=True, omit_defaults=True, tag='place_order'):
+class PlaceOrderResp(Msg, kw_only=True, tag='place_order'):
   """Acknowledgement of a placed order."""
 
   response: OrderResponse
-  confirmed: bool = False
-  """The gateway honoured `confirm`; an older gateway ignores it and never sets this."""
 
 
 class CancelOrderResp(Msg, kw_only=True, tag='cancel_order'):

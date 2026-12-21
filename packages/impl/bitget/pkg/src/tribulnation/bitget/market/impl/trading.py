@@ -13,7 +13,6 @@ debt first (the account's `repayMode: auto`). Bitget takes no `marginMode` or
 """
 
 from typing_extensions import Any, Literal, TypedDict, cast
-from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 import logging
@@ -27,7 +26,6 @@ from tribulnation.sdk.core import (
   OrderRejected,
 )
 from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
-from tribulnation.sdk.market._confirm import wait_final
 from tribulnation.sdk.util import to_decimal, whole_leverage
 from typed_bitget.uta.trade.order.info import OrderInfo
 from typed_bitget.uta.trade.order.place import LimitOrderRequest
@@ -205,11 +203,7 @@ async def order_info(self: MarketMixin, id: str) -> OrderInfo | None:
 
 
 async def place_order(
-  self: MarketMixin,
-  order: Order,
-  *,
-  settings: Settings = {},
-  confirm: timedelta | None = None,
+  self: MarketMixin, order: Order, *, settings: Settings = {}
 ) -> OrderResponse:
   """Place a `LIMIT` (`gtc`, or the settings' time in force), `POST_ONLY` or `MARKET`
   (an `ioc` limit at `price`) order.
@@ -219,7 +213,7 @@ async def place_order(
   else `None`. A failed read-back is logged and also leaves `filled_qty` `None`: the
   order was placed, so the placement is returned rather than an error a caller could
   retry into a second order. A set `filled_qty` is therefore always final;
-  `confirm` (as in `Market.place_order`) polls `query_order` only when it is `None`.
+  confirming the order polls `query_order` only when it is `None`.
 
   Raises:
     OrderRejected: Bitget refused it outright (`BadRequest`, or a code in
@@ -244,15 +238,7 @@ async def place_order(
     else:
       if info is not None and info['orderStatus'] in TERMINAL_STATUSES:
         filled = info['cumExecQty']
-  response = OrderResponse(id=result['orderId'], details=result, filled_qty=filled)
-  if confirm is None or filled is not None:
-    return response
-
-  async def read() -> Decimal | None:
-    state = await query_order(self, response.id)
-    return abs(state.filled_qty) if state is not None and not state.active else None
-
-  return replace(response, filled_qty=await wait_final(response.id, read, confirm))
+  return OrderResponse(id=result['orderId'], details=result, filled_qty=filled)
 
 
 async def cancel_order(self: MarketMixin, id: str) -> Any:
