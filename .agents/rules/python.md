@@ -37,7 +37,7 @@ Formatting and the mechanical rules (indentation, quotes, `typing_extensions`, n
 
 ### Package structure
 
-- Each repository's `docs/architecture.md` holds a normative module map (module, responsibility, allowed imports), enforced by `scripts/structure.py` from `scripts/check.py`. A new module requires a map row, and the change report must say why the code is not an extension of an existing module. Prefer extending an existing module.
+- Each repository's `docs/internals/modules.md` holds a normative module map (module, responsibility, allowed imports), enforced by `scripts/structure.py` from `scripts/check.py`. A new module requires a map row, and the change report must say why the code is not an extension of an existing module. Prefer extending an existing module.
 - Import direction follows the map: `domain` imports only `domain`; `parsing`, `providers` and `storage` import `domain` and themselves; `application` imports everything but `cli`; `cli` imports `application` and its own settings. A violation is a placement error, not a reason to widen the map.
 - A module the change pushes past 400 lines is split in the same change, following the map's boundaries.
 

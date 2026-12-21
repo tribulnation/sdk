@@ -1,6 +1,6 @@
 ---
 name: review-code
-description: Review user-specified code, diffs, files, commits, or the last changes made by the agent when no target is specified. Use for code-review requests that should check Python code against the repository's .agents/rules/python.md and report bugs, regressions, style violations, missing tests, and maintainability risks before summaries.
+description: Review user-specified code, diffs, files, commits, or the last changes made by the agent when no target is specified. Use for code-review requests that should check code against the Simplicity bar in the repository's AGENTS.md and Python code against .agents/rules/python.md and report bugs, regressions, style violations, missing tests, and maintainability risks before summaries.
 ---
 <!-- vendored from workspace/.agents/skills/review-code/SKILL.md — do not edit; run `python scripts/sync.py agents` -->
 
@@ -12,9 +12,10 @@ description: Review user-specified code, diffs, files, commits, or the last chan
 2. Read the applicable repository instructions before reviewing. Always read `.agents/rules/python.md` when Python code is involved.
 3. Inspect the target exactly. Prefer `git diff`, `git show`, and direct file reads over memory. For unstaged or mixed worktrees, distinguish user changes from agent changes when possible.
 4. Review with a bug-finding stance. Prioritize behavioral regressions, incorrect typing, broken contracts, concurrency or async mistakes, bad error handling, missing validation, missing tests, and violations of `.agents/rules/python.md`.
-5. Review from a system architecture perspective. Check that the code is modular, well-factored, elegant and easy to understand. There should be no hacks, "code smells", or other anti-patterns.
-6. Report findings first, ordered by severity. Include clickable file references with exact line numbers when possible.
-7. Keep summaries secondary. If no findings are found, say so clearly and mention residual risk or tests not run.
+5. Check the change against every point of the "Simplicity bar" section in the repository's `AGENTS.md`. Each miss is a finding, even when the code is correct.
+6. Review from a system architecture perspective. Check that the code is modular, well-factored, elegant and easy to understand. There should be no hacks, "code smells", or other anti-patterns.
+7. Report findings first, ordered by severity. Include clickable file references with exact line numbers when possible.
+8. Keep summaries secondary. If no findings are found, say so clearly and mention residual risk or tests not run.
 
 ## Python Review Focus
 
