@@ -39,7 +39,6 @@ from tribulnation.sdk.market import (
   Book,
   Candle,
   CandleInterval,
-  Balance,
   Fees,
   FundingPayment,
   FundingRate,

@@ -1,7 +1,6 @@
 # %%
 import os
 from decimal import Decimal
-from datetime import datetime, timedelta, timezone
 
 from typed_bitget import Bitget
 from dotenv import load_dotenv

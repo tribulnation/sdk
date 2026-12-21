@@ -60,7 +60,6 @@ from tribulnation.sdk.market import (
   Position,
   PerpPosition,
   RemainingPositionLimit,
-  Collateral,
   PerpCollateral,
   FundingRate,
   FundingPayment,

@@ -7,16 +7,11 @@ The shared client owns transports while each request crosses the retry seam.
 from functools import cached_property
 
 from typing_extensions import (
-  Any,
   AsyncContextManager,
-  AsyncIterable,
   AsyncIterator,
-  Awaitable,
-  Callable,
   Iterable,
   Literal,
   Mapping,
-  TypedDict,
   TypeVar,
 )
 from dataclasses import dataclass, field

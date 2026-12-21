@@ -21,7 +21,6 @@ from dotenv import load_dotenv
 
 from tribulnation.sdk.market import (
   Book,
-  Collateral,
   FundingPayment,
   FundingRate,
   NextFunding,

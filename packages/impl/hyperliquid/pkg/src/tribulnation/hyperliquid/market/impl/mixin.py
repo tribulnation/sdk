@@ -1,6 +1,5 @@
 from functools import cached_property
 from typing_extensions import (
-  Any,
   AsyncContextManager,
   AsyncIterable,
   AsyncGenerator,
@@ -57,7 +56,6 @@ from tribulnation.hyperliquid.core import (
   FUTURES_PRICE_MAX_DECIMALS,
   SPOT_PRICE_MAX_DECIMALS,
   DepthSource,
-  Settings,
   tick_size,
   wrap_exceptions,
 )

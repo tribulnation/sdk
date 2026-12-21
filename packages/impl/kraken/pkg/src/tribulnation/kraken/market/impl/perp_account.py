@@ -17,7 +17,6 @@ from tribulnation.sdk.market import (
 )
 
 from typed_kraken.futures.instruments import FuturesInstrument
-from typed_kraken.schemas import FuturesMarginLevel
 from typed_kraken.futures_trading.types import (
   AccountLogEntry,
   AccountsResult,

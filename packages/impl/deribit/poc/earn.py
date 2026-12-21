@@ -1,7 +1,5 @@
 # %%
-import asyncio
 from decimal import Decimal
-from datetime import datetime, timedelta, timezone
 
 from typed_deribit import Deribit
 from dotenv import load_dotenv

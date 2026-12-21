@@ -1,4 +1,3 @@
-from typing_extensions import Literal
 from typed_ethereum import Network as Network
 
 CHAIN_IDS: dict[Network, int] = {

@@ -2,7 +2,6 @@ from typing_extensions import (
   Any,
   AsyncContextManager,
   AsyncIterable,
-  AsyncIterator,
   ClassVar,
   Literal,
   Sequence,

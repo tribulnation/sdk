@@ -5,7 +5,7 @@ transaction only returns its hash (the venue assigns `order_index` on execution)
 the venue accepts the client index wherever it takes an `order_index`.
 """
 
-from typing_extensions import Any, Sequence
+from typing_extensions import Sequence
 from typed_lighter.core.envelope import INVALID_NONCE, error_code
 from typed_lighter.core.exc import BadRequest as ClientBadRequest
 from typed_lighter.schemas import SendTxResponse

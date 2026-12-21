@@ -14,7 +14,6 @@ from pydantic import JsonValue, TypeAdapter
 
 from tribulnation.sdk.reporting import HistoryRecord, Yield, source_id
 from tribulnation.dydx.core import parse_denom_amount
-from typed_dydx import Dydx
 from typed_dydx.chain.comet.schemas import BlockResultsResponse, Event
 from .window import in_window
 
