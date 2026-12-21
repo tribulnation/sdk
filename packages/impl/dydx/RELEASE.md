@@ -1,38 +1,58 @@
-# tribulnation-dydx 0.24.0
+# tribulnation-dydx 0.25.0
 
-Requires SDK >=4.6.0, typed-core >=0.11.0 and typed-dydx >=3.8.0, all unchanged. A
-minor release: `MARKET` orders can no longer rest and are rounded to the tick in the
-protective direction (#505, [ADR 0081](../../../dev-docs/adr/0081-market-orders-price-protected.md)).
+Requires SDK >=5.0.0,<6 (was >=4.6.0) and typed-dydx >=3.8.0, typed-core >=0.11.0,
+google-cloud-bigquery ~=3.41.0, asyncer, sqlalchemy >=2.0 and sqltypes (unchanged).
+A minor release for tribulnation-sdk 5.0.0 (SDK 5.0, #521,
+[ADR 0083](../../../dev-docs/adr/0083-confirm-is-a-place-order-parameter.md)): placing,
+cancelling and every read of a listed market work as in 0.24.0. The API around
+`confirm` shrinks, confirmation polls on the SDK's shared schedule and logs every
+failed read, and an unknown market raises `ValueError`.
 
 Changed:
 
-1. A `MARKET` order is a short-term immediate-or-cancel limit at the order's price, as
-   the defaults already made it. Its price bounds every fill and the protocol cancels any
-   remainder, so it never rests. A `tif` other than `IMMEDIATE_OR_CANCEL` or `flags`
-   other than `SHORT_TERM` in the `dydx` settings now raises `ValueError` before anything
-   is sent; 0.23.0 accepted them, so a `MARKET` order could become a resting long-term
-   or good-til-time order. `FILL_OR_KILL` is refused too: the protocol has deprecated it.
-2. A `MARKET` order's price is rounded to the market's tick so it never fills worse:
-   down for buys, up for sells. 0.23.0 floored every price, so a sell could be sent below
-   the price you gave. Book prices sit on the tick, so the rounding never excludes a
-   level the given price would have reached. `LIMIT` and `POST_ONLY` prices are still
-   floored to the tick.
+1. **`confirm` is a `place_order` parameter, and nothing more** (SDK 5.0). The whole
+   confirmation API is `place_order(order, *, settings, confirm: timedelta | None =
+   None)` and `confirm` on `place_orders`: with a `timedelta` the call waits up to that
+   long for the order to be final and returns its total unsigned fill in `filled_qty`,
+   as in 0.24.0. A short-term order is final once the Indexer reports it `FILLED` or
+   has indexed a block past its `good_til_block`; a stateful one once the Indexer
+   reports it `FILLED` or `CANCELED`. The reads follow the SDK's one schedule for every
+   venue: the first after 100 ms, the wait doubling up to 1 s, and each read given at
+   least 1 s, so a call can end up to about 1 s past `confirm` (0.24.0: first read
+   after 250 ms, the wait doubling up to 500 ms, each read given at least 500 ms). As
+   in 0.24.0, pass a short `short_term_gtb` (e.g. 3) or a longer `confirm` for
+   `MARKET`.
+2. **Every failed confirmation read is logged and retried until the deadline.** Each
+   one is logged at WARNING with its traceback (0.24.0 logged only a read that failed
+   at the deadline, without a traceback); nothing raises, so `place_order` still
+   returns the placement response. `filled_qty` is `None` only if no read finds the
+   order final in time.
+3. **The confirm helpers are removed** from this package's markets, as from the SDK's
+   `Market`: `confirms_orders()`, `confirm_order`, `confirm_orders`, `placement_final`,
+   `final_fill`, `CONFIRM_FIRST_POLL` and `CONFIRM_MAX_POLL`. Code that called them
+   calls `place_order(..., confirm=...)` instead.
+4. **An unknown market raises `ValueError`** (#494). In 0.24.0 `Exchange.market`, and
+   with it the venue's `market`/`perp_market` resolvers and the venue shortcuts that
+   resolve a market ID, raised a bare `KeyError` for a market dYdX does not list, while
+   `leverage()` and `set_leverage()` raised `ApiError` (from `cached_market()`). Both
+   paths now raise `ValueError('Market not found: ...')`. Code that caught `KeyError`
+   or `ApiError` for this case catches `ValueError`.
 
-Why: SDK `MARKET` means an immediate order bounded by its price (ADR 0081), on every
-venue. A setting that let it rest, or a rounding that moved a sell's bound below the
-given price, broke that.
+Upgrade: install this release in the same command as tribulnation-sdk 5.0.0, for example
+`pip install -U "tribulnation-sdk[dydx]"`; never upgrade the SDK alone. No earlier
+tribulnation-dydx release sets an upper bound on `tribulnation-sdk` (0.24.0 requires
+`>=4.6.0`), so pip lets SDK 5.0.0 in next to them. In 0.23.0 and 0.24.0 `place_order`
+sends the order and only then calls `confirm_order`, which 5.0.0 removed: the call
+raises `AttributeError` for an order that is live on the venue, and a retry places it
+twice. This release requires `<6`, so the next major SDK cannot slip in under it the
+same way.
 
-Unchanged: `LIMIT` and `POST_ONLY` orders and their `flags`/`tif` settings, every read,
-and `place_order(..., confirm=timedelta)` as in 0.23.0
-([ADR 0076](../../../dev-docs/adr/0076-confirmed-order-placement.md)). With `confirm`, a
-`MARKET` order returns its final fill once the Indexer reports it `FILLED` or has
-indexed a block past its `good_til_block`; the default is 20 blocks ahead, so pass a
-short `short_term_gtb` (e.g. 3) or a longer `confirm`. Not final in time, `filled_qty`
-is `None`. Code that set `tif` or `flags` for `MARKET` orders must drop them, or send a
-`LIMIT` order instead.
+Unchanged: `MARKET` as a short-term IOC with protective rounding (0.24.0), `LIMIT` and
+`POST_ONLY` with their `flags`/`tif` settings, cancels, every read of a listed market
+and the address and signed account modes.
 
-Release qualification on 2026-12-19 passed the read suites and market consistency
-(account `dydx`, address mode). Committed evidence under `release-evidence/dydx/` matches
-pinned Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3`; offline release
-verification passes. The `MARKET` checks are unit-tested; no order has been placed live
-for this release.
+Release qualification on 2026-12-21 passed the read suites (29 passed, 3 excluded) and
+market consistency (210 pass) with tribulnation-sdk 5.0.0 against pinned Catalogue
+`ae579e546653a998abe87996be09e12ad06f5cf3` (account `dydx`, `address` mode); only
+read-only suites ran, and no order was placed. The package's offline tests pass against
+SDK 5.0.0 (248 passed).
