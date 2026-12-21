@@ -326,7 +326,7 @@ class SpotMarket(SharedMixin, Market):
     return collateral.free_collateral
 
   async def place_order(
-    self, order: Order, *, settings: Settings = {}
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
     raise not_implemented('place_order', self.id)
 

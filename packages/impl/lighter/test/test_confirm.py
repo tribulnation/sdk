@@ -7,7 +7,6 @@ from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
-import pytest
 from typing_extensions import Any, cast
 from typed_lighter import Lighter
 from typed_lighter.scaling import Scaler
@@ -24,13 +23,6 @@ INDEX = 1764000000000001
 SELL: Order = {'qty': '-0.5', 'price': '2500', 'type': 'LIMIT'}
 IOC: Settings = {'lighter': {'time_in_force': 'immediate-or-cancel'}}
 SHORT = timedelta(milliseconds=300)
-
-
-@pytest.fixture(autouse=True)
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Poll without the production backoff."""
-  monkeypatch.setattr(LighterPerpMarket, 'CONFIRM_FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(LighterPerpMarket, 'CONFIRM_MAX_POLL', timedelta(milliseconds=10))
 
 
 class FixedIndexes(ClientIndexes):

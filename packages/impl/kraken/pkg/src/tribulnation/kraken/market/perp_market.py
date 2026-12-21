@@ -17,6 +17,7 @@ from typing_extensions import (
 )
 
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.util import confirm_each
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -295,7 +296,9 @@ class PerpMarket(SharedMixin, BasePerpMarket):
         with nothing to fill, insufficient funds, an invalid price or size, ...
     """
     response = await perp_orders.place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await perp_orders.confirmed(
+      self, order, response, settings=settings, confirm=confirm
+    )
 
   async def place_orders(
     self,
@@ -306,20 +309,13 @@ class PerpMarket(SharedMixin, BasePerpMarket):
   ) -> Sequence[OrderResponse | Exception]:
     """Place several orders in one `batchorder`; one result per order."""
     results = await perp_orders.place_orders(self, orders, settings=settings)
-    return await self.confirm_orders(
-      orders, results, settings=settings, timeout=confirm
+    return await confirm_each(
+      orders,
+      results,
+      lambda order, response: perp_orders.confirmed(
+        self, order, response, settings=settings, confirm=confirm
+      ),
     )
-
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether `order` was immediate (`ioc`): `sendorder` answers after matching,
-    with the rest of an IOC cancelled, so what filled on arrival is its total fill.
-
-    A resting `lmt` that filled in part on arrival also reports a fill, which is
-    not final, hence the order type rather than the fill decides.
-    """
-    return perp_orders.immediate(order, settings)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

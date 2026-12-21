@@ -97,10 +97,11 @@ not a changelog or a substitute for API documentation and tests.
 | [0073](0073-spot-margin-market-kind.md) | Spot margin is a market kind, with borrow interest as its carry | Proposed; amends 0051 and 0056; implemented for Bitget, not release-verified |
 | [0074](0074-venue-scoped-sdk-modules.md) | Per-venue SDK account and factory modules count only for their venue | Accepted; amends 0033; implemented, not release-verified |
 | [0075](0075-evedex-leverage-target.md) | EVEDEX orders sign the leverage `set_leverage` set | Proposed; amends 0066 for EVEDEX; implemented, not release-verified |
-| [0076](0076-confirmed-order-placement.md) | `place_order(confirm=timedelta)`: wait for a final order and its total fill | Proposed; amended by 0081; implemented in the SDK, gateway and every trading venue, not release-verified |
+| [0076](0076-confirmed-order-placement.md) | `place_order(confirm=timedelta)`: wait for a final order and its total fill | Superseded by 0083; amended by 0081 |
 | [0077](0077-margin-trade-hidden-book-level-limitation.md) | margin.trade ticker sides its order book omits, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
 | [0078](0078-account-volume-quota.md) | `Exchange.volume_quota`: the account's volume-earned action budget, and `None` from gateways predating it | Proposed; implemented in the SDK, gateway, Lighter and Hyperliquid, not release-verified |
 | [0079](0079-wallet-out-of-release-evidence.md) | Wallet reads are not release evidence | Accepted; amends 0013; supersedes 0027 |
 | [0080](0080-evedex-delegate-credentials.md) | EVEDEX delegated trading credentials and explicit private-stream refusal | Proposed; implemented, not live-verified |
-| [0081](0081-market-orders-price-protected.md) | `MARKET` orders are price-protected and immediate | Proposed; amends the `place_order` contract and 0076 |
+| [0081](0081-market-orders-price-protected.md) | `MARKET` orders are price-protected and immediate | Proposed; amends the `place_order` contract and 0076; decision 4 amended by 0083 |
 | [0082](0082-browser-owned-evedex-session.md) | Gateway-owned persistent EVEDEX browser login and automatic refresh | Proposed; offline tested, live verification pending |
+| [0083](0083-confirm-is-a-place-order-parameter.md) | `confirm` is a `place_order` parameter; the public confirm helpers are removed | Proposed; supersedes 0076, amends 0081; implemented in the SDK, gateway and every venue, not release-verified |

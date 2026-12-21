@@ -2723,10 +2723,6 @@
         },
         "response": {
           "$ref": "#/$defs/OrderResponse"
-        },
-        "confirmed": {
-          "type": "boolean",
-          "default": false
         }
       },
       "required": [

@@ -31,6 +31,7 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
+from tribulnation.sdk.util import wait_final
 
 from typed_dydx.indexer.schemas import PerpetualMarket
 
@@ -246,9 +247,6 @@ class Market(MarketMixin, PerpMarket):
     )
     log.info('%s: leverage set to %s', self.id, leverage)
 
-  CONFIRM_FIRST_POLL = timedelta(milliseconds=250)
-  """Confirmation's first read: about when a block holding the order is indexed."""
-
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
@@ -268,14 +266,14 @@ class Market(MarketMixin, PerpMarket):
         `flags` other than `SHORT_TERM`; nothing is sent.
     """
     response = await place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
-
-  async def final_fill(self, order: Order, response: OrderResponse) -> Decimal | None:
-    """The order's fill once final (`impl.confirm`), else `None`."""
     if (good_til_block := short_term_expiry(response)) is not None:
-      return await short_term_fill(self, response, good_til_block=good_til_block)
+      return await wait_final(
+        response,
+        lambda: short_term_fill(self, response, good_til_block=good_til_block),
+        confirm,
+      )
     else:
-      return await stateful_fill(self, response)
+      return await wait_final(response, lambda: stateful_fill(self, response), confirm)
 
   async def query_order(self, id: str) -> OrderState | None:
     return await query_order(self, id)

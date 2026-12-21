@@ -34,6 +34,7 @@ from tribulnation.sdk.market import (
   SpotRules,
   Trade,
 )
+from tribulnation.sdk.util import wait_final
 
 from ..core import random_client_order_id
 from . import account, books, history, orders, stats
@@ -106,17 +107,6 @@ class OrderBookMarket(Public, Market):
     clients."""
     return random_client_order_id()
 
-  async def final_fill(self, order: Order, response: OrderResponse) -> Decimal | None:
-    """One read of a placed order: its unsigned fill once `FILLED`, `CANCELLED` or
-    `REJECTED`, else `None`. An order with no `state` or with status `UNSPECIFIED`
-    is not proven done, so confirmation keeps polling it."""
-    state = await self.query_order(response.id)
-    if state is None:
-      return None
-    venue_state = cast(GrvtOrder, state.details).get('state')
-    if venue_state is not None and venue_state['status'] in FINAL_STATUSES:
-      return abs(state.filled_qty)
-
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
@@ -142,7 +132,7 @@ class OrderBookMarket(Public, Market):
     response = await orders.place_order(
       self.shared, self.instrument, order, settings.get('grvt', {})
     )
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await wait_final(response, lambda: final_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by client order id."""
@@ -356,3 +346,15 @@ class GrvtSpotMarket(OrderBookMarket, SpotMarket):
       base=account.spot_balance(rows, i['base']),
       quote=account.spot_balance(rows, i['quote']),
     )
+
+
+async def final_fill(market: Market, id: str) -> Decimal | None:
+  """One read of order `id`: its unsigned fill once `FILLED`, `CANCELLED` or
+  `REJECTED`, else `None`. An order with no `state` or with status `UNSPECIFIED` is
+  not proven done."""
+  if (
+    (state := await market.query_order(id)) is not None
+    and (venue := cast(GrvtOrder, state.details).get('state')) is not None
+    and venue['status'] in FINAL_STATUSES
+  ):
+    return abs(state.filled_qty)

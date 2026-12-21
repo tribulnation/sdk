@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -174,7 +175,7 @@ class ExtendedPerpMarket(Public, PerpMarket):
     response = await orders.place_order(
       self.shared, row, order, settings.get('extended', {})
     )
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by Extended id; cancellation is asynchronous."""

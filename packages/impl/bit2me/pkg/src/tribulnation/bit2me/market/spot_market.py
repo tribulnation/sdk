@@ -21,9 +21,9 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
+from tribulnation.sdk.util import wait_final
 
 from .impl import (
-  FINAL_STATUSES,
   MarketMixin,
   available_notional,
   cancel_order,
@@ -113,10 +113,6 @@ class SpotMarket(MarketMixin, Market):
     """Generate 128 random bits as 32 hex digits, sent as `clientOrderId`."""
     return secrets.token_hex(16)
 
-  CONFIRM_MAX_POLL = timedelta(seconds=1)
-  """Bit2Me's private endpoints rate-limit tightly (see `BALANCE_TTL`), so confirming
-  reads the order at most once a second once the first quick reads miss."""
-
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
@@ -126,20 +122,16 @@ class SpotMarket(MarketMixin, Market):
     answers at once, any other is confirmed by polling `query_order`.
     """
     response = await place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
-
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether the reply's status is `filled` or `cancelled`, which an order never
-    leaves; an `open` reply, even for an IOC, is confirmed by polling."""
-    return response.details.get('status') in FINAL_STATUSES
-
-  async def final_fill(self, order: Order, response: OrderResponse) -> Decimal | None:
-    """One read of the order: its fill only once `filled` or `cancelled` with the fill
-    known (`filledAmount`, or the whole `amount` of a `filled` row), else `None`."""
-    state = await self.query_order(response.id)
-    return None if state is None else settled_fill(state.details)
+    if response.filled_qty is not None:
+      return response
+    else:
+      return await wait_final(response, lambda: final_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     return await cancel_order(self, id, settings=settings)
+
+
+async def final_fill(market: Market, id: str) -> Decimal | None:
+  """One read of order `id`: its settled fill once final, else `None`."""
+  if (state := await market.query_order(id)) is not None:
+    return settled_fill(state.details)

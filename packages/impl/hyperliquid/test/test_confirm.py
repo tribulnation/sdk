@@ -27,14 +27,6 @@ SHORT = timedelta(milliseconds=300)
 IOC_NO_MATCH = 'Order could not immediately match against any resting orders. asset=3'
 
 
-@pytest.fixture(autouse=True)
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Poll without the production backoff."""
-  for cls in (PerpMarket, SpotMarket):
-    monkeypatch.setattr(cls, 'CONFIRM_FIRST_POLL', timedelta(0))
-    monkeypatch.setattr(cls, 'CONFIRM_MAX_POLL', timedelta(milliseconds=10))
-
-
 def placed(*statuses: Any) -> dict[str, Any]:
   """An accepted order action carrying the given per-order statuses."""
   return {

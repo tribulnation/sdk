@@ -25,13 +25,6 @@ SELL: Order = {'type': 'MARKET', 'qty': '-0.003', 'price': '30000'}
 LIMIT: Order = {'type': 'LIMIT', 'qty': '0.003', 'price': '30000'}
 
 
-@pytest.fixture(autouse=True)
-def fast(monkeypatch: pytest.MonkeyPatch):
-  """Poll every few milliseconds, so tests take no time."""
-  monkeypatch.setattr(NadoPerpMarket, 'CONFIRM_FIRST_POLL', timedelta(milliseconds=5))
-  monkeypatch.setattr(NadoPerpMarket, 'CONFIRM_MAX_POLL', timedelta(milliseconds=20))
-
-
 def archived(amount: int, filled: int, type: Any = 'ioc') -> Any:
   """An archive row of a BTC-PERP order of `amount`, `filled` of it filled (x1e18)."""
   return {
@@ -81,11 +74,6 @@ class Venue:
 def btc(shared: Shared) -> NadoPerpMarket:
   """BTC-PERP over `shared`."""
   return NadoPerpMarket(shared=shared, symbol='BTC-PERP', product_id=2)
-
-
-async def test_nado_confirms_orders(shared: Shared):
-  """`place_order` takes `confirm` and `query_order` sees finished orders."""
-  assert btc(shared).confirms_orders()
 
 
 async def test_a_market_order_waits_out_archive_lag(shared: Shared, fake: Fake):

@@ -32,6 +32,7 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
+from tribulnation.sdk.util import inactive_fill, wait_final
 
 from .impl import (
   CANDLE_INTERVALS,
@@ -259,7 +260,12 @@ class MarginMarket(MarketMixin, _MarginMarket):
     """Place a margin order, auto-borrowing what a sell lacks; see
     `impl.trading.place_order`."""
     response = await trading.place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    if response.filled_qty is not None:
+      return response
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel an order; see `impl.trading.cancel_order`."""
@@ -278,10 +284,3 @@ class MarginMarket(MarketMixin, _MarginMarket):
   async def query_order(self, id: str) -> OrderState | None:
     """The state of an order, resting or done; see `impl.trading.query_order`."""
     return await trading.query_order(self, id)
-
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether `order` was immediate: its read-back then set `filled_qty` only once
-    the order was done, so that fill is final."""
-    return trading.immediate(order, settings)

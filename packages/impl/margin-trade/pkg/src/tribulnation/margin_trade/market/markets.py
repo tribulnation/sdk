@@ -34,7 +34,7 @@ from tribulnation.sdk.core import (
   PaginatedResponse,
 )
 from tribulnation.sdk.market.types.rules import valid_price
-from tribulnation.sdk.util import whole_leverage
+from tribulnation.sdk.util import inactive_fill, wait_final, whole_leverage
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -316,7 +316,10 @@ class NativeMarket(Public, Market):
     in force instead (`'Gtc'`, `'Ioc'` or `'Alo'`); other order types ignore it.
 
     `filled_qty` is reported for orders that fill on placement; a resting order reports
-    none. `confirm` as in `Market.place_order`.
+    none. `confirm` as in `Market.place_order`: a `filled` status is final (an `Ioc`
+    filled in whole or in part, the rest cancelled, or another order filled in whole;
+    nothing of it rests); a `resting` order is confirmed by polling `query_order`,
+    which trails the venue by about a second.
 
     Raises:
       ValueError: The price is off the venue's grid; round it with the market's `Rules`.
@@ -332,18 +335,12 @@ class NativeMarket(Public, Market):
     if 'error' in status:
       raise OrderRejected(status['error'], result)
     response = placed(status)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
-
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether the order's status is `filled`: an `Ioc` filled in whole or in part, the
-    rest cancelled, or another order filled in whole; nothing of it rests.
-
-    A `resting` order is confirmed by polling `query_order`, which trails the venue by
-    about a second.
-    """
-    return 'filled' in response.details
+    if 'filled' in status:
+      return response
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def replace_orders(
     self, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}

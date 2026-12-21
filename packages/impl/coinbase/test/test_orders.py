@@ -54,7 +54,6 @@ def spot_market(reads: list[PlacedOrder | None]) -> tuple[SpotMarket, AsyncMock]
   shared = Shared(client=cast(Coinbase, client))
   shared.products['BTC-USD'] = cast(Any, {'quote_increment': TICK})
   market = SpotMarket(shared=shared, product_id='BTC-USD')
-  object.__setattr__(market, 'CONFIRM_FIRST_POLL', timedelta(0))
   return market, create
 
 
@@ -136,8 +135,3 @@ async def test_query_order_sees_finished_orders_of_its_product_only():
     Decimal(-2),
   )
   assert await market.query_order('o-1') is None
-
-
-def test_market_confirms_orders():
-  """`place_order` takes `confirm` and `query_order` is overridden."""
-  assert object.__new__(SpotMarket).confirms_orders()

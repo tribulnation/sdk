@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import secrets
 
 from tribulnation.sdk.core import PaginatedResponse, OverflowPolicy
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   CancelAfter,
   Candle,
@@ -126,13 +127,12 @@ class SpotMarket(SpotMarketMixin, _SpotMarket):
   ) -> OrderResponse:
     """Send one order in an `order` action; `confirm` as in `Market.place_order`."""
     response = await place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
-
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """A `filled` status is final: confirming an IOC or `MARKET` order costs no request."""
-    return placement_final(response)
+    if placement_final(response):
+      return response
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   @wrap_exceptions
   async def cancel_order(self, id: str, *, settings: Settings = {}):

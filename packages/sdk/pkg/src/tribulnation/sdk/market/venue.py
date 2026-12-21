@@ -43,8 +43,6 @@ from .market import (
   SpotMarket,
   MarginMarket,
   PerpMarket,
-  open_trades_stream,
-  place_on,
 )
 from .exchange import Exchange, SpotExchange, MarginExchange, PerpExchange
 from .kinds import is_spot, is_margin, is_perp
@@ -228,8 +226,8 @@ class TradingVenue(SDK):
     See `Market.trades_stream` for `queue_size`/`overflow`/`settings`.
     """
     market = await self.market(market_id)
-    async with open_trades_stream(
-      market, queue_size=queue_size, overflow=overflow, settings=settings
+    async with market.trades_stream(
+      queue_size=queue_size, overflow=overflow, settings=settings
     ) as stream:
       yield stream
 
@@ -252,7 +250,7 @@ class TradingVenue(SDK):
         nothing filled. Other errors may be ambiguous.
     """
     market = await self.market(market_id)
-    return await place_on(market, order, settings=settings, confirm=confirm)
+    return await market.place_order(order, settings=settings, confirm=confirm)
 
   @SDK.method
   async def cancel_order(

@@ -5,6 +5,7 @@ from decimal import Decimal
 import secrets
 
 from tribulnation.sdk.core import PaginatedResponse, OverflowPolicy
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   Market,
   Book,
@@ -156,7 +157,7 @@ class SpotMarket(MarketMixin, Market):
     done; see `impl.orders.place_order`.
     """
     response = await place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}):
     return await cancel_order(self, id, settings=settings)

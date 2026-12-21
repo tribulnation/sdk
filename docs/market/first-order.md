@@ -111,7 +111,7 @@ done.filled_qty  # the total fill, or None if the order was not done in time
 It answers from the placement response where the venue's is final, and otherwise asks the
 venue for the order's state until it is no longer active. If that takes longer than
 `confirm`, `filled_qty` is `None`: the order was placed and its fill is unknown. Markets
-that cannot read finished orders raise `NotImplementedError` before placing anything.
+that do not trade raise `NotImplementedError`, with or without `confirm`.
 
 ## 4. Check on it, or cancel it
 

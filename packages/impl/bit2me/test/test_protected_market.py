@@ -22,13 +22,6 @@ BUY: Order = {'type': 'MARKET', 'qty': Decimal('0.2'), 'price': Decimal('100.7')
 SELL: Order = {'type': 'MARKET', 'qty': Decimal('-0.2'), 'price': Decimal('100.2')}
 
 
-@pytest.fixture(autouse=True)
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Poll without the production backoff."""
-  monkeypatch.setattr(SpotMarket, 'CONFIRM_FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(SpotMarket, 'CONFIRM_MAX_POLL', timedelta(milliseconds=10))
-
-
 def order_row(status: str, filled: float, side: str = 'buy') -> dict[str, Any]:
   """A Bit2Me order row for order `o-1`."""
   return {
@@ -202,9 +195,3 @@ async def test_unconfirmed_open_reply_reports_no_fill():
   response = await m.place_order(BUY)
   assert response.filled_qty is None
   get.assert_not_awaited()
-
-
-def test_market_confirms_orders():
-  """`place_order` takes `confirm` and `query_order` reads finished orders."""
-  m = market(AsyncMock(), AsyncMock())
-  assert m.confirms_orders()

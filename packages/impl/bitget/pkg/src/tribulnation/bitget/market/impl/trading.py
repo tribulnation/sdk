@@ -97,11 +97,6 @@ def time_in_force(order: Order, settings: BitgetSettings) -> TimeInForce:
       return settings.get('time_in_force', 'gtc')
 
 
-def immediate(order: Order, settings: Settings) -> bool:
-  """Whether `order` is sent `ioc` or `fok`, so `place_order` reads it back."""
-  return time_in_force(order, venue_settings(settings)) in ('ioc', 'fok')
-
-
 def trading_product(market: MarketMixin) -> TradingProduct:
   """The market's category, when it is one this adapter trades.
 

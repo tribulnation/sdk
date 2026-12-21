@@ -29,6 +29,7 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
+from tribulnation.sdk.util import inactive_fill, wait_final
 
 from tribulnation.bybit.core import num
 from .impl import (
@@ -97,10 +98,6 @@ class PerpMarket(MarketMixin, _PerpMarket):
   """One Bybit linear perpetual contract, e.g. `BTCUSDT`."""
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
-  CONFIRM_FIRST_POLL = timedelta(milliseconds=100)
-  CONFIRM_MAX_POLL = timedelta(seconds=1)
-  """A confirmation read can take two requests (live, then history); Bybit allows
-  tens a second per account on each, so this stays far below the limit."""
 
   @property
   def category(self) -> Category:
@@ -352,7 +349,7 @@ class PerpMarket(MarketMixin, _PerpMarket):
     so it is confirmed by polling `query_order`.
     """
     response = await place_order(self, order)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def query_order(self, id: str) -> OrderState | None:
     """Read one order by ID, open or finished; `None` while Bybit shows none."""

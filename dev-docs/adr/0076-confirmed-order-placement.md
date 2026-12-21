@@ -2,7 +2,8 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed; amended by [ADR 0081](0081-market-orders-price-protected.md)
+1. Status: superseded by [ADR 0083](0083-confirm-is-a-place-order-parameter.md); amended by
+   [ADR 0081](0081-market-orders-price-protected.md)
 2. Date: 2026-12-08
 
 ## Context

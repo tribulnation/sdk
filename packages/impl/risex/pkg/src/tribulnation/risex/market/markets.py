@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -164,9 +165,10 @@ class RisexPerpMarket(Public, PerpMarket):
     `post_only`, `MARKET` is an immediate-or-cancel limit at `price`.
 
     `client_order_id` must be a non-negative decimal integer. `filled_qty` is reported
-    for `MARKET` orders only. `confirm` as in `Market.place_order`: the mined reply of a
-    `MARKET` order is already final (`placement_final`), so confirming it sends no
-    further request.
+    for `MARKET` orders only. `confirm` as in `Market.place_order`: placement is an
+    on-chain transaction answered once mined, so a `MARKET` (immediate-or-cancel) reply
+    with its fill is already final and confirming it sends no further request; any
+    other order is confirmed by polling `query_order`.
 
     Raises:
       AuthError: The client has no signer key.
@@ -177,18 +179,12 @@ class RisexPerpMarket(Public, PerpMarket):
     """
     market = await self.shared.market(self.index_id)
     response = await orders.place_order(self.shared, market, order)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
-
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
-    """Whether the reply already proves the order final: a `MARKET` order's.
-
-    Placement is an on-chain transaction the venue answers once it is mined, so an
-    immediate-or-cancel order's reported fill is all it will ever fill: the rest was
-    cancelled in the same transaction. A resting order can still fill.
-    """
-    return order['type'] == 'MARKET'
+    if order['type'] == 'MARKET' and response.filled_qty is not None:
+      return response
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by id; the reply is the mined transaction.

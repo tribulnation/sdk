@@ -366,19 +366,6 @@ class Confirming:
     return reply
 
 
-@pytest.fixture
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Confirmation polls without waiting."""
-  monkeypatch.setattr(GrvtPerpMarket, 'CONFIRM_FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(GrvtPerpMarket, 'CONFIRM_MAX_POLL', timedelta(milliseconds=1))
-
-
-def test_markets_confirm_orders(shared: Shared):
-  """`place_order` takes `confirm`, and `query_order` sees finished orders."""
-  assert market(shared).confirms_orders()
-
-
-@pytest.mark.usefixtures('fast_polls')
 async def test_confirm_polls_until_the_order_is_final(shared: Shared, fake: Any):
   """The `PENDING` reply is not final: lookups by client order id run until the order
   is no longer active; unknown (`1004`) and live orders keep polling."""
@@ -395,7 +382,6 @@ async def test_confirm_polls_until_the_order_is_final(shared: Shared, fake: Any)
   assert (placed.id, placed.filled_qty, venue.lookups) == (ID, Decimal('0.001'), 3)
 
 
-@pytest.mark.usefixtures('fast_polls')
 async def test_confirm_reads_an_ioc_that_matched_nothing_as_filled_zero(
   shared: Shared, fake: Any
 ):
@@ -411,7 +397,6 @@ async def test_confirm_reads_an_ioc_that_matched_nothing_as_filled_zero(
   assert placed.filled_qty == 0
 
 
-@pytest.mark.usefixtures('fast_polls')
 async def test_confirm_keeps_polling_an_order_not_proven_done(
   shared: Shared, fake: Any
 ):
@@ -432,7 +417,6 @@ async def test_confirm_keeps_polling_an_order_not_proven_done(
   assert (placed.filled_qty, venue.lookups) == (Decimal('0.001'), 3)
 
 
-@pytest.mark.usefixtures('fast_polls')
 async def test_confirm_times_out_unknown(shared: Shared, fake: Any):
   """Still active at the deadline: placed, fill unknown (`None`)."""
   Confirming(fake, order('OPEN'))

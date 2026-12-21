@@ -10,7 +10,6 @@ from types import SimpleNamespace
 from typing_extensions import Any, cast
 from unittest.mock import AsyncMock
 
-import pytest
 from typed_core import exceptions as core
 from typed_dydx.indexer.schemas import PerpetualMarket
 from typed_dydx.node.orders.place_order import PlacedOrder
@@ -41,13 +40,6 @@ IOC: Settings = {
   }
 }
 SHORT = timedelta(milliseconds=300)
-
-
-@pytest.fixture(autouse=True)
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Poll without the production backoff."""
-  monkeypatch.setattr(Market, 'CONFIRM_FIRST_POLL', timedelta(0))
-  monkeypatch.setattr(Market, 'CONFIRM_MAX_POLL', timedelta(milliseconds=10))
 
 
 def order_id(*, flags: int = 0, number: int = 0, owner: str = ADDRESS) -> clob.OrderId:
@@ -239,10 +231,9 @@ async def test_read_errors_are_retried():
   assert indexer.order_reads == 2
 
 
-async def test_a_failed_last_read_gives_no_fill(monkeypatch: pytest.MonkeyPatch):
+async def test_a_failed_last_read_gives_no_fill():
   """A read error at the timeout leaves the fill unknown. With no time left there is
-  one read, which gets a whole `CONFIRM_MAX_POLL`, so it is not timed out."""
-  monkeypatch.setattr(Market, 'CONFIRM_MAX_POLL', timedelta(seconds=1))
+  one read, which is not timed out."""
   indexer = Indexer([core.RateLimited(429, {'errors': []})])
 
   response = await market(indexer).place_order(SELL, settings=IOC, confirm=timedelta(0))

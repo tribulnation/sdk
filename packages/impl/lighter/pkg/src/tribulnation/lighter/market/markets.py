@@ -12,6 +12,7 @@ from typed_lighter.tx.cancel_all_orders import (
   ScheduleCancelAll,
 )
 from tribulnation.sdk.core import ApiError, OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
@@ -57,12 +58,6 @@ class MarketBase(Public, Market):
   market_index: int
   """The venue's market id."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
-  CONFIRM_FIRST_POLL = timedelta(milliseconds=100)
-  """Confirmation's first `accountOrders` read: about when the sequencer has executed."""
-  CONFIRM_MAX_POLL = timedelta(seconds=1)
-  """Confirmation reads at most once a second once it has waited a while: a finished
-  order can take seconds to be indexed, and a Standard account has 60 requests a
-  minute."""
 
   @property
   def market_id(self) -> str:
@@ -158,7 +153,7 @@ class MarketBase(Public, Market):
     response = await orders.place_order(
       self.shared, self.market_index, order, settings=settings
     )
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by client order index."""

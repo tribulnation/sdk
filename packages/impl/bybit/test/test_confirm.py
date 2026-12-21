@@ -19,14 +19,6 @@ from tribulnation.sdk.market import Order
 ORDER_ID = '1f1a8b6c'
 
 
-@pytest.fixture(autouse=True)
-def fast_polls(monkeypatch: pytest.MonkeyPatch):
-  """Poll without real waits."""
-  for cls in (PerpMarket, SpotMarket):
-    monkeypatch.setattr(cls, 'CONFIRM_FIRST_POLL', timedelta(0))
-    monkeypatch.setattr(cls, 'CONFIRM_MAX_POLL', timedelta(milliseconds=10))
-
-
 def row(status: str, *, side: str = 'Sell', filled: str = '0.3') -> OpenOrder:
   """One order as either order endpoint reports it, with the fields mapped."""
   return cast(
@@ -187,12 +179,6 @@ async def test_query_order_maps_signed_quantities():
     Decimal('-0.3'),
     False,
   )
-
-
-@pytest.mark.parametrize('category', ['spot', 'linear'])
-def test_markets_confirm_orders(category: Literal['spot', 'linear']):
-  """Both markets take `confirm` and read finished orders."""
-  assert market(FakeTrade(), category).confirms_orders()
 
 
 @pytest.mark.parametrize(

@@ -32,6 +32,7 @@ from tribulnation.sdk.market import (
   SpotRules,
   Trade,
 )
+from tribulnation.sdk.util import confirm_each, wait_final
 
 from ..core import QUOTE_ASSET, QUOTE_PRODUCT, random_client_order_id, x18
 from . import account, books, history, stats
@@ -66,12 +67,6 @@ class OrderBookMarket(Public, Market):
   product_id: int
   """The venue's product id, which every request names."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
-  CONFIRM_FIRST_POLL = timedelta(milliseconds=200)
-  """Confirmation's first read: a filled order is only known once the archive has
-  indexed it."""
-  CONFIRM_MAX_POLL = timedelta(seconds=1)
-  """Confirmation reads at most once a second once it has waited a while: the archive
-  can take longer to index a fill, and every read is a request."""
 
   @property
   def market_id(self) -> str:
@@ -174,7 +169,7 @@ class OrderBookMarket(Public, Market):
     response = await ordering.place_order(
       self.shared, await self.details(), order, settings
     )
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await confirmed(self, order, response, confirm)
 
   async def place_orders(
     self,
@@ -189,16 +184,9 @@ class OrderBookMarket(Public, Market):
     results = await ordering.place_orders(
       self.shared, await self.details(), orders, settings
     )
-    return await self.confirm_orders(
-      orders, results, settings=settings, timeout=confirm
+    return await confirm_each(
+      orders, results, lambda order, response: confirmed(self, order, response, confirm)
     )
-
-  async def final_fill(self, order: Order, response: OrderResponse) -> Decimal | None:
-    """The order's total fill once the archive proves it final: an `ioc` or `fok`
-    order once archived, a resting one once archived fully filled. An order not
-    archived yet is not final, as the archive may lag; a resting order cancelled
-    unfilled never is, so its fill stays unknown (`None`)."""
-    return await ordering.final_fill(self.shared, self.product_id, order, response.id)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by digest.
@@ -346,3 +334,17 @@ class NadoSpotMarket(OrderBookMarket, SpotMarket):
       base=account.spot_balance(info, self.product_id),
       quote=account.spot_balance(info, QUOTE_PRODUCT),
     )
+
+
+async def confirmed(
+  market: OrderBookMarket,
+  order: Order,
+  response: OrderResponse,
+  confirm: timedelta | None,
+) -> OrderResponse:
+  """`response` once final, waiting up to `confirm`; see `ordering.final_fill`."""
+  return await wait_final(
+    response,
+    lambda: ordering.final_fill(market.shared, market.product_id, order, response.id),
+    confirm,
+  )

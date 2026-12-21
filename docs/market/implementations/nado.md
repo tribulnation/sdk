@@ -93,7 +93,7 @@ order immediate-or-cancel (or fill-or-kill); a `POST_ONLY` order with it raises
   confirms with its total fill once the archive has indexed it; until then it is not
   read as unfilled. A resting order confirms only once it is archived fully filled, as
   the archive may not have indexed its last fill yet; one cancelled unfilled is never
-  archived and confirms `None`. Reads start after 200 ms and slow to one a second.
+  archived and confirms `None`. Reads start after 100 ms and slow to one a second.
 - Resting orders hold nothing: Nado checks health when an order is placed and when it
   fills. Spot `free` is the balance (never negative); USDT0's is further capped at the
   initial health.

@@ -7,6 +7,7 @@ from decimal import Decimal
 import uuid
 
 from tribulnation.sdk.core import BadRequest, OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   Book,
   CancelAfter,
@@ -154,7 +155,7 @@ class SpotMarket(MarketMixin, BaseSpotMarket):
         post-only that would cross, an invalid price or size, ...
     """
     response = await orders.place_order(self, order, settings=settings)
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

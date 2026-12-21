@@ -21,6 +21,7 @@ from tribulnation.sdk.core import (
   OverflowPolicy,
   PositionLimitExceeded,
 )
+from tribulnation.sdk.util import confirm_each, inactive_fill, wait_final
 from tribulnation.sdk.market import (
   Book,
   Market,
@@ -192,7 +193,7 @@ class NativeMarket(Public, Market):
       if refused(exc):
         raise refusal(exc) from exc
       raise
-    return await self.confirm_order(order, response, settings=settings, timeout=confirm)
+    return await confirmed(self, response, confirm)
 
   async def reconcile(self, order: NativeOrder, exc: Unacknowledged) -> OrderResponse:
     """The order an unanswered placement created, found by its client order ID.
@@ -234,8 +235,8 @@ class NativeMarket(Public, Market):
     for offset in range(0, len(orders), BATCH):
       batch = orders[offset : offset + BATCH]
       results.extend(await self.place_batch(batch, settings=settings, venue=venue))
-    return await self.confirm_orders(
-      orders, results, settings=settings, timeout=confirm
+    return await confirm_each(
+      orders, results, lambda _, response: confirmed(self, response, confirm)
     )
 
   async def place_batch(
@@ -272,9 +273,7 @@ class NativeMarket(Public, Market):
     kucoin_settings(settings, scope=self.scope)
     return await super().replace_orders(orders, settings=settings)
 
-  def placement_final(
-    self, order: Order, response: OrderResponse, *, settings: Settings
-  ) -> bool:
+  def placement_final(self, response: OrderResponse) -> bool:
     """Whether a placement's `filled_qty` is final: here always once it is set.
 
     Perpetual and UTA placements set it only from a read-back that found the IOC
@@ -333,4 +332,17 @@ class NativeMarket(Public, Market):
       select=self.event_trade,
       queue_size=queue_size,
       overflow=overflow,
+    )
+
+
+async def confirmed(
+  market: NativeMarket, response: OrderResponse, confirm: timedelta | None
+) -> OrderResponse:
+  """`response` once final, waiting up to `confirm`: a reply `market.placement_final`
+  declares final answers at once, any other is polled through `query_order`."""
+  if response.filled_qty is not None and market.placement_final(response):
+    return response
+  else:
+    return await wait_final(
+      response, lambda: inactive_fill(market, response.id), confirm
     )
