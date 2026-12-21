@@ -196,7 +196,7 @@ class NativeMarket(Public, Market):
     if confirm is None:
       return response
     else:
-      return await self.confirmed(response, confirm=confirm)
+      return await confirmed(self, response, confirm)
 
   async def reconcile(self, order: NativeOrder, exc: Unacknowledged) -> OrderResponse:
     """The order an unanswered placement created, found by its client order ID.
@@ -243,19 +243,7 @@ class NativeMarket(Public, Market):
       return results
     else:
       return await confirm_each(
-        orders, results, lambda _, response: self.confirmed(response, confirm=confirm)
-      )
-
-  async def confirmed(
-    self, response: OrderResponse, *, confirm: timedelta
-  ) -> OrderResponse:
-    """`response` once final, waiting up to `confirm`: a reply `reply_final` declares
-    final answers at once, any other is polled through `query_order`."""
-    if response.filled_qty is not None and self.reply_final(response):
-      return response
-    else:
-      return await wait_final(
-        response, lambda: inactive_fill(self, response.id), confirm
+        orders, results, lambda _, response: confirmed(self, response, confirm)
       )
 
   async def place_batch(
@@ -351,4 +339,17 @@ class NativeMarket(Public, Market):
       select=self.event_trade,
       queue_size=queue_size,
       overflow=overflow,
+    )
+
+
+async def confirmed(
+  market: NativeMarket, response: OrderResponse, confirm: timedelta
+) -> OrderResponse:
+  """`response` once final, waiting up to `confirm`: a reply `market.reply_final`
+  declares final answers at once, any other is polled through `query_order`."""
+  if response.filled_qty is not None and market.reply_final(response):
+    return response
+  else:
+    return await wait_final(
+      response, lambda: inactive_fill(market, response.id), confirm
     )

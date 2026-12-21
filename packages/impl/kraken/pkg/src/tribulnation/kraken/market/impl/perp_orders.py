@@ -1,10 +1,11 @@
 """Order entry on a Kraken perpetual: send, batch, edit and cancel."""
 
+from datetime import timedelta
 from typing_extensions import TYPE_CHECKING, Any, Literal, Sequence, cast
 
 from tribulnation.sdk.core import OrderNotFound, OrderRejected
 from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
-from tribulnation.sdk.util import to_decimal
+from tribulnation.sdk.util import inactive_fill, to_decimal, wait_final
 from typed_kraken.futures_trading.types import BatchInstruction
 
 from .perp_account import (
@@ -29,6 +30,27 @@ def venue_settings(settings: Settings) -> KrakenSettings:
 def immediate(order: Order, settings: Settings) -> bool:
   """Whether `order` is sent as an `ioc`, so what fills on arrival is final."""
   return order_type(order, venue_settings(settings)) in IMMEDIATE
+
+
+async def confirmed(
+  market: 'PerpMarket',
+  order: Order,
+  response: OrderResponse,
+  *,
+  settings: Settings,
+  confirm: timedelta,
+) -> OrderResponse:
+  """`response` once final, waiting up to `confirm`. An `ioc` is final at its reply:
+  `sendorder` answers after matching, with the rest cancelled. A resting `lmt` that
+  filled in part on arrival also reports a fill, which is not final, so the order type
+  decides; such an order is polled through `query_order`.
+  """
+  if response.filled_qty is not None and immediate(order, settings):
+    return response
+  else:
+    return await wait_final(
+      response, lambda: inactive_fill(market, response.id), confirm
+    )
 
 
 def send_instruction(
