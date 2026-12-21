@@ -12,7 +12,7 @@ description = "Tribulnation SDK implementation for MEXC."
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-"tribulnation-sdk>=4.6.0", "typed-mexc>=2.2.1",
+"tribulnation-sdk>=5.0.0,<6", "typed-mexc>=2.2.1",
 ]
 requires-python = ">=3.10"
 readme = {file="README.md", content-type="text/markdown"}

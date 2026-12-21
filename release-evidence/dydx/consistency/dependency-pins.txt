@@ -6,7 +6,7 @@ attrs==26.1.0
 bech32==1.2.0
 betterproto2==0.9.1
 bip-utils==2.14.1
-bitarray==3.12.5
+bitarray==3.13.0
 cbor2==6.3.0
 certifi==2026.11.20
 cffi==2.1.1
@@ -35,7 +35,7 @@ hpack==4.2.0
 httpcore==1.0.9
 httpx==0.29.0
 hyperframe==6.1.0
-idna==3.21
+idna==3.22
 iniconfig==2.3.1
 jinja2==3.1.6
 jsonschema==4.26.0
@@ -54,7 +54,7 @@ nbformat==5.11.1
 opentelemetry-api==1.46.1
 orjson==3.13.0
 packaging==26.4
-platformdirs==4.14.9
+platformdirs==4.14.10
 pluggy==1.7.0
 proto-plus==1.29.0
 protobuf==7.36.2

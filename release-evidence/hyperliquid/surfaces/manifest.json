@@ -23,9 +23,9 @@
         "version": "26.1.0"
       },
       "bitarray": {
-        "files_sha256": "173ee72e7caff70635627926ecd1413ca8bfca29115f0d10bafa7482749ed5ac",
-        "metadata_sha256": "6e31e5541d6f45536c9c97a3bb2ff9f88c50a5b250f94fcd3127715a305545c1",
-        "version": "3.12.5"
+        "files_sha256": "75ebd5be9e2660ecc0ba750a9078f4a9dc580d47611b15134baade87c6b5e7db",
+        "metadata_sha256": "32afc69c2e4728c86a0ee07a5e3cdbb16005f44c31f33b0ab3ec42a884a7c542",
+        "version": "3.13.0"
       },
       "certifi": {
         "files_sha256": "64a116d2acd411eea6a4d8047ea4b33b18d771a2050d26ed03c213dc70230049",
@@ -293,9 +293,9 @@
         "version": "0.37.0"
       },
       "regex": {
-        "files_sha256": "d94179d440a5f1a9f35ab1da95472744b96e766935037204e1cefcadc94a760f",
-        "metadata_sha256": "42e89ec4a45f57136bbf8d093e5c4cca96705e2f2c396ae90394471be15d4e89",
-        "version": "2026.12.10"
+        "files_sha256": "0aeb0a6d1349765fc67c01eb3e0ff2d4851cc1bf9a13e7c5326966b9f4cd5cc5",
+        "metadata_sha256": "ef5142826732410f8de0724a9ed768d1ca4961721179b74c686b498a977fcb18",
+        "version": "2026.12.19"
       },
       "rich": {
         "files_sha256": "be1227f9a8439c146bc54af50c91a799baf813a6e25daa45d2bce7a7c0e33dee",
@@ -358,13 +358,13 @@
         "version": "0.6.0"
       },
       "tribulnation-hyperliquid": {
-        "files_sha256": "6f6aeeda625158741ace3105958580b5057665af4fcad79a9b82ab4570bec8e4",
-        "metadata_sha256": "55930ae3886bd4275e603473381c63b4bb35e4865a1a2a179cfd76da3e736db4",
+        "files_sha256": "3d67a0893be84f124d5f76b76640e3760f58adc4e514bdaae0d327a466e96f84",
+        "metadata_sha256": "3be5a74a04a7742ef082da45e853588d07165a000c8303dcbaa901d90ae30d47",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "ff8e6fd716f72c8fe67dbb031ab5ef8dbc7243bacac655c29b3d6c50cfdd56a3",
-        "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
+        "files_sha256": "87e3d8d2c3047d19d9439456e63b6bb99ac4a377c5392ced8581c45b511f89a1",
+        "metadata_sha256": "a296c76894025d5851e4d4ce3b0e0dcf773aba6bd59535a994e8f51f269fb824",
         "version": "0"
       },
       "typed-core": {
@@ -373,9 +373,9 @@
         "version": "0.17.0"
       },
       "typed-hyperliquid": {
-        "files_sha256": "140363d3a52c3e9784495f81661db8c0786a93f7fbb4d5a1ae15375e56435522",
-        "metadata_sha256": "5d26671ec3d515ab1c81cf83bc4268b6bcbc9649cb194cf260eb98d160743e8d",
-        "version": "2.7.0"
+        "files_sha256": "db416b8539fa3ae56e16a6cecebb0842749247cf75956a3f5e9b3caec479e39f",
+        "metadata_sha256": "c74ac77d79c4416b36a2c5c2d31f7136a2a2597d7d7e630556cb02493835dbee",
+        "version": "2.7.1"
       },
       "typer": {
         "files_sha256": "a3d0d5ca6adb4d1ff98fa8f5140a04a8c45abf6c41fae56cb55dd3920980dd8d",
@@ -400,7 +400,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e1c16b20856373edc3de8c74b6a1176e757e13e8a592655e4657699a59586087",
+    "source_sha256": "627a777ad82be1a0a852ab88c106d0625f6dbd802149a98326071e51ffdc2eab",
     "venue": "hyperliquid"
   },
   "before": {
@@ -427,9 +427,9 @@
         "version": "26.1.0"
       },
       "bitarray": {
-        "files_sha256": "173ee72e7caff70635627926ecd1413ca8bfca29115f0d10bafa7482749ed5ac",
-        "metadata_sha256": "6e31e5541d6f45536c9c97a3bb2ff9f88c50a5b250f94fcd3127715a305545c1",
-        "version": "3.12.5"
+        "files_sha256": "75ebd5be9e2660ecc0ba750a9078f4a9dc580d47611b15134baade87c6b5e7db",
+        "metadata_sha256": "32afc69c2e4728c86a0ee07a5e3cdbb16005f44c31f33b0ab3ec42a884a7c542",
+        "version": "3.13.0"
       },
       "certifi": {
         "files_sha256": "64a116d2acd411eea6a4d8047ea4b33b18d771a2050d26ed03c213dc70230049",
@@ -697,9 +697,9 @@
         "version": "0.37.0"
       },
       "regex": {
-        "files_sha256": "d94179d440a5f1a9f35ab1da95472744b96e766935037204e1cefcadc94a760f",
-        "metadata_sha256": "42e89ec4a45f57136bbf8d093e5c4cca96705e2f2c396ae90394471be15d4e89",
-        "version": "2026.12.10"
+        "files_sha256": "0aeb0a6d1349765fc67c01eb3e0ff2d4851cc1bf9a13e7c5326966b9f4cd5cc5",
+        "metadata_sha256": "ef5142826732410f8de0724a9ed768d1ca4961721179b74c686b498a977fcb18",
+        "version": "2026.12.19"
       },
       "rich": {
         "files_sha256": "be1227f9a8439c146bc54af50c91a799baf813a6e25daa45d2bce7a7c0e33dee",
@@ -762,13 +762,13 @@
         "version": "0.6.0"
       },
       "tribulnation-hyperliquid": {
-        "files_sha256": "6f6aeeda625158741ace3105958580b5057665af4fcad79a9b82ab4570bec8e4",
-        "metadata_sha256": "55930ae3886bd4275e603473381c63b4bb35e4865a1a2a179cfd76da3e736db4",
+        "files_sha256": "3d67a0893be84f124d5f76b76640e3760f58adc4e514bdaae0d327a466e96f84",
+        "metadata_sha256": "3be5a74a04a7742ef082da45e853588d07165a000c8303dcbaa901d90ae30d47",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "ff8e6fd716f72c8fe67dbb031ab5ef8dbc7243bacac655c29b3d6c50cfdd56a3",
-        "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
+        "files_sha256": "87e3d8d2c3047d19d9439456e63b6bb99ac4a377c5392ced8581c45b511f89a1",
+        "metadata_sha256": "a296c76894025d5851e4d4ce3b0e0dcf773aba6bd59535a994e8f51f269fb824",
         "version": "0"
       },
       "typed-core": {
@@ -777,9 +777,9 @@
         "version": "0.17.0"
       },
       "typed-hyperliquid": {
-        "files_sha256": "140363d3a52c3e9784495f81661db8c0786a93f7fbb4d5a1ae15375e56435522",
-        "metadata_sha256": "5d26671ec3d515ab1c81cf83bc4268b6bcbc9649cb194cf260eb98d160743e8d",
-        "version": "2.7.0"
+        "files_sha256": "db416b8539fa3ae56e16a6cecebb0842749247cf75956a3f5e9b3caec479e39f",
+        "metadata_sha256": "c74ac77d79c4416b36a2c5c2d31f7136a2a2597d7d7e630556cb02493835dbee",
+        "version": "2.7.1"
       },
       "typer": {
         "files_sha256": "a3d0d5ca6adb4d1ff98fa8f5140a04a8c45abf6c41fae56cb55dd3920980dd8d",
@@ -804,12 +804,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "e1c16b20856373edc3de8c74b6a1176e757e13e8a592655e4657699a59586087",
+    "source_sha256": "627a777ad82be1a0a852ab88c106d0625f6dbd802149a98326071e51ffdc2eab",
     "venue": "hyperliquid"
   },
-  "finished": "2026-12-15T19:09:24.967889Z",
+  "finished": "2026-12-21T09:50:25.666855Z",
   "results_sha256": "12065d6999423e682c104f9a76092959b083ad7979e10256e2d113624ff90e78",
   "schema_version": 3,
-  "started": "2026-12-15T19:08:33.524731Z",
-  "summary_sha256": "5cef1b9e43c83f40c2ea612e7668e3af379f1bfb7f2df4a6b323290152a4c5d5"
+  "started": "2026-12-21T09:49:36.307940Z",
+  "summary_sha256": "98995c3d2f3681d2151530beabb7fdb5430e74a1e3f173ae31996bbd9369ba2e"
 }

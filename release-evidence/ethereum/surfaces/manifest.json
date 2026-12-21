@@ -38,9 +38,9 @@
         "version": "26.1.0"
       },
       "bitarray": {
-        "files_sha256": "173ee72e7caff70635627926ecd1413ca8bfca29115f0d10bafa7482749ed5ac",
-        "metadata_sha256": "6e31e5541d6f45536c9c97a3bb2ff9f88c50a5b250f94fcd3127715a305545c1",
-        "version": "3.12.5"
+        "files_sha256": "75ebd5be9e2660ecc0ba750a9078f4a9dc580d47611b15134baade87c6b5e7db",
+        "metadata_sha256": "32afc69c2e4728c86a0ee07a5e3cdbb16005f44c31f33b0ab3ec42a884a7c542",
+        "version": "3.13.0"
       },
       "certifi": {
         "files_sha256": "64a116d2acd411eea6a4d8047ea4b33b18d771a2050d26ed03c213dc70230049",
@@ -323,9 +323,9 @@
         "version": "0.37.0"
       },
       "regex": {
-        "files_sha256": "d94179d440a5f1a9f35ab1da95472744b96e766935037204e1cefcadc94a760f",
-        "metadata_sha256": "42e89ec4a45f57136bbf8d093e5c4cca96705e2f2c396ae90394471be15d4e89",
-        "version": "2026.12.10"
+        "files_sha256": "0aeb0a6d1349765fc67c01eb3e0ff2d4851cc1bf9a13e7c5326966b9f4cd5cc5",
+        "metadata_sha256": "ef5142826732410f8de0724a9ed768d1ca4961721179b74c686b498a977fcb18",
+        "version": "2026.12.19"
       },
       "requests": {
         "files_sha256": "3c24345b76468ff01d177d381f569c4eecbb7f34283571be7480da52ba63b64e",
@@ -384,12 +384,12 @@
       },
       "tribulnation-ethereum": {
         "files_sha256": "bb99aa9b0a51359515201cd05d35eff4748c32572bc864628b35a8c77f79b15d",
-        "metadata_sha256": "f2e693c82b8084b533a556945ae65582f42c6cbb98190284a4da672b2fb87c16",
+        "metadata_sha256": "0dfb9855a0a25c7244dd232823e595a51565125a59099fa4ada9f163e98e50be",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "3cba4b6d30d2a1e04dcfc420ac6bd959e8625af09a811558295925660a8f7b25",
-        "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
+        "files_sha256": "0260b1fec4741838db59fec199628f90b7fcd541af6bb1e5b699a6a7ece9889e",
+        "metadata_sha256": "a296c76894025d5851e4d4ce3b0e0dcf773aba6bd59535a994e8f51f269fb824",
         "version": "0"
       },
       "typed-alchemy": {
@@ -455,7 +455,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "25d8b107d8b37273b6de13d2a9e80645a884d343e37ca0f90918844d3e2e5cf8",
+    "source_sha256": "5aaee2dd8b4a71946b384ab49c8ff8ab8eec038e7f4c4c4c6d061232d2412ac8",
     "venue": "ethereum"
   },
   "before": {
@@ -497,9 +497,9 @@
         "version": "26.1.0"
       },
       "bitarray": {
-        "files_sha256": "173ee72e7caff70635627926ecd1413ca8bfca29115f0d10bafa7482749ed5ac",
-        "metadata_sha256": "6e31e5541d6f45536c9c97a3bb2ff9f88c50a5b250f94fcd3127715a305545c1",
-        "version": "3.12.5"
+        "files_sha256": "75ebd5be9e2660ecc0ba750a9078f4a9dc580d47611b15134baade87c6b5e7db",
+        "metadata_sha256": "32afc69c2e4728c86a0ee07a5e3cdbb16005f44c31f33b0ab3ec42a884a7c542",
+        "version": "3.13.0"
       },
       "certifi": {
         "files_sha256": "64a116d2acd411eea6a4d8047ea4b33b18d771a2050d26ed03c213dc70230049",
@@ -782,9 +782,9 @@
         "version": "0.37.0"
       },
       "regex": {
-        "files_sha256": "d94179d440a5f1a9f35ab1da95472744b96e766935037204e1cefcadc94a760f",
-        "metadata_sha256": "42e89ec4a45f57136bbf8d093e5c4cca96705e2f2c396ae90394471be15d4e89",
-        "version": "2026.12.10"
+        "files_sha256": "0aeb0a6d1349765fc67c01eb3e0ff2d4851cc1bf9a13e7c5326966b9f4cd5cc5",
+        "metadata_sha256": "ef5142826732410f8de0724a9ed768d1ca4961721179b74c686b498a977fcb18",
+        "version": "2026.12.19"
       },
       "requests": {
         "files_sha256": "3c24345b76468ff01d177d381f569c4eecbb7f34283571be7480da52ba63b64e",
@@ -843,12 +843,12 @@
       },
       "tribulnation-ethereum": {
         "files_sha256": "bb99aa9b0a51359515201cd05d35eff4748c32572bc864628b35a8c77f79b15d",
-        "metadata_sha256": "f2e693c82b8084b533a556945ae65582f42c6cbb98190284a4da672b2fb87c16",
+        "metadata_sha256": "0dfb9855a0a25c7244dd232823e595a51565125a59099fa4ada9f163e98e50be",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "3cba4b6d30d2a1e04dcfc420ac6bd959e8625af09a811558295925660a8f7b25",
-        "metadata_sha256": "4db358075db39d2b34d14ee8d7e58b7720e724859f09cf0748bec7914da5b172",
+        "files_sha256": "0260b1fec4741838db59fec199628f90b7fcd541af6bb1e5b699a6a7ece9889e",
+        "metadata_sha256": "a296c76894025d5851e4d4ce3b0e0dcf773aba6bd59535a994e8f51f269fb824",
         "version": "0"
       },
       "typed-alchemy": {
@@ -914,12 +914,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "25d8b107d8b37273b6de13d2a9e80645a884d343e37ca0f90918844d3e2e5cf8",
+    "source_sha256": "5aaee2dd8b4a71946b384ab49c8ff8ab8eec038e7f4c4c4c6d061232d2412ac8",
     "venue": "ethereum"
   },
-  "finished": "2026-12-15T18:36:49.794229Z",
+  "finished": "2026-12-21T09:49:22.355952Z",
   "results_sha256": "0557b1d5f48ed81065fb1f313245b8352bf1ca3f6df74e63a6298ff3a67a4f7e",
   "schema_version": 3,
-  "started": "2026-12-15T18:36:44.991850Z",
-  "summary_sha256": "8af7422f9998dffb60455fc7b323c7e6c3514a694f88fa6b2e01da3199b0c428"
+  "started": "2026-12-21T09:49:17.125678Z",
+  "summary_sha256": "a431bf1a873ac4905135109abf130cdaf85c909be502a7881cf54b7d92911cde"
 }
