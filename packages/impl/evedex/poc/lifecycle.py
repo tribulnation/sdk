@@ -36,7 +36,7 @@ from dotenv import load_dotenv
 
 from tribulnation.evedex import EvedexMarket
 from tribulnation.evedex.market.markets import EvedexPerpMarket
-from tribulnation.sdk.core import OrderNotFound, OrderRejected
+from tribulnation.sdk.core import OrderNotFound
 from tribulnation.sdk.market import Order, Trade
 
 T = TypeVar('T')

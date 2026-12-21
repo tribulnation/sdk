@@ -29,7 +29,7 @@ coerces on the way back, but it emits serializer warnings: the raw form carries
 decimals as strings, and the stored schema declares them as `Decimal`.
 """
 
-from typing_extensions import Any, Sequence
+from typing_extensions import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 

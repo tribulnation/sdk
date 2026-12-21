@@ -4,7 +4,6 @@ import uuid
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from datetime import datetime, timedelta, timezone
-from typing_extensions import AsyncIterable
 
 from typed_coinbase import Coinbase
 from typed_coinbase.schemas import (

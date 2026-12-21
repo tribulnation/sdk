@@ -4,7 +4,6 @@ import logging
 from typing_extensions import Collection, Mapping, Sequence, overload
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import Decimal
 
 from typed_hyperliquid.info.spot_meta_and_asset_ctxs import SpotAssetCtx, SpotPair
 

@@ -26,12 +26,12 @@ from typed_hyperliquid.info.user_non_funding_ledger_updates import (
 )
 from tribulnation.hyperliquid.core import wrap_exceptions
 
-from .assets import Assets, USDC
+from .assets import Assets
 from .fills import AnyFill, discontinuities, parse_fills
 from .funding import parse_fundings
 from .ledger import parse_entry
 from .staking import parse_history, parse_rewards
-from .window import dump_time, in_window
+from .window import in_window
 
 if TYPE_CHECKING:
   from .cache import HistoryCache

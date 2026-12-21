@@ -1,6 +1,5 @@
 """Offline CLI and publication gates reject absent or mismatched evidence."""
 
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest

@@ -13,7 +13,6 @@ from typed_mexc.spot.streams.core.proto import (
   PublicAggreDepthsV3Api,
   PublicAggreDepthV3ApiItem,
 )
-import pytest
 
 from tribulnation.mexc.market.impl.depth import (
   reconstruct_books,

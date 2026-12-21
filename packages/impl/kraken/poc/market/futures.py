@@ -22,14 +22,11 @@ import asyncio
 from tribulnation.kraken import KrakenMarket
 from typed_kraken.schemas import FuturesTicker, FuturesMarketTicker
 from typed_kraken.futures.instruments import FuturesInstrument
-from tribulnation.kraken.core import Calls
 from tribulnation.sdk.market import (
   Book,
-  Candle,
   CandleInterval,
   Collateral,
   Fees,
-  FundingRate,
   NextFunding,
   Order,
   OrderResponse,
@@ -44,7 +41,6 @@ from tribulnation.sdk.market import (
   Trade,
   candle_width,
 )
-from tribulnation.sdk.market.types.candles import candle_windows
 from tribulnation.sdk.market.exchange import OverflowPolicy
 
 stack = AsyncExitStack()

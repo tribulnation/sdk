@@ -4,7 +4,6 @@ signatures from.
 
 from pathlib import Path
 
-import json
 
 import pytest
 

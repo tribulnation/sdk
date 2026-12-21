@@ -1,5 +1,5 @@
 from typing_extensions import Any, AsyncIterable, Generic, Iterator, TypeVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 import asyncio
