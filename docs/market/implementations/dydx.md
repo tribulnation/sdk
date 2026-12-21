@@ -47,7 +47,8 @@ chain queries and order broadcasts. Unset, all four follow `venue`.
 ## Exchange & ID conventions
 
 - The only exchange is `perp` (`exchange_id == 'perp'`); any other exchange ID raises.
-- Market IDs are dYdX tickers: `<BASE>-USD`, e.g. `BTC-USD`, `ETH-USD`.
+- Market IDs are dYdX tickers: `<BASE>-USD`, e.g. `BTC-USD`, `ETH-USD`. A market the venue
+  does not list raises `ValueError`, like the SDK's other invalid-input refusals.
 - Full SDK ID: `dydx:perp:BTC-USD` (or `<your-account-key>:perp:BTC-USD`).
 
 ### Subaccounts — the exchange qualifier

@@ -80,11 +80,17 @@ class Exchange(ExchangeMixin, PerpExchange):
     - `market_id`: `<BASE>-USD`
 
     The market inherits this exchange's `subaccount`.
+
+    Raises:
+      ValueError: The venue does not list this market.
     """
     markets = await self.shared.load_markets()
+    perpetual_market = markets.get(market_id)
+    if perpetual_market is None:
+      raise ValueError(f'Market not found: {market_id}')
     return Market(
       shared=self.shared,
-      perpetual_market=markets[market_id],
+      perpetual_market=perpetual_market,
       subaccount=self.subaccount,
     )
 

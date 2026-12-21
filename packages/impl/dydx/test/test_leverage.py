@@ -14,6 +14,8 @@ from typed_core.exceptions import AuthError as TypedAuthError
 from typed_dydx import Dydx
 from typed_dydx.indexer.schemas import PerpetualMarket
 from typed_dydx.protos.dydxprotocol import clob
+from tribulnation.dydx import DydxMarket
+from tribulnation.dydx.market.exchange import Exchange
 from tribulnation.dydx.market.impl.mixin import Shared
 from tribulnation.dydx.market.market import Market
 
@@ -100,6 +102,32 @@ async def test_leverage_is_the_inverse_effective_imf_and_cached():
   await m.shared.load_markets(refetch=True)
   assert await m.leverage() == Decimal(1) / Decimal('0.55')
   assert data.get_markets.await_count == 2
+
+
+async def test_unknown_market_raises_value_error():
+  """A market the venue does not list is invalid input, like stats/tickers."""
+  m, _ = market(perpetual(ticker='MISSING-USD'))
+  with pytest.raises(ValueError, match='Market not found: MISSING-USD'):
+    await m.leverage()
+  exchange = Exchange(shared=m.shared)
+  with pytest.raises(ValueError, match='Market not found: MISSING-USD'):
+    await exchange.market('MISSING-USD')
+
+
+async def test_public_resolvers_raise_value_error_for_unknown_market(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """The sdk market/perp_market resolver path rejects an unlisted ticker."""
+  venue = DydxMarket.new(address=ADDRESS, public=True)
+  monkeypatch.setattr(
+    type(venue.shared.client.indexer.data),
+    'get_markets',
+    AsyncMock(return_value={'markets': {'ETC-USD': perpetual()}}),
+  )
+  for method in ('market', 'perp_market'):
+    with pytest.raises(ValueError, match='Market not found: MISSING-USD'):
+      await getattr(venue, method)('perp:MISSING-USD')
+  assert (await venue.market('perp:ETC-USD')).id == 'dydx:perp:ETC-USD'
 
 
 async def test_available_notional_defaults_to_free_collateral_times_leverage():

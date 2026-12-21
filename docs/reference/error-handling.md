@@ -58,7 +58,7 @@ Two standard exceptions are not `Error` subclasses, so `except Error` does not c
 1. `ValueError` — the call itself is invalid: a market or exchange ID that is malformed
    or names no configured account, a spot ID passed to `perp_market()`, order fields the
    venue doesn't accept (each venue's page lists its own), and on some venues (Binance,
-   Coinbase, Hyperliquid) a market the venue doesn't list.
+   Coinbase, dYdX, Hyperliquid) a market the venue doesn't list.
 2. `NotImplementedError` — the venue doesn't support the method; the
    [support matrix](https://tribulnation.com/sdk/docs/support) lists which are.
 
