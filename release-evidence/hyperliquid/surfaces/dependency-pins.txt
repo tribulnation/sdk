@@ -2,7 +2,7 @@ annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
 attrs==26.1.0
-bitarray==3.12.5
+bitarray==3.13.0
 certifi==2026.11.20
 ckzg==2.1.8
 coincurve==21.0.0
@@ -56,7 +56,7 @@ python-dotenv==1.2.4
 pyyaml==6.0.4
 pyzmq==27.3.0
 referencing==0.37.0
-regex==2026.12.10
+regex==2026.12.19
 rich==15.0.0
 rlp==5.0.0
 rpds-py==2026.9.1
@@ -69,7 +69,7 @@ tornado==6.6.2
 traitlets==5.16.1
 tribulnation-catalogue==0.6.0
 typed-core==0.17.0
-typed-hyperliquid==2.7.0
+typed-hyperliquid==2.7.1
 typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
