@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tribulnation-evedex"
-version = "0.3.0"
+version = "0.4.0"
 description = "Tribulnation SDK implementation for EVEDEX perpetuals."
 license = "MIT"
 license-files = ["LICENSE"]
