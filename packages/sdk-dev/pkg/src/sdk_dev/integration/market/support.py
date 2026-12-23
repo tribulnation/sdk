@@ -115,6 +115,10 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   'risex': [CandleCase(market_id='perp:1', page=None, unordered_ohlc=True)],
   # One request serves up to 100,000 candles, so the hourly window fits one page.
   'evedex': [CandleCase(market_id='perp:BTCUSD', page=None)],
+  'bitstamp': [
+    CandleCase(market_id='spot:BTC/USD', page=1000),
+    CandleCase(market_id='perp:BTC/USD-PERP', page=1000),
+  ],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.
   'lighter_testnet': [
     CandleCase(market_id='perp:4096', page=None),

@@ -25,6 +25,11 @@ secret_key = "$BITGET_UTA_SECRET_KEY"
 passphrase = "$BITGET_UTA_PASSPHRASE"
 uta = true
 
+# Public market data only: Bitstamp takes no credentials.
+[accounts.bitstamp]
+venue = "bitstamp"
+public = true
+
 [accounts.bybit]
 venue = "bybit"
 api_key = "$BYBIT_API_KEY"

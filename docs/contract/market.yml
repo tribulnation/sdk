@@ -82,6 +82,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', bid: '60123', ask: '60124'}
         risex: {market_id: 'risex:perp:1', bid: '60123', ask: '60124'}
         evedex: {market_id: 'evedex:perp:BTCUSD', bid: '60123', ask: '60124'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', bid: '60123.00', ask: '60124.10'}
       callTemplate: |
         book = await sdk.depth('{{ constants[accounts[0]].market_id }}', levels=5)
         bid = book.best_bid.price if book.bids else None
@@ -142,6 +143,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         risex: {market_id: 'risex:perp:1', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}, {bid: '60122.90', ask: '60123.60'}, {bid: '60123.10', ask: '60123.90'}]}
       callTemplate: |
         async with sdk.depth_stream('{{ constants[accounts[0]].market_id }}') as books:
           async for book in books:
@@ -304,6 +306,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
         risex: {market_id: 'risex:perp:1', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
         evedex: {market_id: 'evedex:perp:BTCUSD', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', open1: '60124.10', close1: '60151.30', open2: '60151.30', close2: '60099.00'}
       callTemplate: |
         async for page in sdk.candles('{{ constants[accounts[0]].market_id }}', '1h', start, end):
           for candle in page:
@@ -364,6 +367,7 @@ methods:
         nado: {exchange_id: 'nado:perp', markets: [{key: 'BTC-PERP', last: '60123', bid: '60123', ask: '60124'}]}
         risex: {exchange_id: 'risex:perp', markets: [{key: '1', last: '60123', bid: '60123', ask: '60124'}]}
         evedex: {exchange_id: 'evedex:perp', markets: [{key: 'BTCUSD', last: '60123', bid: '60123', ask: '60124'}]}
+        bitstamp: {exchange_id: 'bitstamp:spot', markets: [{key: 'BTC/USD', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
       callTemplate: |
         snapshot = await sdk.tickers('{{ constants[accounts[0]].exchange_id }}')
       resultTemplate: |
@@ -435,6 +439,7 @@ methods:
         nado: {exchange_id: 'nado:perp', key: 'BTC-PERP', index: '60120.00', mark: '60125.50', funding: '0.0000035', open_interest: '812.4'}
         risex: {exchange_id: 'risex:perp', key: '1', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         evedex: {exchange_id: 'evedex:perp', key: 'BTCUSD', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
+        bitstamp: {exchange_id: 'bitstamp:perp', key: 'BTC/USD-PERP', index: '60120.00', mark: '60125.50', funding: null, open_interest: '812.4'}
         aster: {exchange_id: 'aster:perp', key: 'BTCUSDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: '812.4'}
       callTemplate: |
         stats = await sdk.perp_stats('{{ constants[accounts[0]].exchange_id }}')
@@ -1218,6 +1223,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', index: '60120.00'}
         risex: {market_id: 'risex:perp:1', index: '60120'}
         evedex: {market_id: 'evedex:perp:BTCUSD', index: '60120'}
+        bitstamp: {market_id: 'bitstamp:perp:BTC/USD-PERP', index: '60120.00'}
       callTemplate: |
         price = await sdk.index('{{ constants[accounts[0]].market_id }}')
       resultTemplate: |
@@ -1245,6 +1251,7 @@ methods:
     example:
       accountVenues: [dydx]
       constants:
+        bitstamp: {market_id: 'bitstamp:perp:BTC/USD-PERP', rate: '0.0001', annualized: '0.1095'}
         aster: {market_id: 'aster:perp:BTCUSDT', rate: '0.0001', annualized: '0.1095'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', rate: '0.0001', annualized: '0.1095'}
         dydx: {market_id: 'dydx:perp:BTC-USD', rate: '0.0001', annualized: '0.876'}
@@ -1291,6 +1298,7 @@ methods:
     example:
       accountVenues: [dydx]
       constants:
+        bitstamp: {market_id: 'bitstamp:perp:BTC/USD-PERP', rate1: '0.00012', rate2: '0.0001'}
         aster: {market_id: 'aster:perp:BTCUSDT', rate1: '0.0001', rate2: '0.00012'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', rate1: '0.0001', rate2: '0.00012'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', rate1: '0.0001', rate2: '0.00012'}

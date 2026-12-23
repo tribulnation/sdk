@@ -190,3 +190,12 @@ repo = "https://github.com/tribulnation/sdk"
 path = "packages/impl/evedex"
 pypi = "https://pypi.org/project/tribulnation-evedex/"
 icon = "https://catalogue.tribulnation.com/icons/platform/evedex.svg"
+
+[[venues]]
+slug = "bitstamp"
+name = "Bitstamp"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/bitstamp"
+pypi = "https://pypi.org/project/tribulnation-bitstamp/"
+icon = "https://catalogue.tribulnation.com/icons/platform/bitstamp.svg"

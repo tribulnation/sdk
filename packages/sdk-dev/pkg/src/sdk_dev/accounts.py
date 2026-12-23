@@ -93,6 +93,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Nado,
     Risex,
     Evedex,
+    Bitstamp,
   )
 
   classes: dict[str, type[BaseAccount]] = {
@@ -114,6 +115,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'nado': Nado,
     'risex': Risex,
     'evedex': Evedex,
+    'bitstamp': Bitstamp,
     'extended': Extended,
     'deribit': Deribit,
   }
