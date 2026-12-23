@@ -3,6 +3,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from unittest.mock import AsyncMock
 
 import pytest
 from typing_extensions import cast
@@ -126,8 +127,17 @@ async def test_candle_bounds_are_checked_before_any_request(
     market.candles('1h', start, end)
 
 
-async def test_the_venue_owns_a_public_client():
-  """Entering and leaving the venue needs no credentials and no connection."""
-  shared = Shared.new()
-  async with BitstampMarket(shared=shared) as venue:
-    assert venue.shared is shared
+async def test_the_venue_owns_its_client():
+  """Entering and leaving the venue opens and closes the client."""
+  client = AsyncMock()
+  client.__aexit__.return_value = False
+  async with BitstampMarket(shared=Shared(client=client)):
+    client.__aenter__.assert_awaited_once()
+    client.__aexit__.assert_not_awaited()
+  client.__aexit__.assert_awaited_once()
+
+
+async def test_a_public_client_needs_no_credentials():
+  """Building, entering and leaving a venue reads no key and opens no connection."""
+  async with BitstampMarket.new():
+    pass

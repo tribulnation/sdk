@@ -252,6 +252,8 @@ def spot_trade(
   row: UserTransaction, amounts: Mapping[str, Decimal], pair: str
 ) -> list[Observation]:
   """Both legs of a spot fill."""
+  if row.get('self_trade'):
+    raise NotImplementedError(f'Bitstamp fill {row["id"]} against oneself')
   if len(amounts) != 2 or min(amounts.values()) > 0 or max(amounts.values()) < 0:
     raise ValueError(f'Bitstamp trade {row["id"]} does not exchange two currencies')
   order_id = row.get('order_id')

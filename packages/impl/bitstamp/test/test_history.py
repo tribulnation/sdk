@@ -9,7 +9,7 @@ from typed_bitstamp.market.ohlc import Candle as CandleRow
 
 from tribulnation.bitstamp import BitstampMarket
 from tribulnation.sdk import Context, NetworkError
-from tribulnation.sdk.market import Candle
+from tribulnation.sdk.market import Candle, CandleInterval, candle_width
 
 from .conftest import Fake
 
@@ -59,6 +59,17 @@ async def test_recorded_candles(venue: BitstampMarket, fake: Fake):
   operation, arguments = fake.market.requests[-1]
   assert operation == 'ohlc'
   assert (arguments['market_symbol'], arguments['step']) == ('btcusd', 3600)
+
+
+@pytest.mark.parametrize('interval', ['1m', '5m', '15m', '1h', '4h', '1d'])
+async def test_every_interval_asks_for_its_own_width(
+  venue: BitstampMarket, fake: Fake, interval: CandleInterval
+):
+  """The step sent is as long as the interval."""
+  market = await venue.market('spot:BTC/USD')
+  width = candle_width(interval)
+  await market.candles(interval, T0, T0 + width)
+  assert fake.market.requests[-1][1]['step'] == width.total_seconds()
 
 
 @pytest.mark.parametrize(

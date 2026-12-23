@@ -14,7 +14,7 @@ from decimal import Decimal
 from typed_bitstamp import Bitstamp
 from typed_bitstamp.market.order_book import MarketOrderBook
 from typed_bitstamp.streams.public.order_book import OrderBookSnapshot
-from typed_core.exceptions import BadRequest
+from typed_core.exceptions import ApiError
 from typing_extensions import Literal, Mapping
 
 from tribulnation.sdk.market import (
@@ -341,7 +341,7 @@ try:
     since_timestamp=midnight + timedelta(hours=1),
     until_timestamp=midnight + timedelta(hours=2),
   )
-except BadRequest as error:
+except ApiError as error:
   print('range without charges:', repr(error))
 
 # %% [markdown]
@@ -360,7 +360,7 @@ except BadRequest as error:
 # | `perp_stats` | verified | index, mark and open interest on all 24; funding fields unset, see `next_funding` |
 # | `rules` | not attempted | missing fact: the currency in which fees are charged |
 # | `next_funding` | not attempted | missing facts: the interval, and which side pays a positive rate. Past charges are listed every 8 hours, but all 33 of gold's at 00:00 UTC were `0`, and its next charge was announced for 08:00, not 00:00 |
-# | `funding_rates` | not attempted | missing fact: which side pays a positive rate. A range without charges raises `BadRequest` (400, "Cannot fetch funding rate history for market ...") |
+# | `funding_rates` | not attempted | missing fact: which side pays a positive rate. A range without charges raises `ApiError` (400 without a code, "Cannot fetch funding rate history for market ...") |
 #
 # Account reads and orders have their own table in `private.py`.
 

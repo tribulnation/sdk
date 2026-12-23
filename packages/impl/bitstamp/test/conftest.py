@@ -61,6 +61,7 @@ class FakeMarket:
   async def markets(self) -> list[MarketInfo]:
     """Every market."""
     self.request('markets')
+    await asyncio.sleep(0)  # Lets another caller in before the reply.
     return self.market_rows
 
   async def tickers(self) -> list[ListedTicker]:
@@ -101,6 +102,8 @@ class FakeStreams:
     """The symbol of every subscription ended."""
     self.messages: asyncio.Queue[OrderBookMessage | Exception] = asyncio.Queue()
     """What the channel pushes; an exception drops the connection."""
+    self.connect_errors: list[Exception] = []
+    """What the next subscriptions raise, in order."""
 
   def order_book(
     self, market_symbol: str
@@ -120,7 +123,9 @@ class FakeStreams:
       self.unsubscribed.append(market_symbol)
 
     async def connect() -> Stream[OrderBookMessage, None, None]:
-      """Record the subscription."""
+      """Record the subscription, and fail it if a test said so."""
+      if self.connect_errors:
+        raise self.connect_errors.pop(0)
       self.subscribed.append(market_symbol)
       return Stream(reply=None, stream=pushed(), unsubscribe=unsubscribe)
 

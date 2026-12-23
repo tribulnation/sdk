@@ -9,6 +9,7 @@
 
 # %%
 # not executed: no signed call allowed yet
+import logging
 import asyncio
 from contextlib import suppress
 from datetime import datetime, timedelta, timezone
@@ -54,6 +55,7 @@ from tribulnation.sdk.util.confirm import wait_final
 T = TypeVar('T')
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 
 client = Bitstamp.new()
 
@@ -336,9 +338,9 @@ async def open_orders(market_id: str) -> list[OrderState]:
 # %% [markdown]
 # ## `query_order`
 #
-# `orders.order_status` has the state and the executions, but not the order's price or size. Those come from the open orders or, once closed, from the `order_created` event of `orders.account_order_data`, which covers the last 24 hours. Later events do not serve: their price can be that of an execution. When neither has the order, `MissingData`. An implementation would first remember the orders it placed.
+# `orders.order_status` has the state and the executions, but not the order's price or size. Those come from the open orders or, once closed, from the `order_created` event of `orders.account_order_data`, which covers the last 24 hours. Later events do not serve: their price can be that of an execution. When neither has the order, `MissingData`; also when the executions of a closed order do not add up to what it filled. An implementation would first remember the orders it placed.
 #
-# To confirm: how "Order not found" arrives, the names of the amount fields of an execution, and how soon a new order is found.
+# To confirm: how "Order not found" arrives, the names of the amount fields of an execution, how soon a new order is found, whether executions can arrive after the state, and what `amount_remaining` is on a cancelled order: if it is `0`, the check refuses partly filled ones.
 
 
 # %%
@@ -398,12 +400,19 @@ async def query_order(market_id: str, id: str) -> OrderState | None:
   else:
     if status['market'] == market_id:
       price, qty = await price_and_qty(market_id, id)
+      filled, final = executed(status), status['status'] in FINAL
+      if final and filled + status['amount_remaining'] != abs(qty):
+        raise MissingData(
+          f'The executions of Bitstamp order {id} do not add up',
+          market_id=market_id,
+          field='filled_qty',
+        )
       return OrderState(
         id=id,
         price=price,
         qty=qty,
-        filled_qty=signed(executed(status), status['type']),
-        active=status['status'] not in FINAL,
+        filled_qty=signed(filled, status['type']),
+        active=not final,
         details=status,
       )
 
@@ -417,7 +426,8 @@ async def query_order(market_id: str, id: str) -> OrderState | None:
 #
 # - `POST_ONLY` is `moc_order`. `MARKET` is `ioc_order` at the caller's price, rounded to the tick in the caller's favour. Bitstamp's own market orders take no price.
 # - A perpetual order must carry a margin mode and a leverage: cross, and the account's own leverage, so that an order does not change the setting.
-# - A `client_order_id` always goes along. `BadRequest` is `OrderRejected`. An error that leaves the outcome open is looked up once by that ID, and never sent again. If the lookup does not find the order, the original error stands.
+# - A `client_order_id` always goes along. A `BadRequest` with Bitstamp's own code is `OrderRejected`; without one, the client raised it before sending, and it stands. Any other error that leaves the outcome open is looked up once by that ID, and the order is never sent again. If the lookup does not find it, the ID is logged and the original error stands.
+# - No setting is supported at first. One given for Bitstamp, such as reduce-only, must raise before anything is sent.
 # - `confirm` reads the order until it is final. The fill counts only when executions plus `amount_remaining` equal the amount sent; otherwise `filled_qty` stays `None`.
 #
 # `place_orders` is the SDK default, one request per order. To confirm: whether an order's leverage changes the setting, how a post-only order that would cross is refused, whether a repeated `client_order_id` is, and what `amount_remaining` is on a cancelled order.
@@ -471,6 +481,8 @@ async def place_order(
     )
     response = OrderResponse(id=placed['id'], details=placed)
   except exceptions.BadRequest as e:
+    if e.code is None:
+      raise  # Refused by the client: nothing was sent.
     raise OrderRejected(*e.args) from e
   except (exceptions.AuthError, exceptions.RateLimited):
     raise
@@ -481,8 +493,13 @@ async def place_order(
       market_id, qty=qty, client_order_id=client_order_id, since=since
     )
     if status is None:
+      logger.warning('Order %s on %s may exist', client_order_id, market_id)
       raise
-    if status['status'] in FINAL and status['amount_remaining'] == abs(qty):
+    if (
+      status['status'] in FINAL
+      and status['amount_remaining'] == abs(qty)
+      and status.get('transactions') == []
+    ):
       raise OrderRejected(f'Bitstamp closed order {status["id"]} unfilled') from e
     response = OrderResponse(id=str(status['id']), details=status)
 
@@ -567,7 +584,7 @@ async def cancel_open_orders(market_id: str) -> CanceledOrders:
 #
 # Not mapped to `Trade` yet: no documented field says whether a fill was maker or taker, and `Trade.maker` is required. The cell reads the fills with every other field, to compare them with a real one:
 #
-# - Spot: `account.transactions.market_user_transactions_paged`, type `2`. Amounts are named after the currencies and signed; the price is named after the market. Time filters only reach 30 days back, so none is sent. The fee's currency is not named.
+# - Spot: `account.transactions.market_user_transactions_paged`, type `2`. Amounts are named after the currencies and signed; the price is named after the market. Time filters only reach 30 days back, so none is sent. The fee's currency is not named. A fill against oneself raises, as below.
 # - Perpetuals: `derivatives.market_trade_history`, oldest first, continued with `after_id`. A fill against oneself has the side `SELF`, which does not say its direction: it raises.
 #
 # The client keeps undeclared fields of spot rows, but drops those of perpetual fills.
@@ -585,6 +602,9 @@ async def spot_fills(market_id: str) -> list[dict[str, object]]:
   fills = await newest_first(
     pages, key=lambda fill: fill['id'], time=lambda fill: fill['datetime']
   )
+  fills = [fill for fill in fills if fill['type'] == '2']
+  if own := [fill['id'] for fill in fills if fill.get('self_trade')]:
+    raise NotImplementedError(f'Bitstamp fills against oneself: {own}')
   return [
     {
       'id': str(fill['id']),
@@ -595,7 +615,6 @@ async def spot_fills(market_id: str) -> list[dict[str, object]]:
       'details': fill,
     }
     for fill in fills
-    if fill['type'] == '2'
   ]
 
 

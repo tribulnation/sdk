@@ -137,3 +137,17 @@ async def test_a_dropped_connection_ends_every_stream(
   async with venue.depth_stream(PERP) as stream:
     assert len((await anext(aiter(stream))).bids) == 100
   assert public.subscribed == ['btcusd-perp'] * 2
+
+
+async def test_a_refused_subscription_raises_the_sdk_error(
+  venue: BitstampMarket, fake: Fake, book_message: OrderBookMessage
+):
+  """A subscription that never opens gives the SDK's error, and trying again works."""
+  public = fake.streams.public
+  public.connect_errors = [ClientNetworkError('refused')]
+  with pytest.raises(NetworkError, match='refused'):
+    async with venue.depth_stream(PERP):
+      pass
+  public.messages.put_nowait(book_message)
+  async with venue.depth_stream(PERP) as stream:
+    assert len((await anext(aiter(stream))).bids) == 100

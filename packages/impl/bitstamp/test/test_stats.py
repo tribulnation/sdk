@@ -107,6 +107,7 @@ async def test_ttl_shares_one_request(venue: BitstampMarket, fake: Fake):
   spot, perp = await venue.exchange('spot'), await venue.perp_exchange('perp')
   await asyncio.gather(spot.tickers(ttl=MINUTE), perp.tickers(ttl=MINUTE))
   await perp.perp_stats(ttl=MINUTE)
+  await spot.tickers(ttl=MINUTE)
   assert operations(fake) == ['markets', 'tickers']
 
 
