@@ -2122,6 +2122,8 @@
             "mexc",
             "nado",
             "nado_testnet",
+            "pacifica",
+            "pacifica_testnet",
             "risex",
             "risex_testnet"
           ]
@@ -3599,6 +3601,8 @@
             "mexc",
             "nado",
             "nado_testnet",
+            "pacifica",
+            "pacifica_testnet",
             "risex",
             "risex_testnet"
           ]

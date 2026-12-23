@@ -67,6 +67,7 @@ would raise instead.
 | Extended | ✅ | ✅ |
 | Nado | ✅ | ✅ |
 | RISEx | ✅ | ✅ |
+| Pacifica | ✅ | ✅ |
 | EVEDEX | ✅ | ✅ |
 <!-- /streams -->
 
