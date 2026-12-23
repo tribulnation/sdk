@@ -1,3 +1,55 @@
+# tribulnation-extended 0.8.0
+
+Requires tribulnation-sdk >=5.0.0,<6 and typed-extended >=0.2.2 (both unchanged). A minor
+release that corrects RFQ markets, which are most of Extended's markets, and `rules().api`
+(#546). No method or parameter is added or removed, but the first three changes below alter
+what existing calls return.
+
+Changed:
+
+1. **`depth()` and `depth_stream()` on RFQ markets return the venue's indicative book**
+   ([ADR 0084](../../../dev-docs/adr/0084-extended-rfq-indicative-depth.md)). Up to 0.7.0
+   they read the `orderbooks/rfq` stream, which holds users' orders waiting for a maker and
+   never the market makers' prices, so it could be several percent away from the market: on
+   one market it showed 281.45 / 302.74 while the indicative book was 291.37 / 291.38.
+   RFQ books now come from the same REST book and `orderbooks` stream as every other
+   market, and match the tickers' bid and ask. Two consequences:
+   - The book is **not executable**. A `MARKET` order is offered to makers for about 1.1 s,
+     from the indicative best price towards the order's own `price`, and may fill anywhere
+     between the two: set `price` to the worst you accept.
+   - `depth().time` is now `None` on RFQ markets, as it already was on the others.
+2. **RFQ `MARKET` fills have `client_order_id=None`**, in trade history and in the fills
+   stream. The venue puts its own order id in that field, and earlier releases passed it on
+   as if it were your client id. Match these fills by `order_id`, which
+   `place_order` returns. Fills on order-book markets keep their client id.
+3. **`rules().api` is false outside a market's trading hours**, when the venue refuses
+   orders; it used to be true for every `ACTIVE` market. Rules are cached, so pass
+   `refetch=True` to follow a market that closes or reopens.
+4. **Allow `confirm` at least 3 s** (the docs said 1.5 s, for RFQ markets). On mainnet,
+   confirmed orders took 0.9 to 2.3 s on order-book markets and 1.5 to 2.9 s on RFQ ones,
+   sending included. This is guidance: how `confirm` works is unchanged, and a shorter one
+   more often returns `filled_qty=None`.
+
+Documentation:
+
+1. On RFQ markets, use `MARKET` rather than a `LIMIT` with `time_in_force` `IOC`: that one
+   only meets other users' waiting orders, not makers' quotes. The venue turns a resting
+   RFQ `LIMIT` that crosses the indicative book into a `MARKET` order, so what does not fill
+   is cancelled.
+2. Order placement and cancellation, `MARKET` on order-book and RFQ markets, `confirm`,
+   fees, trade history and the fills stream are now verified on mainnet. Not observed on a
+   live venue: a resting RFQ `LIMIT` filling, an IOC `LIMIT` on an RFQ market, and an order
+   refused outside trading hours.
+3. The README now says that `funding_payments` works, positive when received, and that
+   `Report` history covers funding payments (#545). Both already worked in 0.7.0.
+
+Release qualification on 2026-12-23 passed the read suites (29 passed, 3 excluded) and
+market consistency (644 pass, 4 deferred, no limitations) with tribulnation-sdk 5.0.0 and
+typed-extended 0.3.0 against pinned Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3`
+(account `extended`, `private` mode). The three RFQ markets whose tickers did not match
+`depth` in the 0.7.0 evidence now match it. Only read-only suites ran, and no order was
+placed during qualification.
+
 # tribulnation-extended 0.7.0
 
 Requires SDK >=5.0.0,<6 (was >=4.6.0) and typed-extended >=0.2.2 (unchanged). A minor

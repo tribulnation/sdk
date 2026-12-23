@@ -248,12 +248,12 @@
         "version": "0.6.0"
       },
       "tribulnation-extended": {
-        "files_sha256": "a6b11311caee18d93e946c2bf6877ee82e1ae5206bab74d79620fca97e1d94f1",
+        "files_sha256": "8558bf1e7e806a17be7de0e158e1d2a443ba8f2db08792d5e6bafb065c7b61a6",
         "metadata_sha256": "b472cd0bc33cf79659401e219ef57ba84427fbdfb00b94083161754cdb9b1658",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "075edca11fde2945f3fb3e0670d85bf0c7f15836fb9c2a39d3a74ce364f9a55c",
+        "files_sha256": "17f174babc0a9bd8cd76f7a9d1c2ffa5b5d05a41c8eb37d887bf055761847757",
         "metadata_sha256": "a296c76894025d5851e4d4ce3b0e0dcf773aba6bd59535a994e8f51f269fb824",
         "version": "0"
       },
@@ -290,7 +290,7 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "c8fcb3f94e4013277fbc0d73acb51cd12c062b12ccae800564e3ba7331f65f9f",
+    "source_sha256": "814c1a5406e16c80c088e4f1bce6402c4ae5b20f18eac5641f55e0a4e52192ec",
     "venue": "extended"
   },
   "before": {
@@ -542,12 +542,12 @@
         "version": "0.6.0"
       },
       "tribulnation-extended": {
-        "files_sha256": "a6b11311caee18d93e946c2bf6877ee82e1ae5206bab74d79620fca97e1d94f1",
+        "files_sha256": "8558bf1e7e806a17be7de0e158e1d2a443ba8f2db08792d5e6bafb065c7b61a6",
         "metadata_sha256": "b472cd0bc33cf79659401e219ef57ba84427fbdfb00b94083161754cdb9b1658",
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "075edca11fde2945f3fb3e0670d85bf0c7f15836fb9c2a39d3a74ce364f9a55c",
+        "files_sha256": "17f174babc0a9bd8cd76f7a9d1c2ffa5b5d05a41c8eb37d887bf055761847757",
         "metadata_sha256": "a296c76894025d5851e4d4ce3b0e0dcf773aba6bd59535a994e8f51f269fb824",
         "version": "0"
       },
@@ -584,12 +584,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "c8fcb3f94e4013277fbc0d73acb51cd12c062b12ccae800564e3ba7331f65f9f",
+    "source_sha256": "814c1a5406e16c80c088e4f1bce6402c4ae5b20f18eac5641f55e0a4e52192ec",
     "venue": "extended"
   },
-  "finished": "2026-12-21T09:50:23.079153Z",
-  "results_sha256": "170dc9e4bb67e7f4886a62b1202e0c3a840a79bdf06d896082dbb78731e96262",
+  "finished": "2026-12-23T13:01:10.359519Z",
+  "results_sha256": "96515f0b3511cada99589a76d4c702736c0a7d2d57c2b9b5d837919ff719e14c",
   "schema_version": 3,
-  "started": "2026-12-21T09:49:54.699866Z",
-  "summary_sha256": "0041c8731fcd30fb73a0ba787c1cf75a778690b743de24a77d7577a54bd22bcd"
+  "started": "2026-12-23T13:00:59.612124Z",
+  "summary_sha256": "59333813f5fd997b4b6aa526304b27639b4bdb6d126a276f25a862b7775bdcba"
 }
