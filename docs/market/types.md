@@ -83,7 +83,7 @@ raises, rather than quietly placing a different order.
   transaction time `T`) on REST and WS; Lighter the WS `last_updated_at` (REST `depth`
   is `None`); GRVT the `event_time` on REST and WS; Nado the `timestamp` of a REST
   snapshot and the latest diff's `max_timestamp` on WS; Extended the WS frame `ts` (REST
-  `depth` is `None`);
+  `depth` is `None`); BingX the time `ts` on REST and the message's `timestamp` on WS;
   dYdX never sets it. Derived books (`limit`, `with_fees`,
   `scaled`, `copy`) keep it, `merge` takes the oldest input's, and `update` takes the diff's.
   `update` replaces, adds and removes (zero quantity) levels, then uncrosses the book:

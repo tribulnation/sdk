@@ -13,6 +13,11 @@ venue = "binance"
 api_key = "$BINANCE_API_KEY"
 secret_key = "$BINANCE_SECRET_KEY"
 
+# Public until account reads are checked: qualification needs an API key.
+[accounts.bingx]
+venue = "bingx"
+public = true
+
 [accounts.bit2me]
 venue = "bit2me"
 api_key = "$BIT2ME_API_KEY"

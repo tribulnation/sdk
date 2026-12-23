@@ -48,7 +48,8 @@ file's own directory, so an accounts file elsewhere silently runs without creden
    every account read of theirs is public, so they qualify in address mode, and
    RISEx's logged-in `fees` read is a `credential_mode` exclusion. EVEDEX is
    `public = true` with no key: it runs no private-data tests by policy
-   ([ADR 0072](adr/0072-public-only-release-qualification.md)).
+   ([ADR 0072](adr/0072-public-only-release-qualification.md)). BingX is `public = true`
+   until its account reads are checked: a release needs its API key here.
 2. Each account must reach its venue's `[qualification.market] min_mode` in
    `impl.toml`: `address`, `token` or `private`. The recorded account mode is derived
    from the credentials actually resolved, so a missing variable lowers it and the

@@ -64,6 +64,8 @@ VenueId = Literal[
   'risex',
   'risex_testnet',
   'evedex',
+  'bingx',
+  'bingx_testnet',
   'bit2me',
   'bitget',
   'binance',

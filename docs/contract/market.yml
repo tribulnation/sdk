@@ -65,6 +65,7 @@ methods:
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', bid: '60123.00', ask: '60124.10'}
         deribit: {market_id: 'deribit:spot:BTC_USDT', bid: '60123.00', ask: '60124.10'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', bid: '60123.00', ask: '60124.10'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', bid: '60123.00', ask: '60124.10'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', bid: '60123.00', ask: '60124.10'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', bid: '60095.20', ask: '60096.50'}
@@ -113,6 +114,7 @@ methods:
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}, {bid: '60122.90', ask: '60123.60'}, {bid: '60123.10', ask: '60123.90'}]}
         deribit: {market_id: 'deribit:spot:BTC_USDT', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}]}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}, {bid: '60122.90', ask: '60123.60'}, {bid: '60123.10', ask: '60123.90'}]}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}]}
         mexc:
           market_id: 'mexc:spot:BTCUSDT'
@@ -177,6 +179,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', instrument_id: BTCUSDT, fee_asset: null, tick_size: '0.1', step_size: '0.001'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', instrument_id: 'BTC-USDT', fee_asset: null, tick_size: '0.01', step_size: '0.000001', kind: 'spot'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', instrument_id: 'BTC-USDT', fee_asset: 'USDT', tick_size: '0.10', step_size: '0.000001', kind: 'spot'}
         mexc:
           market_id: 'mexc:spot:BTCUSDT'
@@ -247,6 +250,7 @@ methods:
       accountVenues: [binance]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM'}
         binance: {market_id: 'binance:spot:BTCUSDT'}
         hyperliquid: {market_id: 'hyperliquid::BTC'}
@@ -287,6 +291,7 @@ methods:
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', open1: '60124.10', close1: '60151.30', open2: '60151.30', close2: '60099.00'}
         deribit: {market_id: 'deribit:perp:BTC_USDC-PERPETUAL', open1: '60123.40', close1: '60150.00', open2: '60150.00', close2: '60098.20'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', open1: '60123.40', close1: '60150.00', open2: '60150.00', close2: '60098.20'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', open1: '60123.40', close1: '60150.00', open2: '60150.00', close2: '60098.20'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', open1: '60123.40', close1: '60150.00', open2: '60150.00', close2: '60098.20'}
         binance: {market_id: 'binance:spot:BTCUSDT', open1: '60124.10', close1: '60151.30', open2: '60151.30', close2: '60099.00'}
@@ -340,6 +345,7 @@ methods:
       constants:
         aster: {exchange_id: 'aster:perp', markets: [{key: BTCUSDT, last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
         deribit: {exchange_id: 'deribit:spot', markets: [{key: 'BTC_USDT', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
+        bingx: {exchange_id: 'bingx:spot', markets: [{key: 'BTC-USDT', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
         kucoin: {exchange_id: 'kucoin:spot', markets: [{key: 'BTC-USDT', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
         mexc:
           exchange_id: 'mexc:spot'
@@ -467,6 +473,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id: '12345678', price: '59500', qty: '0.01'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001', price: '59500', qty: '0.01'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168', price: '59500', qty: '0.01'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937', price: '59500', qty: '0.01'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id: '184920371', price: '59480', qty: '0.02'}
@@ -513,6 +520,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id: '12345678', price: '59500', qty: '0.01'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001', price: '59500', qty: '0.01'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168', price: '59500', qty: '0.01'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937', price: '59500', qty: '0.01'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id: '184920371', price: '59480', qty: '0.02'}
@@ -561,6 +569,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: USDT}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', price1: '60095.60', qty1: '0.01', price2: '60040.00', qty2: '-0.02', fee_asset: '197'}
@@ -608,6 +617,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', ticks: [{price: '60123.40', qty: '0.01'}, {price: '60124.00', qty: '-0.02'}, {price: '60125.10', qty: '0.05'}]}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', ticks: [{price: '60123.40', qty: '0.01'}, {price: '60124.00', qty: '-0.02'}, {price: '60125.10', qty: '0.05'}]}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', ticks: [{price: '60123.40', qty: '0.01'}, {price: '60124.00', qty: '-0.02'}, {price: '60125.10', qty: '0.05'}]}
         mexc:
           market_id: 'mexc:spot:BTCUSDT'
@@ -821,6 +831,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:spot:ASTERUSDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base_total: '1200.0', base_free: '1000.0', quote_total: '9875.20', quote_free: '7640.00'}
         nado: {market_id: 'nado:spot:KBTC', base_total: '0.05', base_free: '0.05', quote_total: '9875.20', quote_free: '7640.00'}
@@ -842,6 +853,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:spot:ASTERUSDT', base: 'ASTER', quote: 'USDT'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base: 'GRVT', quote: 'USDT'}
         nado: {market_id: 'nado:spot:KBTC', base: 'KBTC', quote: 'USDT0'}
@@ -888,6 +900,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id: '12345678'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', order_id: '1376521890123456789'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937'}
@@ -933,6 +946,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id1: '12345678', order_id2: '12345679'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
         bybit: {market_id: 'bybit:spot:BTCUSDT', order_id1: '00000000-0000-4000-8000-000000000001', order_id2: '00000000-0000-4000-8000-000000000002'}
@@ -979,6 +993,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id: '12345678'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', order_id: '1376521890123456789'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937'}
@@ -1024,6 +1039,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id1: '12345678', order_id2: '12345679'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id1: '4834937', order_id2: '4834938'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
@@ -1068,6 +1084,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id1: '12345678', order_id2: '12345679'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', order_id1: '1376521890123456789', order_id2: '1376521890123456790'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
@@ -1112,6 +1129,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id1: '12345678', order_id2: '12345679'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
         bybit: {market_id: 'bybit:spot:BTCUSDT', order_id1: '00000000-0000-4000-8000-000000000001', order_id2: '00000000-0000-4000-8000-000000000002'}
@@ -1157,6 +1175,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT'}
         mexc: {market_id: 'mexc:spot:BTCUSDT'}

@@ -1,0 +1,32 @@
+# auth = false means market data works on a credential-free (`public = true`) account;
+# auth = true means every call needs a real accounts.Bingx() entry.
+
+[support.market]
+support = "full"
+auth = false
+kinds = ["spot"]
+note = "Spot markets (`spot`). Market data needs no credentials; account reads and trading need an API key and its secret. Demo trading (`bingx_testnet`) has no spot, so that venue lists no exchange. `depth` and `depth_stream` hold at most 1000 levels a side; every stream message is a full book, and the first one of a quiet pair can take about 10 seconds. Candles serve the six SDK intervals in UTC with base and quote volume; how far back depends on the interval (7 days for `1m`), and an older page raises. `rules().fees` and `rules().fee_asset` are `None`: BingX publishes no fee schedule and charges fees in the asset received. Orders are limit orders, `MARKET` an immediate-or-cancel one at `price`; a price or size off its step raises before sending. Use a new client order id for every order: BingX can answer a used one with its first order, so an order with an id of yours is read back, and another order under it raises `BadRequest`. `place_orders` sends 10 orders a second, `cancel_orders` and `replace_orders` 5. `replace_order` cancels, then places. `cancel_open_orders` also cancels the pair's stop and trigger orders. `cancel_all_after` is account-wide, from 10 to 120 seconds. `trades_history` covers the last 7 days and raises on an earlier start; its fills carry no client order id. Account reads and trading follow BingX's documentation and have not been checked against the exchange yet."
+
+[support.report]
+support = "none"
+auth = false
+note = "Not implemented."
+
+[support.wallet]
+support = "none"
+auth = false
+note = "Not implemented."
+
+[support.earn]
+support = "none"
+auth = false
+note = "Not implemented."
+
+[ids]
+asset = "symbol"
+market = "BingX's symbol (`BTC-USDT`)."
+note = "Base and quote are the parts of the symbol before and after its last hyphen."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+[qualification.market]
+min_mode = "private"

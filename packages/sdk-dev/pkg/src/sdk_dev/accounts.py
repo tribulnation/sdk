@@ -47,6 +47,10 @@ CREDENTIAL_OVERRIDES = {
     'api_key': '$EVEDEX_API_KEY',
     'private_key': '$EVEDEX_PRIVATE_KEY',
   },
+  'bingx': {
+    'api_key': '$BINGX_API_KEY',
+    'api_secret': '$BINGX_API_SECRET',
+  },
   'extended': {
     'api_key': '$EXTENDED_API_KEY',
     'stark_private_key': '$EXTENDED_STARK_PRIVATE_KEY',
@@ -75,6 +79,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     BaseAccount,
     Aster,
     Binance,
+    Bingx,
     Bit2Me,
     Bitget,
     Bybit,
@@ -114,6 +119,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'nado': Nado,
     'risex': Risex,
     'evedex': Evedex,
+    'bingx': Bingx,
     'extended': Extended,
     'deribit': Deribit,
   }

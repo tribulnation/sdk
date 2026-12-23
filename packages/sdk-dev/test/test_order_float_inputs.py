@@ -30,6 +30,17 @@ def aster() -> tuple[Any, Any]:
   return o.quantity, o.price
 
 
+def bingx() -> tuple[Any, Any]:
+  """BingX's limit order, whose sizes and prices must be on their steps."""
+  from tribulnation.bingx.market.trading import order_request
+
+  rules = Rules(
+    fee_asset=None, tick_size=Decimal('0.1'), step_size=Decimal('0.1'), api=True
+  )
+  o = cast(dict[str, Any], order_request('BTC-USDT', ORDER, rules))
+  return o['quantity'], o['price']
+
+
 def bit2me() -> tuple[Any, Any]:
   """Bit2Me's limit request: decimal strings."""
   from tribulnation.bit2me.market.impl.orders import dump_order
@@ -149,6 +160,7 @@ def risex() -> tuple[Any, Any]:
 
 BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   aster,
+  bingx,
   bit2me,
   bybit,
   coinbase,
