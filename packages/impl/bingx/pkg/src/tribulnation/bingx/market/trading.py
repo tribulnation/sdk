@@ -131,18 +131,19 @@ def limit_terms(symbol: str, order: Order, rules: Rules) -> Terms:
   return Terms(qty, price)
 
 
-async def sent(request: Awaitable[R], *, unclear: Collection[int]) -> R:
+async def sent(request: Awaitable[R], *, unclear: Collection[int], again: bool) -> R:
   """The reply to a placement, telling a refusal apart.
 
   Raises:
     OrderRejected: BingX refused the order with a code of its own, and nothing rests.
     BadRequest: There is no code, or it is one of `unclear`, which can stand for a client
-      order id already used, whose first order may be open.
+      order id already used, whose first order may be open. Or the order is sent `again` by
+      an SDK retry: a refusal says nothing about the first try.
   """
   try:
     return await request
   except ClientBadRequest as exc:
-    if exc.code is None or exc.code in unclear:
+    if again or exc.code is None or exc.code in unclear:
       raise
     elif exc.code in POSITION_LIMITS:
       raise PositionLimitExceeded(*exc.args) from exc

@@ -335,11 +335,12 @@ async def test_a_refusal_is_told_from_an_unknown_outcome(
   assert fake.swap_trade.place_order.await_count == 1
 
 
-async def test_a_refused_retry_is_no_rejection(fake: Fake, clock: Clock):
+@pytest.mark.parametrize('code', [101400, 101204, 101209])
+async def test_a_refused_retry_is_no_rejection(fake: Fake, clock: Clock, code: int):
   """It sends the same generated id again, and the first order may rest."""
   fake.swap_trade.place_order.side_effect = [
     ClientNetworkError('timeout'),
-    error(101400, 'refused'),
+    error(code, 'refused'),
   ]
   with Context().retried(NetworkError, max_retries=1).use():
     with pytest.raises(BadRequest):

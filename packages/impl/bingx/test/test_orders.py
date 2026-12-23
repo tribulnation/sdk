@@ -203,7 +203,7 @@ async def test_a_client_id_that_may_be_used_is_no_rejection(
   assert fake.trade.place_order.await_count == 1
 
 
-@pytest.mark.parametrize('code', [101400, 100400, 100421])
+@pytest.mark.parametrize('code', [101400, 100400, 100202])
 async def test_a_refused_retry_is_no_rejection(fake: Fake, clock: Clock, code: int):
   """It sends the same generated id again, and the first order may rest."""
   fake.trade.place_order.side_effect = [

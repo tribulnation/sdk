@@ -148,7 +148,8 @@ It takes an API key of the live site, and its money is virtual: balances and fee
 
 ### Refused or unknown
 
-- `OrderRejected` means that BingX refused the order with a code of its own: nothing rests.
+- `OrderRejected` means that BingX refused the order with a code of its own: nothing rests
+  from this call. It says nothing about an earlier call with the same `client_order_id`.
 - **Use a new `client_order_id` for every order.** BingX can answer a used one with the
   first order under it, even if that is done, and place nothing. This was seen on demo
   perpetuals and has not been tried on spot. So an order with an id of yours is
@@ -167,9 +168,12 @@ It takes an API key of the live site, and its money is virtual: balances and fee
 - BingX may also refuse a used id, whose first order may rest. Code 101400 can mean that, so
   it raises `BadRequest`, with or without an id of yours. On spot, where BingX documents no
   code for a used id, the two codes it uses for most refusals, 100400 and 100421, raise
-  `BadRequest` too when you give an id, or when `Context.retried()` sends the order again.
+  `BadRequest` too when you give an id.
 - After any other error this order may rest. The package never sends an order twice by
-  itself. `Context.retried()` does, with the same id.
+  itself.
+- **Do not place orders inside `Context.retried()`** with errors that leave the outcome
+  unknown, such as `NetworkError`. It calls `place_order` again, and without an id of yours
+  that is a new order: two can rest. Look for the first order, then decide.
 - `query_order` returns `None` for an order BingX does not find. **That does not prove that
   there is no order**: on BingX a cancelled order can be missing for more than 6 seconds.
   After an unknown outcome, look in `open_orders()` and in `trades_history()`. With an id of
@@ -223,9 +227,9 @@ Checked through this package on 2026-12-23:
   `fees`, `open_orders`, `query_order`, `trades_history`, and every way to cancel except the
   timer.
 
-Not checked yet: placing orders on either exchange, cross-margin figures, spot cancels, fills
-and streams of the account, the timers, and funding payments. They follow BingX's
-documentation.
+Not checked yet: placing orders on either exchange, `set_leverage`, cross-margin figures, spot
+cancels, spot fills and their stream, the timers, and the rows of funding payments. They follow
+BingX's documentation.
 
 <!-- next -->
 

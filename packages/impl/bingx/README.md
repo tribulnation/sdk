@@ -50,8 +50,8 @@ venue = BingXMarket.new(api_key='...', api_secret='...')
 7. `trades_stream` is spot only.
 8. Report, Wallet and Earn are not implemented.
 
-Market data and account reads are checked on the live exchange or demo trading. Placing orders
-and cross-margin figures are not yet.
+Market data and most account reads are checked on the live exchange or demo trading. Placing
+orders and cross-margin figures are not yet: the page below has the full list.
 
 See [BingX Market](../../../docs/market/implementations/bingx.md) for account
 configuration through `MarketSDK` and venue-specific semantics.

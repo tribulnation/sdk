@@ -84,11 +84,16 @@ def order_request(symbol: str, order: SDKOrder, terms: Terms) -> LimitOrder:
 
 async def place_order(shared: Shared, request: LimitOrder) -> OrderResponse:
   """Send a perpetual order, telling a refusal apart. Its fill is set when it is done."""
+  tried = False
 
   async def send() -> OrderResponse:
     """One request."""
+    nonlocal tried
+    again, tried = tried, True
     reply = await sent(
-      shared.client.swap.trade.place_order(request), unclear=(REPEATED_CLIENT_ID,)
+      shared.client.swap.trade.place_order(request),
+      unclear=(REPEATED_CLIENT_ID,),
+      again=again,
     )
     placed = reply['order']
     return OrderResponse(

@@ -47,18 +47,17 @@ def order_request(symbol: str, order: Order, terms: Terms) -> LimitOrder:
 async def place_order(
   shared: Shared, request: LimitOrder, own_id: bool
 ) -> OrderResponse:
-  """Send a spot order, telling a refusal apart. Its fill is set when it is done.
-
-  An SDK retry sends the same client order id again, which the first try may have used.
-  """
-  used = own_id
+  """Send a spot order, telling a refusal apart. Its fill is set when it is done."""
+  unclear = (REPEATED_CLIENT_ID, *CATCH_ALL) if own_id else (REPEATED_CLIENT_ID,)
+  tried = False
 
   async def send() -> OrderResponse:
     """One request."""
-    nonlocal used
-    unclear = (REPEATED_CLIENT_ID, *CATCH_ALL) if used else (REPEATED_CLIENT_ID,)
-    used = True
-    placed = await sent(shared.client.spot.trade.place_order(request), unclear=unclear)
+    nonlocal tried
+    again, tried = tried, True
+    placed = await sent(
+      shared.client.spot.trade.place_order(request), unclear=unclear, again=again
+    )
     return OrderResponse(
       id=str(placed['orderId']),
       filled_qty=placed['executedQty'] if placed['status'] in FINAL else None,
