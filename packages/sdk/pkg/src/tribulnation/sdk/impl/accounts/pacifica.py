@@ -10,7 +10,8 @@ from .base import VenueAccount, resolve_env_var
 class Pacifica(VenueAccount):
   """Pacifica account, isolated by network. Every account read is public, so the
   account's `address` alone serves them; a `private_key` also places and cancels orders
-  and sets leverage. With `public` and neither, market data only."""
+  and sets leverage. A `public` account only reads, and without an address serves market
+  data only."""
 
   venue: Literal['pacifica', 'pacifica_testnet'] = 'pacifica'
   address: str | None = None
@@ -19,7 +20,7 @@ class Pacifica(VenueAccount):
   or `PACIFICA_TESTNET_ADDRESS`), else to that of the key in the environment."""
   private_key: str | None = None
   """The account's own key, or an agent key bound to it; defaults to the network's
-  `PRIVATE_KEY` variable, unless `public`. Optional: without it the account only reads."""
+  `PRIVATE_KEY` variable. Without either the account only reads. Not for a `public` one."""
   api_key: str | None = None
   """Raises the rate limits and gives no access; defaults to the network's `API_KEY`
   variable. Optional."""
@@ -33,14 +34,18 @@ class Pacifica(VenueAccount):
 
   @property
   def resolved_private_key(self) -> str | None:
-    """The signing key, never mixing networks; optional, unless one is configured without
-    an `address`, which it then stands for. A `public` account signs only with a key of
-    its own."""
-    default = None if self.public else f'${self.prefix}_PRIVATE_KEY'
-    return resolve_env_var(
-      self.private_key or default,
-      require=self.private_key is not None and self.address is None,
-    )
+    """The signing key, never mixing networks. A `public` account has none.
+
+    Raises:
+      ValueError: A configured key is not set, or the account is `public`.
+    """
+    if self.private_key is None:
+      default = None if self.public else f'${self.prefix}_PRIVATE_KEY'
+      return resolve_env_var(default, require=False) or None
+    elif self.public:
+      raise ValueError('A public Pacifica account takes no private_key')
+    else:
+      return required('private_key', self.private_key)
 
   @property
   def resolved_api_key(self) -> str | None:
@@ -49,17 +54,41 @@ class Pacifica(VenueAccount):
 
   @property
   def resolved_address(self) -> str | None:
-    """The account's address, never mixing networks; required unless `public` or a
-    private key is configured, and whenever it is itself configured. A configured key is never paired with the environment's
-    address, which may be another account's."""
-    default = None if self.private_key else f'${self.prefix}_ADDRESS'
-    return resolve_env_var(
-      self.address or default,
-      require=not self.public
-      and (self.address is not None or self.resolved_private_key is None),
-    )
+    """The account's address, never mixing networks; `None` when the key stands for it. A
+    configured key is never paired with the environment's address, which may be another
+    account's.
+
+    Raises:
+      ValueError: A configured address is not set, or there is neither an address nor a
+        key. A `public` account may go without.
+    """
+    default = f'${self.prefix}_ADDRESS'
+    if self.public:
+      return resolve_env_var(self.address or default, require=False) or None
+    elif self.address is not None:
+      return required('address', self.address)
+    elif self.private_key is not None:
+      return None
+    else:
+      address = resolve_env_var(default, require=False) or None
+      if address is None and self.resolved_private_key is None:
+        raise ValueError(f'Set {default[1:]}, or configure an address or private_key')
+      return address
 
   def verify_env_vars(self):
-    """Fail before constructing clients when a private account has neither an address
-    nor a private key."""
+    """Fail before constructing clients when a configured address or key is not set, or a
+    private account has neither."""
     self.resolved_address
+    self.resolved_private_key
+
+
+def required(field: str, value: str) -> str:
+  """Resolve a configured credential: left out, another account's could take its place.
+
+  Raises:
+    ValueError: It is blank, or names a variable that is unset or blank.
+  """
+  resolved = resolve_env_var(value, require=True)
+  if not resolved:
+    raise ValueError(f'The configured Pacifica {field} is blank')
+  return resolved

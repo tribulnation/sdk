@@ -12,6 +12,7 @@ def environment(monkeypatch: pytest.MonkeyPatch):
   monkeypatch.setenv('PACIFICA_PRIVATE_KEY', 'key of A')
   monkeypatch.delenv('KEY_B', raising=False)
   monkeypatch.delenv('ADDRESS_B', raising=False)
+  monkeypatch.setenv('BLANK', '')
 
 
 @pytest.mark.parametrize(
@@ -36,10 +37,27 @@ def test_environment_defaults(
   'account',
   [
     accounts.Pacifica(private_key='$KEY_B'),
+    accounts.Pacifica(address='B', private_key='$KEY_B'),
+    accounts.Pacifica(address='B', private_key=''),
+    accounts.Pacifica(address='$ADDRESS_B'),
     accounts.Pacifica(address='$ADDRESS_B', private_key='key of B'),
+    accounts.Pacifica(address='$BLANK', private_key='key of B'),
+    accounts.Pacifica(public=True, address='A', private_key='key of B'),
   ],
 )
-def test_configured_account_must_be_set(account: accounts.Pacifica):
-  """What names the account is never dropped for another."""
-  with pytest.raises(ValueError, match='_B is not set'):
+def test_misconfigured_account_fails(account: accounts.Pacifica):
+  """What a trading account names is never dropped for another's, and a public account
+  never signs."""
+  with pytest.raises(ValueError, match='_B is not set|is blank|takes no private_key'):
     account.verify_env_vars()
+
+
+@pytest.mark.parametrize('blank', [True, False])
+def test_an_empty_environment(monkeypatch: pytest.MonkeyPatch, blank: bool):
+  """Without any address or key a public account still serves market data; another fails."""
+  for name in ('PACIFICA_ADDRESS', 'PACIFICA_PRIVATE_KEY'):
+    monkeypatch.setenv(name, '') if blank else monkeypatch.delenv(name)
+  accounts.Pacifica(public=True, address='$ADDRESS_B').verify_env_vars()
+  assert accounts.Pacifica(public=True).resolved_address is None
+  with pytest.raises(ValueError, match='PACIFICA_ADDRESS'):
+    accounts.Pacifica().verify_env_vars()
