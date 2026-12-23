@@ -88,23 +88,19 @@ async def place_order(
   Raises:
     AuthError: The client has no private key.
     OrderRejected: Pacifica refused the order: nothing rests.
-    BadRequest: The client order id was already used, so the earlier order may rest; or
-      the reply is not Pacifica's own refusal, so this one may.
+    BadRequest: The client order id was already used: the earlier order may rest.
+    ApiError: The outcome is unknown: this order may rest.
     ValueError: The settings are not Pacifica's.
   """
   request = order_request(symbol, order, settings)
 
   async def send() -> CreatedOrder:
-    """Send it. Only a refusal with Pacifica's own code proves nothing was placed: a
-    proxy answers without one, and a timeout (`408`) says nothing of the order."""
+    """Send it. A client `BadRequest` proves nothing was placed; every unknown outcome,
+    a proxy's reply included, is another error."""
     try:
       return await shared.client.orders.create_limit(request)
     except ClientBadRequest as exc:
-      unclear = exc.code is None or exc.args[0] == 408
-      duplicate = exc.code == DUPLICATE_CLIENT_ID or 'Duplicate client order id' in str(
-        exc
-      )
-      if unclear or duplicate:
+      if exc.code == DUPLICATE_CLIENT_ID or 'Duplicate client order id' in str(exc):
         raise
       elif exc.code == OPEN_INTEREST_CAP:
         raise OpenInterestCapped(*exc.args) from exc
@@ -177,7 +173,7 @@ async def query_order(shared: Shared, symbol: str, id: str) -> OrderState | None
     try:
       return await shared.client.orders.history_by_id(int(id))
     except ClientBadRequest as exc:
-      if exc.args[0] == 404 and exc.code is not None:
+      if exc.args[0] == 404:
         return []
       raise
 

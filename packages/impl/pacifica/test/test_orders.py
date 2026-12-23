@@ -193,11 +193,11 @@ async def test_confirm_reads_the_final_fill():
       BadRequest,
     ),
     (refusal(status=422, code=0), ApiError),
-    (refusal(status=408, code=408), BadRequest),
-    (unclear(408, '<html>Request Timeout</html>'), BadRequest),
-    (unclear(302, ''), BadRequest),
-    (unclear(409, {'message': 'conflict'}), BadRequest),
-    (unclear(499, '<html>'), BadRequest),
+    (refusal(status=408, code=408), ApiError),
+    (unclear(408, '<html>Request Timeout</html>'), ApiError),
+    (unclear(302, ''), ApiError),
+    (unclear(409, {'message': 'conflict'}), ApiError),
+    (unclear(499, '<html>'), ApiError),
     (refusal(status=503, code=503), ApiError),
   ],
 )
@@ -276,7 +276,7 @@ async def test_unknown_orders_are_none():
   assert await market.query_order('5') is None
   for error in (refusal(status=400, code=400), unclear(404, '<html>Not Found</html>')):
     market, _ = perp(history_by_id=AsyncMock(side_effect=error))
-    with pytest.raises(BadRequest):
+    with pytest.raises(ApiError):
       await market.query_order('5')
 
 

@@ -85,8 +85,8 @@ variable, fails when the account loads.
   order that would trade with your own resting order cancels the resting one. Streams end
   after 24 h: open them again.
 - A refused placement raises `OrderRejected`, nothing resting. A reused `client_order_id`
-  raises `BadRequest` instead, because the earlier order may still rest. So does a reply
-  that is not Pacifica's own refusal, such as a proxy's timeout: this order may rest.
+  raises `BadRequest` instead, because the earlier order may still rest. After a plain
+  `ApiError`, such as a proxy's timeout, or a `NetworkError`, this order may rest.
   `client_order_id` must be a full UUID.
 - `query_order` answers for any account's order: Pacifica does not say whose it is. It
   repeats an unknown answer for up to about 10 s, so `None` right after placing does not

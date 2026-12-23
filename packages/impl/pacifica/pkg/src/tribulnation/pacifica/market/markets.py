@@ -150,8 +150,8 @@ class PacificaPerpMarket(Public, PerpMarket):
     Raises:
       AuthError: The client has no private key.
       OrderRejected: Pacifica refused the order: nothing rests.
-      BadRequest: The client order id was already used, so the earlier order may rest;
-        or the reply is not Pacifica's own refusal, so this one may.
+      BadRequest: The client order id was already used: the earlier order may rest.
+      ApiError: The outcome is unknown: this order may rest.
       ValueError: The settings are not Pacifica's.
     """
     response = await orders.place_order(self.shared, self.symbol, order, settings)
