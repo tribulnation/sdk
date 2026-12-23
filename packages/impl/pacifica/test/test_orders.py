@@ -9,6 +9,7 @@ from uuid import UUID
 from typing_extensions import Any, Literal, cast
 
 import pytest
+from typed_pacifica import BadRequest as ClientBadRequest
 from typed_pacifica import Pacifica
 from typed_pacifica.core.envelope import raise_rest_error
 
@@ -123,15 +124,15 @@ async def test_reduce_only(type: Literal['LIMIT', 'POST_ONLY', 'MARKET']):
   assert orders.create_limit.await_args.args[0]['reduce_only'] is True
 
 
-@pytest.mark.parametrize('venue', [{'reduceOnly': True}, {'reduce_only': 'true'}])
+@pytest.mark.parametrize('venue', [{'reduceOnly': True}, {'reduce_only': 'true'}, None])
 async def test_unknown_settings_send_nothing(venue: Any):
   """A misspelled setting is refused before the order, or the cancel of a replace."""
   market, orders = perp()
   order: Order = {'type': 'LIMIT', 'qty': 1, 'price': 1}
   settings: Settings = {'pacifica': venue}
-  with pytest.raises(ValueError, match='reduce_only'):
+  with pytest.raises(ValueError, match='Pacifica'):
     await market.place_order(order, settings=settings)
-  with pytest.raises(ValueError, match='reduce_only'):
+  with pytest.raises(ValueError, match='Pacifica'):
     await market.replace_order('5', order, settings=settings)
   orders.create_limit.assert_not_awaited()
   orders.cancel.assert_not_awaited()
@@ -196,6 +197,8 @@ async def test_confirm_reads_the_final_fill():
     (refusal(status=408, code=408), ApiError),
     (unclear(408, '<html>Request Timeout</html>'), ApiError),
     (unclear(302, ''), ApiError),
+    (unclear(404, {'code': 5, 'message': 'Not Found'}), ApiError),
+    (ClientBadRequest('Invalid request, not sent'), BadRequest),
     (unclear(409, {'message': 'conflict'}), ApiError),
     (unclear(499, '<html>'), ApiError),
     (refusal(status=503, code=503), ApiError),
@@ -224,6 +227,15 @@ async def test_cancel_order():
     )
     with pytest.raises(OrderNotFound):
       await market.cancel_order('5')
+
+
+async def test_replace_order_stops_at_an_unclear_cancel():
+  """A gateway's `5` is not Pacifica's: the old order may rest, so none is placed."""
+  gone = unclear(404, {'code': 5, 'message': 'Not Found', 'details': []})
+  market, orders = perp(cancel=AsyncMock(side_effect=gone))
+  with pytest.raises(ApiError):
+    await market.replace_order('4', {'type': 'LIMIT', 'qty': 1, 'price': 1})
+  orders.create_limit.assert_not_awaited()
 
 
 async def test_other_cancel_refusals_propagate():

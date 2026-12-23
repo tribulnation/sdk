@@ -3,7 +3,7 @@ strings."""
 
 from decimal import Decimal
 
-from typing_extensions import Sequence
+from typing_extensions import Mapping, Sequence
 from typed_pacifica import BadRequest as ClientBadRequest
 from typed_pacifica.orders.cancel_all import CancelAllResult
 from typed_pacifica.orders.history_by_id import OrderEvent
@@ -35,6 +35,8 @@ def reduce_only(settings: Settings) -> bool:
       meant only to close a position could open one.
   """
   venue = settings.get('pacifica', {})
+  if not isinstance(venue, Mapping):
+    raise ValueError(f'Pacifica settings must be a mapping, got {venue!r}')
   value = venue.get('reduce_only', False)
   if set(venue) - {'reduce_only'} or not isinstance(value, bool):
     raise ValueError(f'Pacifica orders only take a bool `reduce_only`, got {venue}')
@@ -88,7 +90,8 @@ async def place_order(
   Raises:
     AuthError: The client has no private key.
     OrderRejected: Pacifica refused the order: nothing rests.
-    BadRequest: The client order id was already used: the earlier order may rest.
+    BadRequest: The client order id was already used, so the earlier order may rest; or
+      the order is invalid and was not sent.
     ApiError: The outcome is unknown: this order may rest.
     ValueError: The settings are not Pacifica's.
   """
@@ -96,11 +99,12 @@ async def place_order(
 
   async def send() -> CreatedOrder:
     """Send it. A client `BadRequest` proves nothing was placed; every unknown outcome,
-    a proxy's reply included, is another error."""
+    a proxy's reply included, is another error. One without a code is the client's own,
+    for an invalid order it did not send."""
     try:
       return await shared.client.orders.create_limit(request)
     except ClientBadRequest as exc:
-      if exc.code == DUPLICATE_CLIENT_ID or 'Duplicate client order id' in str(exc):
+      if exc.code in (None, DUPLICATE_CLIENT_ID) or 'Duplicate client' in str(exc):
         raise
       elif exc.code == OPEN_INTEREST_CAP:
         raise OpenInterestCapped(*exc.args) from exc

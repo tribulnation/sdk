@@ -79,15 +79,16 @@ variable, fails when the account loads.
   one such read costs about 9 of the 100 credits a minute an IP has without one.
 - A `POST_ONLY` order that would take is accepted, then rejected: `place_order` does not
   raise, and `query_order` shows it inactive with nothing filled.
-- `settings={'pacifica': {'reduce_only': True}}` makes an order reduce-only. Any other
-  `pacifica` setting raises `ValueError` before anything is sent.
+- `settings={'pacifica': {'reduce_only': True}}` makes an order reduce-only, on testnet
+  too (the key is always `pacifica`). Any other `pacifica` setting raises `ValueError`
+  before anything is sent.
 - `LIMIT` and `MARKET` orders wait about 200 ms at Pacifica, `POST_ONLY` ones do not. An
   order that would trade with your own resting order cancels the resting one. Streams end
   after 24 h: open them again.
 - A refused placement raises `OrderRejected`, nothing resting. A reused `client_order_id`
-  raises `BadRequest` instead, because the earlier order may still rest. After a plain
-  `ApiError`, such as a proxy's timeout, or a `NetworkError`, this order may rest.
-  `client_order_id` must be a full UUID.
+  raises `BadRequest` instead, because the earlier order may still rest; so does an order
+  that is invalid and was not sent. After a plain `ApiError`, such as a proxy's timeout,
+  or a `NetworkError`, this order may rest. `client_order_id` must be a full UUID.
 - `query_order` answers for any account's order: Pacifica does not say whose it is. It
   repeats an unknown answer for up to about 10 s, so `None` right after placing does not
   prove there is no order.

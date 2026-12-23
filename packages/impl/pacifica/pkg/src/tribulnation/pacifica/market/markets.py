@@ -150,7 +150,8 @@ class PacificaPerpMarket(Public, PerpMarket):
     Raises:
       AuthError: The client has no private key.
       OrderRejected: Pacifica refused the order: nothing rests.
-      BadRequest: The client order id was already used: the earlier order may rest.
+      BadRequest: The client order id was already used, so the earlier order may rest;
+        or the order is invalid and was not sent.
       ApiError: The outcome is unknown: this order may rest.
       ValueError: The settings are not Pacifica's.
     """
