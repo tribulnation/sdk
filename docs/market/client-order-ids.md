@@ -66,8 +66,8 @@ above runs unchanged everywhere. Either field is `None` on fills that don't repo
 Where you give none, Aster, Binance and Bybit spot generate an ID, and so does the SDK on
 Coinbase, which requires one: fills report that one. On Coinbase, reusing an ID doesn't
 place a second order; you get back the order already placed under it. On Extended it
-does: the venue accepts a second order under the same ID. Deribit serves public data
-only.
+does: the venue accepts a second order under the same ID. Bitstamp and Deribit serve
+public data only.
 
 <!-- next -->
 

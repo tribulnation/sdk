@@ -24,6 +24,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [Kraken](kraken.md) — spot and USD linear perpetuals, trading on both; separate Spot and Futures API keys, altname spot market ids
 
 - [Bit2Me](bit2me.md) — Trading Spot only; `<base>/<quote>` market ids, `MARKET` as a price-protected IOC limit
+- [Bitstamp](bitstamp.md) — public spot and linear perpetual data; Bitstamp's market names (`BTC/USD`, `BTC/USD-PERP`) as market ids
 - [Deribit](deribit.md) — public spot and linear perpetuals; four intraday candle intervals
 - [EVEDEX](evedex.md) — perpetuals; instrument-name market ids, an API key for account reads, wallet-signed orders
 - [Extended](extended.md) — perpetuals; one sub-account per API key, indicative books on RFQ markets

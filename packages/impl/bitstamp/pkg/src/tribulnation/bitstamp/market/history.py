@@ -1,0 +1,58 @@
+"""Historical candles."""
+
+from datetime import datetime, timedelta
+
+from typing_extensions import AsyncIterator, Literal, Mapping, Sequence
+from tribulnation.sdk.market import Candle, CandleInterval, candle_width, candle_windows
+
+from ..core import Shared
+
+STEPS: Mapping[CandleInterval, Literal[60, 300, 900, 3600, 14400, 86400]] = {
+  '1m': 60,
+  '5m': 300,
+  '15m': 900,
+  '1h': 3600,
+  '4h': 14400,
+  '1d': 86400,
+}
+"""The length in seconds that requests take for each interval."""
+CANDLE_INTERVALS = frozenset(STEPS)
+CANDLE_PAGE = 1000
+"""Most candles one request returns."""
+
+
+async def candles(
+  shared: Shared, name: str, interval: CandleInterval, start: datetime, end: datetime
+) -> AsyncIterator[Sequence[Candle]]:
+  """Trade candles opening in `[start, end)`, oldest first.
+
+  A request returns the `limit` candles up to the one containing its `end`, counting
+  those that do not exist yet. So each window asks for as many as can open in it, and
+  the walk goes on after an empty one.
+  """
+  symbol = (await shared.row(name))['market_symbol']
+  width = candle_width(interval)
+  for lower, upper in candle_windows(start, end, interval, size=CANDLE_PAGE):
+    reply = await shared.call(
+      lambda: shared.client.market.ohlc(
+        symbol,
+        step=STEPS[interval],
+        limit=-((lower - upper) // width),  # rounded up
+        # The last whole second before `upper`, which is exclusive.
+        end=(upper - timedelta(microseconds=1)).replace(microsecond=0),
+      )
+    )
+    page = [
+      Candle(
+        time=c['timestamp'],
+        open=c['open'],
+        high=c['high'],
+        low=c['low'],
+        close=c['close'],
+        volume=c['volume'],
+      )
+      for c in reply['data']['ohlc']
+      if lower <= c['timestamp'] < upper
+    ]
+    if page:
+      yield page
