@@ -65,9 +65,10 @@ There are no credentials to set, and `public = true` changes nothing.
   positive, as
   [Bitstamp's FAQ](https://www.bitstamp.net/faq/pricing-index-and-funding-mechanism/)
   says. No charge has been observed on an account yet.
-- `GOLD`, `SILVER`, `EUR`, `WTI` and `BRENT` perpetuals skip the charges of their closed
-  hours. `next_funding().time` is then the first charge after them, `funding_rates` has a
-  rate of 0 for each one skipped, and `annualized` overstates the rate.
+- Perpetuals with market hours (`GOLD`, `SILVER`, `EUR`, `WTI`, `BRENT`, `QQQ` and `EWY`)
+  skip charges while they are closed. `next_funding().time` is then the first charge after
+  that, `funding_rates` usually has a rate of 0 for each one skipped, and `annualized`
+  overstates the rate.
 - `funding_rates` reaches further back than the 30 days in Bitstamp's documentation: rates
   from months before were served in December 2026.
 - `tickers` and `perp_stats` come from one request for every market, spot and perpetual.

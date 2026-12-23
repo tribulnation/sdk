@@ -39,18 +39,23 @@ async def test_next_funding_keeps_bitstamps_time(venue: BitstampMarket, fake: Fa
     interval=INTERVAL,
   )
   minute = timedelta(minutes=1)
+  other = await venue.perp_market('perp:EUR/USD-PERP')
   assert await market.next_funding(ttl=minute) == expected
   assert await market.next_funding(ttl=minute) == expected
+  await other.next_funding(ttl=minute)
   assert fake.market.requests[1:] == [
-    ('funding_rate', {'market_symbol': 'btcusd-perp'})
+    ('funding_rate', {'market_symbol': 'btcusd-perp'}),
+    ('funding_rate', {'market_symbol': 'eurusd-perp'}),
   ]
 
 
 async def test_every_charge_is_served_once(
-  venue: BitstampMarket, charges: list[FundingRate]
+  venue: BitstampMarket, fake: Fake, charges: list[FundingRate]
 ):
   """Without bounds the walk goes back to the first charge."""
   assert await (await venue.perp_market(PERP)).funding_rates() == charges
+  request = ('funding_rate_history', {'market_symbol': 'btcusd-perp'})
+  assert fake.market.requests[1:] == [request] * 3
 
 
 @pytest.mark.parametrize(

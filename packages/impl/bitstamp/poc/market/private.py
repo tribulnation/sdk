@@ -18,6 +18,7 @@ from secrets import token_hex
 
 from dotenv import load_dotenv
 from typed_bitstamp import Bitstamp
+from typed_bitstamp.market.markets import MarketInfo
 from typed_bitstamp.orders.cancel_order import CanceledOrder
 from typed_bitstamp.orders.order_status import OrderStatus
 from typed_bitstamp.schemas import (
@@ -269,13 +270,18 @@ def current_leverage(market_id: str, settings: list[LeverageSetting]) -> Decimal
 
 leverages: dict[str, Decimal] = {}
 """The last known cross leverage by market: orders must carry it."""
+leverage_lock = asyncio.Lock()
+"""Keeps a slow read from storing the leverage of before a change."""
 
 
 async def leverage(market_id: str) -> Decimal:
   """The account's cross leverage on one market, read afresh."""
-  settings = await client.derivatives.leverage_settings(market_id, margin_mode='CROSS')
-  leverages[market_id] = current_leverage(market_id, settings)
-  return leverages[market_id]
+  async with leverage_lock:
+    settings = await client.derivatives.leverage_settings(
+      market_id, margin_mode='CROSS'
+    )
+    leverages[market_id] = current_leverage(market_id, settings)
+    return leverages[market_id]
 
 
 async def available_notional(market_id: str) -> Decimal:
@@ -305,11 +311,11 @@ async def set_leverage(market_id: str, leverage: Decimal):
     )
   if not 1 <= leverage <= highest:
     raise ValueError(f'{market_id} leverage must be from 1 to {highest}')
-  leverages.pop(market_id, None)  # Unknown until the reply.
-  await client.derivatives.update_leverage_settings(
-    market_id, margin_mode='CROSS', leverage=leverage
-  )
-  leverages[market_id] = leverage
+  async with leverage_lock:
+    leverages.pop(market_id, None)  # The next order reads what Bitstamp made of it.
+    await client.derivatives.update_leverage_settings(
+      market_id, margin_mode='CROSS', leverage=leverage
+    )
 
 
 await set_leverage(PERP, Decimal(1))
@@ -475,6 +481,20 @@ def reduce_only(settings: Mapping[str, Mapping[str, object]], *, perp: bool) -> 
   return value
 
 
+def qty_and_price(row: MarketInfo, order: Order) -> tuple[Decimal, Decimal]:
+  """The signed size and the price to send, checked."""
+  qty, price = Decimal(order['qty']), Decimal(order['price'])
+  if not qty.is_finite() or qty == 0:
+    raise ValueError(f'Invalid order quantity: {qty}')
+  if not price.is_finite() or price <= 0:
+    raise ValueError(f'Invalid order price: {price}')
+  if order['type'] == 'MARKET':
+    tick = row.get('tick_size', Decimal(1).scaleb(-row['counter_decimals']))
+    rounding = ROUND_FLOOR if qty > 0 else ROUND_CEILING
+    price = (price / tick).to_integral_value(rounding) * tick
+  return qty, price
+
+
 async def place_order(
   market_id: str,
   order: Order,
@@ -486,13 +506,7 @@ async def place_order(
   row = listed[market_id]
   perp = row['market_type'] == 'PERPETUAL'
   reduce = reduce_only(settings, perp=perp)
-  qty, price = Decimal(order['qty']), Decimal(order['price'])
-  if not qty.is_finite() or qty == 0:
-    raise ValueError(f'Invalid order quantity: {qty}')
-  if order['type'] == 'MARKET':
-    tick = row.get('tick_size', Decimal(1).scaleb(-row['counter_decimals']))
-    rounding = ROUND_FLOOR if qty > 0 else ROUND_CEILING
-    price = (price / tick).to_integral_value(rounding) * tick
+  qty, price = qty_and_price(row, order)
   order_leverage = None
   if perp:
     order_leverage = leverages.get(market_id) or await leverage(market_id)
@@ -581,8 +595,13 @@ async def replace_order(
   settings: Mapping[str, Mapping[str, object]] = {},
 ) -> OrderResponse:
   """Replace one resting order."""
-  # Before cancelling: a refused setting must leave the old order in place.
-  reduce_only(settings, perp=listed[market_id]['market_type'] == 'PERPETUAL')
+  # Before cancelling: what is refused here must leave the old order in place.
+  row = listed[market_id]
+  perp = row['market_type'] == 'PERPETUAL'
+  reduce_only(settings, perp=perp)
+  qty_and_price(row, order)
+  if perp and market_id not in leverages:
+    await leverage(market_id)
   with suppress(OrderNotFound):
     canceled = await cancel_order(id)
     if canceled['status'] != 'Canceled':

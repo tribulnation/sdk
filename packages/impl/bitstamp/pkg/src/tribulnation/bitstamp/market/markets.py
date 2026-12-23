@@ -156,8 +156,8 @@ class BitstampPerpMarket(OrderBookMarket, PerpMarket):
     """The current rate, positive when longs pay, and when it is next charged. Funding
     is charged every 8 hours from 00:00 UTC. No premium is reported.
 
-    `GOLD`, `SILVER`, `EUR`, `WTI` and `BRENT` skip the charges of their closed hours, so
-    `annualized` overstates them.
+    Perpetuals with market hours, such as `GOLD` and `QQQ`, skip charges while they are
+    closed, so `annualized` overstates them.
     """
     return await stats.next_funding(self.shared, self.name, ttl=ttl)
 
@@ -165,7 +165,7 @@ class BitstampPerpMarket(OrderBookMarket, PerpMarket):
     self, start: datetime | None = None, end: datetime | None = None
   ) -> PaginatedResponse[FundingRate]:
     """Charged rates with `start <= time <= end`, newest first, up to 100 per page,
-    positive when longs pay. A charge skipped in closed hours is a rate of 0."""
+    positive when longs pay. A charge skipped while a market is closed is usually a rate of 0."""
     return PaginatedResponse(history.funding_rates(self.shared, self.name, start, end))
 
   def funding_payments(
