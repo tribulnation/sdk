@@ -94,8 +94,10 @@ class ExtendedPerpMarket(Public, PerpMarket):
     """Tick, step and minimum size from `tradingConfig`, and the side-specific price
     band against the mark price: a buy may not exceed mark x (1 + `limitPriceCap`), a
     sell may not go below mark x (1 - `limitPriceFloor`). No standard fee schedule is
-    published (`fees` is `None`); `api` is `status == 'ACTIVE'`. Value caps, leverage
-    cap and trading hours stay in `details`."""
+    published (`fees` is `None`). `api` is whether the market is `ACTIVE` and within its
+    trading hours; the rules are cached, so `refetch` to follow a market that closes or
+    reopens.
+    Value caps, leverage cap and trading hours stay in `details`."""
     m = await self.shared.perp(self.name, refetch=refetch)
     config = m['tradingConfig']
     return Rules(
@@ -106,7 +108,7 @@ class ExtendedPerpMarket(Public, PerpMarket):
       rel_min_price=1 - config['limitPriceFloor'],
       rel_max_price=1 + config['limitPriceCap'],
       fees=None,
-      api=m['status'] == 'ACTIVE',
+      api=m['status'] == 'ACTIVE' and not m.get('isOffHours', False),
       details={
         'status': m['status'],
         'is_rfq': m['isRfq'],
