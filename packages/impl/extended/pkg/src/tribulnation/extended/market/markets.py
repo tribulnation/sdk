@@ -56,8 +56,10 @@ class ExtendedPerpMarket(Public, PerpMarket):
     return 'perp'
 
   async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
-    """The whole aggregated REST book, with no timestamp; on an RFQ market, the first
-    snapshot of its quotes stream, stamped with the frame's time.
+    """The whole aggregated REST book, with no timestamp.
+
+    On an RFQ market it is indicative, not executable: it is derived from the market
+    makers' quotes, and an order may fill at a worse price, up to its own `price`.
 
     Args:
       levels: Keep at most this many levels per side.
@@ -76,7 +78,7 @@ class ExtendedPerpMarket(Public, PerpMarket):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """Maintain the full book (the quotes on an RFQ market) from the venue's snapshot,
+    """Maintain the full book (indicative on an RFQ market) from the venue's snapshot,
     100 ms deltas and minute snapshots; a `seq` gap fails the stream. Consumers of one
     market share a single upstream subscription.
 
@@ -164,8 +166,8 @@ class ExtendedPerpMarket(Public, PerpMarket):
     execution, so the order is polled with `query_order` until it is no longer active
     (`FILLED`, `CANCELLED`, `REJECTED` or `EXPIRED`). An order the matching engine
     refuses after acceptance confirms with its fill, `0` when nothing matched, rather
-    than raising `OrderRejected`. On RFQ markets a `MARKET` order walks the quotes for
-    about 1.1 s before it is final, so allow `confirm` at least 1.5 s there.
+    than raising `OrderRejected`. Allow `confirm` at least 3 s: an RFQ `MARKET` order
+    takes up to 1.1 s to be final, and polling adds to it.
 
     Raises:
       AuthError: The client cannot sign (no Stark private key).

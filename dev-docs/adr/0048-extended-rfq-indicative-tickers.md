@@ -2,7 +2,9 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: accepted; implemented, not release-verified
+1. Status: the depth part of decision 1 superseded by
+   [ADR 0084](0084-extended-rfq-indicative-depth.md);
+   the rest accepted, implemented, not release-verified
 2. Date: 2026-10-22
 3. Amends: [ADR 0014](0014-bit2me-native-ticker-limitation.md) and
    [ADR 0022](0022-bit2me-one-sided-ticker-limitation.md) (the native ticker limitation,

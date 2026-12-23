@@ -70,7 +70,7 @@ not a changelog or a substitute for API documentation and tests.
 | [0045](0045-dydx-node-feed-refuses-a-node-behind.md) | The dYdX node feed refuses a node behind the chain tip | Proposed; implemented, not release-verified; amends 0044; amended by 0050 |
 | [0046](0046-conflated-snapshot-streams.md) | Conflate snapshot streams before decoding, and report skipped books | Proposed; implemented for Binance, Aster and Hyperliquid, not release-verified |
 | [0047](0047-grvt-credential-modes.md) | GRVT credential modes and definitive order refusals | Accepted; implemented, not release-verified |
-| [0048](0048-extended-rfq-indicative-tickers.md) | Extended RFQ depth from quotes, with indicative tickers as a visible limitation | Accepted; implemented, not release-verified; amends 0014 and 0022; amended by 0067 |
+| [0048](0048-extended-rfq-indicative-tickers.md) | Extended RFQ depth from quotes, with indicative tickers as a visible limitation | Accepted; implemented, not release-verified; amends 0014 and 0022; amended by 0067; depth part of decision 1 superseded by 0084 |
 | [0049](0049-book-streams-copy-on-read.md) | Book streams share a frozen book and copy it on read | Proposed; implemented, not release-verified; incremental `update` and the gateway's uncopied reads amended by 0070 |
 | [0050](0050-dydx-fill-socket.md) | dYdX fills from a local fill socket, and `'fastest'` over every source | Proposed; implemented, not release-verified; amends 0044 and 0045; amended by 0052 |
 | [0051](0051-spot-perp-market-types-collateral-ids.md) | Spot and margin market types, and collateral IDs | Proposed; amends 0009 and 0038; amended by 0073 |
@@ -105,3 +105,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0081](0081-market-orders-price-protected.md) | `MARKET` orders are price-protected and immediate | Proposed; amends the `place_order` contract and 0076; decision 4 amended by 0083 |
 | [0082](0082-browser-owned-evedex-session.md) | Gateway-owned persistent EVEDEX browser login and automatic refresh | Proposed; offline tested, live verification pending |
 | [0083](0083-confirm-is-a-place-order-parameter.md) | `confirm` is a `place_order` parameter; the public confirm helpers are removed | Proposed; supersedes 0076, amends 0081; implemented in the SDK, gateway and every venue, not release-verified |
+| [0084](0084-extended-rfq-indicative-depth.md) | Extended RFQ depth is the indicative book | Proposed; supersedes the depth part of decision 1 of 0048; implemented, not release-verified |
