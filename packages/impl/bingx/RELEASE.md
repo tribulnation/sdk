@@ -14,7 +14,7 @@ First release of this package: 0.1.0 on PyPI is an older one of the same name. R
 4. Cross and isolated positions are supported. USDT and USDC are separate pools,
    `<account>:perp.USDT` and `<account>:perp.USDC`; in multi-assets mode their figures raise.
 5. Batches are sent in groups within BingX's limits.
-6. `trades_history` covers the last 7 days and `funding_payments` the last 3 months, as far
-   as BingX serves. An earlier start begins there.
+6. `trades_history` covers the last 7 days, the limit of BingX's fills calls, and
+   `funding_payments` the last 3 months. An earlier start begins there.
 7. `BingXMarket` works with SDK 5.0.0. The `bingx` account of `MarketSDK`, the `bingx` key of
    `Settings` and the `bingx` extra need a later SDK release.

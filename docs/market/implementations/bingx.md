@@ -207,8 +207,8 @@ missing orders count too.
 
 ## Fills and funding payments
 
-- `trades_history` covers the last 7 days and `funding_payments` the last 3 months, all that
-  BingX serves. **An earlier `start` begins there, without an error.**
+- `trades_history` covers the last 7 days, the limit of BingX's fills calls, and
+  `funding_payments` the last 3 months. **An earlier `start` begins there, without an error.**
 - For the whole exchange, `perp` answers the USDT contracts first and then the USDC ones.
 - BingX does not page them, so a full range is read again in halves.
 - `trades_stream` is spot only: one subscription for every pair of the account. A fill that
