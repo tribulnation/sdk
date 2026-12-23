@@ -147,6 +147,14 @@ def risex() -> tuple[Any, Any]:
   return o['size_steps'] * Decimal('0.000001'), o['price_ticks'] * Decimal('0.1')
 
 
+def pacifica() -> tuple[Any, Any]:
+  """Pacifica's limit request: decimals."""
+  from tribulnation.pacifica.market.orders import order_request
+
+  o = order_request('BTC', ORDER)
+  return o['amount'], o['price']
+
+
 BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   aster,
   bit2me,
@@ -161,6 +169,7 @@ BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   mexc,
   nado,
   risex,
+  pacifica,
 ]
 
 
