@@ -15,7 +15,6 @@ from tribulnation.sdk.market import (
   Fees,
   FundingPayment,
   FundingRate,
-  Hold,
   NextFunding,
   Order,
   OrderResponse,
@@ -160,8 +159,11 @@ class GTradePerpMarket(Public, PerpMarket):
     return await orders.cancel_order(self.shared, id)
 
   async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
-    """Cancel every resting order on the market. A pending market order is left to fill:
-    the venue cancels none."""
+    """Cancel every resting order on the market. When a cancel fails the others are still
+    tried, and then its error is raised.
+
+    A market order is left alone: the venue cancels none that is pending, and does not
+    list one that timed out. `cancel_order` gets that one's collateral back."""
     return await orders.cancel_open_orders(self.shared, self.symbol)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
@@ -187,22 +189,14 @@ class GTradePerpMarket(Public, PerpMarket):
     return await account.perp_position(self.shared, self.symbol, ttl=ttl)
 
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
-    """Not supported: each trade holds its own collateral."""
+    """Not supported: each trade is its own bucket, several can be open here, and the
+    venue does not say what a trade's maintenance margin is."""
     raise NotImplementedError(NO_COLLATERAL)
 
   async def collateral_id(self) -> str:
-    """The USDC that funds new trades, `<account_id>:arbitrum-usdc`. It cannot be
-    resolved to a balance: `available_notional` is what the wallet can open."""
+    """The wallet's USDC, which funds new trades: `<account_id>:arbitrum-usdc`. It
+    resolves to `GTradePerpExchange.perp_collateral`."""
     return f'{self.account_id}:{self.exchange_id}'
-
-  async def hold(
-    self, *, qty: Decimal, price: Decimal, ttl: timedelta | None = None
-  ) -> Hold:
-    """The collateral of the whole order: one that rests never closes a position."""
-    leverage = await self.leverage(ttl=ttl)
-    return Hold(
-      collateral_id=await self.collateral_id(), amount=abs(qty) * price / leverage
-    )
 
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
     """The leverage `set_leverage` set: each order carries one, and the venue has no

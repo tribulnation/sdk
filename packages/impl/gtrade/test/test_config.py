@@ -51,6 +51,28 @@ def test_the_node_url_and_the_keys_stay_out_of_the_repr():
     assert AGENT_KEY.removeprefix('0x') not in text
 
 
+@pytest.mark.parametrize(
+  ('account', 'node'),
+  [
+    (GTrade(public=True, address=TRADER), None),
+    (GTrade(public=True, address=TRADER, rpc_url=NODE), NODE),
+    (GTrade(public=True, address=TRADER, agent_private_key=AGENT_KEY), NODE),
+    (GTrade(address=TRADER, agent_private_key=AGENT_KEY), NODE),
+  ],
+)
+def test_a_public_account_leaves_the_environments_node_alone(
+  monkeypatch: pytest.MonkeyPatch, account: GTrade, node: str | None
+):
+  """It has nothing to send, unless it names an agent key; its own URL still counts."""
+  monkeypatch.setenv('GTRADE_RPC_URL', NODE)
+  venue = MarketSDK({'main': account}).all['main']
+  assert isinstance(venue, GTradeMarket)
+  assert (account.resolved_rpc_url, venue.shared.client.transactions.rpc_url) == (
+    node,
+    node,
+  )
+
+
 def test_the_account_reaches_the_client():
   """The configured agent signs, for the configured trader, under the configured cap."""
   account = GTrade(

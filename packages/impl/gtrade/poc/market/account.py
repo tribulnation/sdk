@@ -125,10 +125,14 @@ row = await venue.shared.market('BTC/USD')
 # %% [markdown]
 # ## `hold` and `collateral_id`
 #
-# The whole order's collateral: an order that rests never closes a position.
+# The inherited `hold`: the collateral of the part that opens, at the leverage set; a close holds nothing. `collateral_id` names the wallet's spendable USDC, which `perp.perp_collateral()` reads.
 
 # %%
-await btc.hold(qty=Decimal('0.001'), price=Decimal(80000))
+# not executed: needs account credentials
+(
+  await btc.hold(qty=Decimal('0.001'), price=Decimal(80000)),
+  await venue.perp.perp_collateral(),
+)
 
 # %% [markdown]
 # ## `remaining_position_limit`
@@ -176,7 +180,7 @@ await btc.available_notional()
 # %% [markdown]
 # ## Not supported
 #
-# `perp_collateral` and `collateral`: each trade is margined on its own, and the venue publishes no maintenance margin. `funding_payments`: funding is realized inside each trade, whose running total is in a fill's `details`.
+# `perp_collateral` and `collateral` of a market: each trade is margined on its own, and the venue publishes no maintenance margin. `funding_payments`: funding is realized inside each trade, whose running total is in a fill's `details`.
 
 # %%
 unsupported: list[str] = []
@@ -201,12 +205,13 @@ unsupported
 # | `trades_history` | verified | public, on another trader's fills; one market and every market |
 # | `trades_stream` | verified | the event and its history lookup; no fill of our own was seen |
 # | `leverage`, `set_leverage` | verified | in memory |
-# | `hold`, `collateral_id` | verified | in memory |
+# | `collateral_id` | verified | in memory |
+# | `hold`, `perp_collateral` of the exchange | not attempted | needs an account |
 # | `remaining_position_limit` | verified | public; that the venue refuses an order past it was not tried |
 # | `fees` | not attempted | needs an account; the skipped pairs are public |
 # | `position`, `perp_position` | not attempted | needs an account |
 # | `available_notional` | not attempted | needs an account |
-# | `collateral`, `perp_collateral` | not supported | isolated trades, no maintenance margin published |
+# | `collateral`, `perp_collateral` of a market | not supported | isolated trades, no maintenance margin published |
 # | `funding_payments` | not supported | no list of payments |
 
 # %% [markdown]

@@ -74,7 +74,7 @@ async def route(
   # Read before the positions: an order that fills in between shows in one of them.
   elsewhere = await pending_elsewhere(shared, symbol)
   positions = await settled_positions(shared, symbol)
-  position = await closable(shared, symbol, positions, elsewhere, qty=qty, price=price)
+  position = closable(shared, symbol, positions, elsewhere, qty=qty)
   if position is None:
     growing, leverage = False, shared.leverages.get(symbol)
   else:
@@ -295,9 +295,22 @@ async def cancel_order(shared: Shared, id: str) -> VenueOrder:
 
 
 async def cancel_open_orders(shared: Shared, symbol: str) -> Sequence[VenueOrder]:
-  """Cancel every resting order on a market. A pending market order is left to fill: the
-  venue cancels none."""
+  """Cancel every resting order on a market. A market order is left alone: the venue
+  cancels none that is pending, and does not list one that timed out.
+
+  Raises:
+    Error: A cancel failed, as in `cancel_order`, and every other one was tried. Of several
+      errors, `OrderNotFound` is raised only when there is no other: that order is gone.
+  """
   rows = await market_orders(shared, symbol)
-  return await asyncio.gather(
-    *[cancel_order(shared, row['id']) for row in rows if row['status'] == 'open']
+  results = await asyncio.gather(
+    *[cancel_order(shared, row['id']) for row in rows if row['status'] == 'open'],
+    return_exceptions=True,
   )
+  cancelled = [result for result in results if not isinstance(result, BaseException)]
+  failures = [result for result in results if isinstance(result, BaseException)]
+  for failure in failures:
+    log.warning('gTrade %s: a cancel failed', symbol, exc_info=failure)
+  if failures:
+    raise min(failures, key=lambda failure: isinstance(failure, OrderNotFound))
+  return cancelled

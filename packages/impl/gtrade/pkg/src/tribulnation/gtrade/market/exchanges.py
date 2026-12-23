@@ -16,6 +16,7 @@ from typed_gtrade.trading.schemas import Market
 from tribulnation.sdk.core import MissingData, PaginatedResponse
 from tribulnation.sdk.market import (
   ExchangeTrade,
+  PerpCollateral,
   PerpExchange,
   PerpStats,
   Settings,
@@ -25,7 +26,7 @@ from tribulnation.sdk.market import (
 
 from ..core import CHAIN_ID, EXCHANGE_ID
 from . import history
-from .account import TOKEN_SCALE
+from .account import TOKEN_SCALE, spendable
 from .common import Public, is_fill, listed, market_id, symbol_of
 from .markets import GTradePerpMarket
 
@@ -134,6 +135,33 @@ class GTradePerpExchange(Public, PerpExchange):
           f'gTrade has no index price for {id}', market_id=id, field='index'
         )
     return stats
+
+  async def perp_collateral(
+    self, market_id: str | None = None, /, *, ttl: timedelta | None = None
+  ) -> PerpCollateral:
+    """The wallet's USDC that new trades can use: the smaller of its balance and what the
+    venue's contract may spend. This is what `collateral_id` names.
+
+    The collateral of open trades is not in it: it has left the wallet, and each trade is
+    liquidated on its own. So the margins and the leverage are always 0, and say nothing
+    about the risk of open trades. The mode is `cross`, as this is the pool that every
+    market draws on.
+
+    Raises:
+      NotImplementedError: A market is named: the venue does not say what a trade's
+        maintenance margin is.
+    """
+    if market_id is not None:
+      return await (await self.market(market_id)).perp_collateral(ttl=ttl)
+    usdc = await spendable(self.shared, ttl=ttl)
+    return PerpCollateral(
+      equity=usdc,
+      free_collateral=usdc,
+      initial_margin=Decimal(0),
+      maintenance_margin=Decimal(0),
+      leverage=Decimal(0),
+      margin_mode='cross',
+    )
 
   @overload
   def trades_history(

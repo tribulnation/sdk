@@ -104,10 +104,23 @@ async def set_leverage(shared: Shared, symbol: str, leverage: Decimal):
   shared.leverages[symbol] = leverage
 
 
+async def spendable(shared: Shared, *, ttl: timedelta | None) -> Decimal:
+  """The USDC in the wallet that new trades can use: the smaller of its balance and what
+  the venue's contract may spend.
+
+  Raises:
+    ApiError: The venue answered without USDC.
+  """
+  for row in (await shared.account(ttl=ttl))['balances']:
+    if row['collateral'] == COLLATERAL:
+      return min(row['balance'], row['allowance'])
+  raise ApiError('gTrade answered without the USDC balance')
+
+
 async def available_notional(
   shared: Shared, symbol: str, *, ttl: timedelta | None
 ) -> Decimal:
-  """The smaller of the USDC balance and its allowance, times the leverage.
+  """What the wallet's USDC can open, at the leverage set.
 
   An agent's own limits, such as a daily spend cap, are not included.
 
@@ -116,10 +129,7 @@ async def available_notional(
     ApiError: The venue answered without USDC.
   """
   multiple = leverage(shared, symbol)
-  for row in (await shared.account(ttl=ttl))['balances']:
-    if row['collateral'] == COLLATERAL:
-      return min(row['balance'], row['allowance']) * multiple
-  raise ApiError('gTrade answered without the USDC balance')
+  return await spendable(shared, ttl=ttl) * multiple
 
 
 async def remaining_position_limit(

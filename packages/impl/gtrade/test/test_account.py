@@ -1,11 +1,14 @@
 """Fees, position, leverage and capacity, through the public API and the fake venue."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 
 import pytest
+from tribulnation.gtrade import GTradeMarket
 from tribulnation.gtrade.market.markets import GTradePerpMarket
 from tribulnation.sdk.core import ApiError, AuthError, LeverageNotSet, MissingData
-from tribulnation.sdk.market import Fees, PerpPosition
+from tribulnation.sdk.market import Fees, PerpCollateral, PerpPosition, TradingMarkets
 
 from .conftest import Venue
 from .rows import (
@@ -25,6 +28,22 @@ from .rows import (
 ACCOUNT = f'/account/{TRADER}'
 POSITIONS = f'/account/{TRADER}/positions'
 COLLATERALS = '/trading-variables/collaterals'
+
+
+@dataclass(frozen=True)
+class Markets(TradingMarkets):
+  """The SDK's lookup over one account, `main`."""
+
+  gtrade: GTradeMarket
+
+  async def venue(self, id: str, /) -> GTradeMarket:
+    """The account's venue."""
+    assert id == 'main'
+    return self.gtrade
+
+  async def venues(self) -> Sequence[str]:
+    """Its key."""
+    return ['main']
 
 
 async def btc(venue: Venue) -> GTradePerpMarket:
@@ -176,14 +195,46 @@ async def test_available_notional_is_what_the_venue_may_spend(
     assert await perp.available_notional() == Decimal(notional)
 
 
-async def test_a_resting_order_holds_its_whole_collateral(venue: Venue):
-  """Even against a position: resting orders never close one."""
+async def test_a_close_holds_nothing(venue: Venue):
+  """Not even with no leverage set, as after a restart; an open holds its collateral."""
   venue.answer('GET', POSITIONS, {'data': [position()]})
   async with await btc(venue) as perp:
+    close = await perp.hold(qty=Decimal('-0.001'), price=Decimal(80000))
+    assert close.amount == 0
+    assert close.collateral_id == await perp.collateral_id() == 'gtrade:arbitrum-usdc'
+    with pytest.raises(LeverageNotSet):
+      await perp.hold(qty=Decimal('0.001'), price=Decimal(80000))
     await perp.set_leverage(Decimal(10))
-    held = await perp.hold(qty=Decimal('-0.001'), price=Decimal(80000))
-    assert held.amount == 8
-    assert held.collateral_id == await perp.collateral_id() == 'gtrade:arbitrum-usdc'
+    assert (await perp.hold(qty=Decimal('-0.001'), price=Decimal(80000))).amount == 0
+    assert (await perp.hold(qty=Decimal('0.001'), price=Decimal(80000))).amount == 8
+
+
+@pytest.mark.parametrize(
+  ('balance', 'allowance', 'usable'),
+  [('100', '1000', '100'), ('100', '40', '40'), ('100', '0', '0')],
+)
+async def test_the_collateral_id_resolves_to_the_spendable_usdc(
+  venue: Venue, balance: str, allowance: str, usable: str
+):
+  """Through the SDK's own lookup. An open trade changes nothing: its collateral has left
+  the wallet, and its market has no bucket to show."""
+  venue.answer('GET', ACCOUNT, account(balance, allowance))
+  venue.answer('GET', POSITIONS, {'data': [position()]})
+  gtrade = GTradeMarket(shared=venue.shared(api_key='gk_test', account_id='main'))
+  async with gtrade:
+    sdk = Markets(gtrade)
+    id = await sdk.collateral_id(f'main:arbitrum-usdc:{MARKET}')
+    assert id == 'main:arbitrum-usdc'
+    assert await sdk.collateral(id) == PerpCollateral(
+      equity=Decimal(usable),
+      free_collateral=Decimal(usable),
+      initial_margin=Decimal(0),
+      maintenance_margin=Decimal(0),
+      leverage=Decimal(0),
+      margin_mode='cross',
+    )
+    with pytest.raises(NotImplementedError, match='every trade on its own'):
+      await sdk.perp_collateral(f'main:arbitrum-usdc:{MARKET}')
 
 
 def interest(**changes: str) -> Row:

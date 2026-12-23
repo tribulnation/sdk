@@ -178,7 +178,7 @@ async def index(market_id: str) -> Decimal | str:
 # 1. `depth`, `depth_stream`: the book endpoint puts most markets' levels 100 times too far from the mark. The contract's first LINK band is 0.013% away and the endpoint's first level 1.3%.
 # 2. `candles`: the venue's are of the mark price, without volume.
 # 3. `next_funding`, `funding_rates`, `funding_payments`: funding accrues continuously, at one rate per side, with no settlements.
-# 4. `perp_collateral`, `collateral`: every trade holds its own.
+# 4. `perp_collateral`, `collateral` of a market: every trade holds its own.
 #
 # Live: each method raises its reason; the first LINK level was 1.3% from the mark on both sides.
 
@@ -224,7 +224,7 @@ book = await client.trading.markets.book('LINK/USD', levels=1)
 # | `depth`, `depth_stream` | not supported | levels misplaced by the venue |
 # | `candles` | not supported | mark prices, no volume |
 # | `next_funding`, `funding_rates`, `funding_payments` | not supported | continuous, one rate per side |
-# | `perp_collateral`, `collateral` | not supported | margin is per trade |
+# | `perp_collateral`, `collateral` of a market | not supported | margin is per trade |
 
 # %% [markdown]
 # ## Catalogue

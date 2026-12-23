@@ -22,8 +22,9 @@ class GTrade(VenueAccount):
   """Read-only API key; defaults to `GTRADE_API_KEY`, unless `public`. Optional with an
   agent key."""
   rpc_url: str | None = field(default=None, repr=False)
-  """URL of an Arbitrum node, which orders are sent through; defaults to `GTRADE_RPC_URL`.
-  Required with an agent key. A secret: it often carries a key."""
+  """URL of an Arbitrum node, which orders are sent through; defaults to `GTRADE_RPC_URL`,
+  unless `public` without an agent key of its own. Required with an agent key. A secret: it
+  often carries a key."""
   max_fee_per_gas: int = 1_000_000_000
   """The most a transaction may pay for gas, in wei per unit; 1 gwei by default."""
   validate: bool = True
@@ -52,9 +53,11 @@ class GTrade(VenueAccount):
 
   @property
   def resolved_rpc_url(self) -> str | None:
-    """The node's URL; required with an agent key unless `public`."""
+    """The node's URL; required with an agent key unless `public`. A public account takes
+    it from the environment only when it names an agent key."""
+    default = None if self.public and not self.agent_private_key else '$GTRADE_RPC_URL'
     return resolve_env_var(
-      self.rpc_url or '$GTRADE_RPC_URL',
+      self.rpc_url or default,
       require=not self.public and self.resolved_agent_private_key is not None,
     )
 

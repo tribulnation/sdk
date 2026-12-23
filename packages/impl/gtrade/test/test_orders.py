@@ -543,10 +543,10 @@ async def test_a_position_is_not_closed_twice(venue: Venue, desk: Desk, status: 
     btc = await ready(gtrade)
     await btc.place_order(sell('0.002'))
     await btc.place_order(sell('0.002'))
-    with pytest.raises(ApiError, match='being closed') as error:
+    with pytest.raises(ApiError, match='may still close') as error:
       await btc.place_order(sell('0.002'))
-    assert 'cancel_order' in str(error.value)
-    assert 'send it again' not in str(error.value)
+    assert ('cancel_order ends' in str(error.value)) == (status == 'timed_out')
+    assert 'sent again' not in str(error.value)
   assert len(venue.requests('POST', '/positions/1/close')) == 1
   assert len(venue.requests('POST', '/positions/2/close')) == 1
 
@@ -767,7 +767,7 @@ async def test_reduce_only_never_opens(venue: Venue, desk: Desk):
     desk.hold(side='short')
     desk.status = 'pending'
     await btc.place_order(buy('5'), settings=REDUCE_ONLY)
-    with pytest.raises(ApiError, match='being closed'):
+    with pytest.raises(ApiError, match='may still close'):
       await btc.place_order(buy('5'), settings=REDUCE_ONLY)
   assert len(venue.requests('POST', '/orders')) == 1
   assert len(venue.node.sent) == 2
@@ -1126,6 +1126,26 @@ async def test_cancel_open_orders_leaves_pending_ones(venue: Venue, desk: Desk):
     await btc.cancel_open_orders()
   assert [id for id, row in desk.orders.items() if row['status'] == 'canceled'] == ['1']
   assert len(venue.node.sent) == 1
+
+
+@pytest.mark.parametrize('gone', [False, True], ids=['one', 'and one gone'])
+async def test_a_cancel_that_fails_does_not_stop_the_others(
+  venue: Venue, desk: Desk, gone: bool
+):
+  """The error comes once every other cancel is done, and an order that is gone does not
+  hide it."""
+  for id in ('1', '2', '3', '4'):
+    resting(desk, id)
+  if gone:
+    venue.refuse('DELETE', '/orders/1', 'ORDER_NOT_FOUND', status=404)
+  venue.refuse('DELETE', '/orders/2', 'NO_REASON', status=503)
+  async with venue.trader() as gtrade:
+    btc = await gtrade.perp.market(MARKET)
+    with pytest.raises(ApiError, match='NO_REASON') as error:
+      await btc.cancel_open_orders()
+    assert not isinstance(error.value, OrderNotFound)
+    done = [id for id, row in desk.orders.items() if row['status'] == 'canceled']
+  assert done == (['3', '4'] if gone else ['1', '3', '4'])
 
 
 async def test_cancels_that_cannot_happen(venue: Venue, desk: Desk):

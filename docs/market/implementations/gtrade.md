@@ -18,7 +18,8 @@ See the [generic market interface](../index.md) for the shared method surface. T
 covers only what is gTrade-specific.
 
 gTrade has no order book: a trade opens against a vault at the oracle's price, on Arbitrum,
-and each trade holds its own collateral.
+and each trade holds its own collateral. **Strategies that read an order book cannot run
+here**: `depth` and `depth_stream` raise `NotImplementedError`.
 
 ## Account
 
@@ -42,7 +43,7 @@ public = true
 
 `address` is the trader's, not the agent's. The variables shown are the defaults, except
 that an account with `public = true`, or that names an `api_key`, trades only if it names an
-`agent_private_key` too.
+`agent_private_key` too. Without one, `public = true` does not read `GTRADE_RPC_URL` either.
 `public = true` with no address serves market data only. `max_fee_per_gas` caps the gas
 price, in wei (1 gwei by default).
 
@@ -52,7 +53,11 @@ Before the first order:
    ([typed-gtrade's setup](https://tribulnation.com/typed/gtrade/authenticated-setup)).
 2. Approve gTrade's contract to spend the trader's USDC, for at least the collateral you
    will trade.
-3. Send the agent some ETH on Arbitrum: it pays the gas.
+3. Send the agent ETH on Arbitrum: it pays the gas. The node refuses an order unless the
+   wallet has its gas limit times the gas price cap: about 0.0018 ETH per order at the
+   default cap of 1 gwei. The real cost is far lower, about 50 times at usual gas prices.
+   A lower `max_fee_per_gas` lowers what the wallet must have, but orders are refused while
+   the network's gas price is above it.
 4. Choose a node of your own or a hosted one. Its URL often carries a key, so treat it as a
    secret.
 
@@ -109,7 +114,10 @@ local server only.
   Orders placed through the Trading API by another program, or before a restart, count
   too: those pending or timed out, and for a minute those just sent or filled.
 - A market order the oracle never fills times out, and keeps its collateral until
-  `cancel_order` reclaims it. The client logs a warning and never does it by itself.
+  `cancel_order(id)` reclaims it. The client logs a warning and never does it by itself.
+  `cancel_open_orders` does not do it either: it cancels resting orders, and the venue's
+  list of open orders has only those and the pending ones.
+- `cancel_open_orders` tries every cancel, even when one fails, and then raises the error.
 - `open_orders` and `query_order` raise `ApiError` on a pending close that another program
   placed: the venue does not say whether it buys or sells.
 
@@ -119,6 +127,11 @@ local server only.
 nothing. A `NetworkError` that names an order id and a transaction hash means the order may
 still execute, unless it says the order was not sent. Look it up with `query_order` and the
 hash: the venue can give the id to a later order.
+
+**Bots should always pass their own `client_order_id`**, on closes too, and save it before
+they place the order. Only that id retries an order. A close that never reached the node
+holds up every later close of its position until it is retried, and if you did not choose
+its id, the only place to find it is the text of an error.
 
 - To retry, place the same order with the same `client_order_id`: the client sends the same
   signed transaction, which cannot execute twice. If the first never left the client, and
@@ -135,12 +148,12 @@ hash: the venue can give the id to a later order.
   position is not signed again under a `client_order_id` the venue already has: it raises
   `ApiError`. Look for the hash before placing another.
 - That does not cover closes: the venue takes no `clientId` for one. While the first is
-  unresolved, any order that would close the same position raises `ApiError`. One of the
-  same size, at the same price or a looser one, also sends the first again if the node never
-  answered for it; the error names both. Once it has filled, the same order closes more, or
-  opens a position the other way when nothing is left. After a restart, look for the hash,
-  the positions and the order history before you repeat a close, and set `reduce_only` so
-  that it cannot open.
+  unresolved, any other order that would close the same position raises `ApiError`, with
+  nothing sent. If the node never answered for the first, the error names its
+  `client_order_id`, size and price: placing it again with them sends it again. Once it has
+  filled, the same order under a new id closes more, or opens a position the other way when
+  nothing is left. After a restart, look for the hash, the positions and the order history
+  before you repeat a close, and set `reduce_only` so that it cannot open.
 
 ## Semantics
 
@@ -161,9 +174,15 @@ hash: the venue can give the id to a later order.
   single trade: with several, `None` means unknown, not safe. It raises
   `NotImplementedError` when longs and shorts are open together, or a trade has another
   collateral.
-- `available_notional` is the smaller of the USDC balance and its allowance, times the
-  leverage. An agent's own limits are not included. `collateral_id` names that USDC, but
-  cannot be resolved to a balance.
+- `collateral_id` names the wallet's spendable USDC: the smaller of its balance and its
+  allowance to gTrade's contract. `sdk.collateral(id)` gives it as both `equity` and
+  `free_collateral`. **It is not the collateral of your open trades**, which has left the
+  wallet and is not counted anywhere in it. The margins and `leverage` are therefore always
+  0: do not read a liquidation risk from them. Use `perp_position` for that, and the Report
+  for the account's whole USDC. `margin_mode` is `cross` because every market draws on this
+  USDC; the trades themselves are isolated.
+- `available_notional` is that USDC times the leverage. An agent's own limits are not
+  included.
 - `remaining_position_limit` is what the open-interest caps of the pair and its group leave
   on each side. The venue's limit on skew is not published, so it is not included.
 - `trades_history` and `trades_stream` read the venue's public history. Fills name no order
@@ -179,8 +198,9 @@ hash: the venue can give the id to a later order.
 
 ## Not supported
 
-- `depth` and `depth_stream`: the venue's book endpoint puts levels at the wrong distance
-  from the mark on most markets.
+- `depth` and `depth_stream`: gTrade has no order book, and the venue's book endpoint puts
+  levels at the wrong distance from the mark on most markets. A strategy that prices or
+  sizes orders from a book cannot run on gTrade.
 - `candles`: the venue's are mark prices without volume.
 - Funding: `next_funding`, `funding_rates` and `funding_payments` are not available, and
   `perp_stats` leaves funding unset. Longs and shorts each have their own rate, so the one
@@ -188,7 +208,8 @@ hash: the venue can give the id to a later order.
   trade, with no payment times, and both sides also pay the vault a borrowing fee. Read the
   current rates on [gains.trade](https://gains.trade/), or with `typed-gtrade`
   (`client.trading.markets.funding`).
-- `collateral` and `perp_collateral`: there is no shared collateral.
+- `perp_collateral` of a market: each trade is its own bucket, a market can have several,
+  and the venue does not say what a trade's maintenance margin is.
 
 <!-- next -->
 

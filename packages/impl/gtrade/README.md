@@ -39,14 +39,16 @@ The environment is never read here; `MarketSDK` resolves `GTRADE_ADDRESS`,
 `GTRADE_API_KEY`, `GTRADE_AGENT_PRIVATE_KEY` and `GTRADE_RPC_URL`.
 
 Before the first order, delegate to the agent, approve gTrade's contract to spend the
-trader's USDC, and send the agent some ETH for gas. Run one process per agent key.
+trader's USDC, and send the agent ETH for gas: the wallet must have about 0.0018 ETH per
+order at the default `max_fee_per_gas`, although an order costs far less. Run one process
+per agent key, and give every order your own `client_order_id`, so that you can retry it.
 
 1. One exchange, `arbitrum-usdc`, with market ids like `arbitrum-usdc:BTC/USD`. Only
    markets quoted in USD, and only USDC as collateral.
 2. Public data: discovery, rules, the last fill as ticker, index, mark and open interest.
-   No depth, candles or funding.
-3. Account: fees, positions, open orders, order queries, fills (history and stream), what
-   the wallet can open, and what the venue's caps leave.
+   No candles or funding, and no depth: strategies that read an order book cannot run here.
+3. Account: fees, positions, open orders, order queries, fills (history and stream), the
+   USDC the wallet can spend and what it can open, and what the venue's caps leave.
 4. Trading: `MARKET` orders and cancels. An order against a position closes it. No order
    has been placed on the venue with this package yet.
 

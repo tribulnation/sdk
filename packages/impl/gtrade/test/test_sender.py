@@ -2,15 +2,17 @@
 leaves: every case through `place_order`, against the node on localhost."""
 
 import asyncio
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from tribulnation.gtrade import sender
 from tribulnation.sdk.core import ApiError, NetworkError, OrderNotFound, OrderRejected
-from tribulnation.sdk.market import Order
+from tribulnation.sdk.market import Order, Settings
 
 from .conftest import (
   Call,
@@ -28,6 +30,7 @@ from .conftest import (
 from .rows import Json, MARKET, POSITION_ID, order, order_fill, transaction_of
 
 
+REDUCE_ONLY: Settings = {'gtrade': {'reduce_only': True}}
 SIDES = pytest.mark.parametrize('closing', [False, True], ids=['open', 'close'])
 
 
@@ -331,49 +334,40 @@ async def test_an_open_that_never_arrived_can_be_settled(venue: Venue, desk: Des
   assert nonces(venue) == [7, 8, 8, 8, 8, 9]
 
 
-async def test_a_close_that_never_arrived_is_sent_again(venue: Venue, desk: Desk):
-  """The caller gave it no client order id. Closing the position again sends its bytes,
-  and nothing new; once it filled the position is gone."""
-  desk.hold()
-  async with venue.trader() as gtrade:
-    btc, eth = await ready(gtrade), await ready(gtrade, ETH)
-    await eth.place_order(buy('0.01', '2200'))
-    venue.node.down = True
-    await unknown(btc.place_order(sell()))
-    venue.node.down = False
-    hash = tx_hash(venue.node.sent[-1])
-    with pytest.raises(ApiError, match=f'being closed by .*{hash}.* was sent'):
-      await btc.place_order(sell(), settings={'gtrade': {'reduce_only': True}})
-    state = await btc.query_order(hash)
-    assert state is not None and state.filled_qty == Decimal('-0.001')
-    desk.positions.clear()
-    with pytest.raises(OrderRejected, match='no position'):
-      await btc.place_order(sell(), settings={'gtrade': {'reduce_only': True}})
-  assert len(venue.node.accepted) == 2
-  assert nonces(venue) == [7, 8, 8, 8, 8]
-
-
 @pytest.mark.parametrize(
-  'other', [sell('0.0005'), sell(price='74000')], ids=['size', 'price']
+  'other', [sell(), sell('0.0005'), sell(price='72900')], ids=['same', 'size', 'price']
 )
-async def test_a_close_is_not_sent_again_for_another_order(
+async def test_a_close_that_never_arrived_can_be_settled(
   venue: Venue, desk: Desk, other: Order
 ):
-  """A smaller sell, or one at a better price, does not ask for the close that never
-  arrived. The error says what does."""
+  """The caller gave it no client order id. Its error names the one it got, and so does
+  that of any other order it holds up, which sends nothing: placing it again under that
+  id sends its own bytes, with no leverage set."""
   desk.hold()
   async with venue.trader() as gtrade:
-    btc, eth = await ready(gtrade), await ready(gtrade, ETH)
+    btc, eth = await gtrade.perp.market(MARKET), await ready(gtrade, ETH)
     await eth.place_order(buy('0.01', '2200'))
     venue.node.down = True
-    await unknown(btc.place_order(sell()))
+    message = await unknown(btc.place_order(sell()))
     venue.node.down = False
-    with pytest.raises(ApiError, match='-0.001 at 73000.* with reduce_only'):
-      await btc.place_order(other)
-    assert len(venue.node.accepted) == 1
-    with pytest.raises(ApiError, match='being closed'):
-      await btc.place_order(sell(price='72900'))
+    calls = len(venue.node.sent)
+    with pytest.raises(ApiError, match='-0.001 at 73000.* may still close') as error:
+      await btc.place_order(other, settings=REDUCE_ONLY)
+    assert len(venue.node.sent) == calls
+    named = re.search('client_order_id ([0-9a-f]{32})', str(error.value))
+    assert named is not None and named[0] in message
+    placed = await btc.place_order(
+      sell(client_order_id=named[1]), settings=REDUCE_ONLY, confirm=timedelta(seconds=2)
+    )
+    assert placed.filled_qty == Decimal('0.001')
+    assert placed.details['transaction'] == tx_hash(venue.node.sent[-1])
+    desk.positions.clear()
+    with pytest.raises(OrderRejected, match='no position'):
+      await btc.place_order(sell(), settings=REDUCE_ONLY)
   assert len(venue.node.accepted) == 2
+  assert len(set(venue.node.sent[1:])) == 1
+  assert nonces(venue) == [7, 8, 8, 8, 8]
+  assert len(venue.requests('POST', f'/positions/{POSITION_ID}/close')) == 1
 
 
 async def test_an_unknown_order_keeps_its_nonce(venue: Venue, desk: Desk):

@@ -62,17 +62,15 @@ def slippage_to(price: Decimal, *, mark: Decimal, buys: bool) -> Decimal:
   return min(slippage, MAX_SLIPPAGE)
 
 
-async def closable(
+def closable(
   shared: Shared,
   symbol: str,
   positions: Sequence[Position],
   elsewhere: Sequence[VenueOrder],
   *,
   qty: Decimal,
-  price: Decimal,
 ) -> Position | None:
-  """The largest position an order of `qty` closes; `None` when it opens one. When it
-  repeats an unresolved close, at the same price or a looser one, that one is sent again.
+  """The largest position an order of `qty` closes; `None` when it opens one.
 
   Args:
     positions: The trader's positions on the market.
@@ -84,7 +82,7 @@ async def closable(
   side = 'long' if qty < 0 else 'short'
   opposite = [row for row in positions if row['side'] == side]
   closing = {
-    sent.placement.closes: (sent, sent.placement)
+    sent.placement.closes: sent
     for sent in shared.sender.placed(symbol)
     if sent.placement is not None
   }
@@ -103,24 +101,10 @@ async def closable(
   elif free:
     return max(free, key=lambda row: row['size'])
   elif opposite and opposite[0]['id'] in closing:
-    sent, close = closing[opposite[0]['id']]
-    tighter = close.price <= price if qty > 0 else close.price >= price
-    if close.qty == qty and tighter:
-      # Nothing else would ever settle it: the same bytes cannot run twice.
-      try:
-        await shared.sender.resend(sent)
-      except Error:
-        log.warning('gTrade %s is still unresolved', sent, exc_info=True)
-    if sent.accepted or sent.landed:
-      advice = 'it was sent, and if it timed out, cancel_order ends it'
-    else:
-      advice = (
-        'if it is still unresolved, its size and price with reduce_only send it again'
-      )
+    sent = closing[opposite[0]['id']]
     raise ApiError(
-      f'gTrade {symbol}: position {opposite[0]["id"]} is being closed by {sent}, for '
-      f'{close.qty} at {close.price}, which is unresolved. This order was not sent. Look '
-      f'that one up before ordering again: {advice}'
+      f'gTrade {symbol}: {describe(sent.order, sent)} may still close the {side} '
+      f'position {opposite[0]["id"]}. This order was not sent'
     )
   elif opposite:
     raise ApiError(

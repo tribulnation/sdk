@@ -719,6 +719,8 @@ methods:
     group: Your account data
     kind: perp
     public: false
+    venues:
+      gtrade: "The wallet's spendable USDC: the smaller of its balance and its allowance. The collateral of open trades is not in it."
     example:
       accountVenues: [hyperliquid]
       constants:
@@ -732,6 +734,7 @@ methods:
         nado: {collateral_id: 'nado:spot:USDT0', equity: '10240.55', free: '8120.00'}
         risex: {collateral_id: 'risex:perp', equity: '10240.55', free: '8120.00'}
         evedex: {collateral_id: 'evedex:perp', equity: '10240.55', free: '8120.00'}
+        gtrade: {collateral_id: 'gtrade:arbitrum-usdc', equity: '8120.00', free: '8120.00'}
         hyperliquid: {collateral_id: 'hyperliquid:spot:0', equity: '10240.55', free: '8120.00'}
         lighter: {collateral_id: 'lighter:spot:3', equity: '10240.55', free: '8120.00'}
         margin-trade: {collateral_id: 'margin-trade:perp', equity: '10240.55', free: '8120.00'}
