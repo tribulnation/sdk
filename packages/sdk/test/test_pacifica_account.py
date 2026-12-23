@@ -3,6 +3,7 @@
 import pytest
 
 from tribulnation.sdk.impl import accounts
+from tribulnation.sdk.impl.factories import pacifica
 
 
 @pytest.fixture(autouse=True)
@@ -61,3 +62,15 @@ def test_an_empty_environment(monkeypatch: pytest.MonkeyPatch, blank: bool):
   assert accounts.Pacifica(public=True).resolved_address is None
   with pytest.raises(ValueError, match='PACIFICA_ADDRESS'):
     accounts.Pacifica().verify_env_vars()
+
+
+@pytest.mark.parametrize('address', ['', '$BLANK', '$ADDRESS_B'])
+def test_a_public_address_that_is_not_set_is_no_address(address: str):
+  """It is not replaced by the environment's, another account's."""
+  assert accounts.Pacifica(public=True, address=address).resolved_address is None
+
+
+def test_a_misconfigured_account_gets_no_report():
+  """An account built in Python is checked too, never reported as the environment's."""
+  with pytest.raises(ValueError, match='takes no private_key'):
+    pacifica.report(accounts.Pacifica(public=True, private_key='key of B'), 'x')

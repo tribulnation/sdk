@@ -64,7 +64,8 @@ class Pacifica(VenueAccount):
     """
     default = f'${self.prefix}_ADDRESS'
     if self.public:
-      return resolve_env_var(self.address or default, require=False) or None
+      address = default if self.address is None else self.address
+      return resolve_env_var(address, require=False) or None
     elif self.address is not None:
       return required('address', self.address)
     elif self.private_key is not None:
@@ -76,8 +77,8 @@ class Pacifica(VenueAccount):
       return address
 
   def verify_env_vars(self):
-    """Fail before constructing clients when a configured address or key is not set, or a
-    private account has neither."""
+    """Fail before constructing clients when a private account has neither an address nor
+    a key, or one it configures is not set, and when a public one configures a key."""
     self.resolved_address
     self.resolved_private_key
 

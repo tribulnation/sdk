@@ -41,11 +41,12 @@ it the client acts on the agent key's own address, and nothing tells the two apa
 reads `PACIFICA_ADDRESS`, `PACIFICA_PRIVATE_KEY` and `PACIFICA_API_KEY`, and
 `pacifica_testnet` the same names prefixed `PACIFICA_TESTNET_`. An account with only an
 `address` therefore also trades when the private key variable is set. A configured
-`private_key` is never paired with the address in the environment. A configured `address`
-or `private_key` that is blank, or names an unset variable, fails when the account loads.
+`private_key` is never paired with the address in the environment. Unless the account is
+`public`, a configured `address` or `private_key` that is blank, or names an unset
+variable, fails when the account loads.
 
 `public = true` is read-only: it ignores the private key variable and refuses a
-`private_key`. With no address anywhere it serves market data only.
+`private_key`. With no address, or one that is unset, it serves market data only.
 
 ## IDs
 

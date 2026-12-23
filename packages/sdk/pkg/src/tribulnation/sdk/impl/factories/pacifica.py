@@ -37,6 +37,7 @@ def report(account: Pacifica, id: str) -> 'Report':
     raise ImportError(
       'pacifica sdk is not installed. Please install it with `pip install tribulnation-pacifica`.'
     ) from e
+  account.verify_env_vars()
   address = account.resolved_address
   private_key = None if address else account.resolved_private_key
   if address is None and private_key is None:
