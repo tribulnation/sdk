@@ -79,12 +79,15 @@ def parse_trade(t: AccountTrade | StreamTrade, fee_asset: str) -> Trade:
   """The account's fill: `qty` signed by `side`, the fee in the collateral asset.
 
   `order_id` is Extended's order id, the SDK order id, and `client_order_id` the
-  order's `externalId` (the order hash for orders placed without one).
+  order's `externalId` (the order hash for orders placed without one). RFQ `MARKET`
+  fills were seen repeating the order id there, which is dropped (`None`).
   """
+  order_id = str(t['orderId'])
+  client_order_id = t.get('externalOrderId')
   return Trade(
     id=str(t['id']),
-    order_id=str(t['orderId']),
-    client_order_id=t.get('externalOrderId'),
+    order_id=order_id,
+    client_order_id=client_order_id if client_order_id != order_id else None,
     price=t['price'],
     qty=-t['qty'] if t['side'] == 'SELL' else t['qty'],
     time=t['createdTime'],
