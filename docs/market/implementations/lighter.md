@@ -215,8 +215,8 @@ async with sdk.depth_stream('lighter:perp:1', settings={'lighter': {'depth_sourc
   ID: they are funded from cross collateral (ADR 0051).
 - Funding settles hourly. Funding-rate history is signed by the paying side (positive
   when longs pay); funding payments are positive when received.
-- Public reads, including public account reads, are verified on mainnet. Token reads
-  and trading methods are verified on testnet only.
+- Public reads, including public account reads, token reads and perpetual trading are
+  verified on mainnet. Spot trading is verified on testnet only.
 
 <!-- next -->
 

@@ -206,8 +206,8 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
   (ADR 0051).
 - Unsupported, raising `NotImplementedError`: hedge-mode positions and exchange-wide
   perpetual trade history.
-- Public reads and the account reads are verified on mainnet. Order placement and
-  cancellation are verified on testnet only.
+- Public reads, the account reads, and perpetual order placement and cancellation are
+  verified on mainnet. Spot order placement and cancellation are verified on testnet only.
 
 <!-- next -->
 

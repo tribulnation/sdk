@@ -41,8 +41,9 @@ venue = AsterMarket.new(user='0x…', signer='0x…', mainnet=False)
    cross or isolated `perp_collateral`, `leverage` and capped `available_notional`.
    Perpetual funding payments are available per market or exchange-wide, positive when
    received.
-4. Trading, verified on testnet only: order queries, open orders, fill streams,
-   `MARKET`, `LIMIT` (GTC) and `POST_ONLY` (GTX) orders, and all cancellation methods.
+4. Trading, verified on mainnet for perpetuals and on testnet for spot: order queries,
+   open orders, fill streams, `MARKET`, `LIMIT` (GTC) and `POST_ONLY` (GTX) orders, and
+   all cancellation methods.
    `MARKET` is sent as a `LIMIT` immediate-or-cancel at `price`, rounded to the tick
    away from the market (buys down, sells up), so it never rests or fills worse than
    `price`. `settings={'aster': {'time_in_force': 'IOC'}}` sends a `LIMIT` order

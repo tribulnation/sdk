@@ -50,8 +50,7 @@ With no arguments, the client reads `EXTENDED_API_KEY`, `EXTENDED_STARK_PRIVATE_
    shows as `REJECTED` in `query_order`; `OrderRejected` is raised for refusals the venue
    answers with an error code. `place_order(..., confirm=...)` polls `query_order` until
    the order is final; on RFQ markets allow it at least 1.5 s.
-5. `funding_payments` raises `NotImplementedError` until the sign of the venue's payment
-   amount is observed.
+5. `funding_payments`, per market or exchange-wide, are positive when received.
 
 `Report` snapshots and streams the history of the API key's sub-account; a read-only key
 is enough:
@@ -64,8 +63,9 @@ async with Report.new('…') as report:
 ```
 
 History yields asset operations (transfers between sub-accounts, deposits, withdrawals,
-testnet claims), fills and closed positions with their realized PnL. It raises
-`NotImplementedError` for a window holding a funding or borrow-interest payment.
+testnet claims), fills, funding payments and closed positions with their realized PnL. It
+raises `NotImplementedError` for a window holding a borrow-interest payment, or a fill with a
+builder fee.
 
 See [Extended Market](../../../docs/market/implementations/extended.md) for account
 configuration through `MarketSDK` and venue-specific semantics.
