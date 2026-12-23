@@ -29,6 +29,7 @@ from .ethereum import Evm as Evm
 from .evedex import Evedex as Evedex
 from .extended import Extended as Extended
 from .grvt import Grvt as Grvt
+from .gtrade import GTrade as GTrade
 from .hyperliquid import Hyperliquid as Hyperliquid
 from .kraken import Kraken as Kraken
 from .kucoin import Kucoin as Kucoin
@@ -58,6 +59,7 @@ Account = _Annotated[
   | Nado
   | Risex
   | Evedex
+  | GTrade
   | Evm,
   _pydantic.Discriminator('venue'),
 ]

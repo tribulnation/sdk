@@ -51,11 +51,24 @@ HIDDEN_LEVEL_VENUES = frozenset({'margin-trade'})
 side the book shows must match the ticker (ADR 0077)."""
 
 # Bitget UTA coin is an explicitly deferred product, and Coinbase INTX perpetuals were
-# dropped ahead of their Advanced Trade retirement (ADR 0031).
+# dropped ahead of their Advanced Trade retirement (ADR 0031). gTrade serves USDC on
+# Arbitrum only: every other chain and collateral is a separate exchange.
 # Keep their Catalogue rows visible as exclusions; never infer scope from discovery
 # failures or automatically exclude other unrecognized exchange IDs.
 CATALOGUE_EXCLUSIONS = frozenset(
-  {('bitget', 'perp', 'coin'), ('coinbase', 'perp', 'intx')}
+  {
+    ('bitget', 'perp', 'coin'),
+    ('coinbase', 'perp', 'intx'),
+    ('gtrade', 'perp', 'arbitrum-dai'),
+    ('gtrade', 'perp', 'arbitrum-gns'),
+    ('gtrade', 'perp', 'arbitrum-weth'),
+    ('gtrade', 'perp', 'base-btcusd'),
+    ('gtrade', 'perp', 'base-usdc'),
+    ('gtrade', 'perp', 'megaeth-usdm'),
+    ('gtrade', 'perp', 'polygon-dai'),
+    ('gtrade', 'perp', 'polygon-usdc'),
+    ('gtrade', 'perp', 'polygon-weth'),
+  }
 )
 
 
@@ -175,6 +188,9 @@ NAMESPACE_IDS: dict[tuple[str, str], Callable[[str], bool]] = {
   ('bitget', 'usdc'): lambda m: m.isalnum() and m.endswith('PERP'),
   ('bitget', 'coin-classic'): lambda m: m.isalnum() and m.endswith('USD'),
   ('coinbase', 'intx'): lambda m: m.endswith('-PERP-INTX'),
+  ('gtrade', 'arbitrum-usdc'): lambda m: bool(
+    re.fullmatch(r'arbitrum-usdc:[^:/]+/USD', m)
+  ),
   ('mexc', 'perp'): lambda m: bool(re.fullmatch(r'[^_:]+_[^_:]+', m)),
 }
 """Native ID conventions of known product namespaces, by venue and exchange: they tell
@@ -195,7 +211,7 @@ def valid_market_id(
   inventory): any of them is accepted, whatever its kind, with no list of exchanges
   per venue. Known namespaces keep their conventions (`NAMESPACE_IDS`), and other
   exchanges of a venue follow its convention (`VENUE_IDS`), if any. Other venues retain
-  opaque IDs, including Hyperliquid's significant colons.
+  opaque IDs, including the significant colons of Hyperliquid and gTrade.
 
   Args:
     venue: Venue slug.
@@ -211,8 +227,9 @@ def valid_market_id(
   ):
     return False
   if market.startswith(f'{venue}:') or (exchange and market.startswith(f'{exchange}:')):
-    # HIP-3 prefixes are part of the native symbol, not SDK qualification.
-    if venue != 'hyperliquid':
+    # Part of the market ID, not SDK qualification: Hyperliquid's HIP-3 symbols, and
+    # gTrade's pairs, which each chain and collateral lists again.
+    if venue not in ('hyperliquid', 'gtrade'):
       return False
   if (rule := NAMESPACE_IDS.get((venue, exchange))) is not None:
     return rule(market)

@@ -204,6 +204,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', instrument_id: 'BTC-PERP', fee_asset: 'USDT0', tick_size: '1', step_size: '0.00005'}
         risex: {market_id: 'risex:perp:1', instrument_id: '1', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.000001'}
         evedex: {market_id: 'evedex:perp:BTCUSD', instrument_id: 'BTCUSD', fee_asset: 'usdt', tick_size: '0.1', step_size: '0.001'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', instrument_id: 'arbitrum-usdc:BTC/USD', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.00001'}
       callTemplate: |
         rules = await sdk.rules('{{ constants[accounts[0]].market_id }}')
         price = rules.round_price(Decimal('60123.456'))
@@ -243,6 +244,7 @@ methods:
       hyperliquid: "USDC-collateral perpetuals (default and HIP-3) and USDC- or USDE-quoted spot, via the official fee formula: account tier with staking, referral, HIP-3 deployer scale and growth mode, and the 80% stable-pair discount. Other collateral or quote tokens raise NotImplementedError."
       kraken: Account TradeVolume schedule, converted from percent to fractions.
       mexc: Spot only with MX deduction disabled; personal perpetual fees are unsupported.
+      gtrade: "The market's rate times the trader's fee tier. The minimum fee and half of the spread, charged on every fill, are not included."
     example:
       accountVenues: [binance]
       constants:
@@ -262,6 +264,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP'}
         risex: {market_id: 'risex:perp:1'}
         evedex: {market_id: 'evedex:perp:BTCUSD'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD'}
       callTemplate: |
         fees = await sdk.fees('{{ constants[accounts[0]].market_id }}')
         print(fees.taker_buy, fees.taker_sell)
@@ -333,6 +336,7 @@ methods:
     venues:
       kucoin: "Credential-free spot and linear perpetual tickers; quantities use base units."
       coinbase: "Authenticated access is recommended: quotes are batched in groups of up to 100 products. Explicit public=True accounts without resolved credentials use one public book request per selected product. Available credentials are still preferred. Select markets to limit public request volume. Authentication errors never trigger an automatic fallback."
+      gtrade: "The last USDC fill of the past 24 hours. No quotes or volumes: there is no order book."
     example:
       accountVenues: [mexc]
       # Exchange-level id (no market segment) — this method is defined on Exchange, not a
@@ -364,11 +368,12 @@ methods:
         nado: {exchange_id: 'nado:perp', markets: [{key: 'BTC-PERP', last: '60123', bid: '60123', ask: '60124'}]}
         risex: {exchange_id: 'risex:perp', markets: [{key: '1', last: '60123', bid: '60123', ask: '60124'}]}
         evedex: {exchange_id: 'evedex:perp', markets: [{key: 'BTCUSD', last: '60123', bid: '60123', ask: '60124'}]}
+        gtrade: {exchange_id: 'gtrade:arbitrum-usdc', markets: [{key: 'arbitrum-usdc:BTC/USD', last: '60123.4', bid: null, ask: null}]}
       callTemplate: |
         snapshot = await sdk.tickers('{{ constants[accounts[0]].exchange_id }}')
       resultTemplate: |
         {% for m in constants[accounts[0]].markets %}
-        '{{ m.key }}': Ticker(last=Decimal('{{ m.last }}'), bid=Decimal('{{ m.bid }}'), ask=Decimal('{{ m.ask }}')),
+        '{{ m.key }}': Ticker(last=Decimal('{{ m.last }}'), bid={% if m.bid is none %}None{% else %}Decimal('{{ m.bid }}'){% endif %}, ask={% if m.ask is none %}None{% else %}Decimal('{{ m.ask }}'){% endif %}),
         {% endfor %}
     catalogue:
       callTemplate: |
@@ -401,6 +406,7 @@ methods:
       bybit: Linear perpetuals only.
       mexc: Public perpetual metadata; account-specific futures permissions are not needed for this method. A full read leaves out contracts MEXC lists without an index price; naming one raises `MissingData`.
       aster: "Linear perpetual index, mark and predicted funding in two bulk requests; base-unit open interest is read per contract only when at most five are named, and is unset otherwise. A symbol without a published interval reports funding_interval=None."
+      gtrade: "Index, mark and open interest: longs plus shorts of the trades in USDC only, in base units. No funding: longs and shorts pay different rates."
     example:
       accountVenues: [dydx]
       # Exchange-level id — same reasoning as tickers' constants above. Hyperliquid's
@@ -435,6 +441,7 @@ methods:
         nado: {exchange_id: 'nado:perp', key: 'BTC-PERP', index: '60120.00', mark: '60125.50', funding: '0.0000035', open_interest: '812.4'}
         risex: {exchange_id: 'risex:perp', key: '1', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         evedex: {exchange_id: 'evedex:perp', key: 'BTCUSD', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
+        gtrade: {exchange_id: 'gtrade:arbitrum-usdc', key: 'arbitrum-usdc:BTC/USD', index: '60120.1', mark: '60125.5', funding: null, open_interest: '4.9'}
         aster: {exchange_id: 'aster:perp', key: 'BTCUSDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: '812.4'}
       callTemplate: |
         stats = await sdk.perp_stats('{{ constants[accounts[0]].exchange_id }}')
@@ -484,6 +491,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', order_id: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', price: '59500', qty: '0.01'}
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec', price: '59500', qty: '0.01'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec', price: '59500', qty: '0.01'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', price: '59500', qty: '0.01'}
       callTemplate: |
         state = await sdk.query_order('{{ constants[accounts[0]].market_id }}', '{{ constants[accounts[0]].order_id }}')
       resultTemplate: |
@@ -530,6 +538,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', order_id: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', price: '59500', qty: '0.01'}
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec', price: '59500', qty: '0.01'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec', price: '59500', qty: '0.01'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', price: '59500', qty: '0.01'}
       callTemplate: |
         orders = await sdk.open_orders('{{ constants[accounts[0]].market_id }}')
       resultTemplate: |
@@ -578,6 +587,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDT0'}
         risex: {market_id: 'risex:perp:1', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDC'}
         evedex: {market_id: 'evedex:perp:BTCUSD', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'usdt'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', price1: '60123.4', qty1: '0.01', price2: '60050.2', qty2: '-0.02', fee_asset: 'USDC'}
       callTemplate: |
         trades = []
         async for page in sdk.trades_history('{{ constants[accounts[0]].market_id }}', start, end):
@@ -635,6 +645,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         risex: {market_id: 'risex:perp:1', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', ticks: [{price: '60123.4', qty: '0.01'}, {price: '60124.1', qty: '-0.02'}, {price: '60125.3', qty: '0.05'}]}
       callTemplate: |
         async with sdk.trades_stream('{{ constants[accounts[0]].market_id }}') as trades:
           async for trade in trades:
@@ -678,6 +689,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', size: '0.014'}
         risex: {market_id: 'risex:perp:1', size: '0.014'}
         evedex: {market_id: 'evedex:perp:BTCUSD', size: '0.014'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', size: '0.014'}
         hyperliquid: {market_id: 'hyperliquid::BTC', size: '0.014'}
         lighter: {market_id: 'lighter:perp:1', size: '0.014'}
         margin-trade: {market_id: 'margin-trade:perp:BTC', size: '0.014'}
@@ -763,6 +775,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', notional: '406000.00'}
         risex: {market_id: 'risex:perp:1', notional: '81200.00'}
         evedex: {market_id: 'evedex:perp:BTCUSD', notional: '81200.00'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', notional: '81200.00'}
         hyperliquid: {market_id: 'hyperliquid::BTC', notional: '81200.00'}
         lighter: {market_id: 'lighter:perp:1', notional: '81200.00'}
         margin-trade: {market_id: 'margin-trade:perp:BTC', notional: '81200.00'}
@@ -804,6 +817,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', long: "Decimal('149471379.47')", short: "Decimal('149471379.47')"}
         risex: {market_id: 'risex:perp:1', long: "Decimal('40800000.00')", short: "Decimal('40800000.00')"}
         evedex: {market_id: 'evedex:perp:BTCUSD', long: "Decimal('40800000.00')", short: "Decimal('40800000.00')"}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', long: "Decimal('4000000.00')", short: "Decimal('4000000.00')"}
         hyperliquid: {market_id: 'hyperliquid::BTC', long: "Decimal('148600.00')", short: "Decimal('150000.00')"}
         lighter: {market_id: 'lighter:perp:1', long: "None", short: "None"}
         margin-trade: {market_id: 'margin-trade:perp:BTC', long: "None", short: "None"}
@@ -871,6 +885,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', collateral_id: 'nado:spot:USDT0'}
         risex: {market_id: 'risex:perp:1', collateral_id: 'risex:perp'}
         evedex: {market_id: 'evedex:perp:BTCUSD', collateral_id: 'evedex:perp'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', collateral_id: 'gtrade:arbitrum-usdc'}
         hyperliquid: {market_id: 'hyperliquid::BTC', collateral_id: 'hyperliquid:spot:0'}
         lighter: {market_id: 'lighter:perp:1', collateral_id: 'lighter:spot:3'}
         margin-trade: {market_id: 'margin-trade:perp:BTC', collateral_id: 'margin-trade:perp'}
@@ -884,6 +899,8 @@ methods:
   place_order:
     group: Trading
     public: false
+    venues:
+      gtrade: "`MARKET` only. An order against a position closes it; opening needs `set_leverage` first."
     example:
       accountVenues: [mexc]
       constants:
@@ -903,9 +920,10 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', order_id: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51'}
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', type: MARKET}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id: 'OABC12-DE345-FGHI61'}
       callTemplate: |
-        order = {'type': 'LIMIT', 'qty': 0.01, 'price': 60_000}
+        order = {'type': '{{ constants[accounts[0]].type | default('LIMIT') }}', 'qty': 0.01, 'price': 60_000}
         response = await sdk.place_order('{{ constants[accounts[0]].market_id }}', order)
       resultTemplate: |
         OrderResponse(id='{{ constants[accounts[0]].order_id }}', details={...})
@@ -946,11 +964,12 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', order_id1: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', order_id2: '0xc3840c0db67d023f68bcf1eaae65077080e232aaaa43f6e38cdf0f420ce6f4fd'}
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id1: '5316911983139663', order_id2: '5316911983139664', type: MARKET}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id1: 'OABC12-DE345-FGHI61', order_id2: 'OABC12-DE345-FGHI62'}
       callTemplate: |
         orders = [
-          {'type': 'LIMIT', 'qty': 0.01, 'price': 60_000},
-          {'type': 'LIMIT', 'qty': 0.01, 'price': 59_500},
+          {'type': '{{ constants[accounts[0]].type | default('LIMIT') }}', 'qty': 0.01, 'price': 60_000},
+          {'type': '{{ constants[accounts[0]].type | default('LIMIT') }}', 'qty': 0.01, 'price': 59_500},
         ]
         responses = await sdk.place_orders('{{ constants[accounts[0]].market_id }}', orders)
       resultTemplate: |
@@ -994,6 +1013,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', order_id: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51'}
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id: 'OABC12-DE345-FGHI61'}
       callTemplate: |
         await sdk.cancel_order('{{ constants[accounts[0]].market_id }}', '{{ constants[accounts[0]].order_id }}')
@@ -1038,6 +1058,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', order_id1: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', order_id2: '0xc3840c0db67d023f68bcf1eaae65077080e232aaaa43f6e38cdf0f420ce6f4fd'}
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id1: '5316911983139663', order_id2: '5316911983139664'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id1: 'OABC12-DE345-FGHI61', order_id2: 'OABC12-DE345-FGHI62'}
       callTemplate: |
         await sdk.cancel_orders('{{ constants[accounts[0]].market_id }}', ['{{ constants[accounts[0]].order_id1 }}', '{{ constants[accounts[0]].order_id2 }}'])
@@ -1172,6 +1193,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP'}
         risex: {market_id: 'risex:perp:1'}
         evedex: {market_id: 'evedex:perp:BTCUSD'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD'}
         kraken: {market_id: 'kraken:spot:XBTUSD'}
       callTemplate: |
         await sdk.cancel_open_orders('{{ constants[accounts[0]].market_id }}')
@@ -1218,6 +1240,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', index: '60120.00'}
         risex: {market_id: 'risex:perp:1', index: '60120'}
         evedex: {market_id: 'evedex:perp:BTCUSD', index: '60120'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', index: '60120.1'}
       callTemplate: |
         price = await sdk.index('{{ constants[accounts[0]].market_id }}')
       resultTemplate: |
@@ -1408,6 +1431,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         risex: {market_id: 'risex:perp:1', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         evedex: {market_id: 'evedex:perp:BTCUSD', size: '0.5', entry_price: '58230', liquidation_price: "None"}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', size: '0.5', entry_price: '58230', liquidation_price: "Decimal('52987.3')"}
       callTemplate: |
         pos = await sdk.perp_position('{{ constants[accounts[0]].market_id }}')
         # liquidation_price is the venue's estimate; None when flat or not reported
@@ -1492,6 +1516,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', leverage: '50', free: '8120.00', notional: '406000.00'}
         risex: {market_id: 'risex:perp:1', leverage: '10', free: '8120.00', notional: '81200.00'}
         evedex: {market_id: 'evedex:perp:BTCUSD', leverage: '10', free: '8120.00', notional: '81200.00'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', leverage: '10', free: '8120.00', notional: '81200.00'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', leverage: '50', free: '7640.00', notional: '382000.00'}
         bybit: {market_id: 'bybit:perp:BTCUSDT', leverage: '10', free: '8120.00', notional: '81200.00'}
       callTemplate: |
@@ -1516,6 +1541,7 @@ methods:
         lighter: {market_id: 'lighter:perp:1', leverage: '5'}
         risex: {market_id: 'risex:perp:1', leverage: '10'}
         evedex: {market_id: 'evedex:perp:BTCUSD', leverage: '10'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', leverage: '10'}
         margin-trade: {market_id: 'margin-trade:perp:BTC', leverage: '5'}
         bybit: {market_id: 'bybit:perp:BTCUSDT', leverage: '5'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', leverage: '5'}

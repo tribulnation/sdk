@@ -7,6 +7,7 @@ if TYPE_CHECKING:
   from tribulnation.evedex.market.common import Settings as EvedexSettings
   from tribulnation.extended.core import Settings as ExtendedSettings
   from tribulnation.grvt.market.common import Settings as GrvtSettings
+  from tribulnation.gtrade.market.common import Settings as GTradeSettings
   from tribulnation.hyperliquid.core.settings import Settings as HyperliquidSettings
   from tribulnation.kraken.market.impl.perp_account import KrakenSettings
   from tribulnation.kucoin.market.orders import KucoinSettings
@@ -23,6 +24,7 @@ Settings = TypedDict(
     'evedex': 'EvedexSettings',
     'extended': 'ExtendedSettings',
     'grvt': 'GrvtSettings',
+    'gtrade': 'GTradeSettings',
     'hyperliquid': 'HyperliquidSettings',
     'kraken': 'KrakenSettings',
     'kucoin': 'KucoinSettings',

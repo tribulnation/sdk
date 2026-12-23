@@ -216,6 +216,7 @@ async def test_absent_catalogue_market_is_visible_but_not_a_release_gate(
     ('bitget', 'usdt', '龙虾USDT', '龙虾USDT_UMCBL'),
     ('bitget', 'usdc', 'BTCPERP', 'BTCUSDT'),
     ('coinbase', 'intx', 'BTC-PERP-INTX', 'BTC-PERP'),
+    ('gtrade', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD', 'BTC/USD'),
     ('mexc', 'perp', 'BTC_USDT', 'BTCUSDT'),
     ('dydx', 'perp', 'BTC-USD', 'BTC-USDC'),
   ],
@@ -387,6 +388,8 @@ async def test_product_exclusions_are_explicit_not_inferred_from_missing_discove
   assert not consistency.catalogue_excluded('bitget', 'spot', 'coin')
   assert consistency.catalogue_excluded('coinbase', 'perp', 'intx')
   assert not consistency.catalogue_excluded('coinbase', 'spot', 'intx')
+  assert consistency.catalogue_excluded('gtrade', 'perp', 'base-usdc')
+  assert not consistency.catalogue_excluded('gtrade', 'perp', 'arbitrum-usdc')
   monkeypatch.setattr(
     consistency, 'CATALOGUE_EXCLUSIONS', frozenset({('fixture', 'perp', 'future')})
   )

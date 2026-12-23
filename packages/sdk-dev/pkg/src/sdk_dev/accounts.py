@@ -47,6 +47,11 @@ CREDENTIAL_OVERRIDES = {
     'api_key': '$EVEDEX_API_KEY',
     'private_key': '$EVEDEX_PRIVATE_KEY',
   },
+  'gtrade': {
+    'address': '$GTRADE_ADDRESS',
+    'agent_private_key': '$GTRADE_AGENT_PRIVATE_KEY',
+    'rpc_url': '$GTRADE_RPC_URL',
+  },
   'extended': {
     'api_key': '$EXTENDED_API_KEY',
     'stark_private_key': '$EXTENDED_STARK_PRIVATE_KEY',
@@ -93,6 +98,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Nado,
     Risex,
     Evedex,
+    GTrade,
   )
 
   classes: dict[str, type[BaseAccount]] = {
@@ -114,6 +120,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'nado': Nado,
     'risex': Risex,
     'evedex': Evedex,
+    'gtrade': GTrade,
     'extended': Extended,
     'deribit': Deribit,
   }

@@ -190,3 +190,12 @@ repo = "https://github.com/tribulnation/sdk"
 path = "packages/impl/evedex"
 pypi = "https://pypi.org/project/tribulnation-evedex/"
 icon = "https://catalogue.tribulnation.com/icons/platform/evedex.svg"
+
+[[venues]]
+slug = "gtrade"
+name = "gTrade"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/gtrade"
+pypi = "https://pypi.org/project/tribulnation-gtrade/"
+icon = "https://catalogue.tribulnation.com/icons/platform/gtrade.svg"
