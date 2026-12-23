@@ -15,6 +15,7 @@ from typed_bingx.core.envelope import error, unwrap
 from tribulnation.sdk.core import (
   ApiError,
   BadRequest,
+  Context,
   NetworkError,
   OrderNotFound,
   OrderRejected,
@@ -200,6 +201,20 @@ async def test_a_client_id_that_may_be_used_is_no_rejection(
   with pytest.raises(BadRequest):
     await fake.btc.place_order(order)
   assert fake.trade.place_order.await_count == 1
+
+
+@pytest.mark.parametrize('code', [101400, 100400, 100421])
+async def test_a_refused_retry_is_no_rejection(fake: Fake, clock: Clock, code: int):
+  """It sends the same generated id again, and the first order may rest."""
+  fake.trade.place_order.side_effect = [
+    ClientNetworkError('timeout'),
+    error(code, 'refused'),
+  ]
+  with Context().retried(NetworkError, max_retries=1).use():
+    with pytest.raises(BadRequest):
+      await fake.btc.place_order(LIMIT)
+  first, second = fake.trade.place_order.await_args_list
+  assert first == second
 
 
 async def test_other_refusals_with_a_client_id_are_rejections(fake: Fake):

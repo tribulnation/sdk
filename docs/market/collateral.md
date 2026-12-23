@@ -203,7 +203,8 @@ IDs are opaque strings led by the account key, like market IDs:
 
 - A spot asset is `<account>:<spot exchange>:<asset>`: `margin-trade:spot:USDC`, or
   `hyperliquid:spot:0` where the venue's asset IDs are indices.
-- A margin pool is `<account>:<perp exchange>`: `dydx:perp`, `aster:perp`.
+- A margin pool is `<account>:<perp exchange>`: `dydx:perp`, `aster:perp`. Where one
+  exchange has several, the ID names one: `bingx:perp.USDT`.
 - On a **unified** account, perpetual margin *is* a spot balance, so a perpetual returns that
   asset's spot ID. Every Hyperliquid perpetual returns its dex collateral token's spot ID
   (`hyperliquid:spot:0` for USDC), the same ID USDC-quoted spot pairs return.

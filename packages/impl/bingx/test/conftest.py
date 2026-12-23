@@ -1,11 +1,11 @@
-"""A BTC-USDT market over a stand-in BingX client, so no test opens a connection, and a
+"""Spot and perpetual markets over a stand-in BingX client, so no test opens a connection, and a
 clock that skips waits."""
 
 import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 from typing_extensions import Any, AsyncIterator, Sequence, cast
 
@@ -14,8 +14,9 @@ from typed_bingx import BingX
 from typed_core.util import Stream, StreamManager
 
 from tribulnation.bingx.core import Shared
-from tribulnation.bingx.market.exchanges import BingXSpotExchange
+from tribulnation.bingx.market.exchanges import BingXPerpExchange, BingXSpotExchange
 from tribulnation.bingx.market.markets import BingXSpotMarket
+from tribulnation.bingx.market.perp_market import BingXPerpMarket
 from tribulnation.sdk.util import confirm
 
 T0 = datetime(2026, 12, 23, 10, tzinfo=timezone.utc)
@@ -49,6 +50,31 @@ def order_row(id: int = 5, **overrides: Any) -> dict[str, Any]:
     'executedQty': Decimal(0),
   }
   return row | overrides
+
+
+def contract_row(
+  symbol: str, currency: str = 'USDT', **overrides: Any
+) -> dict[str, Any]:
+  """A row of the contract list: open, with a `0.1` tick and a `0.0001` step."""
+  row: dict[str, Any] = {
+    'symbol': symbol,
+    'currency': currency,
+    'status': 1,
+    'apiStateOpen': True,
+    'pricePrecision': 1,
+    'quantityPrecision': 4,
+    'tradeMinQuantity': Decimal('0.0001'),
+    'tradeMinUSDT': Decimal(2),
+    'makerFeeRate': Decimal('0.0002'),
+    'takerFeeRate': Decimal('0.0005'),
+  }
+  return row | overrides
+
+
+def perp_order_row(id: int = 5, **overrides: Any) -> dict[str, Any]:
+  """A perpetual's order as BingX reports it: a resting buy of 1 at 100."""
+  row = order_row(id, side='BUY', status='NEW', price=Decimal(100), origQty=Decimal(1))
+  return row | {'reduceOnly': False, 'postOnly': False} | overrides
 
 
 class Feed:
@@ -86,7 +112,7 @@ class Feed:
 class Fake:
   """The parts of the client the package calls. A test sets what each answers."""
 
-  def __init__(self):
+  def __init__(self, *, demo: bool = False):
     self.market = SimpleNamespace(
       symbols=AsyncMock(return_value={'symbols': [symbol_row('BTC-USDT')]}),
       ticker=AsyncMock(return_value=[]),
@@ -114,16 +140,69 @@ class Fake:
         private=SimpleNamespace(orders=self.orders),
       ),
     )
+    self.swap_market = SimpleNamespace(
+      contracts=AsyncMock(
+        return_value=[contract_row('BTC-USDT'), contract_row('BTC-USDC', 'USDC')]
+      ),
+      ticker=AsyncMock(return_value=[]),
+      premium_index=AsyncMock(return_value=[]),
+      depth=AsyncMock(),
+      klines=AsyncMock(return_value=[]),
+      funding_rate_paged=Mock(),
+    )
+    self.swap_account = SimpleNamespace(
+      balance=AsyncMock(return_value=[]),
+      positions=AsyncMock(return_value=[]),
+      income=AsyncMock(return_value=None),
+      commission_rate=AsyncMock(),
+    )
+    self.swap_trade = SimpleNamespace(
+      position_mode=AsyncMock(return_value={'dualSidePosition': False}),
+      asset_mode=AsyncMock(return_value={'assetMode': 'singleAssetMode'}),
+      place_order=AsyncMock(return_value={'order': perp_order_row()}),
+      order_detail=AsyncMock(return_value={'order': perp_order_row()}),
+      open_orders=AsyncMock(return_value={'orders': []}),
+      cancel_order=AsyncMock(return_value={'order': perp_order_row()}),
+      cancel_orders=AsyncMock(return_value={'success': None, 'failed': None}),
+      cancel_all_orders=AsyncMock(return_value={'success': None, 'failed': None}),
+      cancel_all_after=AsyncMock(),
+      fills=AsyncMock(return_value={'fill_history_orders': [], 'total': 0}),
+      leverage=AsyncMock(return_value={'longLeverage': 20, 'shortLeverage': 10}),
+      set_leverage=AsyncMock(),
+    )
+    self.swap_books = Feed()
+    swap = SimpleNamespace(
+      market=self.swap_market,
+      account=self.swap_account,
+      trade=self.swap_trade,
+      streams=SimpleNamespace(public=SimpleNamespace(depth=self.swap_books)),
+    )
     wallet = SimpleNamespace(spot_balance=self.spot_balance)
-    self.shared = Shared(client=cast(BingX, SimpleNamespace(spot=spot, wallet=wallet)))
+    self.shared = Shared(
+      client=cast(BingX, SimpleNamespace(spot=spot, swap=swap, wallet=wallet)),
+      demo=demo,
+    )
     self.exchange = BingXSpotExchange(shared=self.shared)
     self.btc = BingXSpotMarket(shared=self.shared, symbol='BTC-USDT')
+    self.perps = BingXPerpExchange(shared=self.shared)
+    self.perp = BingXPerpMarket(
+      shared=self.shared, symbol='BTC-USDT', settlement='USDT'
+    )
+    self.perp_usdc = BingXPerpMarket(
+      shared=self.shared, symbol='BTC-USDC', settlement='USDC'
+    )
 
 
 @pytest.fixture
 async def fake() -> Fake:
   """A fresh client, exchange and market."""
   return Fake()
+
+
+@pytest.fixture
+async def demo() -> Fake:
+  """The same on demo trading, whose contracts say USDT and whose money is VST."""
+  return Fake(demo=True)
 
 
 class Clock:

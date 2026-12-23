@@ -1,4 +1,4 @@
-"""The BingX trading venue: one `spot` exchange on live, none on demo."""
+"""The BingX trading venue: `spot` and `perp` on live, `perp` on demo."""
 
 from dataclasses import dataclass
 
@@ -6,12 +6,12 @@ from tribulnation.sdk.market import TradingVenue
 
 from ..core import Shared
 from .common import Public
-from .exchanges import BingXSpotExchange
+from .exchanges import BingXPerpExchange, BingXSpotExchange
 
 
 @dataclass(frozen=True, kw_only=True)
 class BingXMarket(Public, TradingVenue):
-  """BingX's spot markets. Demo trading has none.
+  """BingX's spot markets and USDT-M perpetuals. Demo trading has perpetuals only.
 
   Market IDs are BingX's symbols (`BTC-USDT`).
   """
@@ -53,21 +53,33 @@ class BingXMarket(Public, TradingVenue):
     )
 
   async def exchanges(self) -> list[TradingVenue.ExchangeDescription]:
-    """The spot exchange; none on demo."""
+    """The perpetuals, and spot except on demo."""
+    perp: TradingVenue.ExchangeDescription = {
+      'id': 'perp',
+      'type': 'perp',
+      'name': 'Perpetuals',
+    }
     if self.shared.demo:
-      return []
+      return [perp]
     else:
-      return [{'id': 'spot', 'type': 'spot', 'name': 'Spot'}]
+      return [{'id': 'spot', 'type': 'spot', 'name': 'Spot'}, perp]
 
-  async def exchange(self, exchange_id: str, /) -> BingXSpotExchange:
-    """An exchange by ID.
+  async def exchange(
+    self, exchange_id: str, /
+  ) -> BingXSpotExchange | BingXPerpExchange:
+    """An exchange by ID. `perp.USDT` and `perp.USDC` name the pool of one coin, as
+    `collateral_id()` does; demo trading has neither them nor `spot`.
 
     Raises:
-      ValueError: The ID is not `spot`, or the venue is demo trading, which has no spot.
+      ValueError: The venue has no such exchange.
     """
-    if exchange_id != 'spot':
-      raise ValueError(f'Unknown BingX exchange: {exchange_id!r}')
-    elif self.shared.demo:
-      raise ValueError('BingX demo trading has no spot')
-    else:
+    if exchange_id == 'perp':
+      return BingXPerpExchange(shared=self.shared)
+    elif exchange_id == 'spot' and not self.shared.demo:
       return BingXSpotExchange(shared=self.shared)
+    elif exchange_id == 'perp.USDT' and not self.shared.demo:
+      return BingXPerpExchange(shared=self.shared, coin='USDT')
+    elif exchange_id == 'perp.USDC' and not self.shared.demo:
+      return BingXPerpExchange(shared=self.shared, coin='USDC')
+    else:
+      raise ValueError(f'Unknown {self.venue_id} exchange: {exchange_id!r}')

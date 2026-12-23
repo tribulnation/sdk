@@ -1,14 +1,19 @@
 """Shared base object and the parsers the market objects share."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
 from typing_extensions import AsyncContextManager, Iterable, Literal, Mapping
+from typed_bingx.swap.market.schemas import SwapMarkPrice
 from typed_bingx.wallet.spot_balance import SpotAsset
 from tribulnation.sdk import SDK
-from tribulnation.sdk.market import Balance
+from tribulnation.sdk.market import Balance, NextFunding
 
 from ..core import Shared, VenueId
+
+Coin = Literal['USDT', 'USDC']
+"""What a perpetual settles in. On demo trading `USDT` stands for virtual money, `VST`."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -44,3 +49,12 @@ def parse_balance(rows: Mapping[str, SpotAsset], asset: str) -> Balance:
     return Balance(total=Decimal(0), free=Decimal(0))
   else:
     return Balance(total=row['free'] + row['locked'], free=row['free'])
+
+
+def parse_funding(row: SwapMarkPrice) -> NextFunding:
+  """The next funding. BingX names its estimated rate `lastFundingRate`."""
+  return NextFunding(
+    rate=row['lastFundingRate'],
+    time=row['nextFundingTime'],
+    interval=timedelta(hours=row['fundingIntervalHours']),
+  )

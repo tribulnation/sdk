@@ -1,14 +1,22 @@
-"""The spot Market object; market ids are BingX's symbols."""
+"""What every Market object shares, and the spot one; market ids are BingX's symbols."""
 
+from abc import abstractmethod
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 from math import ceil
 from uuid import uuid4
+import asyncio
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import (
+  Any,
+  AsyncContextManager,
+  AsyncIterable,
+  ClassVar,
+  Sequence,
+)
 from tribulnation.sdk.core import (
   BadRequest,
-  OrderNotFound,
   OverflowPolicy,
   PaginatedResponse,
 )
@@ -18,6 +26,7 @@ from tribulnation.sdk.market import (
   Candle,
   CandleInterval,
   Fees,
+  Market,
   Order,
   OrderResponse,
   OrderState,
@@ -27,24 +36,145 @@ from tribulnation.sdk.market import (
   SpotRules,
   Trade,
 )
-from tribulnation.sdk.util import confirm_each
 
-from . import books, history, trading
+from . import books, history, spot_trading, trading
 from .common import Public, parse_balance
 
 
 @dataclass(frozen=True, kw_only=True)
-class BingXSpotMarket(Public, SpotMarket):
-  """A spot pair."""
+class NativeMarket(Public, Market):
+  """A market that places BingX's limit orders."""
 
   symbol: str
   """BingX's symbol (`BTC-USDT`)."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
+  REPLACES_PER_SECOND: ClassVar[int]
+  """How many orders to replace in a second."""
+
+  @abstractmethod
+  async def prepare(self, order: Order, settings: Settings) -> trading.Placement:
+    """Check an order against the market and the account, ready to send.
+
+    Raises:
+      ValueError: BingX would change or refuse it.
+    """
+
+  def lookups(self) -> trading.Lookups:
+    """The order reads of one placement call."""
+    return trading.Lookups(self.query_order)
 
   @property
   def market_id(self) -> str:
     """BingX's symbol."""
     return self.symbol
+
+  def random_client_order_id(self) -> str:
+    """32 random hexadecimal digits, a form BingX takes on every market."""
+    return uuid4().hex
+
+  async def place_order(
+    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
+  ) -> OrderResponse:
+    """Send an order: `LIMIT` rests until cancelled, `POST_ONLY` never takes, `MARKET` is
+    an immediate-or-cancel limit at `price`.
+
+    `filled_qty` is set at once when BingX says the order is done. Else `confirm` reads
+    the order until it is, only every 10 seconds while BingX does not find it.
+
+    Use a new client order ID for every order. BingX can answer a used one with its first
+    order and place nothing, so an order with an ID of yours is read back once. If that
+    fails, `filled_qty` and `details` are `None`.
+
+    A perpetual takes the `reduce_only` setting, spot none.
+
+    Raises:
+      OrderRejected: BingX refused the order: nothing rests.
+      BadRequest: The client order ID was used before, or may have been, and the earlier
+        order may rest; or the request is invalid and was not sent.
+      ApiError: The outcome is unknown: this order may rest.
+      ValueError: The price or the size is off its step, or the market does not take a
+        `bingx` setting or the client order ID. Nothing was sent.
+      NotImplementedError: A perpetual, on an account in hedge mode. Nothing was sent.
+    """
+    lookups = self.lookups()
+    placed = await trading.place_order(lookups, await self.prepare(order, settings))
+    return await trading.confirmed(placed, lookups, confirm)
+
+  async def place_orders(
+    self,
+    orders: Sequence[Order],
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
+  ) -> Sequence[OrderResponse | Exception]:
+    """Place every order, 10 at once with a second between groups, as many as BingX
+    allows. `confirm` then waits for all of them together. More than 10 orders that are
+    not done take turns, 10 reads a second, so give it a second for every 10 and one
+    more: an order not read in time has `filled_qty` `None`."""
+    lookups = self.lookups()
+
+    async def place(order: Order) -> trading.Placed:
+      """Place one order."""
+      return await trading.place_order(lookups, await self.prepare(order, settings))
+
+    results = await trading.in_groups(orders, place, size=trading.PLACES_PER_SECOND)
+    pending = sum(
+      isinstance(result, trading.Placed) and result.response.filled_qty is None
+      for result in results
+    )
+    groups = ceil(pending / trading.READS_PER_SECOND)
+    pause = groups if groups > 1 else 0
+
+    async def finish(
+      result: trading.Placed | Exception,
+    ) -> OrderResponse | Exception:
+      """Confirm one order. Unlike with `confirm_each`, that can fail."""
+      if isinstance(result, Exception):
+        return result
+      else:
+        return await trading.outcome(
+          trading.confirmed(result, lookups, confirm, pause=pause)
+        )
+
+    return await asyncio.gather(*[finish(result) for result in results])
+
+  async def replace_order(
+    self, id: str, order: Order, *, settings: Settings = {}
+  ) -> OrderResponse:
+    """Cancel, then place. An order that `place_order` refuses without sending it is
+    refused before the cancel, so `id` keeps resting.
+
+    Raises:
+      BadRequest: As in `place_order`, or the client order ID is that of `id`, which
+        is done, and nothing was placed.
+    """
+    await self.prepare(order, settings)
+    response = await super().replace_order(id, order, settings=settings)
+    if response.id == id:
+      raise BadRequest(
+        'The client order id belongs to the order replaced', response.details
+      )
+    return response
+
+  async def replace_orders(
+    self, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}
+  ) -> Sequence[OrderResponse | Exception]:
+    """Replace every order, `REPLACES_PER_SECOND` at once with a second between groups, as
+    many cancels as BingX allows."""
+
+    async def replace(item: tuple[str, Order]) -> OrderResponse:
+      """Replace one order."""
+      id, order = item
+      return await self.replace_order(id, order, settings=settings)
+
+    return await trading.in_groups(orders, replace, size=self.REPLACES_PER_SECOND)
+
+
+@dataclass(frozen=True, kw_only=True)
+class BingXSpotMarket(NativeMarket, SpotMarket):
+  """A spot pair."""
+
+  REPLACES_PER_SECOND = spot_trading.CANCELS_PER_SECOND
 
   @property
   def exchange_id(self) -> str:
@@ -121,112 +251,36 @@ class BingXSpotMarket(Public, SpotMarket):
       BadRequest: A page is older than BingX serves.
     """
     self.check_candles(interval, start, end)
-    return PaginatedResponse(
-      history.candles(self.shared, self.symbol, interval, start, end)
-    )
+    read = partial(history.spot_candles, self.shared, self.symbol, interval)
+    return PaginatedResponse(history.candles(read, interval, start, end))
 
   async def query_order(self, id: str) -> OrderState | None:
     """Look an order up by id, open or done. `None` does not prove there is no order: a
     cancelled one can be missing for a while. Do not poll a missing order quickly: BingX
     blocks a call that keeps failing."""
-    return await trading.query_order(self.shared, self.symbol, id)
+    return await spot_trading.query_order(self.shared, self.symbol, id)
 
   async def open_orders(self) -> Sequence[OrderState]:
     """The account's resting limit orders of the pair."""
-    return await trading.open_orders(self.shared, self.symbol)
+    return await spot_trading.open_orders(self.shared, self.symbol)
 
-  def random_client_order_id(self) -> str:
-    """32 random hexadecimal digits: BingX takes 1 to 40 letters, digits or underscores."""
-    return uuid4().hex
-
-  async def place_order(
-    self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
-  ) -> OrderResponse:
-    """Send an order: `LIMIT` rests until cancelled, `POST_ONLY` never takes, `MARKET` is
-    an immediate-or-cancel limit at `price`.
-
-    `filled_qty` is set at once when BingX says the order is done. Else `confirm` reads
-    the order until it is, only every 10 seconds while BingX does not find it.
-
-    Use a new client order ID for every order. BingX can answer a used one with its first
-    order and place nothing, so an order with an ID of yours is read back once. If that
-    fails, `filled_qty` is `None`.
+  async def prepare(self, order: Order, settings: Settings) -> trading.Placement:
+    """A spot order. It takes no `bingx` settings.
 
     Raises:
-      OrderRejected: BingX refused the order: nothing rests.
-      BadRequest: The client order ID was used before, or may have been, and the earlier
-        order may rest; or the request is invalid and was not sent.
-      ApiError: The outcome is unknown: this order may rest.
-      ValueError: The price or the size is off its step, or a `bingx` setting is given.
+      ValueError: One is given, or the price or the size is not positive or is off its
+        step.
     """
-    lookups = trading.Lookups(self.shared, self.symbol)
-    response = await trading.place_order(
-      lookups, order, await self.rules(), settings=settings
+    if settings.get('bingx'):
+      raise ValueError(f'BingX spot orders take no settings, got {settings}')
+    terms = trading.limit_terms(self.symbol, order, await self.rules())
+    request = spot_trading.order_request(self.symbol, order, terms)
+    own_id = order.get('client_order_id') is not None
+    return trading.Placement(
+      terms=terms,
+      own_id=own_id,
+      send=partial(spot_trading.place_order, self.shared, request, own_id=own_id),
     )
-    return await trading.confirmed(response, lookups, confirm)
-
-  async def place_orders(
-    self,
-    orders: Sequence[Order],
-    *,
-    settings: Settings = {},
-    confirm: timedelta | None = None,
-  ) -> Sequence[OrderResponse | Exception]:
-    """Place every order, 10 at once with a second between groups, as many as BingX
-    allows. `confirm` then waits for all of them together. More than 10 orders that are
-    not done take turns, 10 reads a second, so give it a second for every 10 and one
-    more: an order not read in time has `filled_qty` `None`."""
-    lookups = trading.Lookups(self.shared, self.symbol)
-
-    async def place(order: Order) -> OrderResponse:
-      """Place one order."""
-      return await trading.place_order(
-        lookups, order, await self.rules(), settings=settings
-      )
-
-    results = await trading.in_groups(orders, place, size=trading.PLACES_PER_SECOND)
-    pending = sum(
-      isinstance(result, OrderResponse) and result.filled_qty is None
-      for result in results
-    )
-    groups = ceil(pending / trading.READS_PER_SECOND)
-    pause = groups if groups > 1 else 0
-    return await confirm_each(
-      orders,
-      results,
-      lambda _, placed: trading.confirmed(placed, lookups, confirm, pause=pause),
-    )
-
-  async def replace_order(
-    self, id: str, order: Order, *, settings: Settings = {}
-  ) -> OrderResponse:
-    """Cancel, then place. An order that `place_order` refuses with a `ValueError` is
-    refused before the cancel, so `id` keeps resting.
-
-    Raises:
-      BadRequest: As in `place_order`, or the client order ID is that of `id`, which
-        is done, and nothing was placed.
-    """
-    trading.order_request(self.symbol, order, await self.rules(), settings=settings)
-    response = await super().replace_order(id, order, settings=settings)
-    if response.id == id:
-      raise BadRequest(
-        'The client order id belongs to the order replaced', response.details
-      )
-    return response
-
-  async def replace_orders(
-    self, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}
-  ) -> Sequence[OrderResponse | Exception]:
-    """Replace every order, 5 at once with a second between groups, as many cancels as
-    BingX allows."""
-
-    async def replace(item: tuple[str, Order]) -> OrderResponse:
-      """Replace one order."""
-      id, order = item
-      return await self.replace_order(id, order, settings=settings)
-
-    return await trading.in_groups(orders, replace, size=trading.CANCELS_PER_SECOND)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by id.
@@ -234,7 +288,7 @@ class BingXSpotMarket(Public, SpotMarket):
     Raises:
       OrderNotFound: The order is not open.
     """
-    return await trading.cancel_order(self.shared, self.symbol, id)
+    return await spot_trading.cancel_order(self.shared, self.symbol, id)
 
   async def cancel_orders(self, ids: Sequence[str], *, settings: Settings = {}) -> Any:
     """Cancel every order, 5 at once with a second between groups, as many as BingX
@@ -248,16 +302,14 @@ class BingXSpotMarket(Public, SpotMarket):
       """Cancel one order."""
       return await self.cancel_order(id, settings=settings)
 
-    results = await trading.in_groups(ids, cancel, size=trading.CANCELS_PER_SECOND)
-    errors = [result for result in results if isinstance(result, Exception)]
-    if errors:
-      raise min(errors, key=lambda error: isinstance(error, OrderNotFound))
+    results = await trading.in_groups(ids, cancel, size=spot_trading.CANCELS_PER_SECOND)
+    trading.raise_first(results)
     return results
 
   async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
     """Cancel every open order of the account on the pair, in one request: stop and
     trigger orders included."""
-    return await trading.cancel_open_orders(self.shared, self.symbol)
+    return await spot_trading.cancel_open_orders(self.shared, self.symbol)
 
   async def cancel_all_after(self, after: timedelta) -> CancelAfter:
     """Set the account's timer, in whole seconds from 10 to 120; `timedelta(0)` disarms
@@ -267,14 +319,14 @@ class BingXSpotMarket(Public, SpotMarket):
       BadRequest: `after` is not a whole number of seconds, or outside 10 to 120 s.
       ApiError: BingX did not confirm it: the timer may not be set.
     """
-    return await trading.cancel_all_after(self.shared, after)
+    return await trading.cancel_all_after(
+      self.shared, self.shared.client.spot.trade, after
+    )
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
     """The account's fills of the last 7 days, oldest first, fees in the asset received.
-    They carry no client order ID.
-
-    Raises:
-      ValueError: `start` is more than 7 days ago, by over a minute.
+    They carry no client order ID. BingX keeps no older ones: an earlier `start` begins
+    there.
     """
     return PaginatedResponse(
       history.trades_history(self.shared, self.symbol, start, end)

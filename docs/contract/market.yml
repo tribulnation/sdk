@@ -442,6 +442,7 @@ methods:
         risex: {exchange_id: 'risex:perp', key: '1', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         evedex: {exchange_id: 'evedex:perp', key: 'BTCUSD', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         aster: {exchange_id: 'aster:perp', key: 'BTCUSDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: '812.4'}
+        bingx: {exchange_id: 'bingx:perp', key: 'BTC-USDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: null}
       callTemplate: |
         stats = await sdk.perp_stats('{{ constants[accounts[0]].exchange_id }}')
       resultTemplate: |
@@ -679,6 +680,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', size: '0.014'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', size: '0.014'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', size: '0.014'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', size: '0.014'}
         bybit: {market_id: 'bybit:perp:BTCUSDT', size: '0.014'}
@@ -721,6 +723,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {collateral_id: 'aster:perp', equity: '10240.55', free: '8120.00'}
+        bingx: {collateral_id: 'bingx:perp.USDT', equity: '10240.55', free: '8120.00'}
         kucoin: {collateral_id: 'kucoin:perp', equity: '10240.55', free: '8120.00'}
         bitget: {collateral_id: 'bitget:usdt', equity: '10240.55', free: '8120.00'}
         bybit: {collateral_id: 'bybit:perp', equity: '10240.55', free: '8120.00'}
@@ -764,6 +767,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', notional: '81200.00'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', notional: '81200.00'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', notional: '81200.00'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', notional: '81200.00'}
         bybit: {market_id: 'bybit:perp:BTCUSDT', notional: '81200.00'}
@@ -875,6 +879,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', collateral_id: 'aster:perp'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', collateral_id: 'bingx:perp.USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', collateral_id: 'kucoin:perp'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', collateral_id: 'bitget:usdt'}
         dydx: {market_id: 'dydx:perp:BTC-USD', collateral_id: 'dydx:perp'}
@@ -1221,6 +1226,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', index: '60120.00'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', index: '60120.00'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', index: '60120.00'}
         deribit: {market_id: 'deribit:perp:BTC_USDC-PERPETUAL', index: '60120.00'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', index: '60120.00'}
@@ -1265,6 +1271,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', rate: '0.0001', annualized: '0.1095'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', rate: '0.0001', annualized: '0.1095'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', rate: '0.0001', annualized: '0.1095'}
         dydx: {market_id: 'dydx:perp:BTC-USD', rate: '0.0001', annualized: '0.876'}
         hyperliquid: {market_id: 'hyperliquid::BTC', rate: '0.00012', annualized: '1.0512'}
@@ -1311,6 +1318,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', rate1: '0.0001', rate2: '0.00012'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', rate1: '0.0001', rate2: '0.00012'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', rate1: '0.0001', rate2: '0.00012'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', rate1: '0.0001', rate2: '0.00012'}
         dydx: {market_id: 'dydx:perp:BTC-USD', rate1: '0.0001', rate2: '0.00012'}
@@ -1356,6 +1364,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', amount1: '0.25', amount2: '-0.10'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', amount1: '0.25', amount2: '-0.10'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', amount1: '0.25', amount2: '-0.10'}
         dydx: {market_id: 'dydx:perp:BTC-USD', amount1: '-1.24', amount2: '0.86'}
         hyperliquid: {market_id: 'hyperliquid::BTC', amount1: '-1.05', amount2: '0.74'}
@@ -1415,6 +1424,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', size: '0.5', entry_price: '58230.10', liquidation_price: "Decimal('55617.42')"}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', size: '0.5', entry_price: '58230.10', liquidation_price: "Decimal('55617.42')"}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', size: '0.5', entry_price: '58230.10', liquidation_price: "Decimal('55617.42')"}
         dydx: {market_id: 'dydx:perp:BTC-USD', size: '0.5', entry_price: '58230.10', liquidation_price: "None"}
         hyperliquid: {market_id: 'hyperliquid::BTC', size: '0.3', entry_price: '58190.40', liquidation_price: "Decimal('55588.27')"}
@@ -1468,6 +1478,7 @@ methods:
         risex: {market_id: 'risex:perp:1', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         evedex: {market_id: 'evedex:perp:BTCUSD', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         aster: {market_id: 'aster:perp:BTCUSDT', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
       callTemplate: |
         c = await sdk.perp_collateral('{{ constants[accounts[0]].market_id }}')
@@ -1501,6 +1512,7 @@ methods:
       constants:
         hyperliquid: {market_id: 'hyperliquid::BTC', leverage: '20', free: '7640.00', notional: '152800.00'}
         aster: {market_id: 'aster:perp:BTCUSDT', leverage: '20', free: '8120.00', notional: '162400.00'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', leverage: '20', free: '8120.00', notional: '162400.00'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', leverage: '20', free: '8120.00', notional: '162400.00'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', leverage: '10', free: '8120.00', notional: '81200.00'}
         dydx: {market_id: 'dydx:perp:BTC-USD', leverage: '20', free: '8120.00', notional: '162400.00'}
@@ -1529,6 +1541,7 @@ methods:
       constants:
         hyperliquid: {market_id: 'hyperliquid::BTC', leverage: '5'}
         aster: {market_id: 'aster:perp:BTCUSDT', leverage: '5'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', leverage: '5'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', leverage: '5'}
         extended: {market_id: 'extended:perp:BTC-USD', leverage: '5'}
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', leverage: '5'}

@@ -39,20 +39,27 @@ def test_credentials_reach_the_client():
   assert public.shared.client.client.http.credentials is None
 
 
-async def test_only_live_trading_has_spot():
-  """The demo venue lists no exchange and refuses `spot`."""
+async def test_exchanges():
+  """Demo trading has no spot, and one pool for all its perpetuals."""
   live = BingXMarket.new(public=True)
   assert live.venue_id == 'bingx'
-  assert [e['id'] for e in await live.exchanges()] == ['spot']
-  spot = await live.exchange('spot')
+  assert [e['id'] for e in await live.exchanges()] == ['spot', 'perp']
+  spot, perp = await live.exchange('spot'), await live.exchange('perp')
   assert (spot.id, spot.kind) == ('bingx:spot', 'spot')
-  with pytest.raises(ValueError, match='swap'):
-    await live.exchange('swap')
+  assert (perp.id, perp.kind) == ('bingx:perp', 'perp')
+  assert (await live.perp_exchange('perp.USDC')).id == 'bingx:perp.USDC'
   demo = BingXMarket.new(public=True, demo=True)
   assert demo.venue_id == 'bingx_testnet'
-  assert await demo.exchanges() == []
-  with pytest.raises(ValueError, match='no spot'):
-    await demo.exchange('spot')
+  assert [e['id'] for e in await demo.exchanges()] == ['perp']
+  assert (await demo.exchange('perp')).id == 'bingx_testnet:perp'
+  for venue, id in [
+    (live, 'swap'),
+    (live, 'perp.VST'),
+    (demo, 'spot'),
+    (demo, 'perp.USDT'),
+  ]:
+    with pytest.raises(ValueError, match=id):
+      await venue.exchange(id)
 
 
 async def test_markets_are_the_pairs_online(fake: Fake):

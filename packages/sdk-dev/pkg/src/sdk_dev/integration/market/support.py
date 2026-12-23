@@ -115,8 +115,13 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   'risex': [CandleCase(market_id='perp:1', page=None, unordered_ohlc=True)],
   # One request serves up to 100,000 candles, so the hourly window fits one page.
   'evedex': [CandleCase(market_id='perp:BTCUSD', page=None)],
-  # Demo trading has no spot, so `bingx_testnet` has no case of its own.
-  'bingx': [CandleCase(market_id='spot:BTC-USDT', page=1000)],
+  'bingx': [
+    CandleCase(market_id='spot:BTC-USDT', page=1000),
+    CandleCase(market_id='perp:BTC-USDT', page=1000),
+    CandleCase(market_id='perp:BTC-USDC', page=1000),
+  ],
+  # Demo trading has no spot, and no USDC contracts.
+  'bingx_testnet': [CandleCase(market_id='perp:BTC-USDT', page=1000)],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.
   'lighter_testnet': [
     CandleCase(market_id='perp:4096', page=None),

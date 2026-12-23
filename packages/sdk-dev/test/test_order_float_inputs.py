@@ -32,12 +32,14 @@ def aster() -> tuple[Any, Any]:
 
 def bingx() -> tuple[Any, Any]:
   """BingX's limit order, whose sizes and prices must be on their steps."""
-  from tribulnation.bingx.market.trading import order_request
+  from tribulnation.bingx.market.spot_trading import order_request
+  from tribulnation.bingx.market.trading import limit_terms
 
   rules = Rules(
     fee_asset=None, tick_size=Decimal('0.1'), step_size=Decimal('0.1'), api=True
   )
-  o = cast(dict[str, Any], order_request('BTC-USDT', ORDER, rules))
+  terms = limit_terms('BTC-USDT', ORDER, rules)
+  o = cast(dict[str, Any], order_request('BTC-USDT', ORDER, terms))
   return o['quantity'], o['price']
 
 
