@@ -21,6 +21,8 @@ from tribulnation.sdk.market import (
   Book,
   Candle,
   CandleInterval,
+  FundingRate,
+  NextFunding,
   PerpStats,
   Ticker,
   candle_width,
@@ -309,40 +311,65 @@ print(
 # %% [markdown]
 # ## `next_funding`
 #
-# Not mapped: two facts are missing. `market.funding_rate` gives a rate and the time of the next charge, but not the interval, which `NextFunding` requires, nor whether longs or shorts pay a positive rate.
+# `market.funding_rate` has the rate and the time of the next charge. Bitstamp's FAQ says that longs pay a positive rate, and that funding is charged every 8 hours from 00:00 UTC. Closed markets skip charges, so the time is Bitstamp's own, never derived from the interval.
+
 
 # %%
-[await client.market.funding_rate(SYMBOL[name]) for name in PERPS]
+async def next_funding(market_id: str, /) -> NextFunding:
+  """The current rate, and when it is next charged."""
+  raw = await client.market.funding_rate(SYMBOL[market_id])
+  return NextFunding(
+    rate=raw['funding_rate'],
+    time=raw['next_funding_time'],
+    interval=timedelta(hours=8),
+  )
+
+
+{name: await next_funding(name) for name in PERPS}
 
 # %% [markdown]
 # ## `funding_rates`
 #
-# Not mapped: `market.funding_rate_history` does not say whether longs or shorts pay a positive rate. The time between charges is counted, in hours, as evidence about the interval. The last request asks for a range without charges.
+# `market.funding_rate_history_paged`, walked back from `end`. The documentation limits both bounds to the last 30 days, but older charges are served too. Bitstamp answers a range without charges with an error that has no code. The hours between charges are counted, as evidence of the interval.
+
 
 # %%
-for name in PERPS:
-  history = (await client.market.funding_rate_history(SYMBOL[name], limit=100))[
-    'funding_rate_history'
-  ]
-  times = [row['timestamp'] for row in history]
-  hours = Counter(
-    round((b - a) / timedelta(hours=1), 2) for a, b in zip(times, times[1:])
+async def funding_rates(
+  market_id: str, /, start: datetime, end: datetime
+) -> list[FundingRate]:
+  """The charges with `start <= time <= end`, newest first."""
+  no_charges = {'message': f'Cannot fetch funding rate history for market {market_id}'}
+  try:
+    rows = await client.market.funding_rate_history_paged(
+      SYMBOL[market_id], since_timestamp=start, until_timestamp=end
+    )
+  except ApiError as error:
+    if error.args != (400, no_charges):
+      raise
+    return []
+  return sorted(
+    (
+      FundingRate(rate=row['funding_rate'], time=row['timestamp'])
+      for row in rows
+      if row['timestamp'] >= start
+    ),
+    key=lambda rate: rate.time,
+    reverse=True,
   )
-  print(name, len(history), 'charges, hours apart:', dict(hours))
-  print(
-    'charges of 0, by UTC hour:',
-    Counter(t.hour for t, row in zip(times, history) if not row['funding_rate']),
-  )
-  print([(str(row['timestamp']), str(row['funding_rate'])) for row in history[-6:]])
 
-try:
-  await client.market.funding_rate_history(
-    SYMBOL['BTC/USD-PERP'],
-    since_timestamp=midnight + timedelta(hours=1),
-    until_timestamp=midnight + timedelta(hours=2),
+
+for name in PERPS:
+  rates = await funding_rates(name, midnight - timedelta(days=60), midnight)
+  hours = Counter(
+    round((a.time - b.time) / timedelta(hours=1), 2) for a, b in zip(rates, rates[1:])
   )
-except ApiError as error:
-  print('range without charges:', repr(error))
+  print(name, len(rates), 'charges, hours apart:', dict(hours))
+  print('charges of 0, by UTC hour:', Counter(r.time.hour for r in rates if not r.rate))
+  print(rates[:3])
+
+await funding_rates(
+  'BTC/USD-PERP', midnight + timedelta(hours=1), midnight + timedelta(hours=2)
+)
 
 # %% [markdown]
 # ## Coverage
@@ -357,10 +384,10 @@ except ApiError as error:
 # | `tickers` | verified | all 278 markets from one request; 10 had a bid or ask of `0`; no quote volume |
 # | `candles` | verified | the six intervals on both markets, on the UTC grid (`4h` and `1d` from midnight), without gaps across two requests; candles that do not exist yet are left out |
 # | `index` | verified | read while the index of all three was being published; not seen during closed hours |
-# | `perp_stats` | verified | index, mark and open interest on all 24; funding fields unset, see `next_funding` |
+# | `perp_stats` | verified | index, mark and open interest on all 24; the funding fields are not in that reply |
 # | `rules` | not attempted | missing fact: the currency in which fees are charged |
-# | `next_funding` | not attempted | missing facts: the interval, and which side pays a positive rate. Past charges are listed every 8 hours, but all 33 of gold's at 00:00 UTC were `0`, and its next charge was announced for 08:00, not 00:00 |
-# | `funding_rates` | not attempted | missing fact: which side pays a positive rate. A range without charges raises `ApiError` (400 without a code, "Cannot fetch funding rate history for market ...") |
+# | `next_funding` | verified | the 8 hours and the sign are from the FAQ; every charge seen was 8 hours after the last. Gold's next charge skipped 00:00, which had been `0` on 56 of the last 61 days. No charge was seen on an account |
+# | `funding_rates` | verified | 60 days in several pages; a range without charges is a 400 without a code |
 #
 # Account reads and orders have their own table in `private.py`.
 

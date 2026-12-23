@@ -267,10 +267,15 @@ def current_leverage(market_id: str, settings: list[LeverageSetting]) -> Decimal
   raise LeverageNotSet(f'No cross leverage set on {market_id}')
 
 
+leverages: dict[str, Decimal] = {}
+"""The last known cross leverage by market: orders must carry it."""
+
+
 async def leverage(market_id: str) -> Decimal:
-  """The account's cross leverage on one market."""
+  """The account's cross leverage on one market, read afresh."""
   settings = await client.derivatives.leverage_settings(market_id, margin_mode='CROSS')
-  return current_leverage(market_id, settings)
+  leverages[market_id] = current_leverage(market_id, settings)
+  return leverages[market_id]
 
 
 async def available_notional(market_id: str) -> Decimal:
@@ -300,9 +305,11 @@ async def set_leverage(market_id: str, leverage: Decimal):
     )
   if not 1 <= leverage <= highest:
     raise ValueError(f'{market_id} leverage must be from 1 to {highest}')
+  leverages.pop(market_id, None)  # Unknown until the reply.
   await client.derivatives.update_leverage_settings(
     market_id, margin_mode='CROSS', leverage=leverage
   )
+  leverages[market_id] = leverage
 
 
 await set_leverage(PERP, Decimal(1))
@@ -351,8 +358,9 @@ MARKET_SUBTYPES = {1, 2, 7}
 
 
 def not_found(error: exceptions.ApiError) -> bool:
-  """Whether Bitstamp says that the order does not exist; it documents no code for it."""
-  return 'order not found' in str(error).lower()
+  """Whether Bitstamp says that the order does not exist. Not seen live: the text covers a
+  reply without the code."""
+  return error.code == '404.002' or 'order not found' in str(error).lower()
 
 
 def executed(status: OrderStatus) -> Decimal:
@@ -427,7 +435,9 @@ async def query_order(market_id: str, id: str) -> OrderState | None:
 # - `POST_ONLY` is `moc_order`. `MARKET` is `ioc_order` at the caller's price, rounded to the tick in the caller's favour. Bitstamp's own market orders take no price.
 # - A perpetual order must carry a margin mode and a leverage: cross, and the account's own leverage, so that an order does not change the setting.
 # - A `client_order_id` always goes along. A caller must never use one twice: the lookup could take the older order for the new one. A `BadRequest` with Bitstamp's own code is `OrderRejected`; without one, the client raised it before sending, and it stands. Any other error that leaves the outcome open is looked up once by that ID, and the order is never sent again. If the lookup does not find it, the ID is logged and the original error stands.
-# - No setting is supported at first. One given for Bitstamp, such as reduce-only, must raise before anything is sent.
+# - The settings are `{'bitstamp': {'reduce_only': True}}`, for perpetuals only. Any other one, and any on spot, raises before anything is sent.
+# - The account's leverage is read once and kept until `set_leverage`, not before each order. A change made elsewhere is not seen: an order would then carry the old one.
+# - Code `400.019` says that the `client_order_id` exists already. It is not `OrderRejected`, because the first order may be open.
 # - `confirm` reads the order until it is final. The fill counts only when executions plus `amount_remaining` equal the amount sent; otherwise `filled_qty` stays `None`.
 #
 # `place_orders` is the SDK default, one request per order. To confirm: whether an order's leverage changes the setting, how a post-only order that would cross is refused, whether a repeated `client_order_id` is, and what `amount_remaining` is on a cancelled order.
@@ -450,11 +460,32 @@ async def lookup(
       return status
 
 
+DUPLICATE_ID = '400.019'
+"""The code for a `client_order_id` that exists already."""
+
+
+def reduce_only(settings: Mapping[str, Mapping[str, object]], *, perp: bool) -> bool:
+  """The one setting supported; anything else raises, before an order is sent."""
+  bitstamp = settings.get('bitstamp', {})
+  if unknown := bitstamp.keys() - ({'reduce_only'} if perp else set()):
+    raise ValueError(f'Bitstamp settings not supported here: {sorted(unknown)}')
+  value = bitstamp.get('reduce_only', False)
+  if not isinstance(value, bool):
+    raise ValueError(f'reduce_only must be a bool, got {value!r}')
+  return value
+
+
 async def place_order(
-  market_id: str, order: Order, *, confirm: timedelta | None = None
+  market_id: str,
+  order: Order,
+  *,
+  settings: Mapping[str, Mapping[str, object]] = {},
+  confirm: timedelta | None = None,
 ) -> OrderResponse:
   """Place one order."""
   row = listed[market_id]
+  perp = row['market_type'] == 'PERPETUAL'
+  reduce = reduce_only(settings, perp=perp)
   qty, price = Decimal(order['qty']), Decimal(order['price'])
   if not qty.is_finite() or qty == 0:
     raise ValueError(f'Invalid order quantity: {qty}')
@@ -462,8 +493,9 @@ async def place_order(
     tick = row.get('tick_size', Decimal(1).scaleb(-row['counter_decimals']))
     rounding = ROUND_FLOOR if qty > 0 else ROUND_CEILING
     price = (price / tick).to_integral_value(rounding) * tick
-  perp = row['market_type'] == 'PERPETUAL'
-  order_leverage = await leverage(market_id) if perp else None
+  order_leverage = None
+  if perp:
+    order_leverage = leverages.get(market_id) or await leverage(market_id)
   client_order_id = order.get('client_order_id') or token_hex(16)
   # Bitstamp's clock may differ, and it dates orders in whole seconds.
   since = datetime.now(timezone.utc) - timedelta(minutes=1)
@@ -478,11 +510,12 @@ async def place_order(
       moc_order=True if order['type'] == 'POST_ONLY' else None,
       margin_mode='CROSS' if perp else None,
       leverage=order_leverage,
+      reduce_only=reduce or None,
     )
     response = OrderResponse(id=placed['id'], details=placed)
   except exceptions.BadRequest as e:
-    if e.code is None:
-      raise  # Refused by the client: nothing was sent.
+    if e.code is None or e.code == DUPLICATE_ID:
+      raise  # Refused by the client before sending, or an earlier order has the ID.
     raise OrderRejected(*e.args) from e
   except (exceptions.AuthError, exceptions.RateLimited):
     raise
@@ -540,13 +573,21 @@ await cancel_order('<order id>')
 # %%
 # not executed: no signed call allowed yet
 # Changes the account: never run from a PoC.
-async def replace_order(market_id: str, id: str, order: Order) -> OrderResponse:
+async def replace_order(
+  market_id: str,
+  id: str,
+  order: Order,
+  *,
+  settings: Mapping[str, Mapping[str, object]] = {},
+) -> OrderResponse:
   """Replace one resting order."""
+  # Before cancelling: a refused setting must leave the old order in place.
+  reduce_only(settings, perp=listed[market_id]['market_type'] == 'PERPETUAL')
   with suppress(OrderNotFound):
     canceled = await cancel_order(id)
     if canceled['status'] != 'Canceled':
       raise ApiError(f'Bitstamp has not cancelled order {id}: {canceled["status"]}')
-  return await place_order(market_id, order)
+  return await place_order(market_id, order, settings=settings)
 
 
 await replace_order(

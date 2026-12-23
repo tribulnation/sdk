@@ -1,4 +1,4 @@
-"""Tickers, perpetual stats and index prices."""
+"""Tickers, perpetual stats, index prices and the next funding."""
 
 from datetime import timedelta
 from decimal import Decimal
@@ -6,9 +6,12 @@ from decimal import Decimal
 from typing_extensions import Collection, Mapping
 from typed_bitstamp.market.tickers import ListedTicker
 from tribulnation.sdk.core import MissingData
-from tribulnation.sdk.market import PerpStats, Ticker
+from tribulnation.sdk.market import NextFunding, PerpStats, Ticker
 
 from ..core import Kind, Shared
+
+FUNDING_INTERVAL = timedelta(hours=8)
+"""Time between charges on every perpetual, from 00:00 UTC."""
 
 
 async def selected(
@@ -95,3 +98,19 @@ async def index(shared: Shared, name: str) -> Decimal:
   if price is None:
     raise missing_index(name)
   return price
+
+
+async def next_funding(
+  shared: Shared, name: str, *, ttl: timedelta | None = None
+) -> NextFunding:
+  """The current rate of one perpetual, positive when longs pay, and when it is next
+  charged. That can be more than one interval away, while the market is closed."""
+  symbol = (await shared.row(name))['market_symbol']
+  raw = await shared.reads.read(
+    ('next_funding', name),
+    lambda: shared.call(lambda: shared.client.market.funding_rate(symbol)),
+    ttl=ttl,
+  )
+  return NextFunding(
+    rate=raw['funding_rate'], time=raw['next_funding_time'], interval=FUNDING_INTERVAL
+  )

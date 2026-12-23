@@ -35,10 +35,11 @@ It takes no credentials.
 3. Tickers of every market in one request, and index, mark and open interest of every
    perpetual in `perp_stats`.
 4. Candles in the six SDK intervals, and the index price of each perpetual.
-5. `rules`, `next_funding` and `funding_rates` raise `NotImplementedError`, and the
-   funding fields of `perp_stats` are `None`: Bitstamp's API does not say which asset
-   fees are charged in, how long the funding interval is, or which side pays a positive
-   rate.
+5. The next funding and past rates of each perpetual, positive when longs pay. The sign is
+   from [Bitstamp's FAQ](https://www.bitstamp.net/faq/pricing-index-and-funding-mechanism/);
+   no charge has been observed on an account yet.
+6. `rules` raises `NotImplementedError`: Bitstamp's API does not say which asset fees are
+   charged in.
 
 See [Bitstamp Market](../../../docs/market/implementations/bitstamp.md) for account
 configuration through `MarketSDK` and venue-specific semantics.

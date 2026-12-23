@@ -4,8 +4,8 @@
 support = "partial"
 auth = false
 kinds = ["spot", "perp"]
-methods = ["depth", "depth_stream", "tickers", "perp_stats", "candles", "index"]
-note = "Public data of every spot market (`spot`) and linear perpetual (`perp`), without credentials. `depth` is the whole aggregated book; `depth_stream` pushes full snapshots of at most 100 levels per side, so there `levels=None` or a larger number serves 100. Tickers of all markets come from one request, with base volume only; `perp_stats` has index, mark and base-unit open interest. Candles serve the six SDK intervals with base volume; Bitstamp fills intervals without trades with zero-volume candles. Not supported yet: `rules` (Bitstamp's API does not say which asset fees are charged in), `next_funding` (nor the funding interval), `funding_rates` and the funding fields of `perp_stats` (nor which side pays a positive rate), account reads and trading."
+methods = ["depth", "depth_stream", "tickers", "perp_stats", "candles", "index", "next_funding", "funding_rates"]
+note = "Public data of every spot market (`spot`) and linear perpetual (`perp`), without credentials. `depth` is the whole aggregated book; `depth_stream` pushes full snapshots of at most 100 levels per side, so there `levels=None` or a larger number serves 100. Tickers of all markets come from one request, with base volume only; `perp_stats` has index, mark and base-unit open interest, without the funding fields. Funding is charged every 8 hours, positive when longs pay, as Bitstamp's FAQ says; no charge has been observed on an account yet. Candles serve the six SDK intervals with base volume; Bitstamp fills intervals without trades with zero-volume candles. Not supported yet: `rules` (Bitstamp's API does not say which asset fees are charged in), account reads and trading."
 
 [support.report]
 support = "none"

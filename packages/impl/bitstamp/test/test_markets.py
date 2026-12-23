@@ -102,15 +102,6 @@ async def test_unsupported_methods_say_why(venue: BitstampMarket, market_id: str
     await market.delta()
 
 
-async def test_funding_is_not_supported(venue: BitstampMarket):
-  """The interval and the sign of a rate are not in Bitstamp's API."""
-  perp = await (await venue.perp_exchange('perp')).market('BTC/USD-PERP')
-  with pytest.raises(NotImplementedError, match='funding interval'):
-    await perp.next_funding()
-  with pytest.raises(NotImplementedError, match='which side pays'):
-    await perp.funding_rates()
-
-
 @pytest.mark.parametrize(
   'start,end',
   [

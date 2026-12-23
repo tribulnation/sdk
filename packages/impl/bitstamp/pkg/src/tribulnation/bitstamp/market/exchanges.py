@@ -97,6 +97,6 @@ class BitstampPerpExchange(Public, PerpExchange):
     ttl: timedelta | None = None,
   ) -> Mapping[str, PerpStats]:
     """Index, mark and base-unit open interest of perpetuals, in one request shared
-    with `tickers` for `ttl`. The funding fields are `None`: Bitstamp's API does not say
-    which side pays a positive rate."""
+    with `tickers` for `ttl`. The funding fields are `None`: that request does not have
+    them. Use each market's `next_funding`."""
     return await stats.perp_stats(self.shared, markets, ttl=ttl)

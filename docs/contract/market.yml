@@ -1251,6 +1251,7 @@ methods:
     example:
       accountVenues: [dydx]
       constants:
+        bitstamp: {market_id: 'bitstamp:perp:BTC/USD-PERP', rate: '0.0001', annualized: '0.1095'}
         aster: {market_id: 'aster:perp:BTCUSDT', rate: '0.0001', annualized: '0.1095'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', rate: '0.0001', annualized: '0.1095'}
         dydx: {market_id: 'dydx:perp:BTC-USD', rate: '0.0001', annualized: '0.876'}
@@ -1297,6 +1298,7 @@ methods:
     example:
       accountVenues: [dydx]
       constants:
+        bitstamp: {market_id: 'bitstamp:perp:BTC/USD-PERP', rate1: '0.00012', rate2: '0.0001'}
         aster: {market_id: 'aster:perp:BTCUSDT', rate1: '0.0001', rate2: '0.00012'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', rate1: '0.0001', rate2: '0.00012'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', rate1: '0.0001', rate2: '0.00012'}

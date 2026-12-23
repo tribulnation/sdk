@@ -153,17 +153,20 @@ class BitstampPerpMarket(OrderBookMarket, PerpMarket):
     return await stats.index(self.shared, self.name)
 
   async def next_funding(self, *, ttl: timedelta | None = None) -> NextFunding:
-    """Not supported: Bitstamp's API does not give the funding interval, nor say which
-    side pays a positive rate."""
-    raise NotImplementedError("Bitstamp's API does not give the funding interval")
+    """The current rate, positive when longs pay, and when it is next charged. Funding
+    is charged every 8 hours from 00:00 UTC. No premium is reported.
+
+    `GOLD`, `SILVER`, `EUR`, `WTI` and `BRENT` skip the charges of their closed hours, so
+    `annualized` overstates them.
+    """
+    return await stats.next_funding(self.shared, self.name, ttl=ttl)
 
   def funding_rates(
     self, start: datetime | None = None, end: datetime | None = None
   ) -> PaginatedResponse[FundingRate]:
-    """Not supported: Bitstamp's API does not say which side pays a positive rate."""
-    raise NotImplementedError(
-      "Bitstamp's API does not say which side pays a positive funding rate"
-    )
+    """Charged rates with `start <= time <= end`, newest first, up to 100 per page,
+    positive when longs pay. A charge skipped in closed hours is a rate of 0."""
+    return PaginatedResponse(history.funding_rates(self.shared, self.name, start, end))
 
   def funding_payments(
     self, start: datetime, end: datetime

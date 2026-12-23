@@ -6,6 +6,7 @@ The files in `fixtures/` are replies of 2026-12-23, cut to a few markets and lev
 - `markets.json`, `tickers.json`: two spot markets with prices (`EUR/USD` with an index
   price), one without asks (`ATOM/USD`), one disabled (`PNUT/USD`) and two perpetuals.
 - `ticker.json`, `order_book.json`, `order_book_message.json`: `BTC/USD-PERP`.
+- `funding_rate.json`: `GOLD/USD-PERP`, whose next charge skips one.
 - `candles.json`: 13 hourly candles of `BTC/USD`.
 """
 
@@ -17,6 +18,13 @@ from pydantic import TypeAdapter
 import pytest
 from typing_extensions import TypeVar, cast
 from typed_bitstamp import Bitstamp
+from typed_bitstamp.core.exc import ApiError as ClientApiError
+from typed_bitstamp.market.funding_rate import CurrentFundingRate
+from typed_bitstamp.market.funding_rate_history import (
+  FundingRateHistory,
+  FundingRates,
+  HistoricalFundingRate,
+)
 from typed_bitstamp.market.markets import MarketInfo
 from typed_bitstamp.market.ohlc import Candle, CandlesReply
 from typed_bitstamp.market.order_book import MarketOrderBook
@@ -51,6 +59,9 @@ class FakeMarket:
     self.ticker_row = recorded('ticker', MarketTicker)
     self.book = recorded('order_book', MarketOrderBook)
     self.candles = recorded('candles', list[Candle])
+    self.funding = recorded('funding_rate', CurrentFundingRate)
+    self.charges: list[HistoricalFundingRate] = []
+    """Every past charge, oldest first."""
 
   def request(self, operation: str, **arguments: object):
     """Record a request, and fail it if a test said so."""
@@ -90,6 +101,39 @@ class FakeMarket:
     last = end - (end - EPOCH) % width
     rows = [c for c in self.candles if last - limit * width < c['timestamp'] <= last]
     return {'data': {'ohlc': rows}}
+
+  async def funding_rate(self, market_symbol: str) -> CurrentFundingRate:
+    """The current funding rate of one perpetual."""
+    self.request('funding_rate', market_symbol=market_symbol)
+    return self.funding
+
+  funding_rate_history_paged = FundingRateHistory.funding_rate_history_paged
+
+  async def funding_rate_history(
+    self,
+    market_symbol: str,
+    *,
+    limit: int | None = None,
+    since_timestamp: datetime | None = None,
+    until_timestamp: datetime | None = None,
+    validate: bool | None = None,
+  ) -> FundingRates:
+    """The newest 100 charges of a range in whole seconds, or Bitstamp's error for a
+    range without any."""
+    self.request('funding_rate_history', market_symbol=market_symbol)
+    rows = [
+      row
+      for row in self.charges
+      if (
+        since_timestamp is None
+        or row['timestamp'] >= since_timestamp.replace(microsecond=0)
+      )
+      and (until_timestamp is None or row['timestamp'] <= until_timestamp)
+    ]
+    if not rows:
+      message = 'Cannot fetch funding rate history for market BTC/USD-PERP'
+      raise ClientApiError(400, {'message': message})
+    return {'market': 'BTC/USD-PERP', 'funding_rate_history': rows[-100:]}
 
 
 class FakeStreams:

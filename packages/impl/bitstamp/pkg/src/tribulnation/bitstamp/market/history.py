@@ -1,9 +1,16 @@
-"""Historical candles."""
+"""Historical candles and funding rates."""
 
 from datetime import datetime, timedelta
 
 from typing_extensions import AsyncIterator, Literal, Mapping, Sequence
-from tribulnation.sdk.market import Candle, CandleInterval, candle_width, candle_windows
+from tribulnation.sdk import ApiError
+from tribulnation.sdk.market import (
+  Candle,
+  CandleInterval,
+  FundingRate,
+  candle_width,
+  candle_windows,
+)
 
 from ..core import Shared
 
@@ -56,3 +63,30 @@ async def candles(
     ]
     if page:
       yield page
+
+
+async def funding_rates(
+  shared: Shared, name: str, start: datetime | None, end: datetime | None
+) -> AsyncIterator[Sequence[FundingRate]]:
+  """Charged rates with `start <= time <= end`, newest first, positive when longs pay.
+
+  Bitstamp answers a range without charges with an error, which has no code but always
+  the same message: it becomes an empty history. Any other error raises.
+  """
+  symbol = (await shared.row(name))['market_symbol']
+  pages = shared.client.market.funding_rate_history_paged(
+    symbol, since_timestamp=start, until_timestamp=end
+  ).via(shared.call)
+  no_charges = {'message': f'Cannot fetch funding rate history for market {name}'}
+  try:
+    async for page in pages:
+      rates = [
+        FundingRate(rate=row['funding_rate'], time=row['timestamp'])
+        for row in reversed(page)
+        if start is None or start <= row['timestamp']  # requests take whole seconds
+      ]
+      if rates:
+        yield rates
+  except ApiError as e:
+    if e.args != (400, no_charges):
+      raise

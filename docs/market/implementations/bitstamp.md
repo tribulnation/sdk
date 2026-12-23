@@ -46,9 +46,11 @@ There are no credentials to set, and `public = true` changes nothing.
 | `depth` | The whole book with the total amount at each price, or its best `levels` |
 | `depth_stream` | Full snapshots of at most 100 levels per side, one subscription shared per market |
 | `tickers` | Last price, best bid and ask, and 24h base volume; no bid or ask sizes and no quote volume |
-| `perp_stats` | Index, mark and open interest in base units; the funding fields are `None` |
+| `perp_stats` | Index, mark and open interest in base units; the funding fields are `None`, use `next_funding` |
 | `candles` | `1m`, `5m`, `15m`, `1h`, `4h` and `1d` trade candles, with base volume only |
 | `index` | The index price of a perpetual |
+| `next_funding` | The current rate, when it is next charged, and the 8-hour interval |
+| `funding_rates` | Charged rates, newest first, up to 100 per page |
 
 ## Venue-specific semantics
 
@@ -56,6 +58,18 @@ There are no credentials to set, and `public = true` changes nothing.
   is not the full book: use `depth` for more.
 - The stream may send nothing while a book doesn't change, not even a first snapshot. A
   disabled market stays silent.
+- A lost connection ends the stream within about 40 seconds, but a channel that goes
+  silent raises nothing. To check a quiet stream, call `depth()`: if its `time` stays
+  newer than the stream's last book, open the stream again.
+- Funding is charged every 8 hours from 00:00 UTC, and longs pay shorts when the rate is
+  positive, as
+  [Bitstamp's FAQ](https://www.bitstamp.net/faq/pricing-index-and-funding-mechanism/)
+  says. No charge has been observed on an account yet.
+- `GOLD`, `SILVER`, `EUR`, `WTI` and `BRENT` perpetuals skip the charges of their closed
+  hours. `next_funding().time` is then the first charge after them, `funding_rates` has a
+  rate of 0 for each one skipped, and `annualized` overstates the rate.
+- `funding_rates` reaches further back than the 30 days in Bitstamp's documentation: rates
+  from months before were served in December 2026.
 - `tickers` and `perp_stats` come from one request for every market, spot and perpetual.
   Calls with a `ttl` share it across both exchanges.
 - A ticker's `bid` or `ask` is `None` when that side of the book is empty.
@@ -69,9 +83,6 @@ There are no credentials to set, and `public = true` changes nothing.
 Each of these raises `NotImplementedError`:
 
 - `rules`: Bitstamp's API does not say which asset fees are charged in.
-- `next_funding`: the API gives neither the funding interval nor which side pays a
-  positive rate.
-- `funding_rates`: the API does not say which side pays a positive rate.
 - Account reads and trading.
 
 <!-- next -->
