@@ -11,6 +11,7 @@ def environment(monkeypatch: pytest.MonkeyPatch):
   monkeypatch.setenv('PACIFICA_ADDRESS', 'A')
   monkeypatch.setenv('PACIFICA_PRIVATE_KEY', 'key of A')
   monkeypatch.delenv('KEY_B', raising=False)
+  monkeypatch.delenv('ADDRESS_B', raising=False)
 
 
 @pytest.mark.parametrize(
@@ -31,7 +32,14 @@ def test_environment_defaults(
   assert account.resolved_private_key == private_key
 
 
-def test_unset_key_without_an_address_fails():
-  """A key that names the account must be there."""
-  with pytest.raises(ValueError, match='KEY_B'):
-    accounts.Pacifica(private_key='$KEY_B').verify_env_vars()
+@pytest.mark.parametrize(
+  'account',
+  [
+    accounts.Pacifica(private_key='$KEY_B'),
+    accounts.Pacifica(address='$ADDRESS_B', private_key='key of B'),
+  ],
+)
+def test_configured_account_must_be_set(account: accounts.Pacifica):
+  """What names the account is never dropped for another."""
+  with pytest.raises(ValueError, match='_B is not set'):
+    account.verify_env_vars()

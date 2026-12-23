@@ -132,8 +132,14 @@ async def test_confirm_reads_the_final_fill():
     ),
     (refusal(status=422, code=0, error_id='invalid_amount'), OrderRejected),
     (refusal(status=400, code=400, error='Invalid tick'), OrderRejected),
-    (refusal(status=422, code=41), OpenInterestCapped),
-    (refusal(status=422, code=36), BadRequest),
+    (
+      refusal(status=422, code=41, error_id='permanent_validation_failure'),
+      OpenInterestCapped,
+    ),
+    (
+      refusal(status=422, code=36, error_id='permanent_validation_failure'),
+      BadRequest,
+    ),
     (
       refusal(
         status=422,

@@ -18,6 +18,7 @@ from tribulnation.sdk.market import ExchangeFundingPayment, ExchangeTrade
 T0 = datetime(2026, 12, 23, 10, tzinfo=timezone.utc)
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 MILLISECOND = timedelta(milliseconds=1)
+MICROSECOND = timedelta(microseconds=1)
 
 
 class Paged:
@@ -95,7 +96,7 @@ async def test_candles_split_into_windows_and_halve_volume():
     """The window's first candle, and one at its excluded end."""
     calls.append(kwargs)
     prices = {k: Decimal(1) for k in 'ohlc'}
-    times = (kwargs['start_time'], kwargs['end_time'] + MILLISECOND)
+    times = (kwargs['start_time'], kwargs['end_time'] + MICROSECOND)
     return [{'t': t, 'v': Decimal(10), 'n': 4, **prices} for t in times]
 
   market = PacificaPerpMarket(shared=shared(markets={'candles': candles}), symbol='BTC')
@@ -104,10 +105,18 @@ async def test_candles_split_into_windows_and_halve_volume():
   assert [c.time for c in rows] == [T0, split]
   assert rows[0].volume == 5 and rows[0].trades is None
   assert [(c['start_time'], c['end_time']) for c in calls] == [
-    (T0, split - MILLISECOND),
-    (split, end - MILLISECOND),
+    (T0, split - MICROSECOND),
+    (split, end - MICROSECOND),
   ]
   assert all(c['limit'] == 4000 for c in calls)
+
+
+async def test_candle_opening_just_before_the_end():
+  """An end a microsecond past a candle's open still asks for that candle."""
+  candles = AsyncMock(return_value=[])
+  market = PacificaPerpMarket(shared=shared(markets={'candles': candles}), symbol='BTC')
+  await market.candles('1m', T0, T0 + MICROSECOND)
+  assert candles.call_args.kwargs['end_time'] >= T0
 
 
 async def test_funding_rates_are_the_rates_paid():

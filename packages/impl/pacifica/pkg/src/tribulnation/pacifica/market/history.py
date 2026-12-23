@@ -45,7 +45,7 @@ async def candles(
         symbol,
         interval=interval,
         start_time=lower,
-        end_time=upper - MILLISECOND,
+        end_time=upper - timedelta(microseconds=1),
         limit=PAGE,
       )
     )

@@ -50,12 +50,13 @@ class Pacifica(VenueAccount):
   @property
   def resolved_address(self) -> str | None:
     """The account's address, never mixing networks; required unless `public` or a
-    private key is configured. A configured key is never paired with the environment's
+    private key is configured, and whenever it is itself configured. A configured key is never paired with the environment's
     address, which may be another account's."""
     default = None if self.private_key else f'${self.prefix}_ADDRESS'
     return resolve_env_var(
       self.address or default,
-      require=not self.public and self.resolved_private_key is None,
+      require=not self.public
+      and (self.address is not None or self.resolved_private_key is None),
     )
 
   def verify_env_vars(self):
