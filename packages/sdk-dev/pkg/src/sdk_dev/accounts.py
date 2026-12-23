@@ -92,6 +92,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Mexc,
     Nado,
     Risex,
+    Edgex,
     Evedex,
   )
 
@@ -113,6 +114,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'grvt': Grvt,
     'nado': Nado,
     'risex': Risex,
+    'edgex': Edgex,
     'evedex': Evedex,
     'extended': Extended,
     'deribit': Deribit,

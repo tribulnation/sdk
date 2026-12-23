@@ -198,3 +198,7 @@ venue = "risex_testnet"
 address = "$RISEX_TESTNET_ADDRESS"
 account_key = "$RISEX_TESTNET_ACCOUNT_KEY"
 signer_key = "$RISEX_TESTNET_SIGNER_KEY"
+
+[accounts.edgex]
+venue = "edgex"
+public = true

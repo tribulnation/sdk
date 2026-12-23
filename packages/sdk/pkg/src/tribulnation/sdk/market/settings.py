@@ -4,6 +4,7 @@ if TYPE_CHECKING:
   from tribulnation.aster.market.settings import Settings as AsterSettings
   from tribulnation.bitget.market.impl.trading import BitgetSettings
   from tribulnation.dydx.market.impl.mixin import Settings as DydxSettings
+  from tribulnation.edgex.core import Settings as EdgexSettings
   from tribulnation.evedex.market.common import Settings as EvedexSettings
   from tribulnation.extended.core import Settings as ExtendedSettings
   from tribulnation.grvt.market.common import Settings as GrvtSettings
@@ -20,6 +21,7 @@ Settings = TypedDict(
     'aster': 'AsterSettings',
     'bitget': 'BitgetSettings',
     'dydx': 'DydxSettings',
+    'edgex': 'EdgexSettings',
     'evedex': 'EvedexSettings',
     'extended': 'ExtendedSettings',
     'grvt': 'GrvtSettings',
