@@ -3,13 +3,13 @@ strings."""
 
 from decimal import Decimal
 
-from typing_extensions import Any, Sequence
+from typing_extensions import Sequence
 from typed_pacifica import BadRequest as ClientBadRequest
 from typed_pacifica.orders.cancel_all import CancelAllResult
 from typed_pacifica.orders.history_by_id import OrderEvent
 from typed_pacifica.orders.open import OpenOrder
 from typed_pacifica.orders.schemas import CreatedOrder
-from typed_pacifica.schemas import ImmediateLimitOrder, RestingLimitOrder
+from typed_pacifica.schemas import ChangeResult, ImmediateLimitOrder, RestingLimitOrder
 from tribulnation.sdk.core import OpenInterestCapped, OrderNotFound, OrderRejected
 from tribulnation.sdk.market import Order, OrderResponse, OrderState
 from tribulnation.sdk.util import to_decimal
@@ -88,7 +88,7 @@ async def place_order(shared: Shared, symbol: str, order: Order) -> OrderRespons
   return OrderResponse(id=str(placed['order_id']), details=placed)
 
 
-async def cancel_order(shared: Shared, symbol: str, id: str) -> Any:
+async def cancel_order(shared: Shared, symbol: str, id: str) -> ChangeResult:
   """Cancel one order.
 
   Raises:
@@ -96,7 +96,7 @@ async def cancel_order(shared: Shared, symbol: str, id: str) -> Any:
     OrderNotFound: The order is not open (filled, cancelled or unknown).
   """
 
-  async def send() -> Any:
+  async def send() -> ChangeResult:
     """Send it, telling an order that is not open apart."""
     try:
       return await shared.client.orders.cancel({'symbol': symbol, 'order_id': int(id)})

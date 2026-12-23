@@ -33,15 +33,17 @@ public = true
 
 Every account read is public, keyed by the account's address, so an `address` alone serves
 them, the fills stream included. A `private_key` also places and cancels orders and sets
-leverage. It is the account's own key, whose address then defaults the `address`, or an
+leverage. It is the account's own key, whose address is then the default `address`, or an
 agent key bound to the account. With an agent key always configure the `address`: without
 it the client acts on the agent key's own address, and nothing tells the two apart.
 
 `api_key` is optional and only raises the rate limits. With the fields omitted, `pacifica`
 reads `PACIFICA_ADDRESS`, `PACIFICA_PRIVATE_KEY` and `PACIFICA_API_KEY`, and
 `pacifica_testnet` the same names prefixed `PACIFICA_TESTNET_`. An account with only an
-`address` therefore also trades when the private key variable is set. `public = true` with
-no address and no key serves market data only.
+`address` therefore also trades when the private key variable is set, unless it is
+`public`: that one never takes a key from the environment. A configured `private_key` is
+never paired with the address in the environment. `public = true` with no address anywhere
+serves market data only.
 
 ## IDs
 
