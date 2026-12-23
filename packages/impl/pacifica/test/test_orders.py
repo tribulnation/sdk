@@ -21,7 +21,7 @@ from tribulnation.sdk.core import (
   OrderNotFound,
   OrderRejected,
 )
-from tribulnation.sdk.market import Order
+from tribulnation.sdk.market import Order, Settings
 
 CLIENT_ID = '7d9e38e0-f61d-4431-a20a-a0d1f4b50cf8'
 
@@ -38,6 +38,14 @@ def refusal(
   }
   try:
     raise_rest_error(status, body)
+  except Exception as exc:
+    return exc
+
+
+def unclear(status: int, payload: Any) -> Exception:
+  """The exception the client raises for a reply that is not Pacifica's own refusal."""
+  try:
+    raise_rest_error(status, payload)
   except Exception as exc:
     return exc
 
@@ -106,6 +114,41 @@ async def test_client_order_ids_are_sent_unchanged():
   UUID(market.random_client_order_id())
 
 
+@pytest.mark.parametrize('type', ['LIMIT', 'POST_ONLY', 'MARKET'])
+async def test_reduce_only(type: Literal['LIMIT', 'POST_ONLY', 'MARKET']):
+  """The setting reaches the order, whatever its type."""
+  market, orders = perp()
+  order: Order = {'type': type, 'qty': 1, 'price': 1}
+  await market.place_order(order, settings={'pacifica': {'reduce_only': True}})
+  assert orders.create_limit.await_args.args[0]['reduce_only'] is True
+
+
+@pytest.mark.parametrize('venue', [{'reduceOnly': True}, {'reduce_only': 'true'}])
+async def test_unknown_settings_send_nothing(venue: Any):
+  """A misspelled setting is refused before the order, or the cancel of a replace."""
+  market, orders = perp()
+  order: Order = {'type': 'LIMIT', 'qty': 1, 'price': 1}
+  settings: Settings = {'pacifica': venue}
+  with pytest.raises(ValueError, match='reduce_only'):
+    await market.place_order(order, settings=settings)
+  with pytest.raises(ValueError, match='reduce_only'):
+    await market.replace_order('5', order, settings=settings)
+  orders.create_limit.assert_not_awaited()
+  orders.cancel.assert_not_awaited()
+
+
+async def test_replace_order_cancels_then_places():
+  """The new order takes the settings too."""
+  market, orders = perp()
+  await market.replace_order(
+    '4',
+    {'type': 'LIMIT', 'qty': 1, 'price': 1},
+    settings={'pacifica': {'reduce_only': True}},
+  )
+  orders.cancel.assert_awaited_once_with({'symbol': 'BTC', 'order_id': 4})
+  assert orders.create_limit.await_args.args[0]['reduce_only'] is True
+
+
 async def test_confirm_reads_the_final_fill():
   """`confirm` polls the order until it is inactive: an IOC that found no match ends
   `expired`, with nothing filled."""
@@ -150,12 +193,18 @@ async def test_confirm_reads_the_final_fill():
       BadRequest,
     ),
     (refusal(status=422, code=0), ApiError),
+    (refusal(status=408, code=408), BadRequest),
+    (unclear(408, '<html>Request Timeout</html>'), BadRequest),
+    (unclear(302, ''), BadRequest),
+    (unclear(409, {'message': 'conflict'}), BadRequest),
+    (unclear(499, '<html>'), BadRequest),
     (refusal(status=503, code=503), ApiError),
   ],
 )
 async def test_placement_errors(error: Exception, expected: type[Exception]):
   """Only a definite refusal is `OrderRejected`: a duplicate client id may name a
-  resting order, and an internal error may have placed this one."""
+  resting order, and an internal error, a timeout or a proxy's reply may have placed
+  this one."""
   market, _ = perp(create_limit=AsyncMock(side_effect=error))
   with pytest.raises(ApiError) as caught:
     await market.place_order({'type': 'LIMIT', 'qty': 1, 'price': 1})
@@ -225,9 +274,10 @@ async def test_unknown_orders_are_none():
     history_by_id=AsyncMock(return_value=[event('make', 'open', symbol='ETH')])
   )
   assert await market.query_order('5') is None
-  market, _ = perp(history_by_id=AsyncMock(side_effect=refusal(status=400, code=400)))
-  with pytest.raises(BadRequest):
-    await market.query_order('5')
+  for error in (refusal(status=400, code=400), unclear(404, '<html>Not Found</html>')):
+    market, _ = perp(history_by_id=AsyncMock(side_effect=error))
+    with pytest.raises(BadRequest):
+      await market.query_order('5')
 
 
 async def test_open_orders_are_this_markets_limit_orders():

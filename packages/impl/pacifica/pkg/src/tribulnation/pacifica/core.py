@@ -14,6 +14,7 @@ from typing_extensions import (
   Literal,
   Mapping,
   Sequence,
+  TypedDict,
   TypeVar,
 )
 from typed_core.util import StreamManager
@@ -35,6 +36,15 @@ from tribulnation.sdk.core import (
 from tribulnation.sdk.market import Book
 
 T = TypeVar('T')
+
+
+class Settings(TypedDict, total=False):
+  """Pacifica order settings, under `settings['pacifica']`."""
+
+  reduce_only: bool
+  """Only ever reduce the position. Defaults to false."""
+
+
 VenueId = Literal['pacifica', 'pacifica_testnet']
 """Pacifica's venue IDs: mainnet, and testnet as a separate venue."""
 

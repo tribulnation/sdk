@@ -11,7 +11,7 @@ from typed_pacifica.orders.open import OpenOrder
 from typed_pacifica.orders.schemas import CreatedOrder
 from typed_pacifica.schemas import ChangeResult, ImmediateLimitOrder, RestingLimitOrder
 from tribulnation.sdk.core import OpenInterestCapped, OrderNotFound, OrderRejected
-from tribulnation.sdk.market import Order, OrderResponse, OrderState
+from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
 from tribulnation.sdk.util import to_decimal
 
 from ..core import Shared
@@ -27,11 +27,30 @@ NOT_OPEN = (5, 6)
 testnet (2026-12-23)."""
 
 
-def order_request(symbol: str, order: Order) -> RestingLimitOrder | ImmediateLimitOrder:
+def reduce_only(settings: Settings) -> bool:
+  """Whether `settings['pacifica']` asks for a reduce-only order.
+
+  Raises:
+    ValueError: It has another key, or a value that is not a bool: left out, an order
+      meant only to close a position could open one.
+  """
+  venue = settings.get('pacifica', {})
+  value = venue.get('reduce_only', False)
+  if set(venue) - {'reduce_only'} or not isinstance(value, bool):
+    raise ValueError(f'Pacifica orders only take a bool `reduce_only`, got {venue}')
+  return value
+
+
+def order_request(
+  symbol: str, order: Order, settings: Settings = {}
+) -> RestingLimitOrder | ImmediateLimitOrder:
   """Pacifica's request for an SDK order: always a limit order, `GTC` for `LIMIT`, `ALO`
   for `POST_ONLY` and `IOC` for `MARKET`.
 
   Not Pacifica's own market order: it is bounded by a slippage percentage, not a price.
+
+  Raises:
+    ValueError: The settings are not Pacifica's (see `reduce_only`).
   """
   qty = to_decimal(order['qty'])
   side = 'bid' if qty > 0 else 'ask'
@@ -44,7 +63,7 @@ def order_request(symbol: str, order: Order) -> RestingLimitOrder | ImmediateLim
       price=price,
       amount=amount,
       tif='IOC',
-      reduce_only=False,
+      reduce_only=reduce_only(settings),
     )
   else:
     request = RestingLimitOrder(
@@ -53,7 +72,7 @@ def order_request(symbol: str, order: Order) -> RestingLimitOrder | ImmediateLim
       price=price,
       amount=amount,
       tif='ALO' if order['type'] == 'POST_ONLY' else 'GTC',
-      reduce_only=False,
+      reduce_only=reduce_only(settings),
     )
   client_id = order.get('client_order_id')
   if client_id is not None:
@@ -61,23 +80,31 @@ def order_request(symbol: str, order: Order) -> RestingLimitOrder | ImmediateLim
   return request
 
 
-async def place_order(shared: Shared, symbol: str, order: Order) -> OrderResponse:
+async def place_order(
+  shared: Shared, symbol: str, order: Order, settings: Settings = {}
+) -> OrderResponse:
   """Send one order. The reply is only its id, so `filled_qty` is `None`.
 
   Raises:
     AuthError: The client has no private key.
     OrderRejected: Pacifica refused the order: nothing rests.
-    BadRequest: The client order id was already used: the earlier order may rest.
+    BadRequest: The client order id was already used, so the earlier order may rest; or
+      the reply is not Pacifica's own refusal, so this one may.
+    ValueError: The settings are not Pacifica's.
   """
-  request = order_request(symbol, order)
+  request = order_request(symbol, order, settings)
 
   async def send() -> CreatedOrder:
-    """Send it. A client `BadRequest` proves nothing was placed; every unknown outcome
-    is another error."""
+    """Send it. Only a refusal with Pacifica's own code proves nothing was placed: a
+    proxy answers without one, and a timeout (`408`) says nothing of the order."""
     try:
       return await shared.client.orders.create_limit(request)
     except ClientBadRequest as exc:
-      if exc.code == DUPLICATE_CLIENT_ID or 'Duplicate client order id' in str(exc):
+      unclear = exc.code is None or exc.args[0] == 408
+      duplicate = exc.code == DUPLICATE_CLIENT_ID or 'Duplicate client order id' in str(
+        exc
+      )
+      if unclear or duplicate:
         raise
       elif exc.code == OPEN_INTEREST_CAP:
         raise OpenInterestCapped(*exc.args) from exc
@@ -138,7 +165,8 @@ def order_state(
 
 async def query_order(shared: Shared, symbol: str, id: str) -> OrderState | None:
   """Look an order up by id, open or closed; `None` when Pacifica does not know it or
-  it belongs to another market.
+  it belongs to another market. On mainnet Pacifica repeats an unknown answer for up to
+  about 10 s, so `None` right after placing does not prove there is no order.
 
   Its events come newest first, each with the state it left the order in. A fill's
   `price` is the fill price, so the order's own is read from its newest other event.
@@ -149,7 +177,7 @@ async def query_order(shared: Shared, symbol: str, id: str) -> OrderState | None
     try:
       return await shared.client.orders.history_by_id(int(id))
     except ClientBadRequest as exc:
-      if exc.args[0] == 404:
+      if exc.args[0] == 404 and exc.code is not None:
         return []
       raise
 

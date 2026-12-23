@@ -22,8 +22,8 @@ def require_cross(positions: Sequence[PositionRow]):
   """
   if any(p['isolated'] for p in positions):
     raise NotImplementedError(
-      'Pacifica isolated positions are not supported yet: how the account totals count '
-      'their margin is unobserved'
+      'Pacifica isolated positions are not supported yet: the account totals count '
+      'their margin as used, but not in the cross equity'
     )
 
 

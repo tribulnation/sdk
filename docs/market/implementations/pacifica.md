@@ -75,21 +75,31 @@ variable, fails when the account loads.
 - `LIMIT` rests until cancelled, `POST_ONLY` is Pacifica's `ALO`, and `MARKET` is an
   immediate-or-cancel limit at `price` (Pacifica's own market order is bounded by a slippage
   percentage, not a price). Placement answers only an order id, so `filled_qty` is `None`
-  unless you pass `confirm`, which polls `query_order`.
+  unless you pass `confirm`, which polls `query_order`. Configure an `api_key` to use it:
+  one such read costs about 9 of the 100 credits a minute an IP has without one.
 - A `POST_ONLY` order that would take is accepted, then rejected: `place_order` does not
   raise, and `query_order` shows it inactive with nothing filled.
+- `settings={'pacifica': {'reduce_only': True}}` makes an order reduce-only. Any other
+  `pacifica` setting raises `ValueError` before anything is sent.
+- `LIMIT` and `MARKET` orders wait about 200 ms at Pacifica, `POST_ONLY` ones do not. An
+  order that would trade with your own resting order cancels the resting one. Streams end
+  after 24 h: open them again.
 - A refused placement raises `OrderRejected`, nothing resting. A reused `client_order_id`
-  raises `BadRequest` instead, because the earlier order may still rest.
+  raises `BadRequest` instead, because the earlier order may still rest. So does a reply
+  that is not Pacifica's own refusal, such as a proxy's timeout: this order may rest.
   `client_order_id` must be a full UUID.
-- `query_order` answers for any account's order: Pacifica does not say whose it is.
+- `query_order` answers for any account's order: Pacifica does not say whose it is. It
+  repeats an unknown answer for up to about 10 s, so `None` right after placing does not
+  prove there is no order.
 - `open_orders` lists limit orders only, while `cancel_open_orders` also cancels the
   market's stop, take-profit and TWAP orders. `replace_order` cancels, then places.
 - Pacifica has no dead man's switch: `cancel_all_after` raises `NotSupported`, and resting
   orders survive a disconnect.
 - Collateral is the account's one cross bucket, whatever the market, and every market's
   `collateral_id()` is that pool, `<account>:perp`. Its `leverage` is computed from the
-  positions at the mark price. Accounts holding an isolated position raise
-  `NotImplementedError` from it.
+  positions at the mark price. Free collateral plus initial margin is the equity.
+  Accounts holding an isolated position raise `NotImplementedError` from it: Pacifica
+  counts that margin as used, but not in the cross equity.
 - `leverage()` is the market's setting, the market's maximum where it was never set.
   `set_leverage` takes whole multiples up to that maximum, and Pacifica refuses to lower it
   while a position is open.

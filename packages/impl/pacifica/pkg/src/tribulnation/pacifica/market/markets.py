@@ -125,7 +125,8 @@ class PacificaPerpMarket(Public, PerpMarket):
 
   async def query_order(self, id: str) -> OrderState | None:
     """Look an order up by id, open or closed. Pacifica answers for any account's order
-    and does not say whose it is."""
+    and does not say whose it is. `None` right after placing does not prove there is no
+    order: Pacifica repeats an unknown answer for up to about 10 s."""
     return await orders.query_order(self.shared, self.symbol, id)
 
   async def open_orders(self) -> Sequence[OrderState]:
@@ -144,14 +145,25 @@ class PacificaPerpMarket(Public, PerpMarket):
 
     Pacifica accepts a `POST_ONLY` order that would take, then rejects it, so it raises
     nothing: `query_order` shows it inactive and unfilled.
+    `settings={'pacifica': {'reduce_only': True}}` makes it reduce-only.
 
     Raises:
       AuthError: The client has no private key.
       OrderRejected: Pacifica refused the order: nothing rests.
-      BadRequest: The client order id was already used: the earlier order may rest.
+      BadRequest: The client order id was already used, so the earlier order may rest;
+        or the reply is not Pacifica's own refusal, so this one may.
+      ValueError: The settings are not Pacifica's.
     """
-    response = await orders.place_order(self.shared, self.symbol, order)
+    response = await orders.place_order(self.shared, self.symbol, order, settings)
     return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
+
+  async def replace_order(
+    self, id: str, order: Order, *, settings: Settings = {}
+  ) -> OrderResponse:
+    """Cancel, then place. Settings that are not Pacifica's raise `ValueError` before
+    the cancel, so the resting order stays."""
+    orders.reduce_only(settings)
+    return await super().replace_order(id, order, settings=settings)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by id.
