@@ -135,24 +135,13 @@ async def test_an_order_with_a_client_id_is_read_back(fake: Fake):
 
 
 @pytest.mark.parametrize(
-  ('order', 'settings', 'other'),
-  [
-    (WITH_ID, {}, {'price': D(99)}),
-    (WITH_ID, {}, {'origQty': D(2)}),
-    (WITH_ID, {}, {'side': 'SELL'}),
-    (WITH_ID, {}, {'reduceOnly': True}),
-    (WITH_ID, {}, {'postOnly': True}),
-    (WITH_ID, REDUCE, {}),
-    ({**WITH_ID, 'type': 'POST_ONLY'}, {}, {}),
-  ],
+  'other', [{'price': D(99)}, {'origQty': D(2)}, {'side': 'SELL'}]
 )
-async def test_a_client_id_of_another_order_raises(
-  fake: Fake, order: Order, settings: Settings, other: dict[str, Any]
-):
+async def test_a_client_id_of_another_order_raises(fake: Fake, other: dict[str, Any]):
   """BingX answered with the first order under the id, and placed nothing."""
   fake.swap_trade.order_detail.return_value = found(**other)
   with pytest.raises(BadRequest, match='another order'):
-    await fake.perp.place_order(order, settings=settings)
+    await fake.perp.place_order(WITH_ID)
 
 
 async def test_a_batch_with_one_client_id_twice(fake: Fake):
@@ -162,14 +151,12 @@ async def test_a_batch_with_one_client_id_twice(fake: Fake):
   assert isinstance(results[1], BadRequest)
 
 
-async def test_missing_flags_are_off(fake: Fake):
-  """BingX may leave them out."""
-  row = perp_order_row()
-  del row['reduceOnly'], row['postOnly']
-  fake.swap_trade.order_detail.return_value = {'order': row}
-  assert (await fake.perp.place_order(WITH_ID)).id == '5'
-  with pytest.raises(BadRequest, match='another order'):
-    await fake.perp.place_order(WITH_ID, settings=REDUCE)
+@pytest.mark.parametrize('flags', [{}, {'reduceOnly': True}, {'postOnly': True}])
+async def test_flags_do_not_make_another_order(fake: Fake, flags: dict[str, Any]):
+  """BingX says `postOnly` is false for a post-only order it looks up."""
+  fake.swap_trade.order_detail.return_value = found(**flags)
+  post_only: Order = {**WITH_ID, 'type': 'POST_ONLY'}
+  assert (await fake.perp.place_order(post_only, settings=REDUCE)).id == '5'
 
 
 async def test_confirm_compares_too(fake: Fake, clock: Clock):

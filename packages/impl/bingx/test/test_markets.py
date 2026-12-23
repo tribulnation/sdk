@@ -11,7 +11,7 @@ from tribulnation.bingx import BingXMarket
 from tribulnation.sdk.core import BadRequest
 from tribulnation.sdk.market import Balance, Fees
 
-from .conftest import T0, Fake, symbol_row
+from .conftest import T0, Clock, Fake, symbol_row
 
 D = Decimal
 
@@ -89,6 +89,16 @@ async def test_rules(fake: Fake):
   assert (rules.fee_asset, rules.fees, rules.api) == (None, None, True)
   await fake.btc.rules(refetch=True)
   assert fake.market.symbols.await_count == 2
+
+
+async def test_rules_are_read_again_after_an_hour(fake: Fake, clock: Clock):
+  """On spot and perpetuals: an old step would let BingX cut a price or size."""
+  for now, reads in (0, 1), (3599, 1), (3600, 2):
+    clock.now = now
+    await fake.btc.rules()
+    await fake.perp.rules()
+    assert fake.market.symbols.await_count == reads
+    assert fake.swap_market.contracts.await_count == reads
 
 
 async def test_tickers(fake: Fake):

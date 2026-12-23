@@ -71,8 +71,8 @@ It takes an API key of the live site, and its money is virtual: balances and fee
   whole book, sent every 200 ms for `BTC-USDT` and `ETH-USDT` and every 500 ms for the rest.
 - Contracts on stocks, forex, commodities and indices close at times. They stay in
   `markets()` with `rules().api` false, and are missing from `tickers` and `perp_stats`. Their
-  `index`, `next_funding` and `depth` raise `BadRequest` meanwhile. Rules are cached, so
-  `rules(refetch=True)` tells whether a market is open now.
+  `index`, `next_funding` and `depth` raise `BadRequest` meanwhile. Rules are cached for
+  an hour, so `rules(refetch=True)` tells whether a market is open now.
 - A ticker's side without orders is `None`, and so is `last` on a contract that never traded.
 - `perp_stats` has no open interest: BingX gives its value in USDT or USDC, and not the
   price it used.
@@ -157,11 +157,10 @@ It takes an API key of the live site, and its money is virtual: balances and fee
   - `filled_qty` and `details` come from that read. If it fails, both are `None` and the
     order was not checked. On perpetuals none is sent while too many orders are missing (see
     [Rate limits](#rate-limits)).
-  - If BingX has another side, price or size under the id, or on perpetuals another
-    `reduce_only` or post-only flag, `BadRequest` is raised. So it is
+  - If BingX has another side, price or size under the id, `BadRequest` is raised. So it is
     when `replace_order` gets the order it just cancelled.
   - The first order with the same side, price and size cannot be told from a new one, so it
-    is returned. That is the answer you want when you send an order again after an unknown
+    is returned, even if it was post-only or `reduce_only` and yours is not. That is the answer you want when you send an order again after an unknown
     outcome.
 - Perpetuals take no capitals in an id: BingX would write it in lower case, so it raises
   `ValueError`.

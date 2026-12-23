@@ -67,8 +67,7 @@ above runs unchanged everywhere. Either field is `None` on fills that don't repo
 Where you give none, Aster, Binance and Bybit spot generate an ID, and so does the SDK on
 Coinbase, which requires one: fills report that one. On Coinbase, reusing an ID doesn't
 place a second order; you get back the order already placed under it. BingX can do the same, and
-raises `BadRequest` if that order has another side, price or size, or on perpetuals another
-post-only or reduce-only flag. On Extended it
+raises `BadRequest` if that order has another side, price or size. On Extended it
 does: the venue accepts a second order under the same ID. Deribit serves public data
 only.
 

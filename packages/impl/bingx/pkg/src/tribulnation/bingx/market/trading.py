@@ -96,8 +96,6 @@ class Terms(NamedTuple):
   qty: Decimal
   """Signed, negative for a sell."""
   price: Decimal
-  reduce_only: bool = False
-  post_only: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -184,19 +182,14 @@ class Lookups:
 
 def checked(state: OrderState, terms: Terms) -> OrderResponse:
   """The answer for an order placed with a client order id of the caller's, from what
-  BingX has under its id.
+  BingX has under its id. Only side, size and price are compared: `postOnly` is false when
+  a post-only order is looked up.
 
   Raises:
     BadRequest: It is another order than the one asked for.
   """
   row = state.details
-  found = Terms(
-    state.qty,
-    state.price,
-    reduce_only=row.get('reduceOnly', False),
-    post_only=row.get('postOnly', False),
-  )
-  if found != terms:
+  if Terms(state.qty, state.price) != terms:
     raise BadRequest('The client order id already belongs to another order', row)
   return OrderResponse(
     id=state.id,

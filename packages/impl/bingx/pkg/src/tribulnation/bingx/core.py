@@ -50,8 +50,9 @@ BookLevels = Literal[5, 10, 20, 50, 100, 500, 1000]
 
 wrap_exceptions = exception_wrapper()
 
-CACHED = timedelta.max
-"""The `ttl` of reads that stay cached until refetched."""
+CACHED = timedelta(hours=1)
+"""How long the lists of markets are reused. BingX cuts a price or size that is off its step
+instead of refusing it, so old steps must not stay in use."""
 MODE_TTL = timedelta(minutes=1)
 """How long the account's modes are reused, whatever `ttl` a caller gives: BingX allows 2
 reads a second."""
@@ -208,7 +209,7 @@ class Shared(SDK):
     return await fn()
 
   async def symbols(self, *, refetch: bool = False) -> Mapping[str, SpotSymbol]:
-    """Every spot pair by symbol, delisted ones included, cached until `refetch`."""
+    """Every spot pair by symbol, delisted ones included, at most `CACHED` old."""
 
     async def fetch() -> Mapping[str, SpotSymbol]:
       """One request for every pair."""
@@ -243,7 +244,7 @@ class Shared(SDK):
     return upstream(lambda: self.client.spot.streams.private.orders())
 
   async def contracts(self, *, refetch: bool = False) -> Mapping[str, SwapContract]:
-    """Every USDT-M contract by symbol, delisted ones included, cached until `refetch`."""
+    """Every USDT-M contract by symbol, delisted ones included, at most `CACHED` old."""
 
     async def fetch() -> Mapping[str, SwapContract]:
       """One request for every contract."""

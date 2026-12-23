@@ -57,7 +57,9 @@ def reduce_only(settings: Settings) -> bool:
   return value
 
 
-def order_request(symbol: str, order: SDKOrder, terms: Terms) -> LimitOrder:
+def order_request(
+  symbol: str, order: SDKOrder, terms: Terms, *, reduce_only: bool
+) -> LimitOrder:
   """BingX's request for a perpetual order in one-way mode. One without a client order id
   gets a new one.
 
@@ -77,7 +79,7 @@ def order_request(symbol: str, order: SDKOrder, terms: Terms) -> LimitOrder:
     timeInForce=TIME_IN_FORCE[order['type']],
     clientOrderId=uuid4().hex if client_id is None else client_id,
   )
-  if terms.reduce_only:
+  if reduce_only:
     request['reduceOnly'] = True
   return request
 

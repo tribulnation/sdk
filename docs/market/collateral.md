@@ -277,6 +277,9 @@ market. For a cross-margin market that's the exchange bucket; for an isolated on
 market's own. Some venues let you hold the same instrument both ways at once, which is why
 the distinction matters.
 
+BingX's `perp` exchange has one pool per margin coin in single-asset mode, so its exchange-level
+`perp_collateral()` returns the one in use and raises when both are: ask per market.
+
 > [!NOTE]
 > Risk never aggregates across buckets. Child and isolated buckets liquidate independently,
 > so a combined `maintenance_ratio` would be a lie. Additive history reads like trades and

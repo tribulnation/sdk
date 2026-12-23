@@ -245,14 +245,10 @@ class BingXPerpMarket(NativeMarket, PerpMarket):
         order id has capitals, or there is another `bingx` setting than `reduce_only`.
     """
     await self.check_one_way()
-    limit = trading.limit_terms(self.symbol, order, await self.rules())
-    terms = trading.Terms(
-      limit.qty,
-      limit.price,
-      reduce_only=perp_trading.reduce_only(settings),
-      post_only=order['type'] == 'POST_ONLY',
+    terms = trading.limit_terms(self.symbol, order, await self.rules())
+    request = perp_trading.order_request(
+      self.symbol, order, terms, reduce_only=perp_trading.reduce_only(settings)
     )
-    request = perp_trading.order_request(self.symbol, order, terms)
     return trading.Placement(
       terms=terms,
       own_id=order.get('client_order_id') is not None,
