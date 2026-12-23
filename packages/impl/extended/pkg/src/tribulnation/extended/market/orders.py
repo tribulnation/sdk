@@ -101,8 +101,11 @@ async def place_order(
   `LIMIT` rests good-till-time until the network's longest expiry (90 days on mainnet,
   28 on testnet, less a minute); `POST_ONLY` adds `postOnly`, and an RFQ market refuses
   it; `MARKET` is the venue's market order (immediate-or-cancel) bounded by `price`.
+  On an RFQ market the venue turns a resting `LIMIT` that crosses the indicative book
+  into a `MARKET` order, so what does not fill is cancelled.
   With the `time_in_force: 'IOC'` setting a `LIMIT` is immediate-or-cancel instead, with
-  the client's default expiry (an hour), as a `MARKET` order carries.
+  the client's default expiry (an hour), as a `MARKET` order carries; on an RFQ market it
+  only meets other users' waiting orders, not makers' quotes.
   Self-trade protection is `ACCOUNT`. The fee cap is the account's maker rate for
   post-only orders and its taker rate otherwise, and `client_order_id` is sent as the
   order's `id` (its `externalId`; the order hash when omitted). The venue does not keep

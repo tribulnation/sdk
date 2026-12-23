@@ -1,13 +1,13 @@
-"""Order books: REST snapshots, the RFQ quotes stream, and one shared WS book per market.
+"""Order books: REST snapshots and one shared WS book per market.
 
-An RFQ market's REST and `orderbooks` books are the venue's indicative book; its real
-book is the quotes, which the venue publishes on the `orderbooks/rfq` stream only.
+An RFQ market's book is the venue's indicative one, derived from the market makers'
+quotes. The `orderbooks/rfq` stream holds the orders waiting for a maker instead, never
+the makers' prices, so it is not used (ADR 0084).
 """
 
 from contextlib import asynccontextmanager
 
-from typing_extensions import Any, AsyncIterator, Sequence
-from typed_core.util import StreamManager
+from typing_extensions import AsyncIterator, Sequence
 from typed_extended.info.schemas import OrderbookLevel
 from typed_extended.streams.schemas import OrderbookMessage, StreamOrderbookLevel
 from tribulnation.sdk.core import (
@@ -62,30 +62,8 @@ def frame_book(frame: OrderbookMessage) -> Book:
   )
 
 
-def book_stream(
-  shared: Shared, market: str, *, rfq: bool
-) -> StreamManager[OrderbookMessage, Any, Any]:
-  """The market's book stream: the quotes on an RFQ market, else the full book."""
-  if rfq:
-    return shared.client.streams.rfq_orderbooks(market)
-  return shared.client.streams.orderbooks(market)
-
-
-async def read_quotes(shared: Shared, market: str) -> Book:
-  """The first snapshot of an RFQ market's quotes stream, stamped with its `ts`.
-
-  Raises:
-    NetworkError: The stream closed before its snapshot.
-  """
-  async with book_stream(shared, market, rfq=True) as stream:
-    async for frame in stream:
-      if frame['type'] == 'SNAPSHOT':
-        return frame_book(frame)
-  raise NetworkError(f'Extended {market} quotes stream closed before its snapshot')
-
-
 async def depth(shared: Shared, market: str, *, levels: int | None = None) -> Book:
-  """The whole aggregated REST book (no timestamp), or an RFQ market's quotes.
+  """The whole aggregated REST book, with no timestamp; indicative on an RFQ market.
 
   Args:
     shared: The owner of the client.
@@ -95,28 +73,25 @@ async def depth(shared: Shared, market: str, *, levels: int | None = None) -> Bo
   Raises:
     MissingData: The venue has no book for the market (inactive or unknown).
   """
-  if (await shared.perp(market))['isRfq']:
-    book = await shared.call(lambda: read_quotes(shared, market))
-  else:
-    raw = await shared.call(lambda: shared.client.info.orderbook(market))
-    if raw is None:
-      raise MissingData(
-        f'Extended has no order book for {market} (inactive or unknown market)',
-        market_id=market,
-        field='depth',
-      )
-    book = Book(bids=book_entries(raw['bid']), asks=book_entries(raw['ask']))
+  raw = await shared.call(lambda: shared.client.info.orderbook(market))
+  if raw is None:
+    raise MissingData(
+      f'Extended has no order book for {market} (inactive or unknown market)',
+      market_id=market,
+      field='depth',
+    )
+  book = Book(bids=book_entries(raw['bid']), asks=book_entries(raw['ask']))
   return book if levels is None else book.limit(levels)
 
 
-def subscription(shared: Shared, market: str, *, rfq: bool) -> Subscription[Book]:
+def subscription(shared: Shared, market: str) -> Subscription[Book]:
   """One upstream book per market, maintained from snapshots and deltas."""
   if market not in shared.books:
 
     @exception_wrapper()
     async def connect() -> Subscription.Context[Book]:
       """Subscribe; the venue sends a snapshot, then deltas and a fresh snapshot a minute."""
-      stream = await book_stream(shared, market, rfq=rfq)
+      stream = await shared.client.streams.orderbooks(market)
 
       @exception_wrapper()
       async def books() -> AsyncIterator[Book]:
@@ -154,13 +129,12 @@ async def depth_stream(
 
   Args:
     shared: The owner of the client and its fan-outs.
-    market: The market name; an RFQ market's book is its quotes.
+    market: The market name; an RFQ market's book is indicative.
     levels: Keep at most this many levels per side.
     queue_size: Books buffered for this subscriber.
     overflow: What to do when the buffer is full.
   """
-  rfq = (await shared.perp(market))['isRfq']
-  upstream = subscription(shared, market, rfq=rfq)
+  upstream = subscription(shared, market)
 
   async with upstream.subscribe(queue_size=queue_size, overflow=overflow) as stream:
     yield detached_books(stream, levels)

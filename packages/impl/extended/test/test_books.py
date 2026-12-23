@@ -1,6 +1,6 @@
-"""REST and RFQ depth, and the book maintained from stream snapshots and deltas."""
+"""REST depth, and the book maintained from stream snapshots and deltas."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -11,6 +11,7 @@ from typed_extended import Extended
 
 from tribulnation.extended.core import Shared
 from tribulnation.extended.market import books
+from tribulnation.extended.market.markets import ExtendedPerpMarket
 from tribulnation.sdk.core import MissingData, NetworkError
 from tribulnation.sdk.market import Book
 
@@ -22,7 +23,6 @@ class Stream:
   """A stream that pushes fixed frames, then ends."""
 
   frames: list[dict[str, Any]]
-  unsubscribed: bool = False
 
   def __aiter__(self):
     """Iterate the frames."""
@@ -34,16 +34,14 @@ class Stream:
       yield frame
 
   async def unsubscribe(self):
-    """Remember the unsubscription."""
-    self.unsubscribed = True
+    """Nothing to release."""
 
 
 @dataclass
 class Manager:
-  """What a typed stream method returns: awaitable, or an async context manager."""
+  """What a typed stream method returns: an awaitable connection."""
 
   stream: Stream
-  opened: list[str] = field(default_factory=list[str])
 
   def __await__(self):
     """Connect."""
@@ -52,14 +50,6 @@ class Manager:
   async def connect(self) -> Stream:
     """The fixture stream."""
     return self.stream
-
-  async def __aenter__(self) -> Stream:
-    """Connect for a scoped read."""
-    return self.stream
-
-  async def __aexit__(self, *args: Any):
-    """Unsubscribe on exit."""
-    await self.stream.unsubscribe()
 
 
 def level(p: str, q: str, c: str | None = None) -> dict[str, Any]:
@@ -147,25 +137,30 @@ async def test_rest_depth_serves_at_most_levels(
   assert len(book.bids) == len(book.asks) == served
 
 
-async def test_rfq_depth_is_the_quotes_snapshot(shared: Shared):
-  """An RFQ market's depth is the first quotes snapshot, stamped with its time; the
-  REST book is not read."""
-  quotes = Stream([frame('DELTA', 1, [], []), snapshot(2, '0.12', '0.13')])
-  shared.client.streams.rfq_orderbooks = lambda market, **kw: Manager(quotes)  # type: ignore[method-assign]
-  book = await books.depth(shared, 'OP-USD', levels=1)
-  assert (book.best_bid.price, book.best_ask.price, book.time) == (
+async def test_rfq_depth_is_the_indicative_book(shared: Shared):
+  """An RFQ market's depth is the REST book, like any other market's."""
+
+  async def orderbook(market: str) -> Any:
+    """The indicative book."""
+    return {
+      'market': market,
+      'bid': [{'price': Decimal('0.12'), 'qty': Decimal(1)}],
+      'ask': [{'price': Decimal('0.13'), 'qty': Decimal(1)}],
+    }
+
+  shared.client.info.orderbook = orderbook  # type: ignore[method-assign]
+  book = await ExtendedPerpMarket(shared=shared, name='OP-USD').depth()
+  assert (book.best_bid.price, book.best_ask.price) == (
     Decimal('0.12'),
     Decimal('0.13'),
-    T0 + timedelta(seconds=2),
   )
-  assert quotes.unsubscribed
 
 
-async def read(shared: Shared, market: str, n: int, **kwargs: Any) -> list[Book]:
+async def read(shared: Shared, market: str, n: int) -> list[Book]:
   """The first `n` books of the market's depth stream."""
   out: list[Book] = []
   async with books.depth_stream(
-    shared, market, queue_size=100, overflow='fail', **kwargs
+    shared, market, queue_size=100, overflow='fail'
   ) as stream:
     async for book in stream:
       out.append(book)
@@ -200,17 +195,15 @@ async def test_a_sequence_gap_fails_the_stream(shared: Shared):
     await read(shared, 'BTC-USD', 3)
 
 
-async def test_rfq_streams_maintain_the_quotes(shared: Shared):
-  """An RFQ market's depth stream reads the quotes stream, trimmed to `levels`."""
-  quotes = Stream(
-    [
-      frame(
-        'SNAPSHOT', 1, [level('0.12', '5'), level('0.11', '6')], [level('0.13', '1')]
-      )
-    ]
-  )
-  shared.client.streams.rfq_orderbooks = lambda market, **kw: Manager(quotes)  # type: ignore[method-assign]
-  (book,) = await read(shared, 'OP-USD', 1, levels=1)
+async def test_rfq_streams_maintain_the_indicative_book(shared: Shared):
+  """An RFQ market's depth stream reads the `orderbooks` stream, trimmed to
+  `levels`."""
+  bids = [level('0.12', '5'), level('0.11', '6')]
+  stream = Stream([frame('SNAPSHOT', 1, bids, [level('0.13', '1')])])
+  shared.client.streams.orderbooks = lambda market, **kw: Manager(stream)  # type: ignore[method-assign]
+  market = ExtendedPerpMarket(shared=shared, name='OP-USD')
+  async with market.depth_stream(levels=1) as updates:
+    book = await anext(aiter(updates))
   assert [(e.price, e.qty) for e in book.bids] == [(Decimal('0.12'), Decimal('5'))]
 
 

@@ -43,7 +43,12 @@ def stats(**overrides: Any) -> dict[str, Any]:
 
 
 def market(
-  name: str, *, kind: str = 'PERPETUAL', status: str = 'ACTIVE', **s: Any
+  name: str,
+  *,
+  kind: str = 'PERPETUAL',
+  status: str = 'ACTIVE',
+  off_hours: bool = False,
+  **s: Any,
 ) -> Any:
   """A market row."""
   return {
@@ -51,6 +56,7 @@ def market(
     'type': kind,
     'status': status,
     'isRfq': False,
+    'isOffHours': off_hours,
     'assetName': name.split('-')[0],
     'collateralAssetName': 'USD',
     'marketStats': stats(**s),
@@ -75,6 +81,7 @@ MARKETS = [
   market('CAP-USD', status='REDUCE_ONLY_OI'),
   market('NEW-USD', status='PRELISTED'),
   market('OLD-USD', status='DELISTED'),
+  market('SHOP-USD', off_hours=True),
   market('BTCSPOT-USD', kind='SPOT'),
 ]
 
@@ -94,7 +101,13 @@ async def exchange():
 
 async def test_markets_list_listed_perpetuals(exchange: ExtendedPerpExchange):
   """Spot and delisted markets are not listed; a delisted perpetual still resolves."""
-  assert await exchange.markets() == ['BTC-USD', 'MKR-USD', 'CAP-USD', 'NEW-USD']
+  assert await exchange.markets() == [
+    'BTC-USD',
+    'MKR-USD',
+    'CAP-USD',
+    'NEW-USD',
+    'SHOP-USD',
+  ]
   assert (await exchange.market('OLD-USD')).id == 'extended:perp:OLD-USD'
   with pytest.raises(ValueError):
     await exchange.market('BTCSPOT-USD')
@@ -154,6 +167,13 @@ async def test_open_interest_capped_market_is_listed_reduce_only(
   off, like `REDUCE_ONLY`."""
   assert 'CAP-USD' in await exchange.markets()
   assert not (await exchange.rules('CAP-USD')).api
+
+
+async def test_a_market_outside_its_trading_hours_has_api_off(
+  exchange: ExtendedPerpExchange,
+):
+  """Outside its trading hours an `ACTIVE` market takes no orders."""
+  assert not (await exchange.rules('SHOP-USD')).api
 
 
 async def test_account_reads(exchange: ExtendedPerpExchange):

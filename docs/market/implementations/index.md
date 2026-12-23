@@ -26,7 +26,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [Bit2Me](bit2me.md) — Trading Spot only; `<base>/<quote>` market ids, `MARKET` as a price-protected IOC limit
 - [Deribit](deribit.md) — public spot and linear perpetuals; four intraday candle intervals
 - [EVEDEX](evedex.md) — perpetuals; instrument-name market ids, an API key for account reads, wallet-signed orders
-- [Extended](extended.md) — perpetuals; one sub-account per API key, RFQ markets' books from their quotes
+- [Extended](extended.md) — perpetuals; one sub-account per API key, indicative books on RFQ markets
 - [GRVT](grvt.md) — perpetuals and spot; instrument-name market ids, a read-only API key for account reads
 - [KuCoin](kucoin.md) — Classic spot and linear perpetuals; contracts converted to base units, cross-margin trading
 - [Lighter](lighter.md) — perpetuals and spot; numeric market ids, unified accounts for spot collateral
