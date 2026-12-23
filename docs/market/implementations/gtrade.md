@@ -182,8 +182,12 @@ hash: the venue can give the id to a later order.
 - `depth` and `depth_stream`: the venue's book endpoint puts levels at the wrong distance
   from the mark on most markets.
 - `candles`: the venue's are mark prices without volume.
-- `next_funding`, `funding_rates` and `funding_payments`: funding accrues continuously, at a
-  different rate on each side, and is paid inside each trade.
+- Funding: `next_funding`, `funding_rates` and `funding_payments` are not available, and
+  `perp_stats` leaves funding unset. Longs and shorts each have their own rate, so the one
+  rate these methods return would be wrong for a side. It accrues every second inside the
+  trade, with no payment times, and both sides also pay the vault a borrowing fee. Read the
+  current rates on [gains.trade](https://gains.trade/), or with `typed-gtrade`
+  (`client.trading.markets.funding`).
 - `collateral` and `perp_collateral`: there is no shared collateral.
 
 <!-- next -->
