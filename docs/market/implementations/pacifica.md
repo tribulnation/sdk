@@ -106,8 +106,9 @@ variable, fails when the account loads.
   while a position is open.
 - `remaining_position_limit` names no cap: Pacifica publishes none. An order refused
   because the market's open interest is at its cap raises `OpenInterestCapped`.
-- Market data and account reads are verified on mainnet (2026-12-23); orders,
-  cancels and `set_leverage` are not yet verified live.
+- Market data and account reads are verified on mainnet; orders, cancels, `reduce_only`
+  and `set_leverage` on testnet with an EVM account (2026-12-23), not yet on mainnet or
+  with a Solana account.
 
 <!-- next -->
 
