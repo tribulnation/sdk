@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tribulnation-bitstamp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Tribulnation SDK implementation for Bitstamp spot and perpetual markets."
 license = "MIT"
 license-files = ["LICENSE"]

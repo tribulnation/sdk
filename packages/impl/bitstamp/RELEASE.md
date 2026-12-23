@@ -1,4 +1,4 @@
-# tribulnation-bitstamp 0.1.0
+# tribulnation-bitstamp 0.2.0
 
 First release: public market data only. Account reads, trading, Report, Wallet and Earn
 are not supported. Requires SDK >=5.0.0,<6, typed-bitstamp >=0.2.0 and
