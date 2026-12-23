@@ -54,7 +54,7 @@ above runs unchanged everywhere. Either field is `None` on fills that don't repo
 | Coinbase | `client_order_id` | History and stream | Stream |
 | dYdX | Ignored | Stream | — |
 | EVEDEX | The order's `id`: `DDDDD:<26 hex>`, days since 2025-07-24 then random hex; generated when none is given | History and stream | History and stream (the order id) |
-| Extended | The order's `id` (`externalId`), not kept unique; 32 hex digits generated | History (testnet) and stream (stream fills not yet observed) | History (testnet) and stream (stream fills not yet observed) |
+| Extended | The order's `id` (`externalId`), not kept unique; 32 hex digits generated | History and stream | History and stream, except on RFQ markets (`None`) |
 | GRVT | `client_order_id`: an integer, also the SDK order id | History and stream | History and stream |
 | Hyperliquid | `cloid`: `0x` and 32 hex digits | History and stream | History and stream |
 | Kraken | `cl_ord_id` (spot), `cliOrdId` (perpetuals) | History and stream | Spot stream; perpetual history and stream |

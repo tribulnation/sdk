@@ -45,30 +45,40 @@ market data only.
 - One exchange, `perp`. Market ids are the venue's market names (`BTC-USD`), the same on
   mainnet and testnet. `markets()` lists the `ACTIVE`, `REDUCE_ONLY`, `REDUCE_ONLY_OI`
   (reduce-only while open interest is above the market's limit) and `PRELISTED` ones;
-  `rules().api` is true for `ACTIVE` only.
+  `rules().api` is true for `ACTIVE` ones within their trading hours: outside them the
+  venue refuses orders. Rules are cached; pass `refetch=True` to follow a market that
+  closes or reopens.
 - The collateral, fee and funding asset is `USD`. Order ids are Extended's numeric order
   ids.
 
 ## Semantics
 
-- Most markets are RFQ markets, whose REST book is only indicative: `depth` reads the
-  first snapshot of the RFQ quotes stream there, and `depth_stream` maintains the quotes.
-  Other markets' `depth` is the whole aggregated REST book, with no timestamp.
-- Tickers carry no best-level sizes. On RFQ markets their bid and ask are the venue's
-  indicative book, so they need not match `depth`; request `depth()` for executable
-  prices ([ADR 0048](https://github.com/tribulnation/sdk/blob/main/dev-docs/adr/0048-extended-rfq-indicative-tickers.md)).
+- `depth` is the whole aggregated REST book, with no timestamp. Tickers carry no
+  best-level sizes.
+- Most markets are RFQ markets (`rules().details['is_rfq']`), where market makers pick
+  orders up instead of a public book matching them. Their `depth`, `depth_stream` and
+  tickers' bid and ask are the venue's indicative book, derived from makers' quotes: **not
+  executable**. A `MARKET` order is offered to makers for about 1.1 s, starting at the
+  indicative best price and moving towards the order's `price`, so it may fill anywhere
+  between the two: set `price` to the worst you accept
+  ([ADR 0084](https://github.com/tribulnation/sdk/blob/main/dev-docs/adr/0084-extended-rfq-indicative-depth.md)).
 - `rules().fees` is `None`: no standard schedule is published. `fees()` is the
-  sub-account's maker and taker rate; RFQ markets charge the taker rate on every order.
+  sub-account's maker and taker rate; RFQ markets charge the taker rate even on resting
+  orders, and the maker rate only for picking up a waiting one.
 - `place_order`: `LIMIT` rests good-till-time until the network's longest expiry (90
   days on mainnet, 28 on testnet, less a minute), `POST_ONLY` adds the post-only flag
   (RFQ markets refuse it, before signing), and `MARKET` is the venue's IOC market order
   bounded by `price`. `settings={'extended': {'time_in_force': 'IOC'}}` sends a `LIMIT`
   immediate-or-cancel instead (with the client's default one-hour expiry, as `MARKET`
-  carries), on order-book and RFQ markets; set on `MARKET` or `POST_ONLY` it raises
-  `ValueError`. RFQ markets' orders go through the RFQ endpoint. Off-grid prices
-  and sizes raise `ValueError` before signing. `client_order_id` is the order's client
-  id (`externalId`), 32 hex digits from `random_client_order_id()`. The venue does not
-  keep client ids unique: reusing one places a second order.
+  carries); set on `MARKET` or `POST_ONLY` it raises `ValueError`. On an RFQ market such
+  an order only meets other users' waiting orders, not makers' quotes: use `MARKET`. RFQ
+  markets' orders go through the RFQ endpoint, and the venue turns a resting `LIMIT`
+  that crosses the indicative book there into a `MARKET` order (immediate-or-cancel):
+  what does not fill is cancelled. Off-grid prices and sizes raise `ValueError` before
+  signing. `client_order_id` is the order's client id (`externalId`), 32 hex digits from
+  `random_client_order_id()`. The venue does not keep client ids unique: reusing one
+  places a second order. RFQ fills have been seen without it (their
+  `Trade.client_order_id` is `None`): match them by `order_id`.
 - Acceptance is asynchronous: without `confirm`, `OrderResponse.filled_qty` is `None`,
   and an order the matching engine refuses later shows as `REJECTED` in `query_order`
   (a crossing `POST_ONLY` ends `REJECTED` with `statusReason` `POST_ONLY_FAILED`).
@@ -81,9 +91,8 @@ market data only.
   `REJECTED` or `EXPIRED`. An order the matching engine refuses after acceptance, or an
   IOC that matched nothing, confirms with `filled_qty` `0` rather than raising
   `OrderRejected`; should the venue not serve such an order by id, confirm ends at the
-  timeout with `None`. On RFQ markets a `MARKET` order walks the quotes (11 steps of
-  100 ms) and is final only about 1.1 s after acceptance, so allow `confirm` at least
-  1.5 s there.
+  timeout with `None`. Allow `confirm` at least 3 s: on mainnet, confirmed orders took
+  0.9 to 2.3 s on order-book markets and 1.5 to 2.9 s on RFQ ones, sending included.
 - `open_orders` lists the market's open `LIMIT` orders, and `cancel_open_orders` cancels
   exactly those, in one mass cancel: conditional, TP/SL and TWAP orders placed elsewhere
   are neither listed nor cancelled. `cancel_order` takes any order id, a conditional
@@ -111,11 +120,11 @@ market data only.
 - Funding settles hourly, on the hour, and the payment is stamped shortly after (45 s
   on testnet). Funding-rate history is positive when longs pay; `funding_payments`, per
   market or exchange-wide, are positive when received, as the venue signs them.
-- Public and account reads are verified on mainnet, the account reads on an account
-  without funds. Order placement and cancellation, fills and funding payments are
-  verified on testnet only, where no RFQ quote was available to fill an RFQ order.
-  Streams are verified on mainnet only: the testnet stream host refuses connections
-  (`503`).
+- Verified on mainnet: public and account reads, streams, a resting `POST_ONLY` queried
+  and cancelled, `LIMIT` with `time_in_force` `IOC` and `MARKET` on an order-book market,
+  `MARKET` on an RFQ market, `confirm`, fees, trade history and the fills stream. Verified
+  on testnet only: funding payments and resting RFQ `LIMIT` orders. The testnet stream host
+  refuses connections (`503`).
 
 ## Settings
 
