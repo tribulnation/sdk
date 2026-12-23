@@ -338,7 +338,7 @@ async def open_orders(market_id: str) -> list[OrderState]:
 # %% [markdown]
 # ## `query_order`
 #
-# `orders.order_status` has the state and the executions, but not the order's price or size. Those come from the open orders or, once closed, from the `order_created` event of `orders.account_order_data`, which covers the last 24 hours. Later events do not serve: their price can be that of an execution. When neither has the order, `MissingData`; also when the executions of a closed order do not add up to what it filled. An implementation would first remember the orders it placed.
+# `orders.order_status` has the state and the executions, but not the order's price or size. Those come from the open orders or, once closed, from the `order_created` event of `orders.account_order_data`, which covers the last 24 hours. Later events do not serve: their price can be that of an execution. When neither has the order, `MissingData`; also when the executions of an order and what remains do not add up to its size. An implementation would first remember the orders it placed.
 #
 # To confirm: how "Order not found" arrives, the names of the amount fields of an execution, how soon a new order is found, whether executions can arrive after the state, and what `amount_remaining` is on a cancelled order: if it is `0`, the check refuses partly filled ones.
 
@@ -401,7 +401,7 @@ async def query_order(market_id: str, id: str) -> OrderState | None:
     if status['market'] == market_id:
       price, qty = await price_and_qty(market_id, id)
       filled, final = executed(status), status['status'] in FINAL
-      if final and filled + status['amount_remaining'] != abs(qty):
+      if filled + status['amount_remaining'] != abs(qty):
         raise MissingData(
           f'The executions of Bitstamp order {id} do not add up',
           market_id=market_id,
@@ -426,7 +426,7 @@ async def query_order(market_id: str, id: str) -> OrderState | None:
 #
 # - `POST_ONLY` is `moc_order`. `MARKET` is `ioc_order` at the caller's price, rounded to the tick in the caller's favour. Bitstamp's own market orders take no price.
 # - A perpetual order must carry a margin mode and a leverage: cross, and the account's own leverage, so that an order does not change the setting.
-# - A `client_order_id` always goes along. A `BadRequest` with Bitstamp's own code is `OrderRejected`; without one, the client raised it before sending, and it stands. Any other error that leaves the outcome open is looked up once by that ID, and the order is never sent again. If the lookup does not find it, the ID is logged and the original error stands.
+# - A `client_order_id` always goes along. A caller must never use one twice: the lookup could take the older order for the new one. A `BadRequest` with Bitstamp's own code is `OrderRejected`; without one, the client raised it before sending, and it stands. Any other error that leaves the outcome open is looked up once by that ID, and the order is never sent again. If the lookup does not find it, the ID is logged and the original error stands.
 # - No setting is supported at first. One given for Bitstamp, such as reduce-only, must raise before anything is sent.
 # - `confirm` reads the order until it is final. The fill counts only when executions plus `amount_remaining` equal the amount sent; otherwise `filled_qty` stays `None`.
 #
@@ -495,12 +495,6 @@ async def place_order(
     if status is None:
       logger.warning('Order %s on %s may exist', client_order_id, market_id)
       raise
-    if (
-      status['status'] in FINAL
-      and status['amount_remaining'] == abs(qty)
-      and status.get('transactions') == []
-    ):
-      raise OrderRejected(f'Bitstamp closed order {status["id"]} unfilled') from e
     response = OrderResponse(id=str(status['id']), details=status)
 
   async def fill() -> Decimal | None:

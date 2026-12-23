@@ -137,7 +137,9 @@ async def test_the_venue_owns_its_client():
   client.__aexit__.assert_awaited_once()
 
 
-async def test_a_public_client_needs_no_credentials():
-  """Building, entering and leaving a venue reads no key and opens no connection."""
+async def test_a_public_client_needs_no_credentials(monkeypatch: pytest.MonkeyPatch):
+  """Building, entering and leaving a venue works without a key."""
+  monkeypatch.delenv('BITSTAMP_API_KEY', raising=False)
+  monkeypatch.delenv('BITSTAMP_API_SECRET', raising=False)
   async with BitstampMarket.new():
     pass
