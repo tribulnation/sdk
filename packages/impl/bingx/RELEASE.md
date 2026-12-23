@@ -1,6 +1,7 @@
-# tribulnation-bingx 0.1.0
+# tribulnation-bingx 0.2.0
 
-First release. Requires SDK >=5.0.0,<6 and typed-bingx >=0.2.0.
+First release of this package: 0.1.0 on PyPI is an older one of the same name. Requires SDK
+>=5.0.0,<6 and typed-bingx >=0.2.0.
 
 1. Market: BingX spot, exchange `spot`, and USDT-M perpetuals settled in USDT or USDC,
    exchange `perp` (support `partial`: no `trades_stream`, open interest or position limits
