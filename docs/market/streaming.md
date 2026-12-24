@@ -70,6 +70,7 @@ would raise instead.
 | edgeX | ✅ | ✅ |
 | EVEDEX | ✅ | ✅ |
 | OKX | ✅ | ✅ |
+| BingX | ✅ | ✅ |
 <!-- /streams -->
 
 Per-venue caveats are on the

@@ -126,6 +126,13 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
     CandleCase(market_id='spot:BTC-USDT', page=300),
     CandleCase(market_id='perp:BTC-USDT-SWAP', page=300),
   ],
+  'bingx': [
+    CandleCase(market_id='spot:BTC-USDT', page=1000),
+    CandleCase(market_id='perp:BTC-USDT', page=1000),
+    CandleCase(market_id='perp:BTC-USDC', page=1000),
+  ],
+  # Demo trading has no spot, and no USDC contracts.
+  'bingx_testnet': [CandleCase(market_id='perp:BTC-USDT', page=1000)],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.
   'lighter_testnet': [
     CandleCase(market_id='perp:4096', page=None),

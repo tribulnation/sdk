@@ -67,6 +67,8 @@ VenueId = Literal[
   'evedex',
   'okx',
   'okx_testnet',
+  'bingx',
+  'bingx_testnet',
   'bit2me',
   'bitget',
   'binance',
