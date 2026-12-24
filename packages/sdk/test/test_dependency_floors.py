@@ -30,6 +30,7 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'pacifica': '0.1.0',
   'evedex': '0.4.0',
   'okx': '0.2.0',
+  'bingx': '0.2.0',
 }
 
 

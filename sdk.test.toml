@@ -13,6 +13,11 @@ venue = "binance"
 api_key = "$BINANCE_API_KEY"
 secret_key = "$BINANCE_SECRET_KEY"
 
+[accounts.bingx]
+venue = "bingx"
+api_key = "$BINGX_API_KEY"
+api_secret = "$BINGX_API_SECRET"
+
 [accounts.bit2me]
 venue = "bit2me"
 api_key = "$BIT2ME_API_KEY"
@@ -168,6 +173,12 @@ venue = "hyperevm"
 address = "$EVM_ADDRESS"
 
 # Testnets. Never selected by a mainnet venue slug; name them explicitly.
+
+# Demo trading: perpetuals with virtual money.
+[accounts.bingx_testnet]
+venue = "bingx_testnet"
+api_key = "$BINGX_TESTNET_API_KEY"
+api_secret = "$BINGX_TESTNET_API_SECRET"
 
 [accounts.deribit_testnet]
 venue = "deribit_testnet"

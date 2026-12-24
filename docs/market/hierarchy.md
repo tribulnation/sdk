@@ -146,7 +146,7 @@ Aster also supports exchange-wide perpetual funding payments. Lighter, GRVT,
 Extended and Pacifica support exchange-wide trades and perpetual funding payments; GRVT's trades
 are exchange-wide on its spot exchange too. Nado supports exchange-wide trades on both
 exchanges and perpetual funding payments. So does OKX, whose perpetual trades leave out
-delisted contracts. Other implementations raise `NotImplementedError` where
+delisted contracts, and so does BingX. Other implementations raise `NotImplementedError` where
 exchange-wide reads are unsupported; consult their support declarations for method coverage.
 
 These reads use native account feeds, with their retention and pagination limits.

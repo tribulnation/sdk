@@ -9,6 +9,7 @@ from tribulnation.sdk.impl.accounts import (
   Account,
   Aster,
   Binance,
+  Bingx,
   Bit2Me,
   Bitget,
   Bybit,
@@ -32,6 +33,7 @@ from tribulnation.sdk.impl.accounts import (
 from tribulnation.sdk.impl.factories import (
   aster,
   binance,
+  bingx,
   bit2me,
   bitget,
   bybit,
@@ -141,6 +143,10 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.okx.market`."""
     return okx.market(account, id)
 
+  def bingx(self, account: Bingx, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.bingx.market`."""
+    return bingx.market(account, id)
+
   def dispatch(self, account: Account, id: str) -> TradingVenue:
     """Build the surface of the account's venue."""
     match account.venue:
@@ -186,5 +192,7 @@ class MarketDispatch:
         return self.evedex(account, id)
       case 'okx' | 'okx_testnet':
         return self.okx(account, id)
+      case 'bingx' | 'bingx_testnet':
+        return self.bingx(account, id)
       case _:
         raise ValueError(f'Unsupported venue: {account.venue}')

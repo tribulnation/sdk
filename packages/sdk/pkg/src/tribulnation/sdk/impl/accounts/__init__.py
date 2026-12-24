@@ -19,6 +19,7 @@ from .base import (
 )
 from .aster import AsterUrls as AsterUrls, Aster as Aster
 from .binance import BinanceUrls as BinanceUrls, Binance as Binance
+from .bingx import Bingx as Bingx
 from .bit2me import Bit2Me as Bit2Me
 from .bitget import Bitget as Bitget
 from .bybit import Bybit as Bybit
@@ -62,6 +63,7 @@ Account = _Annotated[
   | Pacifica
   | Evedex
   | Okx
+  | Bingx
   | Evm,
   _pydantic.Discriminator('venue'),
 ]
