@@ -28,6 +28,7 @@ from typed_bingx.swap.account.balance import SwapBalance
 from typed_bingx.swap.account.positions import SwapPosition
 from typed_bingx.swap.market.contracts import SwapContract
 from typed_bingx.swap.market.schemas import SwapMarkPrice, SwapTicker
+from typed_bingx.swap.trade.leverage import SwapLeverage
 from typed_bingx.swap.trade.schemas import Order as SwapOrder
 from typed_bingx.wallet.spot_balance import SpotAsset
 from typed_core.util import StreamManager
@@ -332,20 +333,33 @@ class Shared(SDK):
 
     return await self.reads.read(('swap_positions',), fetch, ttl=ttl)
 
+  async def leverage_row(self, symbol: str) -> SwapLeverage:
+    """The contract's leverage and its maximum. One request, in turn."""
+    return await self.leverage_reads.send(
+      lambda: self.call(lambda: self.client.swap.trade.leverage(symbol))
+    )
+
   async def leverage(self, symbol: str, *, ttl: timedelta | None) -> Decimal:
     """The contract's leverage, the lower one where its two sides differ."""
 
     async def fetch() -> Decimal:
-      """One request, in turn."""
-      row = await self.leverage_reads.send(
-        lambda: self.call(lambda: self.client.swap.trade.leverage(symbol))
-      )
+      """One request."""
+      row = await self.leverage_row(symbol)
       return Decimal(min(row['longLeverage'], row['shortLeverage']))
 
     return await self.reads.read(('leverage', symbol), fetch, ttl=ttl)
 
   async def set_leverage(self, symbol: str, leverage: int):
-    """Set the contract's leverage in one-way mode, and forget the one read."""
+    """Set the contract's leverage in one-way mode, and forget the one read.
+
+    Raises:
+      ValueError: It is above the contract's maximum. BingX would set the maximum, and
+        reply as if it had set the leverage asked for.
+    """
+    row = await self.leverage_row(symbol)
+    maximum = min(row['maxLongLeverage'], row['maxShortLeverage'])
+    if leverage > maximum:
+      raise ValueError(f'The highest leverage of {symbol} is {maximum}, not {leverage}')
     try:
       await self.call(
         lambda: self.client.swap.trade.set_leverage(

@@ -207,9 +207,9 @@ class BingXPerpMarket(NativeMarket, PerpMarket):
     """Set the contract's leverage, a whole number. Its margin mode stays.
 
     Raises:
-      ValueError: `leverage` is not a positive whole number.
+      ValueError: `leverage` is not a positive whole number, or is above the contract's
+        maximum.
       NotImplementedError: The account is in hedge mode.
-      BadRequest: It is above what BingX allows on the contract.
     """
     value = whole_leverage(leverage)
     await self.check_one_way()

@@ -100,7 +100,8 @@ It takes an API key of the live site, and its money is virtual: balances and fee
   changing the position mode. After changing the asset mode, restart your strategies and the
   gateway, which may keep the old collateral ids.
 - `leverage()` is the lower of the two sides in hedge mode. `set_leverage` takes whole
-  numbers and leaves the margin mode alone.
+  numbers and leaves the margin mode alone. Above the contract's maximum it raises
+  `ValueError`: BingX itself would set the maximum without saying so.
 
 ### Collateral
 
@@ -117,8 +118,8 @@ It takes an API key of the live site, and its money is virtual: balances and fee
   documentation and its balances. It has not been seen on an account with both.
 - `maintenance_margin` is BingX's own risk rate times the equity, closing fee included. With
   open orders the pool's can be too high.
-- **Not verified**: the figures of cross margin follow BingX's documentation. Only isolated
-  positions were measured.
+- BingX gives that rate in steps of 0.01%, so the pool's `maintenance_margin` can be off by
+  up to 0.01% of its equity. **Next to a large balance, small positions show 0.**
 - `available_notional()` is the pool's free margin times the leverage. Fees are not taken off.
 - `remaining_position_limit()` has no figures. BingX still refuses an order over the limit, as
   `PositionLimitExceeded`.
@@ -143,8 +144,6 @@ It takes an API key of the live site, and its money is virtual: balances and fee
 - `cancel_all_after` takes whole seconds from 10 to 120. The timer of a spot market cancels
   every spot order of the account, that of a perpetual every USDT-M order. Demo trading has
   none and raises `NotSupported`.
-- **Not verified**: orders in one-way mode, `reduce_only` included, follow BingX's
-  documentation and have not been tried.
 
 ### Refused or unknown
 
@@ -215,20 +214,26 @@ missing orders count too.
   does not say whether it was as maker raises `MissingData`. BingX never says so in the
   stream of perpetuals, where `trades_stream` raises `NotImplementedError`: use `confirm` and
   `trades_history`.
+- When the connection drops, `trades_stream` hands over what already arrived and raises
+  `NetworkError`. Subscribe again, which opens a new connection, and read the fills in
+  between from `trades_history`.
 - Fills of the spot history carry no client order id; those of its stream and of perpetuals
   do.
 
-Checked through this package on 2026-12-23:
+Checked through this package on 2026-12-23 and 2026-12-24:
 
-- On the live exchange: market data, and the account reads of an account without positions,
-  open orders or recent fills.
+- On the live exchange: market data, account reads, and spot: `POST_ONLY` and `MARKET` orders,
+  their lookups, a cancel, fills and `trades_stream`. Of perpetuals, only reads of an account
+  without positions or orders.
 - On demo trading, in hedge mode: isolated positions and their collateral, `leverage`,
   `fees`, `open_orders`, `query_order`, `trades_history`, and every way to cancel except the
   timer.
+- On demo trading, in one-way mode: every order type, `reduce_only`, `replace_order`,
+  `cancel_open_orders`, `set_leverage`, `trades_history`, and the figures of cross margin.
 
-Not checked yet: placing orders on either exchange, `set_leverage`, cross-margin figures, spot
-cancels, spot fills and their stream, the timers, and the rows of funding payments. They follow
-BingX's documentation.
+Not checked yet: perpetual orders on the live exchange, a resting spot `LIMIT`, spot
+`replace_order` and `cancel_open_orders`, batches of placements, the timers, and the rows of
+funding payments. They follow BingX's documentation.
 
 <!-- next -->
 

@@ -311,7 +311,7 @@ async def test_set_leverage(fake: Fake):
   outcome is unknown."""
   ttl = timedelta(hours=1)
   assert await fake.perp.leverage(ttl=ttl) == 10
-  fake.swap_trade.leverage.return_value = {'longLeverage': 5, 'shortLeverage': 5}
+  fake.swap_trade.leverage.return_value |= {'longLeverage': 5, 'shortLeverage': 5}
   assert await fake.perp.leverage(ttl=ttl) == 10
   await fake.perp.set_leverage(D(5))
   fake.swap_trade.set_leverage.assert_awaited_once_with(
@@ -320,6 +320,15 @@ async def test_set_leverage(fake: Fake):
   assert await fake.perp.leverage(ttl=ttl) == 5
   with pytest.raises(ValueError):
     await fake.perp.set_leverage(D('2.5'))
+  fake.swap_trade.set_leverage.assert_awaited_once()
+
+
+async def test_set_leverage_above_the_maximum(fake: Fake):
+  """BingX would accept it and set the maximum, so nothing is sent."""
+  with pytest.raises(ValueError, match='125'):
+    await fake.perp.set_leverage(D(126))
+  fake.swap_trade.set_leverage.assert_not_awaited()
+  await fake.perp.set_leverage(D(125))
   fake.swap_trade.set_leverage.assert_awaited_once()
 
 

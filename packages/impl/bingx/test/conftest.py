@@ -167,7 +167,14 @@ class Fake:
       cancel_all_orders=AsyncMock(return_value={'success': None, 'failed': None}),
       cancel_all_after=AsyncMock(),
       fills=AsyncMock(return_value={'fill_history_orders': [], 'total': 0}),
-      leverage=AsyncMock(return_value={'longLeverage': 20, 'shortLeverage': 10}),
+      leverage=AsyncMock(
+        return_value={
+          'longLeverage': 20,
+          'shortLeverage': 10,
+          'maxLongLeverage': 150,
+          'maxShortLeverage': 125,
+        }
+      ),
       set_leverage=AsyncMock(),
     )
     self.swap_books = Feed()
