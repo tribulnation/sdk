@@ -183,6 +183,15 @@ pypi = "https://pypi.org/project/tribulnation-risex/"
 icon = "https://catalogue.tribulnation.com/icons/platform/risex.svg"
 
 [[venues]]
+slug = "edgex"
+name = "edgeX"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/edgex"
+pypi = "https://pypi.org/project/tribulnation-edgex/"
+icon = "https://catalogue.tribulnation.com/icons/asset/edgex.svg"
+
+[[venues]]
 slug = "pacifica"
 name = "Pacifica"
 tier = "development"

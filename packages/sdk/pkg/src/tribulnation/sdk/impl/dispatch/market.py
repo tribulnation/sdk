@@ -16,6 +16,7 @@ from tribulnation.sdk.impl.accounts import (
   Coinbase,
   Deribit,
   Dydx,
+  Edgex,
   Evedex,
   Extended,
   Grvt,
@@ -40,6 +41,7 @@ from tribulnation.sdk.impl.factories import (
   coinbase,
   deribit,
   dydx,
+  edgex,
   evedex,
   extended,
   grvt,
@@ -131,6 +133,10 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.risex.market`."""
     return risex.market(account, id)
 
+  def edgex(self, account: Edgex, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.edgex.market`."""
+    return edgex.market(account, id)
+
   def pacifica(self, account: Pacifica, id: str) -> TradingVenue:
     """Build this venue's Market surface; see `factories.pacifica.market`."""
     return pacifica.market(account, id)
@@ -186,6 +192,8 @@ class MarketDispatch:
         return self.nado(account, id)
       case 'risex' | 'risex_testnet':
         return self.risex(account, id)
+      case 'edgex':
+        return self.edgex(account, id)
       case 'pacifica' | 'pacifica_testnet':
         return self.pacifica(account, id)
       case 'evedex':

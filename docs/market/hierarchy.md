@@ -142,7 +142,7 @@ Hyperliquid supports trades on spot and perpetual exchanges, and funding payment
 on perpetual exchanges. Each builder DEX is scoped separately. dYdX supports both
 methods across all subaccounts of the configured address, for both `perp` and
 `perp.<N>` exchange objects; selecting one market still includes every subaccount.
-Aster also supports exchange-wide perpetual funding payments. Lighter, GRVT,
+Aster also supports exchange-wide perpetual funding payments. Lighter, GRVT, edgeX,
 Extended and Pacifica support exchange-wide trades and perpetual funding payments; GRVT's trades
 are exchange-wide on its spot exchange too. Nado supports exchange-wide trades on both
 exchanges and perpetual funding payments. So does OKX, whose perpetual trades leave out

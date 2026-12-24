@@ -26,6 +26,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [BingX](bingx.md) — spot and USDT-M perpetuals (USDT and USDC); one pool per settlement coin, one-way mode to trade
 - [Bit2Me](bit2me.md) — Trading Spot only; `<base>/<quote>` market ids, `MARKET` as a price-protected IOC limit
 - [Deribit](deribit.md) — public spot and linear perpetuals; four intraday candle intervals
+- [edgeX](edgex.md) — perpetuals; contract-name market ids, an API key for account reads, signer-key orders
 - [EVEDEX](evedex.md) — perpetuals; instrument-name market ids, an API key for account reads, wallet-signed orders
 - [Extended](extended.md) — perpetuals; one sub-account per API key, indicative books on RFQ markets
 - [GRVT](grvt.md) — perpetuals and spot; instrument-name market ids, a read-only API key for account reads

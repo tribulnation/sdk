@@ -43,6 +43,7 @@ CREDENTIAL_OVERRIDES = {
     'account_key': '$RISEX_ACCOUNT_KEY',
     'signer_key': '$RISEX_SIGNER_KEY',
   },
+  'edgex': {'signer_private_key': '$EDGEX_SIGNER_PRIVATE_KEY'},
   'pacifica': {
     'address': '$PACIFICA_ADDRESS',
     'private_key': '$PACIFICA_PRIVATE_KEY',
@@ -106,6 +107,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Mexc,
     Nado,
     Risex,
+    Edgex,
     Pacifica,
     Evedex,
     Okx,
@@ -129,6 +131,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'grvt': Grvt,
     'nado': Nado,
     'risex': Risex,
+    'edgex': Edgex,
     'pacifica': Pacifica,
     'evedex': Evedex,
     'okx': Okx,

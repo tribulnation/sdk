@@ -85,8 +85,8 @@ raises, rather than quietly placing a different order.
   snapshot and the latest diff's `max_timestamp` on WS; Extended the WS frame `ts` (REST
   `depth` is `None`); OKX the `ts` of the snapshot or message on REST and WS; BingX
   the time of the snapshot or message on REST and WS; Pacifica the snapshot time `t` on
-  REST and WS; dYdX never sets it. Derived books (`limit`, `with_fees`, `scaled`, `copy`)
-  keep it, `merge` takes the oldest input's, and `update` takes the diff's.
+  REST and WS; dYdX and edgeX never set it. Derived books (`limit`, `with_fees`,
+  `scaled`, `copy`) keep it, `merge` takes the oldest input's, and `update` takes the diff's.
   `update` replaces, adds and removes (zero quantity) levels, then uncrosses the book:
   some venues' diff streams can cross (dYdX's Indexer does by design, see
   [Uncrossing the orderbook](https://docs.dydx.xyz/interaction/data/watch-orderbook))
