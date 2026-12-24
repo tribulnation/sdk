@@ -46,12 +46,13 @@ orders.
 > **Only partly verified on a live account** (2026-12-24, a few orders of minimum size):
 > a `POST_ONLY` order, a `MARKET` buy with `confirm`, `cancel_order`, `query_order`, fills
 > and their stream, a long position's size, and collateral, `leverage`, position limits and
-> the report while the account held no position. **Not yet:** a resting `LIMIT` order,
-> `reduce_only`, a buy priced above the band, `replace_order`, several orders at once,
-> `cancel_open_orders`, `set_leverage`, `fees`, `funding_payments`, `open_orders` with an
-> order resting, a position's entry and liquidation price, a short position, and API keys
-> created on edgeX's API page. Start with minimum sizes and check the results on edgeX.
-> Public market data is verified live (2026-12-23).
+> the report while the account held no position. `fees` ran on an account without rates of
+> its own. **Not yet:** a resting `LIMIT` order, `reduce_only`, a buy priced above the band,
+> `replace_order`, several orders at once, `cancel_open_orders`, `set_leverage`,
+> `funding_payments`, `open_orders` with an order resting, a position's entry and
+> liquidation price, a short position, and API keys created on edgeX's API page. Start with
+> minimum sizes and check the results on edgeX. Public market data is verified live
+> (2026-12-23).
 
 ## IDs
 
