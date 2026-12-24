@@ -179,7 +179,7 @@ class Sender:
     if state.block < self.block:
       raise NetworkError(f'The node is behind block {self.block}. Nothing was sent')
     self.state, self.block = state, state.block
-    if not self.unknown():
+    if self.nonce is None and not self.unknown():
       self.nonce = await self.client.transactions.nonce(block=state.block)
     try:
       first = max(0, state.block - LOOKBACK + 1)
@@ -188,11 +188,16 @@ class Sender:
       raise ApiError(
         'Nothing was sent: the node refused to search the last '
         f'{LOOKBACK} blocks for an order with this client_order_id, placed before a '
-        'restart. Use a node whose `eth_getLogs` takes that range',
+        'restart. If it limits `eth_getLogs`, use one that takes that range',
         *error.args,
       ) from error
-    ours = {sent.transaction.hash for sent in self.sent}
+    ours = {sent.transaction.hash: sent for sent in self.sent}
     others = [order for order in orders if order.transaction not in ours]
+    for order in orders:
+      # One that was given up, or refused, and ran all the same.
+      if (sent := ours.get(order.transaction)) is not None and sent.order is None:
+        sent.tried, sent.refused = True, False
+        sent.place(order)
     # One at a time, and kept: a node that limits its calls lets a retry go on from here.
     for order in others:
       if order.transaction not in self.references:

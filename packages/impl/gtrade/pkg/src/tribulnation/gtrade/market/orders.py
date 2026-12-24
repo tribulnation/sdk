@@ -146,6 +146,10 @@ async def find_sent(shared: Shared, placement: Placement) -> Sent | None:
     sent = adopt(shared, order, placement)
     await refresh(shared, sent)
     return sent
+  elif sent is not None and sent.order is not None:
+    # The search found it: it was taken for one that never ran.
+    await refresh(shared, sent)
+    return sent
 
 
 def adopt(shared: Shared, order: PlacedOrder, placement: Placement) -> Sent:

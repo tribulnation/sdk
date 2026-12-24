@@ -163,7 +163,8 @@ they place the order. Only that id retries an order.
 - While an order may still execute, one that would close the same position or open the other
   way raises `ApiError`. That error names its `client_order_id`, size and price: placing it
   again with them sends the same transaction again. When another program used that
-  transaction's number, the client gives it up after a minute of tries.
+  transaction's number, the client gives it up after a minute of tries; until then the node
+  refuses every order, on any market.
 - Until the first transaction is found, later orders reuse its transaction number, so only
   one of them can execute.
 - The id also works after a restart: every order carries a mark of it on the chain, and a new

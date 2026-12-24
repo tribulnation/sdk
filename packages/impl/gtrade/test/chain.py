@@ -132,6 +132,10 @@ class Chain:
   """Revert what is sent, though it passed when tried."""
   lose_answers: bool = False
   """Take a transaction, but answer the sender with a 502."""
+  late_refusal: bool = False
+  """Take a transaction, but say that its number is used."""
+  forget: bool = False
+  """Answer a repeated transaction with a 502 too."""
   drop: bool = False
   """Answer the sender with a 502, and take nothing."""
   down: bool = False
@@ -437,12 +441,16 @@ class Chain:
       if self.drop:
         raise ConnectionError
       elif raw in self.accepted:
+        if self.forget:
+          raise ConnectionError
         raise ValueError('already known')
       elif self.refuse is not None:
         raise ValueError(self.refuse)
       elif self.fields(raw)[0] < self.nonce:
         raise ValueError('nonce too low: address 0x1')
       self.accepted.append(raw)
+      if self.late_refusal:
+        raise ValueError('nonce too low: address 0x1')
       if self.lose_answers:
         raise ConnectionError
       return tx_hash(raw)

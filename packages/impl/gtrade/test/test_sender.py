@@ -2,6 +2,7 @@
 or the program restarts: every case through `place_order`."""
 
 import asyncio
+import contextlib
 from datetime import timedelta
 
 import pytest
@@ -170,6 +171,39 @@ async def test_a_nonce_another_program_used(
   monkeypatch.setattr(lookup, 'LAG', timedelta(0))
   await found.place_order(sell(client_order_id='a'), confirm=WAIT)
   assert 4 not in venue.node.trades
+
+
+@pytest.mark.parametrize('refused', [False, True], ids=['given up', 'refused'])
+async def test_an_order_written_off_that_ran(
+  venue: Venue, monkeypatch: pytest.MonkeyPatch, refused: bool
+):
+  """The node did not find it by its hash; its logs show it, and it is not repeated."""
+  found = await ready(venue.trader())
+  order = buy(client_order_id='a')
+  venue.node.blind, venue.node.lose_answers = True, True
+  if refused:
+    venue.node.lose_answers, venue.node.late_refusal = False, True
+  with pytest.raises(OrderRejected if refused else NetworkError):
+    venue.node.forget = True
+    await found.place_order(order)
+  venue.node.lose_answers = venue.node.late_refusal = venue.node.forget = False
+  venue.node.mine()
+  monkeypatch.setattr(lookup, 'LAG', timedelta(0))
+  for _ in range(3):
+    with contextlib.suppress(NetworkError):
+      await found.place_order(order)
+  venue.node.blind = False
+  response = await found.place_order(order, confirm=WAIT)
+  assert response.filled_qty and len(venue.node.receipts) == 1
+
+
+async def test_a_look_back_keeps_the_nonce_it_knows(venue: Venue):
+  """An order accepted and not mined yet does not lend its number to the next one."""
+  trader = venue.trader()
+  venue.node.mining = False
+  await (await ready(trader)).place_order(buy())
+  await (await ready(trader, ETH)).place_order(buy('0.01', '2200', 'a'))
+  assert nonces(venue) == [7, 8]
 
 
 async def test_a_transaction_the_node_lost(venue: Venue):
