@@ -43,6 +43,7 @@ CREDENTIAL_OVERRIDES = {
     'account_key': '$RISEX_ACCOUNT_KEY',
     'signer_key': '$RISEX_SIGNER_KEY',
   },
+  'edgex': {'signer_private_key': '$EDGEX_SIGNER_PRIVATE_KEY'},
   'evedex': {
     'api_key': '$EVEDEX_API_KEY',
     'private_key': '$EVEDEX_PRIVATE_KEY',

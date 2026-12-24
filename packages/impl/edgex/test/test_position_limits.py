@@ -21,6 +21,7 @@ BTC, ETH = '30000001', '30000002'
 def asset(edgex: FakeEdgex) -> dict[str, Any]:
   """The account edgeX answers, to edit: long 0.001 BTC at 50x, cross."""
   asset = copy.deepcopy(SAMPLES['asset'])
+  asset['account']['contractIdToMarginMode'] = {}
   edgex.answers['getAccountAsset'] = lambda query: asset
   edgex.answers['getTicker'] = lambda query: [
     {**SAMPLES['ticker'], 'markPrice': '46000'}
@@ -132,6 +133,17 @@ async def test_isolated_margin_blocks_the_pool(
   else:
     with pytest.raises(NotImplementedError):
       await account.perp_collateral(market)
+
+
+@pytest.mark.parametrize('market', [None, 'BTCUSDC'])
+async def test_unsent_margin_modes_are_missing_data(
+  account: EdgexPerpExchange, asset: dict[str, Any], market: str | None
+):
+  """The position is not taken for a cross one."""
+  del asset['account']['contractIdToMarginMode']
+  with pytest.raises(MissingData) as missing:
+    await account.perp_collateral(market)
+  assert missing.value.field == 'contractIdToMarginMode'
 
 
 async def test_leverage(account: EdgexPerpExchange, asset: dict[str, Any]):

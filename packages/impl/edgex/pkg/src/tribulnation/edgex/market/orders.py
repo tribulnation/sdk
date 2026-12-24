@@ -18,6 +18,7 @@ from tribulnation.sdk.core import (
   OpenInterestCapped,
   OrderNotFound,
   OrderRejected,
+  PositionLimitExceeded,
 )
 from tribulnation.sdk.market import Order, OrderResponse, OrderState
 from tribulnation.sdk.util import to_decimal
@@ -37,27 +38,33 @@ TIME_IN_FORCE: Mapping[Literal['LIMIT', 'POST_ONLY', 'MARKET'], TimeInForce] = {
   'MARKET': 'IMMEDIATE_OR_CANCEL',
 }
 """How long the limit order each SDK order type is sent as stays open."""
-OPEN_INTEREST_CAPPED = 'ORDER_OPEN_INTEREST_LIMIT_EXCEED'
-REFUSALS = frozenset(
-  {
-    'INSUFFICIENT_BALANCE',
-    'INVALID_PARAMETER',
-    'ORDER_AVAILABLE_AMOUNT_NOT_ENOUGH',
-    'ORDER_MARGIN_AVAILABLE_AMOUNT_NOT_ENOUGH',
-    'ORDER_LIMIT_PRICE_EXCEED_MAX_BUY_PRICE',
-    'ORDER_LIMIT_PRICE_EXCEED_MIN_SELL_PRICE',
-    'ORDER_SIZE_BELOW_MIN_ORDER_SIZE',
-    'ORDER_SIZE_EXCEED_MAX_ORDER_SIZE',
-    'ORDER_IS_REDUCE_ONLY_CANNOT_OPEN_POSITION',
-    'ORDER_REDUCE_ONLY_CONFLICT',
-    'ORDER_REDUCE_ONLY_FAILED',
-    'ORDER_CONTRACT_NOT_ENABLE_TRADE',
-    'ORDER_CONTRACT_NOT_ENABLE_OPEN_POSITION',
-    'ORDER_MAX_ACTIVE_ORDER_COUNT_LIMIT_EXCEED',
-  }
-)
-"""Codes that refuse an order for good. Any other leaves it uncertain, above all
-`ORDER_IDEMPOTENT_DATA_CONFLICT` and `ALREADY_EXISTS`: an order with that id may rest."""
+REMEMBERED_IDS = 10_000
+"""Client ids of sent orders remembered, to tell a repeat from a new order."""
+REFUSALS: Mapping[str, type[OrderRejected]] = {
+  'INSUFFICIENT_BALANCE': OrderRejected,
+  'INVALID_PARAMETER': OrderRejected,
+  'ORDER_AVAILABLE_AMOUNT_NOT_ENOUGH': OrderRejected,
+  'ORDER_MARGIN_AVAILABLE_AMOUNT_NOT_ENOUGH': OrderRejected,
+  'ORDER_POSSIBLE_LEAD_TO_ACCOUNT_LIQUIDATED': OrderRejected,
+  'ORDER_LIMIT_PRICE_EXCEED_MAX_BUY_PRICE': OrderRejected,
+  'ORDER_LIMIT_PRICE_EXCEED_MIN_SELL_PRICE': OrderRejected,
+  'ORDER_LIMIT_PRICE_BELOW_MIN_SELL_PRICE': OrderRejected,
+  'ORDER_SIZE_BELOW_MIN_ORDER_SIZE': OrderRejected,
+  'ORDER_SIZE_EXCEED_MAX_ORDER_SIZE': OrderRejected,
+  'ORDER_IS_REDUCE_ONLY_CANNOT_OPEN_POSITION': OrderRejected,
+  'ORDER_REDUCE_ONLY_CONFLICT': OrderRejected,
+  'ORDER_REDUCE_ONLY_FAILED': OrderRejected,
+  'ORDER_CONTRACT_NOT_ENABLE_TRADE': OrderRejected,
+  'ORDER_CONTRACT_NOT_ENABLE_OPEN_POSITION': OrderRejected,
+  'ORDER_MAX_ACTIVE_ORDER_COUNT_LIMIT_EXCEED': OrderRejected,
+  'ORDER_LEAD_TO_POSITION_EXCEED_MAX_SIZE': PositionLimitExceeded,
+  'ORDER_LEAD_TO_POSITION_EXCEED_MAX_SIZE_FOR_LEVERAGE': PositionLimitExceeded,
+  'ORDER_OPEN_INTEREST_LIMIT_EXCEED': OpenInterestCapped,
+}
+"""What each code that refuses an order for good raises. edgeX's documentation names only
+`INSUFFICIENT_BALANCE` and `INVALID_PARAMETER`; the rest are codes edgeX's own site shows.
+Any other code leaves the order in doubt, above all `ORDER_IDEMPOTENT_DATA_CONFLICT` and
+`ALREADY_EXISTS`: an order with that id may rest."""
 CANCELLED = frozenset({'SUCCESS', 'SUCCESS_ORDER_CANCELED', 'SUCCESS_ORDER_CANCELING'})
 """Results of an order that is, or is being, cancelled."""
 GONE = frozenset({'FAILED_ORDER_NOT_FOUND', 'FAILED_ORDER_FILLED'})
@@ -74,15 +81,6 @@ def error_code(exc: BadRequest) -> int | str | None:
   cause = exc.__cause__
   if isinstance(cause, ClientBadRequest):
     return cause.code
-
-
-def refused(exc: BadRequest) -> OrderRejected | None:
-  """The definitive refusal an answer to a placement stands for, if it is one."""
-  code = error_code(exc)
-  if code == OPEN_INTEREST_CAPPED:
-    return OpenInterestCapped(*exc.args)
-  elif code in REFUSALS:
-    return OrderRejected(*exc.args)
 
 
 def check_order(contract: Contract, *, qty: Decimal, price: Decimal):
@@ -120,7 +118,8 @@ async def place_order(
   qty, price = to_decimal(order['qty']), to_decimal(order['price'])
   check_order(contract, qty=qty, price=price)
   shared.require_signer()
-  client_id = order.get('client_order_id') or random_client_order_id()
+  given_id = order.get('client_order_id')
+  client_id = given_id or random_client_order_id()
   request: LimitOrderRequest = {
     'contractId': contract['contractId'],
     'type': 'LIMIT',
@@ -133,19 +132,22 @@ async def place_order(
     'expireTime': datetime.now(timezone.utc) + ORDER_LIFETIME,
   }
 
+  may_rest = client_id in shared.sent_ids
+  """Whether an earlier order with this id, of this call or another, may be placed."""
+
   async def send() -> CreatedOrder:
-    """Send the order, remembering its id when it may be placed without an answer that
-    says so."""
+    """Send the order, noting when it may be placed without an answer that says so."""
+    nonlocal may_rest
     try:
       return await shared.client.order.create(request)
     except ClientAuthError:
       raise
     except ClientBadRequest as exc:
-      if exc.code not in REFUSALS and exc.code != OPEN_INTEREST_CAPPED:
-        shared.uncertain.add(client_id)
+      if exc.code not in REFUSALS:
+        may_rest = True
       raise
     except BaseException:  # cancellation included: the order may be placed
-      shared.uncertain.add(client_id)
+      may_rest = True
       log.warning(
         'edgeX %s: no answer to the order with client id %s, which may be placed',
         contract['contractName'],
@@ -153,12 +155,23 @@ async def place_order(
       )
       raise
 
+  if given_id:
+    shared.sent_ids[given_id] = shared.sent_ids.get(given_id, 0) + 1
+    if len(shared.sent_ids) > REMEMBERED_IDS:
+      del shared.sent_ids[next(iter(shared.sent_ids))]
   try:
     placed = await shared.call(send)
   except BadRequest as exc:
-    if client_id not in shared.uncertain and (refusal := refused(exc)) is not None:
-      raise refusal from exc
-    raise
+    code = error_code(exc)
+    if not isinstance(code, str) or code not in REFUSALS:
+      raise
+    # A count other than one: another call sent the id meanwhile, or it was forgotten.
+    if may_rest or (given_id and shared.sent_ids.get(given_id) != 1):
+      raise BadRequest(
+        *exc.args, f'an earlier order with client id {client_id} may rest'
+      ) from exc
+    shared.sent_ids.pop(client_id, None)
+    raise REFUSALS[code](*exc.args) from exc
   return OrderResponse(id=placed['orderId'], details=placed)
 
 

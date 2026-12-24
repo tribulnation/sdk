@@ -69,9 +69,9 @@ class Shared(SDK):
     default_factory=dict[str, Subscription[ExchangeTrade]]
   )
   """The account's one shared upstream of fills, once opened."""
-  uncertain: set[str] = field(default_factory=set[str])
-  """Client ids of orders that may be placed, or were, without the caller getting the
-  order id: a later refusal proves nothing about them."""
+  sent_ids: dict[str, int] = field(default_factory=dict[str, int])
+  """How many calls sent each client id the caller gave, oldest first: an order may rest
+  under each, so another call's refusal proves nothing about it."""
   reads: SharedReads = field(default_factory=SharedReads)
   """Reads shared between markets and concurrent callers."""
   ticker_lock: asyncio.Lock = field(default_factory=asyncio.Lock)

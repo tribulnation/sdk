@@ -40,7 +40,7 @@ venue = EdgexMarket.new(
 edgeX lets you create an API key only after you stake 1,000 EDGE from your Spot account, on
 [its API page](https://pro.edgex.exchange/en-US/edgex-api). Unset credentials fall back to
 `EDGEX_ACCOUNT_ID`, `EDGEX_API_KEY`, `EDGEX_API_SECRET`, `EDGEX_PASSPHRASE` and
-`EDGEX_SIGNER_PRIVATE_KEY`.
+`EDGEX_SIGNER_PRIVATE_KEY`, the last only when `api_key` is unset too.
 
 > **Account methods, orders and `Report` are not yet verified on a live account.** They are
 > tested offline only. Public market data is verified live.

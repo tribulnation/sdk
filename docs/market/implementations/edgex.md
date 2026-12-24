@@ -39,7 +39,9 @@ Create it on [edgeX's API page](https://pro.edgex.exchange/en-US/edgex-api).
 An API key belongs to one edgeX account, whose id is `trading_account_id`. The key, its
 secret and its passphrase read the account, cancel its orders, set its leverage and stream
 its fills. Placing orders also needs the signer key, which is optional. With the fields
-omitted, `edgex` reads the variables above.
+omitted, `edgex` reads the variables above, `EDGEX_SIGNER_PRIVATE_KEY` only when `api_key`
+is omitted too: an account with its own `api_key` and no `signer_private_key` places no
+orders.
 
 > **Not yet verified on a live account.** Everything that needs an API key is written from
 > edgeX's documentation and tested offline: orders, cancels, fills, funding payments,
@@ -85,7 +87,8 @@ omitted, `edgex` reads the variables above.
   next settlement; `funding_rates` reports the settled rates.
 - edgeX's documents disagree on whether a settled rate is charged at that settlement or at
   the next one. The SDK stamps it with that settlement, which no funding payment has
-  confirmed yet.
+  confirmed yet. So the forecast in `next_funding` and `perp_stats` may be one period late
+  or early.
 
 ### Orders
 
@@ -101,16 +104,20 @@ Not yet verified on a live account.
 - Acceptance is asynchronous: `place_order` returns the order id with `filled_qty=None`. A
   `POST_ONLY` that would cross and a `MARKET` that matches nothing are expected to end
   cancelled, without `OrderRejected`. With `confirm`, `filled_qty` is known once the order
-  is final and all it matched has settled; it stays `None` when edgeX does not say.
+  is final and all it matched has settled; it stays `None` when edgeX does not say. That
+  edgeX sends the sizes this needs is unproven, so `filled_qty` may never be known.
 - **If you retry `place_order` yourself, or use `Context.retried()`, pass a
   `client_order_id`.** Without one each run of the call makes a new id and can place a
   second order. A lost answer is logged as a warning with the client order id; look it up
   with `market.shared.client.order.get_by_client_id([...])`, though an empty answer right after
-  the failure proves nothing. A later refusal of that id raises `BadRequest`, not
-  `OrderRejected`, since the first order may rest. The same goes for an id edgeX refused
-  with a code not known to be final, or whose `confirm` or batch was cancelled.
-- `OrderRejected` is raised only for refusals known to be final, and `OpenInterestCapped`
-  at the open-interest cap. Any other refusal is a `BadRequest`.
+  the failure proves nothing.
+- Once an order was sent with a `client_order_id` you gave, unless edgeX refused it for
+  good, a refused repeat of that id raises `BadRequest`, not `OrderRejected`: the first
+  order may rest. **Only the client object that sent them remembers the ids, the last
+  10,000.** After a restart, look the order up before sending it again.
+- `OrderRejected` is raised only for refusals known to be final: `PositionLimitExceeded`
+  past the maximum position, `OpenInterestCapped` at the open-interest cap. Any other
+  refusal is a `BadRequest`.
 - `query_order` and `open_orders` raise `MissingData` when edgeX does not send how much an
   order filled, rather than report 0. `filled_qty` can still grow just after `active` turns
   false, while matched size settles: use `confirm` to wait for it. `open_orders` and `cancel_open_orders` cover the
@@ -119,6 +126,9 @@ Not yet verified on a live account.
   `replace_order` cancels, then places: for a moment both orders can fill. `cancel_orders`
   sends one request and raises `OrderNotFound` when the orders it did not cancel are gone,
   or `ApiError` when one may still rest.
+- **An order edgeX does not know yet looks gone**, so cancelling it straight after placing
+  can raise `OrderNotFound` while it goes on to rest, and `replace_order` can leave both
+  orders resting.
 
 ### Account
 
@@ -134,7 +144,8 @@ Not yet verified on a live account.
   appear in both: match them by `Trade.id`.
 - Collateral is one cross pool, `<account>:perp`. Isolated margin is not supported:
   `perp_collateral` raises `NotImplementedError` when the market, or any open position, is
-  isolated.
+  isolated. It and the report's `snapshot` raise `MissingData` when edgeX sends no margin
+  modes; a contract missing from those it sends is cross.
 - `leverage()` is the contract's setting, else the account's, else the contract's default,
   within the contract's and the account's maximums. `set_leverage` takes whole numbers and
   is refused while orders are open: set it before trading.

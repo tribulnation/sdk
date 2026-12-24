@@ -1,7 +1,6 @@
 """`place_order(..., confirm=...)`: the fill is known only once all it matched settled."""
 
 import asyncio
-import logging
 from datetime import timedelta
 from decimal import Decimal as D
 
@@ -126,17 +125,15 @@ async def test_an_unproven_fill_is_unknown(
   assert (response.id, response.filled_qty) == ('7', None)
 
 
-async def test_cancelling_confirm_keeps_the_placed_order_in_mind(
-  edgex: FakeEdgex, account: EdgexPerpExchange, caplog: pytest.LogCaptureFixture
+async def test_a_cancelled_confirm_keeps_the_placed_order_in_mind(
+  edgex: FakeEdgex, account: EdgexPerpExchange
 ):
-  """The caller never got the order's id: it is logged, and a refused repeat of the
-  client id is not `OrderRejected`."""
+  """The caller never got the order's id: a refused repeat of the client id is not
+  `OrderRejected`."""
   reads(edgex, [None])
   mine: Order = {**SELL, 'client_order_id': '77'}
-  with caplog.at_level(logging.WARNING):
-    with pytest.raises(asyncio.TimeoutError):
-      await asyncio.wait_for(account.place_order('BTCUSDC', mine, confirm=WAIT), 1)
-  assert 'order 7' in caplog.text
+  with pytest.raises(asyncio.TimeoutError):
+    await asyncio.wait_for(account.place_order('BTCUSDC', mine, confirm=WAIT), 1)
 
   def refuse(body: dict[str, Any]) -> Any:
     """Refuse the repeat, for want of the margin the first order holds."""

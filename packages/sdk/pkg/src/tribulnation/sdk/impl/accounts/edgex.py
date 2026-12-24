@@ -20,8 +20,10 @@ class Edgex(VenueAccount):
   """edgeX API secret"""
   passphrase: str = field(default='$EDGEX_PASSPHRASE', repr=False)
   """edgeX API passphrase"""
-  signer_private_key: str = field(default='$EDGEX_SIGNER_PRIVATE_KEY', repr=False)
-  """The key that signs orders (hex). Optional: only placing orders needs it."""
+  signer_private_key: str | None = field(default=None, repr=False)
+  """The key that signs orders (hex). Optional: only placing orders needs it. Defaults to
+  `$EDGEX_SIGNER_PRIVATE_KEY`, but only when `api_key` is left at its default too: another
+  account's API key never gets that signer."""
   validate: bool = True
   """Whether to type-validate incoming responses."""
 
@@ -48,7 +50,10 @@ class Edgex(VenueAccount):
   @property
   def resolved_signer_private_key(self) -> str | None:
     """The signer key; always optional."""
-    return resolve_env_var(self.signer_private_key, require=False)
+    signer = self.signer_private_key
+    if signer is None and self.api_key == Edgex.api_key:
+      signer = '$EDGEX_SIGNER_PRIVATE_KEY'
+    return resolve_env_var(signer, require=False)
 
   def verify_env_vars(self):
     """Fail before constructing clients when a private account lacks a credential."""

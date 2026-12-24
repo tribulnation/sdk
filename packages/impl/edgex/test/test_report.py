@@ -19,6 +19,7 @@ from .conftest import KEYS, SAMPLES, FakeEdgex
 def asset(edgex: FakeEdgex) -> dict[str, Any]:
   """The account edgeX answers, to edit."""
   asset = copy.deepcopy(SAMPLES['asset'])
+  asset['account']['contractIdToMarginMode'] = {}
   edgex.answers['getAccountAsset'] = lambda query: asset
   return asset
 
@@ -59,7 +60,9 @@ async def test_a_short_and_zeros(report: Report, asset: dict[str, Any]):
   assert (await report.snapshot()).snapshot.subaccounts[0].positions == {}
 
 
-@pytest.mark.parametrize('missing', ['legacyAmount', 'balance', 'value', 'contract'])
+@pytest.mark.parametrize(
+  'missing', ['legacyAmount', 'balance', 'value', 'contract', 'margin modes']
+)
 async def test_a_partial_answer_is_refused(
   report: Report, asset: dict[str, Any], missing: str
 ):
@@ -70,6 +73,8 @@ async def test_a_partial_answer_is_refused(
     asset['collateralList'] = []
   elif missing == 'value':
     asset['positionAssetList'] = []
+  elif missing == 'margin modes':
+    del asset['account']['contractIdToMarginMode']
   else:
     asset['positionList'][0]['contractId'] = '30000009'
   with pytest.raises(ApiError):

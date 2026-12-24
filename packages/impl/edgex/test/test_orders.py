@@ -10,6 +10,7 @@ from typing_extensions import Any
 import pytest
 
 from tribulnation.edgex import EdgexMarket
+from tribulnation.edgex.market import orders
 from tribulnation.edgex.market.exchanges import EdgexPerpExchange
 from tribulnation.sdk import Context
 from tribulnation.sdk.core import (
@@ -21,12 +22,13 @@ from tribulnation.sdk.core import (
   OpenInterestCapped,
   OrderNotFound,
   OrderRejected,
+  PositionLimitExceeded,
   RateLimited,
   ValidationError,
 )
 from tribulnation.sdk.market import Order
 
-from .conftest import KEYS, SAMPLES, Dropped, FakeEdgex, Refused
+from .conftest import KEYS, SAMPLES, SIGNER, Dropped, FakeEdgex, Refused
 
 BUY: Order = {'type': 'LIMIT', 'qty': '0.002', 'price': '46000.1'}
 MINE: Order = {**BUY, 'client_order_id': '77'}
@@ -187,6 +189,10 @@ async def test_a_retry_sends_the_identical_order(
     (REFUSAL, OrderRejected),
     ('INVALID_PARAMETER', OrderRejected),
     ('ORDER_LIMIT_PRICE_EXCEED_MAX_BUY_PRICE', OrderRejected),
+    ('ORDER_LIMIT_PRICE_BELOW_MIN_SELL_PRICE', OrderRejected),
+    ('ORDER_POSSIBLE_LEAD_TO_ACCOUNT_LIQUIDATED', OrderRejected),
+    ('ORDER_LEAD_TO_POSITION_EXCEED_MAX_SIZE', PositionLimitExceeded),
+    ('ORDER_LEAD_TO_POSITION_EXCEED_MAX_SIZE_FOR_LEVERAGE', PositionLimitExceeded),
     ('ORDER_OPEN_INTEREST_LIMIT_EXCEED', OpenInterestCapped),
     ('ORDER_IDEMPOTENT_DATA_CONFLICT', BadRequest),
     ('ALREADY_EXISTS', BadRequest),
@@ -215,10 +221,30 @@ async def test_a_refusal_after_a_lost_answer_in_one_call(
   answer_orders(edgex, [Dropped(), Refused(REFUSAL)])
   with caplog.at_level(logging.WARNING):
     with Context().retried(NetworkError, max_retries=1, base_delay=0).use():
-      with pytest.raises(BadRequest):
+      with pytest.raises(BadRequest) as refused:
         await account.place_order('BTCUSDC', BUY)
   [first, _] = edgex.asked('createOrder')
   assert first['clientOrderId'] in caplog.text
+  earlier = f'an earlier order with client id {first["clientOrderId"]} may rest'
+  assert earlier in str(refused.value)
+
+
+async def test_a_refusal_after_an_unknown_code_in_one_call(
+  edgex: FakeEdgex, account: EdgexPerpExchange
+):
+  """A code not known to be final leaves the first attempt in doubt too."""
+  sent: set[str] = set()
+
+  def create(body: dict[str, Any]) -> Any:
+    """Refuse each id's first attempt with the unknown code, and its next for good."""
+    known = body['clientOrderId'] in sent
+    sent.add(body['clientOrderId'])
+    raise Refused(REFUSAL if known else 'SOMETHING_NEW')
+
+  edgex.answers['createOrder'] = create
+  with Context().retried(BadRequest, max_retries=1, base_delay=0).use():
+    with pytest.raises(BadRequest, match='may rest'):
+      await account.place_order('BTCUSDC', BUY)
 
 
 @pytest.mark.parametrize(
@@ -227,6 +253,7 @@ async def test_a_refusal_after_a_lost_answer_in_one_call(
     (Dropped(), NetworkError),
     (Refused('INTERNAL', 500), ApiError),
     (Refused('SLOW', 429), RateLimited),
+    (Refused('CREATE_ORDER_RATE_LIMIT_EXCEED', 200), RateLimited),
     (Refused('GATEWAY_INTERNAL_ERROR', 200), BadRequest),
     (Refused(None, 408), ApiError),
     (Refused(None, 409), ApiError),
@@ -235,15 +262,69 @@ async def test_a_refusal_after_a_lost_answer_in_one_call(
 async def test_a_refusal_after_an_uncertain_answer_in_a_second_call(
   edgex: FakeEdgex, account: EdgexPerpExchange, lost: Exception, error: type[Exception]
 ):
-  """The account remembers the uncertain id, and only that one."""
+  """The client remembers the id in doubt, and only that one."""
   answer_orders(edgex, [lost, Refused(REFUSAL), Refused(REFUSAL)])
   with pytest.raises(error) as first:
     await account.place_order('BTCUSDC', MINE)
   assert type(first.value) is error
-  with pytest.raises(BadRequest):
+  with pytest.raises(BadRequest, match='an earlier order with client id 77 may rest'):
     await account.place_order('BTCUSDC', MINE)
   with pytest.raises(OrderRejected):
     await account.place_order('BTCUSDC', {**MINE, 'client_order_id': '78'})
+
+
+async def test_a_refusal_of_an_accepted_id(
+  edgex: FakeEdgex, account: EdgexPerpExchange
+):
+  """The accepted order may rest, however often its repeat is refused. A new client
+  remembers nothing."""
+  answer_orders(edgex, ['7', *(Refused(REFUSAL) for _ in range(3))])
+  await account.place_order('BTCUSDC', MINE)
+  for _ in range(2):
+    with pytest.raises(BadRequest):
+      await account.place_order('BTCUSDC', MINE)
+  async with EdgexMarket.new(**KEYS, signer_private_key=SIGNER) as restarted:
+    with pytest.raises(OrderRejected):
+      await restarted.perp.place_order('BTCUSDC', MINE)
+
+
+async def test_a_refusal_of_an_id_sent_twice_at_once(
+  edgex: FakeEdgex, account: EdgexPerpExchange
+):
+  """The other order of the batch may rest, then and later."""
+  market = await account.market('BTCUSDC')
+  answer_orders(edgex, [Refused(REFUSAL), '7', Refused(REFUSAL)])
+  results = await market.place_orders([MINE, MINE])
+  [refused] = [result for result in results if isinstance(result, Exception)]
+  assert 'an earlier order with client id 77 may rest' in str(refused)
+  with pytest.raises(BadRequest, match='an earlier order with client id 77 may rest'):
+    await market.place_order(MINE)
+
+
+async def test_an_id_refused_for_good_can_be_refused_again(
+  edgex: FakeEdgex, account: EdgexPerpExchange
+):
+  """Nothing ever rested under it."""
+  answer_orders(edgex, [Refused(REFUSAL), Refused(REFUSAL)])
+  for _ in range(2):
+    with pytest.raises(OrderRejected):
+      await account.place_order('BTCUSDC', MINE)
+
+
+async def test_only_the_last_ids_given_are_remembered(
+  edgex: FakeEdgex, account: EdgexPerpExchange, monkeypatch: pytest.MonkeyPatch
+):
+  """The oldest is forgotten first; generated ids take no room."""
+  monkeypatch.setattr(orders, 'REMEMBERED_IDS', 2)
+  answer_orders(edgex, ['7', '8', '9', '10', *(Refused(REFUSAL) for _ in range(3))])
+  mine: list[Order] = [{**BUY, 'client_order_id': id} for id in ('77', '78', '79')]
+  for order in (*mine, BUY):
+    await account.place_order('BTCUSDC', order)
+  for order in mine[1:]:
+    with pytest.raises(BadRequest):
+      await account.place_order('BTCUSDC', order)
+  with pytest.raises(OrderRejected):
+    await account.place_order('BTCUSDC', mine[0])
 
 
 async def test_an_unreadable_answer_is_a_lost_one(
@@ -283,12 +364,11 @@ async def test_cancelling_a_placement_leaves_it_uncertain(
 async def test_cancelling_a_batch_keeps_its_accepted_orders_in_mind(
   edgex: FakeEdgex,
   account: EdgexPerpExchange,
-  caplog: pytest.LogCaptureFixture,
   replace: bool,
 ):
   """The caller loses the accepted order's answer along with the pending one's."""
   market = await account.market('BTCUSDC')
-  orders: list[Order] = [MINE, {**MINE, 'client_order_id': '78'}]
+  batch: list[Order] = [MINE, {**MINE, 'client_order_id': '78'}]
   edgex.answers['cancelOrderById'] = lambda body: {
     'cancelResultMap': dict.fromkeys(body['orderIdList'], 'SUCCESS')
   }
@@ -300,19 +380,18 @@ async def test_cancelling_a_batch_keeps_its_accepted_orders_in_mind(
     return {'orderId': '7'}
 
   edgex.answers['createOrder'] = create
-  with caplog.at_level(logging.WARNING):
-    with Context().retried(NetworkError, max_retries=1, base_delay=60).use():
-      with pytest.raises(asyncio.TimeoutError):
-        await asyncio.wait_for(
-          market.replace_orders([('1', orders[0]), ('2', orders[1])])
-          if replace
-          else market.place_orders(orders),
-          1,
-        )
-  assert "['77', '78']" in caplog.text
-  answer_orders(edgex, [Refused(REFUSAL)])
-  with pytest.raises(BadRequest):
-    await market.place_order(MINE)
+  with Context().retried(NetworkError, max_retries=1, base_delay=60).use():
+    with pytest.raises(asyncio.TimeoutError):
+      await asyncio.wait_for(
+        market.replace_orders([('1', batch[0]), ('2', batch[1])])
+        if replace
+        else market.place_orders(batch),
+        1,
+      )
+  answer_orders(edgex, [Refused(REFUSAL), Refused(REFUSAL)])
+  for order in batch:
+    with pytest.raises(BadRequest):
+      await market.place_order(order)
 
 
 @pytest.mark.parametrize(
@@ -425,6 +504,7 @@ async def test_cancel_open_orders_without_any(
   [
     ('SUCCESS', True),
     ('FAILED_ORDER_FILLED', True),
+    ('FAILED_ORDER_NOT_FOUND', True),
     ('FAILED_ORDER_UNKNOWN_STATUS', False),
   ],
 )

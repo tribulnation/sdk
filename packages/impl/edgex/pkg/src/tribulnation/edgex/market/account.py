@@ -39,8 +39,18 @@ def held(
 
 
 def isolated(asset: AccountAsset, contract_id: str) -> bool:
-  """Whether the account margins the contract apart from its cross pool."""
-  return asset['account'].get('contractIdToMarginMode', {}).get(contract_id) == '1'
+  """Whether the account margins the contract apart from its cross pool; one edgeX lists
+  no margin mode for is cross.
+
+  Raises:
+    MissingData: edgeX sent no margin modes at all.
+  """
+  modes = asset['account'].get('contractIdToMarginMode')
+  if modes is None:
+    raise MissingData(
+      'edgeX sent no margin modes', market_id='perp', field='contractIdToMarginMode'
+    )
+  return modes.get(contract_id) == '1'
 
 
 def perp_position(asset: AccountAsset, contract: Contract) -> PerpPosition:
@@ -63,7 +73,7 @@ def perp_collateral(asset: AccountAsset, contract: Contract | None) -> PerpColla
   Raises:
     NotImplementedError: The contract, or any open position, is isolated: edgeX does
       not say what backs it, nor whether the pool's totals include it.
-    MissingData: edgeX sent no USDC row.
+    MissingData: edgeX sent no margin modes, or no USDC row.
   """
   ids = [p['contractId'] for p in asset['positionList'] if p['openSize']]
   if contract is not None:

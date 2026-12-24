@@ -64,6 +64,34 @@ async def test_sdks_build_the_keys_account(keys: None, monkeypatch: pytest.Monke
   assert credentials is not None and credentials.signer is None
 
 
+@pytest.mark.parametrize(
+  ('account', 'signs'),
+  [
+    (accounts.Edgex(), True),
+    (accounts.Edgex(api_key='$OTHER_KEY'), False),
+    (accounts.Edgex(api_key='$OTHER_KEY', signer_private_key=SIGNER), True),
+    (
+      accounts.Edgex(
+        api_key='$OTHER_KEY', signer_private_key='$EDGEX_SIGNER_PRIVATE_KEY'
+      ),
+      True,
+    ),
+  ],
+  ids=['all default', 'own key', 'own key and signer', 'own key, signer variable'],
+)
+async def test_the_signer_variable_goes_with_the_api_key_variable(
+  keys: None, monkeypatch: pytest.MonkeyPatch, account: accounts.Edgex, signs: bool
+):
+  """Another account's API key does not pick up the signer in the environment."""
+  monkeypatch.setenv('OTHER_KEY', 'other')
+  monkeypatch.setenv('EDGEX_SIGNER_PRIVATE_KEY', SIGNER)
+  venue = MarketSDK({'main': account}).all['main']
+  assert isinstance(venue, EdgexMarket)
+  credentials = venue.shared.client.http.credentials
+  assert credentials is not None
+  assert (credentials.signer is not None) is signs
+
+
 async def test_a_public_account_has_no_credentials(keys: None):
   """`public` ignores the variables, and has nothing to report on."""
   account = accounts.Edgex(public=True)

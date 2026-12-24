@@ -66,7 +66,8 @@ class Report(Public, SDKReport):
     Raises:
       NotImplementedError: A position is isolated: edgeX does not say whether the
         balance includes its margin.
-      MissingData: edgeX sent no balance, or a position without its value.
+      MissingData: edgeX sent no balance, a position without its value, or no margin
+        modes.
     """
     asset = await self.shared.asset(ttl=None)
     positions: dict[str, Position] = {}

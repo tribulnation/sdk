@@ -60,7 +60,8 @@ class EdgexPerpExchange(Public, PerpExchange):
     ttl: timedelta | None = None,
   ) -> Mapping[str, PerpStats]:
     """Pricing and funding of the named contracts, or of every displayed one, from one
-    request."""
+    request. edgeX's documents disagree on whether a settled rate is charged at that
+    settlement or at the next, so the funding forecast may be one period late or early."""
     return await stats.perp_stats(self.shared, markets, ttl=ttl)
 
   @overload

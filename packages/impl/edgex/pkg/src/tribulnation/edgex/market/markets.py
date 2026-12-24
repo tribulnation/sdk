@@ -1,6 +1,5 @@
 """The perpetual Market object; market ids are contract names (`BTCUSDC`)."""
 
-import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -138,7 +137,9 @@ class EdgexPerpMarket(Public, PerpMarket):
 
   async def next_funding(self, *, ttl: timedelta | None = None) -> NextFunding:
     """edgeX's forecast of the next funding rate, positive when longs pay, and when it
-    settles, from every contract's tickers in one request. No premium is reported."""
+    settles, from every contract's tickers in one request. No premium is reported.
+    edgeX's documents disagree on whether a settled rate is charged at that settlement
+    or at the next, so the forecast may be one period late or early."""
     return await stats.next_funding(self.shared, self.name, ttl=ttl)
 
   def funding_rates(
@@ -167,20 +168,26 @@ class EdgexPerpMarket(Public, PerpMarket):
     Acceptance is asynchronous, so `filled_qty` is `None` without `confirm`. A `POST_ONLY`
     order that would cross and a `MARKET` one that matches nothing are expected to be
     accepted, then end cancelled, without raising `OrderRejected`. `confirm` polls until
-    the order is final and all it matched has settled.
+    the order is final and all it matched has settled. That edgeX sends the sizes this
+    needs is unproven, so `filled_qty` may stay `None`.
 
-    A lost answer is logged as a warning with the client order id. After one, after a
-    refusal not known to be final, or after a cancelled `confirm` or batch, no later
-    refusal of that id is `OrderRejected`. Within one call, a retry sends the identical request.
-    **If you retry the call itself, `Context.retried()` included, pass a
-    `client_order_id`**: without one each run makes a new id and can place a second
-    order.
+    Within one call, a retry sends the identical request. **If you retry the call
+    itself, `Context.retried()` included, pass a `client_order_id`**: without one each
+    run makes a new id and can place a second order. A lost answer is logged as a
+    warning with the client order id.
+
+    Once an order was sent with an id you gave, unless edgeX refused it for good, a
+    refused repeat of that id is a `BadRequest`, not `OrderRejected`: the first order
+    may rest. Only this client object remembers the ids, the last 10,000. After a
+    restart, look the order up before sending it again.
 
     Raises:
       AuthError: The client has no signer key.
       ValueError: The size is zero, the price is not positive, either is off-grid, or
         edgeX has no such setting.
       OrderRejected: edgeX refused the order for good: nothing rests.
+      PositionLimitExceeded: The order would take the position past edgeX's maximum, at
+        the account's leverage or at all.
       OpenInterestCapped: The contract is at its open-interest cap, where edgeX only
         accepts `reduce_only` orders.
     """
@@ -188,41 +195,11 @@ class EdgexPerpMarket(Public, PerpMarket):
     response = await orders.place_order(
       self.shared, contract, order, settings.get('edgex', {})
     )
-    try:
-      return await wait_final(
-        response,
-        lambda: orders.settled_fill(self.shared, contract, response.id),
-        confirm,
-      )
-    except asyncio.CancelledError:
-      log.warning(
-        '%s: cancelled confirming order %s, which is placed', self.id, response.id
-      )
-      if client_id := order.get('client_order_id'):
-        self.shared.uncertain.add(client_id)
-      raise
-
-  async def place_orders(
-    self,
-    orders: Sequence[Order],
-    *,
-    settings: Settings = {},
-    confirm: timedelta | None = None,
-  ) -> Sequence[OrderResponse | Exception]:
-    """Place several orders at once, each as `place_order` does. Cancelling the call
-    loses every answer, so it leaves all their client ids uncertain."""
-    try:
-      return await super().place_orders(orders, settings=settings, confirm=confirm)
-    except asyncio.CancelledError:
-      ids = [id for order in orders if (id := order.get('client_order_id'))]
-      self.shared.uncertain.update(ids)
-      log.warning(
-        '%s: cancelled placing %s orders, which may be placed; their client ids: %s',
-        self.id,
-        len(orders),
-        ids,
-      )
-      raise
+    return await wait_final(
+      response,
+      lambda: orders.settled_fill(self.shared, contract, response.id),
+      confirm,
+    )
 
   async def query_order(self, id: str) -> OrderState | None:
     """Look an order up, open or closed. A new one may be unknown for a moment.
@@ -244,38 +221,25 @@ class EdgexPerpMarket(Public, PerpMarket):
     """Cancel an order. The cancel may still be in progress when this returns, so a fill
     can follow it: for a moment, `replace_order` can have both orders fill.
 
+    An order edgeX does not know yet looks gone, so `replace_order` straight after
+    placing can leave both orders resting.
+
     Raises:
-      OrderNotFound: The order no longer rests.
+      OrderNotFound: The order no longer rests, or edgeX does not know it yet.
       ApiError: The order was not cancelled, or edgeX did not say.
     """
     return await orders.cancel_orders(self.shared, [id])
 
   async def cancel_orders(self, ids: Sequence[str], *, settings: Settings = {}) -> Any:
-    """Cancel orders in one request; see `cancel_order`.
+    """Cancel orders in one request; see `cancel_order`. Those edgeX does not know yet
+    look gone too, and may rest.
 
     Raises:
-      OrderNotFound: The orders that were not cancelled no longer rest.
+      OrderNotFound: The orders that were not cancelled no longer rest, or edgeX does
+        not know them yet.
       ApiError: Another order was not cancelled, or edgeX did not say.
     """
     return await orders.cancel_orders(self.shared, ids)
-
-  async def replace_orders(
-    self, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}
-  ) -> Sequence[OrderResponse | Exception]:
-    """Replace several orders at once, each as `replace_order` does. Cancelling the call
-    loses every answer, so it leaves all the new client ids uncertain."""
-    try:
-      return await super().replace_orders(orders, settings=settings)
-    except asyncio.CancelledError:
-      ids = [id for _, order in orders if (id := order.get('client_order_id'))]
-      self.shared.uncertain.update(ids)
-      log.warning(
-        '%s: cancelled replacing %s orders, which may be placed; their client ids: %s',
-        self.id,
-        len(orders),
-        ids,
-      )
-      raise
 
   async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
     """Cancel the orders `open_orders` lists, in one request.
@@ -346,6 +310,7 @@ class EdgexPerpMarket(Public, PerpMarket):
 
     Raises:
       NotImplementedError: The contract, or any open position, is isolated.
+      MissingData: edgeX sent no margin modes, or no USDC row.
     """
     contract = await self.shared.contract(self.name)
     return account.perp_collateral(await self.shared.asset(ttl=ttl), contract)

@@ -33,7 +33,7 @@ class EdgexMarket(Public, TradingVenue):
     account_id: str | None = None,
   ):
     """Build a venue for one account. With `public`, market data only. Unset
-    credentials fall back to `EDGEX_*`.
+    credentials fall back to `EDGEX_*`, the signer key only when `api_key` does too.
 
     Args:
       trading_account_id: The edgeX account the API key belongs to
@@ -41,7 +41,8 @@ class EdgexMarket(Public, TradingVenue):
       api_key: The API key.
       api_secret: Its secret.
       passphrase: Its passphrase.
-      signer_private_key: The key that signs orders.
+      signer_private_key: The key that signs orders. With an `api_key` and without this,
+        the venue places no orders.
       public: Skip credentials.
       validate: Validate responses.
       account_id: Root SDK account key, the first segment of every market ID;
