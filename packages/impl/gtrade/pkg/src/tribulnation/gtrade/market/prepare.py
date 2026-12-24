@@ -10,7 +10,7 @@ from typed_gtrade.trading.schemas import Market, TransactionRequest
 from tribulnation.sdk.core import ApiError, Error, OrderRejected
 
 from ..core import COLLATERAL_INDEX, MARKETS_TTL, Shared
-from ..sender import Placement, Sent, reference_of
+from ..sent import Placement, Sent, reference_of
 from .account import leverage
 from .common import listed
 
@@ -23,6 +23,8 @@ PRICE_STEP = Decimal(1).scaleb(-10)
 """The precision of a price in the contract."""
 UNITS = 10**6
 """USDC's smallest units in one."""
+DUST = Decimal('0.01')
+"""The largest part of a position that is closed with the rest though not asked for."""
 
 
 def random_client_order_id() -> str:
@@ -39,18 +41,16 @@ def expected_price(limit: Decimal, *, buys: bool) -> Decimal:
 
 
 async def pair_of(shared: Shared, symbol: str) -> Market:
-  """The market, as last read when the API does not answer: closing needs only its number.
+  """The market, as first read: its number and its size step stay, and a close does not
+  depend on the API.
 
   Raises:
     ValueError: gTrade has no such market.
   """
-  try:
+  if symbol in shared.pairs:
+    return shared.pairs[symbol]
+  else:
     return await shared.market(symbol)
-  except Error:
-    if symbol in shared.pairs:
-      log.warning('gTrade markets were not read: the last list is used', exc_info=True)
-      return shared.pairs[symbol]
-    raise
 
 
 def closable(
@@ -116,7 +116,7 @@ def closable(
 def describe(sent: Sent) -> str:
   """An order that did not land yet, for an error, with the way out when there is one."""
   placement = sent.placement
-  if placement is None or sent.accepted:
+  if placement is None:
     return str(sent)
   else:
     return (
@@ -163,9 +163,9 @@ async def build(
   """
   try:
     if position is None:
-      return await build_open(shared, placement, market=market, state=state)
+      return await build_open(shared, placement, state=state)
     else:
-      return await build_close(
+      return build_close(
         shared, placement, market=market, state=state, position=position
       )
   except ClientLogicError as error:
@@ -173,12 +173,13 @@ async def build(
 
 
 async def build_open(
-  shared: Shared, placement: Placement, *, market: Market, state: TraderState
+  shared: Shared, placement: Placement, *, state: TraderState
 ) -> TransactionRequest:
   """The call that opens a position of the order's size at the mark price. The contract
   takes collateral and computes the size when it fills, so the two differ slightly."""
   symbol, qty = placement.symbol, placement.qty
   multiple = leverage(shared, symbol)
+  market = await shared.market(symbol)
   if not listed(market):
     raise OrderRejected(f'gTrade {symbol} takes no new positions now')
   mark = await mark_of(shared, placement)
@@ -206,11 +207,11 @@ async def build_open(
     expected_price=expected_price(placement.price, buys=qty > 0),
     max_slippage=BAND,
     collateral_index=COLLATERAL_INDEX,
-    reference=reference_of(placement.client_id),
+    reference=reference_of(placement),
   )
 
 
-async def build_close(
+def build_close(
   shared: Shared,
   placement: Placement,
   *,
@@ -219,12 +220,15 @@ async def build_close(
   position: OpenTrade,
 ) -> TransactionRequest:
   """The call that closes a position, or the part of it that the order covers, never more.
-  What would be left under the market's size step is closed too."""
-  await mark_of(shared, placement)
+  At most `DUST` of it, under the market's size step, would be left: that is closed too.
+  The API is not asked for the price: the contract holds the order to its own."""
   contract, qty = shared.client.contract, abs(placement.qty)
   price = expected_price(placement.price, buys=placement.qty > 0)
-  reference = reference_of(placement.client_id)
-  if qty > position.size - Decimal(1).scaleb(-market['sizePrecision']):
+  reference = reference_of(placement)
+  left = position.size - qty
+  if (
+    left < Decimal(1).scaleb(-market['sizePrecision']) and left <= position.size * DUST
+  ):
     return contract.close_trade(
       state,
       index=position.index,

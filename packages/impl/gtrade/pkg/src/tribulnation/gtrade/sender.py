@@ -6,21 +6,15 @@ Nothing here imports `core`, which owns the sender.
 from collections import defaultdict
 from collections.abc import Coroutine, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from decimal import Decimal
-from hashlib import sha256
 import asyncio
 import logging
 
 from typed_gtrade import (
   ApiError as ClientApiError,
-  Canceled,
   Error as ClientError,
-  Filled,
   GTrade,
   NetworkError as ClientNetworkError,
   PlacedOrder,
-  SignedTransaction,
   TraderState,
 )
 from typed_gtrade.core.transactions import NodeTransaction
@@ -31,6 +25,8 @@ from tribulnation.sdk.core import (
   OrderRejected,
   exception_wrapper,
 )
+
+from .sent import Placement, Sent, hash_of
 
 log = logging.getLogger(__name__)
 
@@ -50,72 +46,6 @@ REFUSALS = (
   'insufficient funds',
 )
 """What a node says of a transaction it did not take, and will not pass on."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class Placement:
-  """What the caller asked for, and what the order does about it."""
-
-  symbol: str
-  """The market (`BTC/USD`)."""
-  qty: Decimal
-  """Signed: negative sells."""
-  price: Decimal
-  """The worst price accepted."""
-  client_id: str
-  """The caller's client order id, or a random one when it gave none."""
-  closes: int | None
-  """The number of the position the order closes; `None` when it opens."""
-
-
-@dataclass(kw_only=True, eq=False)
-class Sent:
-  """A signed transaction, kept from before it is sent: its bytes are the only ones ever
-  sent for its order."""
-
-  nonce: int | None
-  """`None` for an order of an earlier client."""
-  transaction: SignedTransaction = field(repr=False)
-  placement: Placement | None
-  """`None` for the cancel of an order."""
-  signed_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-  tried: bool = False
-  """An attempt may have reached the node."""
-  accepted: bool = False
-  """The node has it."""
-  refused: bool = False
-  """It does nothing, ever: the node refused it, it was mined without an order, or it was
-  never sent and another took its place."""
-  landed: bool = False
-  """It is on the chain: nothing else with its nonce can be."""
-  order: PlacedOrder | None = None
-  """The order it placed, once it landed."""
-  pending_at: int = 0
-  """The last block at which the order was seen pending."""
-  over_at: int | None = None
-  """The first block at which it was not any more."""
-  outcome: Filled | Canceled | None = None
-  """How it ended, from the contract's event."""
-
-  def __str__(self) -> str:
-    kind = 'cancel' if self.placement is None else 'order'
-    return f'{kind} {self.transaction.hash}'
-
-  @property
-  def over(self) -> bool:
-    """Whether the order has ended, whether or not its event was found."""
-    return self.outcome is not None or self.over_at is not None
-
-  def place(self, order: PlacedOrder):
-    """Keep the order that the transaction placed."""
-    self.accepted = self.landed = True
-    self.order = order
-    self.pending_at = order.block
-
-
-def reference_of(client_id: str) -> bytes:
-  """The 16 bytes with which an order carries its client order id on the chain."""
-  return sha256(client_id.encode()).digest()[:16]
 
 
 def is_refusal(error: ClientApiError) -> bool:
@@ -151,8 +81,8 @@ class Sender:
   is read."""
   sent: list[Sent] = field(default_factory=list[Sent])
   """Every transaction signed by this client, oldest first."""
-  earlier: Mapping[bytes, PlacedOrder] | None = None
-  """The orders on the chain that this client did not send, by reference, as of when the
+  earlier: Mapping[bytes, tuple[PlacedOrder, bytes]] | None = None
+  """The orders on the chain that this client did not send, by the hash of their id, as of when the
   nonce was read; `None` until they are."""
   references: dict[str, bytes | None] = field(default_factory=dict[str, bytes | None])
   """What each of those orders carries, by transaction."""
@@ -217,35 +147,43 @@ class Sender:
     return [
       sent
       for sent in self.sent
-      if sent.tried and not sent.accepted and (sent.nonce or 0) > last
+      if sent.tried
+      and not sent.accepted
+      and not sent.refused
+      and (sent.nonce or 0) > last
     ]
 
-  async def sent_before(self, client_id: str, trader: str) -> PlacedOrder | None:
+  async def sent_before(
+    self, client_id: str, trader: str
+  ) -> tuple[PlacedOrder, bytes] | None:
     """The order that another client, such as this program before a restart, placed under
-    a client order id in the last `LOOKBACK` blocks. The search runs once, together with
-    the read of the nonce: an order still on its way then cannot run beside the next one.
+    a client order id in the last `LOOKBACK` blocks, with the hash of what it asked for.
+    The search runs once, together with the read of the nonce: an order still on its way
+    then cannot run beside the next one.
 
     Raises:
       ApiError: The node refused the search.
-      NetworkError: It could not be reached.
+      NetworkError: It could not be reached, or its logs are behind.
     """
     async with self.lock:
       if self.earlier is None:
         await self.look_back(trader)
-      return (self.earlier or {}).get(reference_of(client_id))
+      return (self.earlier or {}).get(hash_of(client_id))
 
   @exception_wrapper()
   async def look_back(self, trader: str):
-    """Read the nonce, then every order that the trader placed lately."""
+    """Read the nonce, and every order that the trader placed lately, at one block: any
+    order missing there still has to use that nonce or a later one."""
     contract = self.client.contract
-    if self.nonce is None and not self.unknown():
-      self.nonce = await self.client.transactions.nonce(mined=True)
-    # After the nonce: whatever used an earlier one is in these blocks.
-    block = (await contract.state(trader, since=self.state)).block
+    state = await contract.state(trader, since=self.state)
+    if state.block < self.block:
+      raise NetworkError(f'The node is behind block {self.block}. Nothing was sent')
+    self.state, self.block = state, state.block
+    if not self.unknown():
+      self.nonce = await self.client.transactions.nonce(block=state.block)
     try:
-      orders = await contract.orders(
-        trader, from_block=max(0, block - LOOKBACK), to_block=block
-      )
+      first = max(0, state.block - LOOKBACK + 1)
+      orders = await contract.orders(state, from_block=first)
     except ClientApiError as error:
       raise ApiError(
         'Nothing was sent: the node refused to search the last '
@@ -261,7 +199,7 @@ class Sender:
         reference = await contract.reference(order.transaction)
         self.references[order.transaction] = reference
     self.earlier = {
-      reference: order
+      reference[:8]: (order, reference[8:])
       for order in others
       if (reference := self.references[order.transaction]) is not None
     }
@@ -339,7 +277,7 @@ class Sender:
     if numbers:
       self.nonce = max(numbers) + 1
     if self.nonce is None:
-      self.nonce = await self.client.transactions.nonce(mined=True)
+      self.nonce = await self.client.transactions.nonce(block=self.block)
     return self.nonce
 
   async def look_up(self, sent: Sent) -> NodeTransaction | None:
@@ -354,7 +292,7 @@ class Sender:
   @exception_wrapper()
   async def deliver(self, sent: Sent) -> Sent:
     """Send the saved bytes until the node answers for them, at most `ATTEMPTS` times."""
-    if sent.accepted or sent.landed:
+    if sent.landed:
       return sent
     cause: Exception | None = None
     for attempt in range(ATTEMPTS):
@@ -381,7 +319,9 @@ class Sender:
         if sent.nonce is not None and self.nonce in (None, sent.nonce):
           self.nonce = sent.nonce + 1
         return sent
-    if sent.tried:
+    if sent.accepted:
+      return sent
+    elif sent.tried:
       if sent.placement is None:
         advice = 'cancel the order again'
       else:
@@ -398,15 +338,18 @@ class Sender:
         f'gTrade {sent} was not sent: the node is unreachable'
       ) from cause
 
+  def give_up(self, sent: Sent):
+    """Record that a transaction can never execute. What took its place is not known: the
+    nonce, and the orders of other clients, are read again."""
+    sent.refused = True
+    self.nonce = self.earlier = None
+
   def refuse(self, sent: Sent, error: ClientApiError) -> OrderRejected:
     """Record that the node refused a transaction it never had. The nonce is read again,
     once no unknown transaction holds it. Another client's transaction may have taken it:
     its orders are read again too."""
     sent.tried = False
-    sent.refused = True
-    self.nonce = None
-    if 'nonce' in str(error).lower():
-      self.earlier = None
+    self.give_up(sent)
     return OrderRejected(
       f'The node refused gTrade {sent}{waiting_for(self.unknown())}', *error.args
     )

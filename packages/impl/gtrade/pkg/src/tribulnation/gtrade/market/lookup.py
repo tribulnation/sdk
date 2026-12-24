@@ -24,7 +24,8 @@ from tribulnation.sdk.core import ApiError, MissingData, NetworkError
 from tribulnation.sdk.market import OrderState
 
 from ..core import COLLATERAL_INDEX, Shared
-from ..sender import LOOKBACK, Placement, Sent
+from ..sender import LOOKBACK
+from ..sent import Placement, Sent
 from .common import market_id
 from .prepare import UNITS
 
@@ -34,7 +35,7 @@ POLL = 0.25
 """Seconds between the first two reads while waiting; then longer, up to `MAX_POLL`."""
 MAX_POLL = 2.0
 LAG = timedelta(minutes=1)
-"""How long a sent transaction is waited for to land."""
+"""How long a sent transaction is waited for to land, and the longest a node is behind."""
 TRIES = 5
 """How often the state is asked of a node that is behind, or does not answer."""
 WINDOW = 10
@@ -95,12 +96,33 @@ async def land(shared: Shared, sent: Sent):
   if receipt is not None:
     shared.sender.block = max(shared.sender.block, int(receipt['blockNumber'], 16))
     order = contract.placed(receipt)
+    sent.accepted = sent.landed = True
     if order is not None:
       sent.place(order)
+    elif receipt['status'] != '0x1':
+      sent.refused = True
     else:
-      sent.accepted = sent.landed = True
-      # A cancel places no order either: that one is refused only when it reverted.
-      sent.refused = sent.placement is not None or receipt['status'] != '0x1'
+      # A cancel, or an order in an event of an upgraded contract: how that one ends is
+      # unknown, and the trader's state shows whether it is still pending.
+      sent.over_at = int(receipt['blockNumber'], 16)
+  elif (
+    sent in shared.sender.unknown() or datetime.now(timezone.utc) - sent.signed_at > LAG
+  ):
+    await check_nonce(shared, sent)
+
+
+async def check_nonce(shared: Shared, sent: Sent):
+  """Give up a transaction whose nonce another one used, once the node has gone without
+  it for `LAG` after that: no node is that far behind the state just read."""
+  sender = shared.sender
+  read = shared.client.transactions.nonce
+  nonce = await shared.call(lambda: read(block=sender.block))
+  now = datetime.now(timezone.utc)
+  if sent.nonce is not None and nonce > sent.nonce:
+    if sent.passed_at is None:
+      sent.passed_at = now
+    elif now - sent.passed_at > LAG:
+      sender.give_up(sent)
 
 
 async def land_all(shared: Shared, symbol: str):
@@ -271,22 +293,30 @@ async def query_order(shared: Shared, symbol: str, id: str) -> OrderState | None
       await refresh(shared, sent)
       dead = not sent.tried or shared.sender.is_dead(sent)
       return sent_state(sent, sent.placement, dead=dead)
-    return None
-  if NAMED.fullmatch(id):
+  elif NAMED.fullmatch(id):
     for row in await open_orders(shared, symbol):
       if row.id == id:
         return row
-    return None
-  order = await placed_elsewhere(shared, id)
-  if order is not None:
-    state = await read_state(shared)
-    for row in state.pending:
-      if row.index == order.index:
-        pair = (await shared.market(symbol))['pairIndex']
-        return (
-          waiting(id, row, state, symbol=symbol) if row.pair_index == pair else None
-        )
-    last = min(order.block + LOOKBACK, state.block)
+  else:
+    order = await placed_elsewhere(shared, id)
+    if order is not None:
+      return await state_elsewhere(shared, symbol, id, order)
+
+
+async def state_elsewhere(
+  shared: Shared, symbol: str, id: str, order: PlacedOrder
+) -> OrderState | None:
+  """An order that another client placed, by the hash `id`; `None` when it still waits on
+  another market.
+
+  Raises:
+    ApiError: It was cancelled.
+    MissingData: It is over, and the node does not show how yet.
+  """
+  state = await read_state(shared)
+  waits = [row for row in state.pending if row.index == order.index]
+  if not waits:
+    last = min(order.block + LOOKBACK - 1, state.block)
     outcome = await find_outcome(shared, order, from_block=order.block, to_block=last)
     if outcome is None:
       raise MissingData(
@@ -295,6 +325,8 @@ async def query_order(shared: Shared, symbol: str, id: str) -> OrderState | None
         field='filled_qty',
       )
     return ended(id, outcome, placement=None)
+  elif waits[0].pair_index == (await shared.market(symbol))['pairIndex']:
+    return waiting(id, waits[0], state, symbol=symbol)
 
 
 async def placed_elsewhere(shared: Shared, hash: str) -> PlacedOrder | None:

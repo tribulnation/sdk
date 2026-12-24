@@ -77,6 +77,7 @@ async def test_a_sell_opens_a_short(venue: Venue):
     ('0.001', abi.CLOSE_TRADE),
     ('5', abi.CLOSE_TRADE),
     ('0.000991', abi.CLOSE_TRADE),
+    ('0.00098', abi.DECREASE_POSITION),
     ('0.00025', abi.DECREASE_POSITION),
   ],
 )
@@ -89,11 +90,21 @@ async def test_a_sell_closes_the_long(venue: Venue, qty: str, function: str):
   assert slippage == Action(abi.SET_CLOSING_SLIPPAGE, (4, 1000))
   assert action.function == function and action.values[0] == 4
   if function == abi.DECREASE_POSITION:
-    assert amount(action, 1) == 7_450_400 // 4
-    assert response.filled_qty == Decimal('0.00025')
-    assert venue.node.trades[4].size == Decimal('0.00075')
+    asked = Decimal(qty)
+    assert amount(action, 1) == int(7_450_400 * asked * 1000)
+    assert response.filled_qty is not None
+    assert abs(response.filled_qty - asked) < Decimal('0.0000001')
   else:
     assert response.filled_qty == Decimal('0.001') and not venue.node.trades
+
+
+async def test_a_coarse_size_step_does_not_close_more(venue: Venue):
+  """Of a position smaller than a step, or little larger, only what was asked for."""
+  venue.answer('GET', '/markets', {'data': [market(sizePrecision=0)]})
+  venue.node.trades[4] = Trade(size=Decimal('1.9'))
+  found = await venue.trader().perp.market(MARKET)
+  response = await found.place_order(sell('1'), confirm=WAIT)
+  assert response.filled_qty is not None and response.filled_qty <= 1
 
 
 async def test_a_buy_closes_the_short(venue: Venue):
@@ -172,7 +183,9 @@ async def test_a_position_closes_while_the_api_is_down(venue: Venue):
   found = await trader.perp.market(MARKET)
   trader.shared.reads.forget('markets')
   venue.answers.clear()
+  venue.calls.clear()
   await found.place_order(sell(), confirm=WAIT)
+  assert not venue.calls
   assert not venue.node.trades
 
 
@@ -241,7 +254,7 @@ async def test_an_upgraded_contract_takes_closes_only(
 
 async def test_closes_go_on_when_the_events_changed(venue: Venue):
   """How the first close ended is unknown, and the second one is still sent."""
-  venue.node.upgraded, venue.node.hide_ends = abi.CALLBACKS, True
+  venue.node.upgraded, venue.node.hidden = abi.CALLBACKS, [abi.MARKET_EXECUTED]
   venue.node.trades = {4: Trade(), 5: Trade()}
   found = await venue.trader().perp.market(MARKET)
   first = await found.place_order(sell())
@@ -249,6 +262,43 @@ async def test_closes_go_on_when_the_events_changed(venue: Venue):
   assert len(venue.node.accepted) == 2
   with pytest.raises(MissingData):
     await found.query_order(first.id)
+
+
+@pytest.mark.parametrize('restart', [False, True])
+async def test_an_order_whose_event_changed(venue: Venue, restart: bool):
+  """It ran, and how is unknown: that is said, and its retry does not run too."""
+  venue.node.upgraded = abi.TRADING
+  venue.node.hidden = [abi.MARKET_ORDER_INITIATED, abi.SIZE_UPDATE_INITIATED]
+  venue.node.trades[4] = Trade()
+  found = await venue.trader().perp.market(MARKET)
+  order = sell('0.0002', client_order_id='a')
+  response = await found.place_order(order, confirm=timedelta(milliseconds=200))
+  assert response.filled_qty is None
+  with pytest.raises(MissingData):
+    await found.query_order(response.id)
+  if restart:
+    found = await venue.trader().perp.market(MARKET)
+    with pytest.raises(NetworkError, match='gTrade changed the event'):
+      await found.place_order(order)
+  else:
+    await found.place_order(order)
+  assert len(venue.node.accepted) == 1
+  await found.place_order(sell(), confirm=timedelta(milliseconds=200))
+  while await found.open_orders():
+    pass
+  assert not venue.node.trades
+
+
+@pytest.mark.parametrize(
+  'function', [abi.GET_TIMEOUT, abi.GET_DELEGATE, abi.DECREASE_POSITION, abi.OPEN_TRADE]
+)
+async def test_a_close_without_a_function_it_does_not_use(venue: Venue, function: str):
+  """The loss of another one does not stop it."""
+  venue.node.removed = [function]
+  venue.node.trades[4] = Trade()
+  found = await venue.trader().perp.market(MARKET)
+  await found.place_order(sell(), confirm=WAIT)
+  assert not venue.node.trades
 
 
 async def test_a_function_that_is_gone(venue: Venue):
@@ -472,13 +522,14 @@ async def test_what_an_order_costs(venue: Venue):
   found = await ready(venue.trader())
   await found.place_order(buy(), confirm=WAIT)
   venue.node.calls.clear()
-  await found.place_order(sell(), confirm=WAIT)
-  assert len(venue.node.calls) <= 12
-  assert venue.node.count('eth_getLogs') <= 1
+  await found.place_order(sell())
+  assert len(venue.node.calls) == 3
+  await found.place_order(buy(), confirm=WAIT)
+  assert len(venue.node.calls) <= 3 + 12
 
 
-async def test_positions_are_fresh_after_a_fill(venue: Venue):
-  """A price the caches kept is not used for the next order."""
+async def test_each_open_reads_the_price(venue: Venue):
+  """One that a cache kept is not used."""
   found = await ready(venue.trader())
   await found.place_order(buy(), confirm=WAIT)
   venue.answer('GET', '/prices', {'data': [price(mark='90000')]})

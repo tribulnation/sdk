@@ -24,7 +24,7 @@ from tribulnation.sdk.market import Order, OrderResponse
 from tribulnation.sdk.util import to_decimal
 
 from ..core import Shared
-from ..sender import Placement, Sent
+from ..sent import Placement, Sent, reference_of
 from .common import Settings
 from .lookup import (
   NAMED,
@@ -125,19 +125,27 @@ async def find_sent(shared: Shared, placement: Placement) -> Sent | None:
   earlier one; `None` when there is none that ran or still can.
 
   Raises:
+    ValueError: An earlier client used the id for another order.
     ApiError: The node refused to search for the orders of an earlier client.
-    NetworkError: It could not be reached.
+    NetworkError: It could not be reached, or its logs are behind.
   """
   sender = shared.sender
   sent = sender.find_client_id(placement.client_id)
-  if sent is None:
-    order = await sender.sent_before(placement.client_id, shared.require_address())
-    if order is not None:
-      sent = adopt(shared, order, placement)
   if sent is not None and sent.tried:
     await refresh(shared, sent)
     if not sender.is_dead(sent):
       return sent
+  found = await sender.sent_before(placement.client_id, shared.require_address())
+  if found is not None:
+    order, asked = found
+    if asked != reference_of(placement)[8:]:
+      raise ValueError(
+        'The client_order_id is already that of another order, placed in transaction '
+        f'{order.transaction}'
+      )
+    sent = adopt(shared, order, placement)
+    await refresh(shared, sent)
+    return sent
 
 
 def adopt(shared: Shared, order: PlacedOrder, placement: Placement) -> Sent:

@@ -5,11 +5,13 @@ import asyncio
 from datetime import timedelta
 
 import pytest
+from tribulnation.gtrade.market import lookup
 from tribulnation.sdk.core import ApiError, NetworkError, OrderRejected
+from typed_gtrade.core import abi
 
 from .chain import Trade, tx_hash
-from .conftest import Venue, buy, nonces, ready, sell
-from .rows import MARKET
+from .conftest import ETH, Venue, buy, nonces, ready, sell
+from .rows import MARKET, price
 
 WAIT = timedelta(seconds=2)
 
@@ -104,6 +106,101 @@ async def test_a_cancelled_caller_loses_nothing(venue: Venue):
   assert len(venue.node.accepted) == 1 and len(venue.node.trades) == 1
 
 
+async def test_a_restart_with_the_first_order_on_its_way(venue: Venue):
+  """It lands while the new client prepares another transaction for the same order: that
+  one is refused, and the next retry finds the first."""
+  venue.node.mining = False
+  await (await ready(venue.trader())).place_order(buy(client_order_id='a'))
+  found = await ready(venue.trader())
+  venue.answer('GET', '/prices', {'data': [price(mark='74510')]})
+  venue.node.land_at_estimate = True
+  with pytest.raises(OrderRejected, match='nonce too low'):
+    await found.place_order(buy(client_order_id='a'))
+  response = await found.place_order(buy(client_order_id='a'), confirm=WAIT)
+  assert response.filled_qty and len(venue.node.receipts) == 1
+
+
+@pytest.mark.parametrize('flaw', ['lookups', 'state', 'logs'])
+async def test_a_restart_on_a_node_that_is_behind(venue: Venue, flaw: str):
+  """What it does not show is not taken for an order that was never placed."""
+  order = buy(client_order_id='a')
+  await (await ready(venue.trader())).place_order(order, confirm=WAIT)
+  found = await ready(venue.trader())
+  if flaw == 'lookups':
+    venue.node.lose_lookups = True
+  elif flaw == 'state':
+    venue.node.behind = 1
+  else:
+    venue.node.hidden = [abi.MARKET_ORDER_INITIATED]
+  with pytest.raises((NetworkError, OrderRejected)):
+    await found.place_order(order)
+  venue.node.lose_lookups, venue.node.hidden = False, []
+  await found.place_order(order, confirm=WAIT)
+  assert len(venue.node.receipts) == 1
+
+
+async def test_a_refusal_forgets_the_orders_of_others(venue: Venue):
+  """Another client may place one before the nonce is read again."""
+  found = await ready(venue.trader())
+  venue.node.refuse = 'insufficient funds for gas'
+  with pytest.raises(OrderRejected):
+    await found.place_order(buy(client_order_id='b'))
+  venue.node.refuse = None
+  order = buy(client_order_id='a')
+  await (await ready(venue.trader())).place_order(order, confirm=WAIT)
+  await found.place_order(order, confirm=WAIT)
+  assert len(venue.node.trades) == 1
+
+
+async def test_a_nonce_another_program_used(
+  venue: Venue, monkeypatch: pytest.MonkeyPatch
+):
+  """A lost close gives it up after a while, and then runs."""
+  venue.node.trades[4] = Trade()
+  found = await venue.trader().perp.market(MARKET)
+  venue.node.drop = True
+  with pytest.raises(NetworkError):
+    await found.place_order(sell(client_order_id='a'))
+  venue.node.drop = False
+  other = await ready(venue.trader(), ETH)
+  await other.place_order(buy('0.01', '2200'), confirm=WAIT)
+  with pytest.raises(NetworkError):
+    await found.place_order(sell(client_order_id='a'))
+  assert 4 in venue.node.trades
+  monkeypatch.setattr(lookup, 'LAG', timedelta(0))
+  await found.place_order(sell(client_order_id='a'), confirm=WAIT)
+  assert 4 not in venue.node.trades
+
+
+async def test_a_transaction_the_node_lost(venue: Venue):
+  """It was accepted, and never mined: the retry sends the same bytes again."""
+  venue.node.trades[4], venue.node.mining = Trade(), False
+  found = await venue.trader().perp.market(MARKET)
+  await found.place_order(sell(client_order_id='a'))
+  venue.node.accepted.clear()
+  venue.node.mining = True
+  with pytest.raises(ApiError, match='client_order_id a'):
+    await found.place_order(sell())
+  await found.place_order(sell(client_order_id='a'), confirm=WAIT)
+  assert not venue.node.trades and len(set(venue.node.sent)) == 1
+
+
+async def test_the_id_of_another_order_after_a_restart(venue: Venue):
+  """It names one order only, on any market."""
+  order = buy(client_order_id='a')
+  await (await ready(venue.trader())).place_order(order, confirm=WAIT)
+  with pytest.raises(ValueError, match='already that of another order'):
+    await (await ready(venue.trader(), ETH)).place_order(sell('0.5', '2000', 'a'))
+  assert len(venue.node.accepted) == 1
+
+
+async def test_the_look_back_is_10000_blocks(venue: Venue):
+  """The widest search of many nodes, both ends included."""
+  venue.node.log_range = 10_000
+  await (await ready(venue.trader())).place_order(buy(client_order_id='a'))
+  assert len(venue.node.accepted) == 1
+
+
 @pytest.mark.parametrize('mining', [True, False], ids=['mined', 'on its way'])
 async def test_a_restart(venue: Venue, mining: bool):
   """A new client under the same id never sends a second order that runs too."""
@@ -167,8 +264,8 @@ async def test_a_nonce_taken_by_another_client(venue: Venue):
     buy(client_order_id='x'), confirm=WAIT
   )
   with pytest.raises(OrderRejected, match='nonce too low'):
-    await found.place_order(buy(client_order_id='a'))
+    await found.place_order(buy('0.002'))
   await found.place_order(buy(client_order_id='x'), confirm=WAIT)
   assert len(venue.node.trades) == 2
-  await found.place_order(buy(client_order_id='a'), confirm=WAIT)
+  await found.place_order(buy('0.002', client_order_id='a'), confirm=WAIT)
   assert len(venue.node.trades) == 3

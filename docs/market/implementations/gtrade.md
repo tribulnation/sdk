@@ -102,10 +102,11 @@ closes, and cancels on Arbitrum's testnet, not on Arbitrum itself yet.
   limit can fill worse than its price, and cannot close a position. Limit and stop orders
   placed elsewhere show in `open_orders` and can be cancelled.
 - An order never fills worse than its price: the contract cancels it instead. The oracle's
-  price comes about a second later, so leave some room. One whose price the mark has already
-  passed raises `OrderRejected`, with nothing sent.
+  price comes about a second later, so leave some room. An open whose price the mark has
+  already passed raises `OrderRejected`, with nothing sent; a close is always sent.
 - An order against a position closes the largest opposite trade, and never opens a hedge.
-  What exceeds that trade stays unfilled: order again for the rest.
+  What exceeds that trade stays unfilled: order again for the rest. What would be left of it
+  is closed too when it is under 1% of the trade and under the market's size step.
 - An open pays collateral, computed at the mark, and the contract sets the size when it
   fills. So the size differs a little from the one asked for, as the price moves.
 - The node tries every call before it is signed. What the contract refuses raises
@@ -138,7 +139,7 @@ and the node's trial passes.
 | --- | --- |
 | Place an order | 3 |
 | Wait until it fills, with `confirm` | about 6 more |
-| The first order of a client | 3 more, and 1 for each order of the last 40 minutes |
+| A client's first order with a `client_order_id` | 5 more, and 1 for each order of the last 40 minutes |
 | `open_orders` | 1 |
 
 Counted on the testnet: 9 or 10 calls for an order with `confirm`, 13 while one waits for an
@@ -160,13 +161,17 @@ they place the order. Only that id retries an order.
   never execute. An order placed without an id gets a random one, and the `NetworkError`
   names it: placed again without it, the order is a new one.
 - While an order may still execute, one that would close the same position or open the other
-  way raises `ApiError`. If the node never answered for it, that error names its
-  `client_order_id`, size and price: placing it again with them settles it.
+  way raises `ApiError`. That error names its `client_order_id`, size and price: placing it
+  again with them sends the same transaction again. When another program used that
+  transaction's number, the client gives it up after a minute of tries.
 - Until the first transaction is found, later orders reuse its transaction number, so only
   one of them can execute.
 - The id also works after a restart: every order carries a mark of it on the chain, and a new
   client looks for it in the last 10,000 blocks, about 40 minutes, before it sends anything
-  under that id. An order still on its way then cannot run beside the new one. The node must
+  under that id. An id used for another order raises `ValueError`. One order still on its way
+  cannot run beside the new one; after several sent at once, wait a few seconds before you
+  restart. When the node's logs are behind, or gTrade changed its events in an upgrade, the
+  order raises `NetworkError` rather than risk a second one. The node must
   search that range with `eth_getLogs`: Arbitrum's public one does, but many free plans allow
   10 to 100 blocks, and then an order with an id raises `ApiError`, with nothing sent.
 - Past those 40 minutes, look at the positions before you repeat an order, and set

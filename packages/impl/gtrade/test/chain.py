@@ -111,10 +111,12 @@ class Chain:
   """The signed bytes it holds, in order."""
   nonce: int = 7
   """The agent's next transaction number, counting mined ones."""
-  block: int = 1000
+  block: int = 100_000
   trades: dict[int, Trade] = field(default_factory=dict[int, Trade])
   pending: dict[int, Pending] = field(default_factory=dict[int, Pending])
   next_order: int = 9
+  placed: dict[int, Pending] = field(default_factory=dict[int, Pending])
+  """Every order ever placed here, by number."""
   receipts: dict[str, Row] = field(default_factory=dict[str, Row])
   logs: list[Row] = field(default_factory=list[Row])
   answers: bool = True
@@ -136,16 +138,20 @@ class Chain:
   """Answer every call with a 502, taking nothing."""
   mining: bool = True
   """Whether what it accepted gets into a block."""
+  land_at_estimate: bool = False
+  """Mine what it holds back when the next call is tried."""
   blind: bool = False
   """Find no transaction by its hash."""
+  lose_lookups: bool = False
+  """Whether it finds no transaction by its hash, though it has its receipt."""
   lookups: int | None = None
   """How many transactions it still looks up before it answers with a 502."""
   behind: int = 0
   """How many of the next states come from an old block."""
   log_range: int | None = None
   """The widest range of blocks it searches."""
-  hide_ends: bool = False
-  """Leave out the events that end an order."""
+  hidden: Sequence[str] = ()
+  """The events that it does not show, or shows as something else after an upgrade."""
   upgraded: Sequence[str] = ()
   """The functions whose code was replaced."""
   removed: Sequence[str] = ()
@@ -204,7 +210,7 @@ class Chain:
     """Store a market order, as anybody's transaction does. Returns its number."""
     index, self.next_order = self.next_order, self.next_order + 1
     order.block = self.block
-    self.pending[index] = order
+    self.pending[index] = self.placed[index] = order
     return index
 
   def execute(self, hash: str, data: bytes):
@@ -261,6 +267,8 @@ class Chain:
     """Keep the receipt of a transaction."""
     for log in logs:
       log['transactionHash'] = hash
+    hidden = [abi.topic(name) for name in self.hidden]
+    logs = [log for log in logs if cast(list[str], log['topics'])[0] not in hidden]
     self.receipts[hash] = {
       'status': '0x1' if passed else '0x0',
       'blockNumber': hex(self.block),
@@ -346,7 +354,7 @@ class Chain:
       return encode([abi.TRADE], [closed if held is None else held.row(index)])
     else:
       ((_, index),) = decode([abi.ORDER_ID], values)
-      order = self.pending.get(index, Pending())
+      order = self.placed.get(index, Pending())
       trade = order.trade.row(order.index)
       if order.kind == 1:
         trade = (*trade[:8], 0, *trade[9:])
@@ -377,9 +385,17 @@ class Chain:
         self.answer_orders()
         block = self.block
       (reads,) = decode(['(address,bool,bytes)[]'], HexBytes(str(first['data']))[4:])
-      answers = [(True, self.view(target, data, block)) for target, _, data in reads]
+      gone = [abi.selector(name) for name in self.removed]
+      answers: list[tuple[bool, bytes]] = []
+      for target, may_fail, data in reads:
+        passes = data[:4] not in gone
+        assert passes or may_fail
+        answers.append((passes, self.view(target, data, block) if passes else b''))
       return '0x' + encode(['(bool,bytes)[]'], [answers]).hex()
     elif method == 'eth_estimateGas':
+      if self.land_at_estimate:
+        self.mining = True
+        self.mine()
       if self.revert is not None:
         raise ReferenceError(self.revert)
       return hex(1_000_000)
@@ -389,6 +405,8 @@ class Chain:
       self.mine()
       return None if self.blind else self.receipts.get(str(first))
     elif method == 'eth_getTransactionByHash':
+      if self.lose_lookups:
+        return None
       if self.lookups is not None:
         self.lookups -= 1
         if self.lookups < 0:
@@ -404,15 +422,15 @@ class Chain:
       if self.log_range is not None and end - start >= self.log_range:
         raise ValueError('block range too wide')
       names = first['topics'][0]
+      hidden = [abi.topic(name) for name in self.hidden]
       assert isinstance(names, list)
-      if self.hide_ends and abi.topic(abi.MARKET_EXECUTED) in names:
-        return []
       return [
         log
         for log in self.logs
         if start <= int(str(log['blockNumber']), 16) <= end
         and isinstance(log['topics'], list)
         and log['topics'][0] in names
+        and log['topics'][0] not in hidden
       ]
     elif method == 'eth_sendRawTransaction':
       raw = str(first)

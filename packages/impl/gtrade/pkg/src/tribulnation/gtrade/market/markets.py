@@ -141,7 +141,8 @@ class GTradePerpMarket(Public, PerpMarket):
     Raises:
       NotImplementedError: The order is not a `MARKET` one.
       LeverageNotSet: The order opens, and no leverage was set.
-      OrderRejected: The venue or the node refused the order; nothing was sent.
+      OrderRejected: The contract or the node refused the order, and nothing was sent; or
+        it was cancelled, filling nothing.
       NetworkError: Whether the order was placed is unknown; it may still fill.
     """
     response = await orders.place_order(
@@ -173,8 +174,8 @@ class GTradePerpMarket(Public, PerpMarket):
     """Cancel every resting order on the market. When a cancel fails the others are still
     tried, and then its error is raised.
 
-    A market order is left alone: the venue cancels none that is pending, and does not
-    list one that timed out. `cancel_order` gets that one's collateral back."""
+    A market order is left alone: it fills or fails by itself, and `cancel_order` gets the
+    collateral of one that timed out back."""
     return await orders.cancel_open_orders(self.shared, self.symbol)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
