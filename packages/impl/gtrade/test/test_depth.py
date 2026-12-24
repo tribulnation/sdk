@@ -96,16 +96,29 @@ def packed(total: int, shares: list[int]) -> Row:
   }
 
 
-async def test_levels_are_in_order_and_keep_the_cost(venue: Venue):
-  """The bands jump at once to a high offset, and then rise slowly: more size would get a
-  better price at the margin. Such levels are one, and its cost is right."""
-  shares = [10 + i for i in range(22)] + [10_000 - 7 + i for i in range(8)]
+async def test_a_better_price_further_out_is_averaged_in(venue: Venue):
+  """The offset rises to 0.9% within 3,100 USD, and by 0.1% in the next 996,200: past the
+  first, more size gets a better price at the margin. Were those levels just sorted, the
+  first ones would be too good."""
+  shares = [10 + i for i in range(22)] + [9993 + i for i in range(8)]
   book = await book_at(venue, variables(bands=packed(1_000_000, shares)))
-  prices = [level.price for level in book.asks]
-  assert prices == sorted(set(prices))
-  bids = [level.price for level in book.bids]
-  assert bids == sorted(set(bids), reverse=True)
-  assert sum(level.notional for level in book.asks) == pytest.approx(1_000_000)
+  assert len(book.asks) > 1
+  filled = Decimal(0)
+  for level in book.asks:
+    filled += level.notional
+    if 3100 < filled < 999_300:
+      # The mean offset: over the 22 bands, 1,000 then 100 USD each, and the line after.
+      offsets = [0, 130, 260, 390, 520, 650, 780, 910, 1000, 1330, 1670, 2000]
+      offsets += [2330, 2670, 3000, 3600, 4200, 4800, 5400, 6000, 7000, 8000, 9000]
+      area = 65_000 + sum(sum(pair) * 50 for pair in zip(offsets[1:], offsets[2:]))
+      rest = float(filled) - 3100
+      area += rest * (9000 + 1000 * rest / 996_200 / 2)
+      impact_ppm = area / float(filled) / 2
+      fill = book.market_buy_price(notional=filled * Decimal('0.999999999999'))
+      assert impact(fill) == pytest.approx(impact_ppm * 1e6, rel=1e-6)
+      break
+  else:
+    pytest.fail('No level ends on the flat part')
 
 
 async def test_a_side_ends_with_its_bands(venue: Venue):
@@ -130,6 +143,15 @@ async def test_a_market_that_takes_no_positions_has_an_empty_book(
   venue.answer('GET', VARIABLES, variables())
   async with venue.public() as gtrade:
     assert await (await gtrade.perp.market(MARKET)).depth() == Book()
+
+
+@pytest.mark.parametrize('state', [1, 2], ids=['close-only', 'paused'])
+async def test_the_book_is_empty_while_the_venue_takes_no_positions(
+  venue: Venue, state: int
+):
+  """On every market."""
+  book = await book_at(venue, variables(state=state))
+  assert (book.asks, book.bids) == ([], [])
 
 
 async def test_an_open_market_without_a_price_has_no_book(venue: Venue):

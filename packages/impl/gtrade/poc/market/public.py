@@ -3,7 +3,7 @@
 #
 # The market data half of the SDK `market` surface over `typed_gtrade`, one method per cell, each run live through the package without credentials. The rules, and how a typed-client issue is reported in `typed-client-issues.md`, are in `.agents/skills/sdk-poc/SKILL.md`.
 #
-# gTrade's perpetuals are synthetic: a trade opens against a vault at the oracle price plus an impact, on Arbitrum. There is no order book. The one exchange is `arbitrum-usdc`, the USDC-margined trades, with market ids like `arbitrum-usdc:BTC/USD`. "Live" quotes below are trimmed output of the run on 2026-12-23, about 16:00 UTC.
+# gTrade's perpetuals are synthetic: a trade opens against a vault at the oracle price plus an impact, on Arbitrum. There is no order book, so `depth` is computed. The one exchange is `arbitrum-usdc`, the USDC-margined trades, with market ids like `arbitrum-usdc:BTC/USD`. "Live" quotes below are trimmed output of the run on 2026-12-23, about 16:00 UTC.
 
 # %%
 from collections import Counter
@@ -173,20 +173,40 @@ async def index(market_id: str) -> Decimal | str:
 {id: await index(id) for id in [*MARKETS, *sorted(set(listed) - set(stats))[:1]]}
 
 # %% [markdown]
-# ## Not supported
+# ## `depth`, `depth_stream`
 #
-# 1. `depth`, `depth_stream`: the book endpoint puts most markets' levels 100 times too far from the mark. The contract's first LINK band is 0.013% away and the endpoint's first level 1.3%.
-# 2. `candles`: the venue's are of the mark price, without volume.
-# 3. `next_funding`, `funding_rates`, `funding_payments`: funding accrues continuously, at one rate per side, with no settlements.
-# 4. `perp_collateral`, `collateral` of a market: every trade holds its own.
+# No orders rest on gTrade. The book is computed from the venue's price formula, out of `trading.markets.prices` (the `prices` channel for the stream) and `backend.trading_variables.get`, so `market_buy_price` is the fill price of an opening order. The venue's own book endpoint is not used: it puts most markets' levels 100 times too far from the mark.
 #
-# Live: each method raises its reason; the first LINK level was 1.3% from the mark on both sides.
+# Live, on 2026-12-24: LINK had 72 bid and 71 ask levels, from 7.75407 and 7.75408. Buying 10,000 USD would fill at 7.75495 and 1 million at 7.84973. The first ask of the venue's endpoint was 1.3% above the mark.
 
 # %%
 link = await perp.market('arbitrum-usdc:LINK/USD')
+book = await link.depth()
+ours = {
+  usd: book.market_buy_price(notional=Decimal(usd)) for usd in (100, 10_000, 1_000_000)
+}
+theirs = await client.trading.markets.book('LINK/USD', levels=1)
+async with link.depth_stream(levels=1) as books:
+  streamed = await anext(aiter(books))
+(
+  len(book.bids),
+  len(book.asks),
+  ours,
+  streamed,
+  theirs['asks'][0]['price'] / theirs['markPrice'] - 1,
+)
+
+# %% [markdown]
+# ## Not supported
+#
+# 1. `candles`: the venue's are of the mark price, without volume.
+# 2. `next_funding`, `funding_rates`, `funding_payments`: funding accrues continuously, at one rate per side, with no settlements.
+# 3. `perp_collateral`, `collateral` of a market: every trade holds its own.
+#
+# Live: each method raises its reason.
+
+# %%
 calls: dict[str, Callable[[], Awaitable[object]]] = {
-  'depth': lambda: link.depth(),
-  'depth_stream': lambda: link.depth_stream().__aenter__(),
   'candles': lambda: link.candles('1h', start, end),
   'next_funding': lambda: link.next_funding(),
   'funding_rates': lambda: link.funding_rates(start, end),
@@ -201,14 +221,6 @@ for name, call in calls.items():
     reasons[name] = str(error)
 reasons
 
-# %%
-# The distance of the book's first level from the mark.
-book = await client.trading.markets.book('LINK/USD', levels=1)
-{
-  'bid': book['bids'][0]['price'] / book['markPrice'] - 1,
-  'ask': book['asks'][0]['price'] / book['markPrice'] - 1,
-}
-
 # %% [markdown]
 # ## Coverage
 #
@@ -221,7 +233,7 @@ book = await client.trading.markets.book('LINK/USD', levels=1)
 # | `tickers` | verified | last fill of the past 24 hours only |
 # | `perp_stats` | verified | index, mark, open interest; no funding |
 # | `index` | verified | |
-# | `depth`, `depth_stream` | not supported | levels misplaced by the venue |
+# | `depth`, `depth_stream` | verified | virtual, from the venue's price formula; equal to the contract's own figures |
 # | `candles` | not supported | mark prices, no volume |
 # | `next_funding`, `funding_rates`, `funding_payments` | not supported | continuous, one rate per side |
 # | `perp_collateral`, `collateral` of a market | not supported | margin is per trade |

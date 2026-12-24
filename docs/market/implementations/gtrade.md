@@ -202,23 +202,25 @@ its id, the only place to find it is the text of an error.
 
 `depth` and `depth_stream` say what a market order that opens a position would fill at now,
 for each size. `book.market_buy_price(qty=...)` and `market_sell_price` give that fill price,
-before fees. Nobody's orders rest there: the book is indicative, and does not get thinner as
-others trade, but moves.
+before fees. Nobody's orders rest there: the book is indicative. After a trade the prices on
+its side get worse for some minutes.
 
 - The prices follow the [venue's formula](https://docs.gains.trade/developer/integrators/guides/building-the-virtual-order-book.md):
   the oracle's price, half of the fixed spread, the impact of volume (the pair's depth and
   what traded on that side in the last 6 minutes), and the impact of skew. At the sizes where
-  levels end they are the contract's own; between them, the error is about 2% of the
-  impact at most.
+  levels end they are the contract's own; between them, from 100 USD up, the error is about
+  3% of the impact at most.
 - The order fills at the oracle's price some seconds later, so the price can still move.
 - It prices opening a position. A close can get a better or a worse price: some pairs charge
   another impact soon after an increase, or none later.
-- A side ends where the pair's depth does, at 10 million USD at most. The venue may take
-  less: `remaining_position_limit` has what its open-interest caps leave.
-- The book is empty while the market is delisted or its session is closed. `MissingData`
-  means that an open market has no price now.
+- A side ends where the pair's published depth does, less what traded recently, and at 10
+  million USD at most. That is no limit of the venue: a larger order can still fill, at a
+  worse price. What it takes is in `remaining_position_limit`.
+- The book is empty while the market is delisted, its session is closed, or the venue takes
+  no new positions. `MissingData` means that an open market has no price now.
 - The stream gives a book with each new price, about twice a second at most. The volume and
-  the open interest behind it are up to 10 seconds old.
+  the open interest behind it are up to 10 seconds old, and whether the session is open, up
+  to a minute. When they cannot be read the stream ends with an error: open it again.
 - The venue's own book endpoint is not used: it puts levels at the wrong distance from the
   mark on most markets.
 

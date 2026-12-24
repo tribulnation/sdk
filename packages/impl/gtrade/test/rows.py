@@ -463,6 +463,7 @@ def variables(
   skew_depth: str = '0',
   interest: tuple[str, str] = ('0', '0'),
   volumes: Mapping[int, tuple[str, str]] | None = None,
+  state: int = 0,
 ) -> Row:
   """The recorded contract parameters, for BTC/USD and ETH/USD alike; the lists that no
   code reads are empty.
@@ -474,6 +475,7 @@ def variables(
     skew_depth: The depth of the skew, in 1e18 base units.
     interest: Longs and shorts, in 1e18 base units.
     volumes: USD bought and sold in 1e18 units, by how many windows of 90 s ago.
+    state: `0` when the venue takes new positions, `1` close-only, `2` paused.
   """
   long, short = interest
   pair: Row = {**pair_interest(), 'token': {'oiLongToken': long, 'oiShortToken': short}}
@@ -505,7 +507,7 @@ def variables(
   return {
     'lastRefreshed': '2026-12-24T19:47:56.599Z',
     'refreshId': 6104,
-    'tradingState': 0,
+    'tradingState': state,
     'maxGainP': '1000000',
     'marketOrdersTimeoutBlocks': 200,
     'globalTradeFeeParams': fee_split,

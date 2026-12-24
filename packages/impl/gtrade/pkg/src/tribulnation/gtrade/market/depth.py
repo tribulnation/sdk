@@ -26,6 +26,7 @@ from typing_extensions import AsyncIterator, Literal, Mapping, Sequence
 from typed_gtrade.backend.schemas import BackendTradingVariables
 from typed_gtrade.trading.schemas import Market, Price
 from tribulnation.sdk.core import MissingData, OverflowPolicy
+from tribulnation.sdk.core.stream import SkippingView
 from tribulnation.sdk.market import Book
 
 from ..core import Shared, usdc_of, wrap_exceptions
@@ -34,8 +35,10 @@ from .common import listed, market_id
 
 VARIABLES_TTL = timedelta(seconds=10)
 """How old the bands, volume and open interest behind a book may be."""
+ACTIVE = 0
+"""The venue's state while it takes new positions: it can also be close-only or paused."""
 MAX_NOTIONAL = Decimal(10_000_000)
-"""Where a side ends when the pair has no depth bands, in USD."""
+"""The most a side holds, in USD. One with depth bands ends where they do, if sooner."""
 SIZES = tuple(
   Decimal(step).scaleb(exponent)
   for exponent in range(1, 6)
@@ -225,7 +228,7 @@ async def current_book(
   row, variables = await asyncio.gather(
     shared.market(symbol), shared.variables(ttl=VARIABLES_TTL)
   )
-  if not (listed(row) and row['isOpen']):
+  if not (listed(row) and row['isOpen'] and variables['tradingState'] == ACTIVE):
     return Book()
   price = prices.get(symbol)
   if price is None:
@@ -266,4 +269,4 @@ async def depth_stream(
           last = book.copy()
           yield book
 
-    yield books()
+    yield SkippingView(books(), updates)

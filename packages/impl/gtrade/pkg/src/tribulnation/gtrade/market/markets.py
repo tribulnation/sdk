@@ -81,7 +81,8 @@ class GTradePerpMarket(Public, PerpMarket):
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
     """The book of `depth`, each time it changes: with every price, about twice a
-    second. The open interest and volume behind it are up to 10 seconds old."""
+    second. The open interest and volume behind it are up to 10 seconds old, and whether
+    the session is open, up to a minute. The stream ends when they cannot be read."""
     return depth.depth_stream(
       self.shared, self.symbol, levels=levels, queue_size=queue_size, overflow=overflow
     )
