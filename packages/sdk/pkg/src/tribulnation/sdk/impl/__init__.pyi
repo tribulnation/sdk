@@ -16,6 +16,7 @@ from .accounts import (
   Nado,
   Risex,
   Evedex,
+  Okx,
   Bingx,
   Evm,
 )
@@ -43,6 +44,7 @@ __all__ = [
   'Nado',
   'Risex',
   'Evedex',
+  'Okx',
   'Bingx',
   'Evm',
   'MarketSDK',

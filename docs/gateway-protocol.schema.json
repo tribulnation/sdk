@@ -2124,6 +2124,8 @@
             "mexc",
             "nado",
             "nado_testnet",
+            "okx",
+            "okx_testnet",
             "risex",
             "risex_testnet"
           ]
@@ -3603,6 +3605,8 @@
             "mexc",
             "nado",
             "nado_testnet",
+            "okx",
+            "okx_testnet",
             "risex",
             "risex_testnet"
           ]

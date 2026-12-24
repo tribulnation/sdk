@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tribulnation-okx"
+version = "0.2.0"
+authors = [
+  {name="Marcel Claramunt", email="marcel@tribulnation.com"}
+]
+description = "Tribulnation SDK implementation for OKX."
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+"tribulnation-sdk>=5.0.0,<6", "typed-okx>=0.2.0", "typed-core>=0.17.0"
+]
+requires-python = ">=3.10"
+readme = {file="README.md", content-type="text/markdown"}
+
+[project.urls]
+Repository = "https://github.com/tribulnation/sdk.git"

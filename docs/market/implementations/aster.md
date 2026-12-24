@@ -112,9 +112,9 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
   without `E` falls back to `T`.
 - Candles support all six SDK intervals in half-open 500-candle windows.
 - Orders: `MARKET` is a native `LIMIT` immediate-or-cancel at the SDK `price`, so it
-  never rests and never fills worse than `price`. The price is first rounded to the
-  tick away from the market (buys down, sells up), from the cached `rules`; it is not
-  moved into the `PERCENT_PRICE` band, so a price outside it is refused as
+  never rests and never fills worse than `price`. Prices are sent as given: round
+  them to the tick grid yourself (buys down with `rules.trunc_price`, sells up with
+  `rules.ceil_price`). A price outside the `PERCENT_PRICE` band is refused as
   `OrderRejected`. `LIMIT` is GTC and `POST_ONLY` is GTX.
   `settings={'aster': {'time_in_force': 'IOC'}}` sends a `LIMIT` order
   immediate-or-cancel, on spot and perpetuals; set on `MARKET` or `POST_ONLY` it raises

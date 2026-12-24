@@ -68,6 +68,7 @@ would raise instead.
 | Nado | ✅ | ✅ |
 | RISEx | ✅ | ✅ |
 | EVEDEX | ✅ | ✅ |
+| OKX | ✅ | ✅ |
 | BingX | ✅ | ✅ |
 <!-- /streams -->
 
