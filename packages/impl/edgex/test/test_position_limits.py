@@ -12,7 +12,7 @@ from tribulnation.edgex.market.exchanges import EdgexPerpExchange
 from tribulnation.sdk.core import MissingData, NetworkError
 from tribulnation.sdk.market import Fees, PerpPosition, RemainingPositionLimit
 
-from .conftest import SAMPLES, Dropped, FakeEdgex
+from .conftest import SAMPLES, Dropped, FakeEdgex, contract
 
 BTC, ETH = '30000001', '30000002'
 
@@ -248,8 +248,11 @@ async def test_account_reads_are_shared(
   assert len(edgex.asked('getAccountAsset')) == 2
 
 
-async def test_fees(account: EdgexPerpExchange, asset: dict[str, Any]):
-  """The contract's rates, else the account's; standard rates never stand in."""
+async def test_fees(
+  edgex: FakeEdgex, account: EdgexPerpExchange, asset: dict[str, Any]
+):
+  """The contract's rates, else the account's, else the contract's standard ones; rates
+  flagged as set but not sent are never replaced."""
   own = asset['account']['contractIdToTradeSetting'][BTC]
   default = asset['account']['defaultTradeSetting']
   assert await account.fees('BTCUSDC') == Fees.symmetric(
@@ -264,9 +267,17 @@ async def test_fees(account: EdgexPerpExchange, asset: dict[str, Any]):
   own['takerFeeRate'] = ''
   with pytest.raises(MissingData):
     await account.fees('BTCUSDC')
-  default['isSetFeeRate'] = False
-  with pytest.raises(MissingData):
-    await account.fees('ETHUSDC')
+  own['isSetFeeRate'] = default['isSetFeeRate'] = False
+  for market in ('BTCUSDC', 'ETHUSDC'):
+    assert await account.fees(market) == Fees.symmetric(
+      maker=D('0.0004'), taker=D('0.00045')
+    )
+  rows = [contract(BTC, 'BTCUSDC', defaultTakerFeeRate='0.0005')]
+  edgex.answers['getMetaData'] = lambda query: {
+    **SAMPLES['metadata'],
+    'contractList': rows,
+  }
+  assert (await account.fees('BTCUSDC', refetch=True)).taker_buy == D('0.0005')
   default['isSetFeeDiscount'] = True
   with pytest.raises(NotImplementedError):
-    await account.fees('ETHUSDC')
+    await account.fees('BTCUSDC')

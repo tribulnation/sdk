@@ -3,7 +3,7 @@
 #
 # Maps `typed_edgex` onto the SDK `report` surface, one method per cell. The rules, and how a typed-client issue is reported in `typed-client-issues.md`, are in `.agents/skills/sdk-poc/SKILL.md`.
 #
-# Everything here needs an API key, and no account was available: the mapping is written from edgeX's documentation and is not yet verified on a live account. It reads with the API key alone, so the signer key is dropped from the environment first.
+# Everything here needs an API key, and no account was available: the mapping is written from edgeX's documentation. It reads with the API key alone, so the signer key is dropped from the environment first.
 
 # %%
 # not executed: needs an account

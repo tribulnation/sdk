@@ -42,8 +42,10 @@ edgeX lets you create an API key only after you stake 1,000 EDGE from your Spot 
 `EDGEX_ACCOUNT_ID`, `EDGEX_API_KEY`, `EDGEX_API_SECRET`, `EDGEX_PASSPHRASE` and
 `EDGEX_SIGNER_PRIVATE_KEY`, the last only when `api_key` is unset too.
 
-> **Account methods, orders and `Report` are not yet verified on a live account.** They are
-> tested offline only. Public market data is verified live.
+> **Orders, account methods and `Report` are only partly verified on a live account**, with a
+> few orders of minimum size: see
+> [what is and is not](../../../docs/market/implementations/edgex.md#account). Public market
+> data is verified live.
 
 1. One exchange, `perp`. Market ids are contract names (`BTCUSDC`); the collateral, fee
    and funding asset is `USDC`.

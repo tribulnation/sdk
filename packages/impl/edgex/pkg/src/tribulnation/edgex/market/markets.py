@@ -168,8 +168,7 @@ class EdgexPerpMarket(Public, PerpMarket):
     Acceptance is asynchronous, so `filled_qty` is `None` without `confirm`. A `POST_ONLY`
     order that would cross and a `MARKET` one that matches nothing are expected to be
     accepted, then end cancelled, without raising `OrderRejected`. `confirm` polls until
-    the order is final and all it matched has settled. That edgeX sends the sizes this
-    needs is unproven, so `filled_qty` may stay `None`.
+    the order is final and all it matched has settled.
 
     Within one call, a retry sends the identical request. **If you retry the call
     itself, `Context.retried()` included, pass a `client_order_id`**: without one each
@@ -289,13 +288,13 @@ class EdgexPerpMarket(Public, PerpMarket):
     )
 
   async def fees(self, *, refetch: bool = False) -> Fees:
-    """The account's maker and taker rates on the contract.
+    """The account's maker and taker rates on the contract: its own, else the standard ones.
 
     Raises:
-      MissingData: edgeX reports no rate for the account.
+      MissingData: edgeX flags rates as set but sends none.
       NotImplementedError: The account has a fee discount.
     """
-    contract = await self.shared.contract(self.name)
+    contract = await self.shared.contract(self.name, refetch=refetch)
     return account.fees(await self.shared.asset(ttl=None), contract)
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:

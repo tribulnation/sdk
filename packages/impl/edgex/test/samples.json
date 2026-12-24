@@ -11,7 +11,9 @@
           "makerFeeRate": "",
           "maxLeverage": "50",
           "takerFeeDiscount": "",
-          "takerFeeRate": ""
+          "takerFeeRate": "",
+          "tpslSpreadProtectionSwitch": false,
+          "tpslSpreadProtectionUpdatedTime": "0"
         }
       },
       "createOrderDelayMillis": 0,
@@ -25,7 +27,9 @@
         "makerFeeRate": "0.000180",
         "maxLeverage": "0",
         "takerFeeDiscount": "0",
-        "takerFeeRate": "0.000500"
+        "takerFeeRate": "0.000500",
+        "tpslSpreadProtectionSwitch": false,
+        "tpslSpreadProtectionUpdatedTime": "0"
       },
       "ethAddress": "0x1111111111111111111111111111111111111111",
       "extraDataJson": "",
@@ -375,6 +379,46 @@
     "cumFillValue": "0",
     "expireTime": "1736480267612",
     "id": "564829588270612618",
+    "isSetOpenSl": false,
+    "isSetOpenTp": false,
+    "openSl": {
+      "clientOrderId": "",
+      "expireTime": "0",
+      "l2ExpireTime": "0",
+      "l2LimitFee": "",
+      "l2Nonce": "0",
+      "l2Signature": {
+        "r": "",
+        "s": "",
+        "v": ""
+      },
+      "l2Size": "",
+      "l2Value": "",
+      "price": "",
+      "side": "UNKNOWN_ORDER_SIDE",
+      "size": "",
+      "triggerPrice": "",
+      "triggerPriceType": "UNKNOWN_PRICE_TYPE"
+    },
+    "openTp": {
+      "clientOrderId": "",
+      "expireTime": "0",
+      "l2ExpireTime": "0",
+      "l2LimitFee": "",
+      "l2Nonce": "0",
+      "l2Signature": {
+        "r": "",
+        "s": "",
+        "v": ""
+      },
+      "l2Size": "",
+      "l2Value": "",
+      "price": "",
+      "side": "UNKNOWN_ORDER_SIDE",
+      "size": "",
+      "triggerPrice": "",
+      "triggerPriceType": "UNKNOWN_PRICE_TYPE"
+    },
     "orderHash": "0x8a3d...f109",
     "price": "96260.7",
     "reduceOnly": false,

@@ -43,17 +43,23 @@ omitted, `edgex` reads the variables above, `EDGEX_SIGNER_PRIVATE_KEY` only when
 is omitted too: an account with its own `api_key` and no `signer_private_key` places no
 orders.
 
-> **Not yet verified on a live account.** Everything that needs an API key is written from
-> edgeX's documentation and tested offline: orders, cancels, fills, funding payments,
-> positions, collateral, leverage, fees and the report. Start with minimum sizes and check
-> the results on edgeX. Public market data is verified live (2026-12-23).
+> **Only partly verified on a live account** (2026-12-24, a few orders of minimum size):
+> a `POST_ONLY` order, a `MARKET` buy with `confirm`, `cancel_order`, `query_order`, fills
+> and their stream, a long position's size, and collateral, `leverage`, position limits and
+> the report while the account held no position. **Not yet:** a resting `LIMIT` order,
+> `reduce_only`, a buy priced above the band, `replace_order`, several orders at once,
+> `cancel_open_orders`, `set_leverage`, `fees`, `funding_payments`, `open_orders` with an
+> order resting, a position's entry and liquidation price, a short position, and API keys
+> created on edgeX's API page. Start with minimum sizes and check the results on edgeX.
+> Public market data is verified live (2026-12-23).
 
 ## IDs
 
 - One exchange, `perp`. Market ids are contract names (`BTCUSDC`); the numeric
   `contractId` edgeX's own calls take is resolved internally. `markets()` lists the
   contracts edgeX displays. `market()` also opens the others, which edgeX still flags as
-  tradable (`rules().details['enable_display']` tells them apart).
+  tradable (`rules().details['enable_display']` tells them apart). A hidden contract's index
+  may be frozen.
 - Contracts are cached: `rules(refetch=True)` picks up new ones and changed rules.
 - The collateral, fee and funding asset is `USDC`. Order ids are edgeX's numeric order ids.
 
@@ -92,8 +98,6 @@ orders.
 
 ### Orders
 
-Not yet verified on a live account.
-
 - Every order is a signed limit order at `price`. `LIMIT` rests, `POST_ONLY` only adds
   liquidity, and `MARKET` is immediate-or-cancel, never edgeX's own market order, which may
   fill at any price. A resting order expires after 22 days: edgeX has no order without an
@@ -104,8 +108,7 @@ Not yet verified on a live account.
 - Acceptance is asynchronous: `place_order` returns the order id with `filled_qty=None`. A
   `POST_ONLY` that would cross and a `MARKET` that matches nothing are expected to end
   cancelled, without `OrderRejected`. With `confirm`, `filled_qty` is known once the order
-  is final and all it matched has settled; it stays `None` when edgeX does not say. That
-  edgeX sends the sizes this needs is unproven, so `filled_qty` may never be known.
+  is final and all it matched has settled; it stays `None` when edgeX does not say.
 - **If you retry `place_order` yourself, or use `Context.retried()`, pass a
   `client_order_id`.** Without one each run of the call makes a new id and can place a
   second order. A lost answer is logged as a warning with the client order id; look it up
@@ -132,8 +135,6 @@ Not yet verified on a live account.
 
 ### Account
 
-Not yet verified on a live account.
-
 - `trades_history` and `funding_payments` also serve the whole exchange. A fill's time is
   when edgeX recorded it, the time edgeX filters by. Fills and funding that failed to
   settle on edgeX are logged as warnings and left out.
@@ -151,8 +152,9 @@ Not yet verified on a live account.
   is refused while orders are open: set it before trading.
 - `remaining_position_limit` covers the risk tiers and the contract's maximum position.
   edgeX does not publish its open-interest cap.
-- `fees()` raises `MissingData` when edgeX reports no rate for the account, and
-  `NotImplementedError` when the account has a fee discount.
+- `fees()` is the rate edgeX set for the account, else the contract's standard rates. An
+  account without a rate of its own was charged the standard taker rate; its maker rate is
+  not verified. `fees()` raises `NotImplementedError` when the account has a fee discount.
 - edgeX has no cancel-all timer.
 
 <!-- next -->

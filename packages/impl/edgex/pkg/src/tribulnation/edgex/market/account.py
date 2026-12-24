@@ -151,11 +151,12 @@ def remaining_position_limit(
 
 
 def fees(asset: AccountAsset, contract: Contract) -> Fees:
-  """The rates set for the contract, else for the account.
+  """The rates set for the contract, else for the account, else the contract's standard
+  ones.
 
   Raises:
     NotImplementedError: A discount is set: edgeX does not say how it applies.
-    MissingData: No rate is set.
+    MissingData: edgeX flags rates as set but sends none.
   """
   settings = trade_settings(asset, contract)
   if any(setting['isSetFeeDiscount'] for setting in settings):
@@ -163,11 +164,13 @@ def fees(asset: AccountAsset, contract: Contract) -> Fees:
   for setting in settings:
     if setting['isSetFeeRate']:
       maker, taker = setting['makerFeeRate'], setting['takerFeeRate']
-      if maker != '' and taker != '':
-        return Fees.symmetric(maker=maker, taker=taker)
-      break
-  raise MissingData(
-    'edgeX sent no fee rates for the account',
-    market_id=contract['contractName'],
-    field='takerFeeRate',
+      if maker == '' or taker == '':
+        raise MissingData(
+          'edgeX sent no fee rates for the account',
+          market_id=contract['contractName'],
+          field='takerFeeRate',
+        )
+      return Fees.symmetric(maker=maker, taker=taker)
+  return Fees.symmetric(
+    maker=contract['defaultMakerFeeRate'], taker=contract['defaultTakerFeeRate']
   )

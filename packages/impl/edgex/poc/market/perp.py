@@ -3,7 +3,7 @@
 #
 # Maps `typed_edgex` onto the SDK `market` surface, one method per cell, the public ones executed live. The rules, and how a typed-client issue is reported in `typed-client-issues.md`, are in `.agents/skills/sdk-poc/SKILL.md`.
 #
-# Public market data only, without a key. No account was available, so the cells that need one are left unmapped and are not yet verified on a live account. Market ids are contract names (`BTCUSDC`); every call takes the numeric `contractId`, resolved from `meta.metadata`.
+# Public market data only, without a key. No account was available, so the cells that need one are left unmapped. Market ids are contract names (`BTCUSDC`); every call takes the numeric `contractId`, resolved from `meta.metadata`.
 
 # %%
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -236,7 +236,7 @@ async def rules(market_id: str, /, *, refetch: bool = False) -> Rules:
 # %% [markdown]
 # ## `fees`
 #
-# Fetch the selected market's account rates without a standard-rate fallback.
+# Fetch the selected market's account rates, else the contract's standard ones.
 
 
 # %%
