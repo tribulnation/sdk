@@ -491,7 +491,8 @@ def test_version_four_reports_are_rejected_not_relabelled():
 
 
 def test_declared_waivers_are_visible_non_blocking_codes():
-  """Binance USD-M and MEXC spot fees are waived with their reason, nothing else."""
+  """Binance USD-M and MEXC spot fees, and OKX perpetual margin, are waived with their
+  reason, nothing else."""
   assert account_cases('binance')['usdm:BTCUSDT fees'] == 'waived:credential_scope'
   assert account_cases('binance')['spot:BTCUSDT fees'] is None
   assert account_cases('mexc')['spot:BTCUSDT fees'] == 'waived:account_setting'
@@ -500,6 +501,7 @@ def test_declared_waivers_are_visible_non_blocking_codes():
     expected = {
       'binance': {'waived:credential_scope'},
       'mexc': {'waived:account_setting'},
+      'okx': {'waived:account_setting'},
     }.get(venue, set())
     assert codes == expected
 

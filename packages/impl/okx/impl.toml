@@ -1,0 +1,62 @@
+# auth = false means market data works on a credential-free (`public = true`) account;
+# auth = true means every call needs a real accounts.Okx() entry.
+
+[support.market]
+support = "partial"
+auth = false
+kinds = ["spot", "perp"]
+methods = [
+  "depth", "depth_stream", "rules", "fees", "candles", "tickers", "perp_stats",
+  "query_order", "open_orders", "trades_history", "trades_stream", "position",
+  "collateral", "available_notional", "balances", "collateral_ids", "collateral_id",
+  "place_order", "place_orders", "cancel_order", "cancel_orders", "replace_order",
+  "replace_orders", "cancel_open_orders", "index", "next_funding", "funding_rates",
+  "funding_payments", "perp_position", "perp_collateral", "leverage", "set_leverage",
+  "remaining_position_limit",
+]
+note = "Spot (`spot`), and linear swaps and X-Perps together (`perp`), on one site: global, EEA, US or Türkiye. The lists of markets are OKX's public ones, equal on every site: OKX refuses an order on a market the account does not have. Orders, perpetual collateral and `set_leverage` need the account in spot mode (spot only) or futures mode; in multi-currency and portfolio margin mode they raise `NotImplementedError`, and so do the account's own spot fills. Perpetual orders need net position mode, and spot orders raise while spot mode borrows automatically. The collateral figures of X-Perps raise. `MARKET` is an immediate-or-cancel limit at `price`; sizes and prices off their step raise before sending; `settings['okx']['reduce_only']` is for perpetuals. Every order expires 5 seconds after it is sent, so a local clock that is behind has its orders refused. `cancel_all_after` covers the whole account, from 10 to 120 seconds. Fills and funding payments go back 3 months, funding rates 92 days. On the `eea` site OKX often refuses the request with every contract's funding, and `perp_stats` raises `RateLimited`: try again. Checked live: public data, the account reads of an account in spot mode without positions, and one run of spot orders (`POST_ONLY`, `MARKET`, a batch and cancels). Not checked: `LIMIT` orders, replacements, `cancel_all_after`, settings, demo trading, and everything about perpetual accounts and orders, which follows OKX's documentation only."
+
+[support.report]
+support = "partial"
+auth = true
+methods = ["snapshot"]
+note = "Snapshots of the key's account: trading, funding and earn balances without unrealized PnL, and open positions by instrument id at their average entry price. On the tr site positions are not read: OKX documents none there. Money in trading bots is not included. No position has been seen on a live account. Isolated, inverse, option and spot margin positions raise NotImplementedError. History is not supported."
+
+[ids]
+asset = "symbol"
+market = "OKX's instrument id (`BTC-USDT`, `BTC-USDT-SWAP`, `BTC-USD_UM_XPERP-310404`)."
+note = "The id of an X-Perp contains its expiry date."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+[qualification.market]
+min_mode = "private"
+
+[[qualification.market.waived]]
+exchange = "perp"
+method = "collateral"
+reason = "account_setting"
+note = "The qualification account is in spot mode, which has no derivatives margin."
+
+[[qualification.market.waived]]
+exchange = "perp"
+method = "perp_collateral"
+reason = "account_setting"
+note = "The qualification account is in spot mode, which has no derivatives margin."
+
+[[qualification.market.waived]]
+exchange = "perp"
+method = "collateral_id"
+reason = "account_setting"
+note = "The qualification account is in spot mode, which has no derivatives margin."
+
+[[qualification.market.waived]]
+exchange = "perp"
+method = "available_notional"
+reason = "account_setting"
+note = "The qualification account is in spot mode, which has no derivatives margin."
+
+[[qualification.market.waived]]
+exchange = "perp"
+method = "remaining_position_limit"
+reason = "account_setting"
+note = "The qualification account is in spot mode, which has no derivatives margin."
