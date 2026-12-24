@@ -92,8 +92,8 @@ are ignored.
 
 ## Orders
 
-No order has been placed on the venue with this package yet. Orders are tested against a
-local server only.
+One order has been placed on the venue with this package, a market open. Closes are tested
+against a local server only, with an answer recorded on the venue.
 
 - `MARKET` only. `LIMIT`, `POST_ONLY` and `replace_order` raise `NotImplementedError`: a
   limit can fill worse than its price, and cannot close a position. Limit and stop orders
@@ -108,6 +108,7 @@ local server only.
 - Price a close more than 1% away from the mark. The contracts may apply their own slippage,
   1% unless the position stores another, instead of the one sent. A close that could fill
   worse than its price raises `OrderRejected`, with nothing sent.
+- The venue gives a close no price of its own: `query_order` reports the one you asked for.
 - An order waits up to 10 s for the one before it on the same market to fill and to show in
   positions. If that one stays unresolved, another position can still be closed. An order
   that could open a hedge or close a position twice raises `ApiError`, with nothing sent.

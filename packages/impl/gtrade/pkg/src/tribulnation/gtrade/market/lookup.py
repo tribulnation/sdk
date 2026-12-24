@@ -1,7 +1,7 @@
 """Finding orders, and the positions they leave.
 
 An order's id is a prediction until its transaction lands, so an order this client sent is
-recognised by its transaction hash.
+recognised by its transaction hash, or by when it was prepared.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -52,13 +52,14 @@ async def latest_orders(shared: Shared) -> Sequence[VenueOrder]:
 
 
 async def find_order(shared: Shared, sent: Sent) -> VenueOrder | None:
-  """The venue's record of an order sent here, matched by hash: under the id last known,
-  else among the latest orders. `None` settles nothing."""
+  """The venue's record of an order sent here, under the id last known, else among
+  the latest orders. `None` settles nothing. A record without a hash is passed
+  over: the order may have landed under another id."""
   row = await get_order(shared, sent.order['id'])
-  if row is not None and sent.carried_by(row['txHash']):
+  if row is not None and row['txHash'] is not None and sent.is_order(row):
     return row
   for row in await latest_orders(shared):
-    if sent.carried_by(row['txHash']):
+    if row['txHash'] is not None and sent.is_order(row):
       return row
 
 
@@ -93,9 +94,7 @@ async def refresh(shared: Shared, sent: Sent):
       seen(shared, each, row)
     if not created and not each.landed:
       named = await get_order(shared, each.order['id'])
-      if named is not None and (
-        named['txHash'] is None or each.carried_by(named['txHash'])
-      ):
+      if named is not None and each.is_order(named):
         # Mined without creating an order: it used its nonce, and filled nothing. When
         # the id went to another order, the venue may have answered about that one.
         each.landed = each.refused = True
@@ -118,7 +117,7 @@ async def report(shared: Shared, sent: Sent) -> bool:
     order = await shared.call(
       lambda: shared.client.trading.orders.submit(id=id, tx_hash=sent.transaction.hash)
     )
-    if sent.carried_by(order['txHash']):
+    if sent.is_order(order):
       seen(shared, sent, order)
     return True
   except Error as exc:
@@ -161,6 +160,8 @@ def state_of(order: VenueOrder, sent: Sent | None = None, *, dead: bool) -> Orde
   else:
     side = order['side']
   price, fill = order['price'], order['fill']
+  if price is None and placement is not None:
+    price = placement.price  # the venue gives a close none
   if price is None or (order['status'] == 'filled' and fill is None):
     field = 'price' if price is None else 'fill'
     raise MissingData(
@@ -197,7 +198,7 @@ async def query_order(shared: Shared, symbol: str, id: str) -> OrderState | None
   else:
     order = await get_order(shared, id)
     if order is not None and order['market'] == symbol:
-      sent = shared.sender.find_hash(order['txHash'])
+      sent = shared.sender.find_order(order)
       if sent is not None:
         seen(shared, sent, order)
       return state_of(
@@ -217,9 +218,7 @@ async def market_orders(shared: Shared, symbol: str) -> Sequence[VenueOrder]:
 async def open_orders(shared: Shared, symbol: str) -> Sequence[OrderState]:
   """The trader's pending and resting orders on a market."""
   rows = await market_orders(shared, symbol)
-  return [
-    state_of(row, shared.sender.find_hash(row['txHash']), dead=False) for row in rows
-  ]
+  return [state_of(row, shared.sender.find_order(row), dead=False) for row in rows]
 
 
 async def pending_elsewhere(shared: Shared, symbol: str) -> Sequence[VenueOrder]:
@@ -230,7 +229,7 @@ async def pending_elsewhere(shared: Shared, symbol: str) -> Sequence[VenueOrder]
     for row in await latest_orders(shared)
     if row['market'] == symbol
     and may_be_unseen(row)
-    and shared.sender.find_hash(row['txHash']) is None
+    and shared.sender.find_order(row) is None
   ]
 
 

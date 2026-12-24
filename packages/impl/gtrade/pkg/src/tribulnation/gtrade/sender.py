@@ -100,9 +100,15 @@ class Sent:
     kind = 'cancel of order' if self.placement is None else 'order'
     return f'{kind} {self.order["id"]} (transaction {self.transaction.hash})'
 
-  def carried_by(self, hash: str | None) -> bool:
-    """Whether `hash`, as the venue writes it, is this transaction's."""
-    return hash is not None and hash.lower() == self.transaction.hash.lower()
+  def is_order(self, row: Order) -> bool:
+    """Whether this is the venue's record of this order. Once the order fills, `txHash` is
+    that of the oracle's transaction, and the id may have changed when it landed: the
+    millisecond at which it was prepared stays."""
+    hash = row['txHash']
+    return (hash is not None and hash.lower() == self.transaction.hash.lower()) or (
+      (row['market'], row['createdAt'])
+      == (self.order['market'], self.order['createdAt'])
+    )
 
 
 def is_refusal(error: ClientApiError) -> bool:
@@ -174,10 +180,10 @@ class Sender:
     if found:
       return found[0]
 
-  def find_hash(self, hash: str | None) -> Sent | None:
-    """The order sent here in this transaction."""
+  def find_order(self, row: Order) -> Sent | None:
+    """The order sent here that the venue has recorded so."""
     for sent in self.sent:
-      if sent.placement is not None and sent.carried_by(hash):
+      if sent.placement is not None and sent.is_order(row):
         return sent
 
   def find_client_id(self, client_id: str) -> Sent | None:

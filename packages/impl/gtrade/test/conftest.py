@@ -38,6 +38,8 @@ from .rows import (
   price,
   refusal,
   transaction_of,
+  close_call,
+  delegated,
 )
 
 
@@ -358,7 +360,7 @@ class Desk:
   mismatch: bool = False
   """Say of every reported hash that it was mined without creating an order."""
   close_price: str | None = '74504'
-  """The price a close answers with."""
+  """The price a close expects in its transaction; `None` for a call nobody knows."""
 
   def __post_init__(self):
     """Serve the account's reads and new orders."""
@@ -435,27 +437,40 @@ class Desk:
     """Prepare the close of a position."""
     id = call.path.split('/')[2]
     (held,) = [row for row in self.positions if row['id'] == id]
-    return self.write(
+    size = call.body.get('size')
+    reply = self.write(
       market=held['market'],
       side=held['side'],
-      size=call.body.get('size', held['size']),
+      size=size or held['size'],
       slippage=call.body.get('slippage', '1'),
-      price=self.close_price,
+      price=None,
       reduceOnly=True,
     )
+    if self.close_price is None:
+      data = b'\0' * 36
+    else:
+      data = close_call(self.close_price, size=None if size is None else str(size))
+    assert isinstance(reply.body, dict) and isinstance(reply.body['transaction'], dict)
+    reply.body['transaction']['data'] = delegated(data)
+    return reply
 
   def submit(self, call: Call) -> Reply:
     """Move an order on: its transaction landed."""
     if self.mismatch:
       return Reply(body=refusal('SUBMISSION_MISMATCH'), status=422)
-    return Reply(body=self.land(call.path.split('/')[2], str(call.body['txHash'])))
+    hash = str(call.body['txHash'])
+    return Reply(body={**self.land(call.path.split('/')[2], hash), 'txHash': hash})
 
   def land(self, id: str, hash: str) -> Row:
-    """What the chain does with an order: it can have another id, and it is done."""
+    """What the chain does with an order: it can have another id, and it is done. A filled
+    one no longer shows `hash`, but that of the oracle's transaction, which filled it."""
     row = self.orders[id]
     row.update(txHash=hash, status=self.status, reason=self.reason)
     if self.status == 'filled':
-      row['fill'] = order_fill(price=row['price'], size=row['size'], positionId=None)
+      fill = order_fill(
+        price=row['price'] or self.close_price, size=row['size'], positionId=None
+      )
+      row.update(fill=fill, txHash=fill['txHash'])
     if self.final_id is not None:
       del self.orders[id]
       row['id'] = self.final_id

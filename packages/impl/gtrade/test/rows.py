@@ -3,7 +3,9 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
+from eth_abi.abi import encode
 from eth_account import Account
 from eth_utils.crypto import keccak
 from typing_extensions import TypeAlias
@@ -528,6 +530,57 @@ def user_variables(usdc: str = '643922367') -> Row:
   }
 
 
+def delegated(call: bytes) -> str:
+  """The transaction data of a call that the agent makes for the trader."""
+  return (
+    '0x'
+    + (
+      selector('delegatedTradingAction(address,bytes)')
+      + encode(['address', 'bytes'], [TRADER, call])
+    ).hex()
+  )
+
+
+def selector(signature: str) -> bytes:
+  """The four bytes that name a function."""
+  return keccak(text=signature)[:4]
+
+
+def close_call(price: str, *, size: str | None = None) -> bytes:
+  """The contract call that closes a trade, or `size` of it, expecting this price."""
+  expected = int(Decimal(price) * 10**10)
+  if size is None:
+    return selector('closeTradeMarket(uint32,uint64)') + encode(
+      ['uint32', 'uint64'], [0, expected]
+    )
+  return selector('decreasePositionSize(uint32,uint120,uint24,uint64)') + encode(
+    ['uint32', 'uint120', 'uint24', 'uint64'],
+    [0, int(Decimal(size) * 10**6), 0, expected],
+  )
+
+
+RECORDED_CLOSE = (
+  '0x737b84cd000000000000000000000000' + TRADER[2:].lower() + ''
+  '0000000000000000000000000000000000000000000000000000000000000040'
+  '0000000000000000000000000000000000000000000000000000000000000184'
+  'ac9650d800000000000000000000000000000000000000000000000000000000'
+  '0000002000000000000000000000000000000000000000000000000000000000'
+  '0000000200000000000000000000000000000000000000000000000000000000'
+  '0000004000000000000000000000000000000000000000000000000000000000'
+  '000000c000000000000000000000000000000000000000000000000000000000'
+  '000000449e8433d0000000000000000000000000000000000000000000000000'
+  '0000000000000000000000000000000000000000000000000000000000000000'
+  '0000000000001388000000000000000000000000000000000000000000000000'
+  '0000000000000000000000000000000000000000000000000000000000000000'
+  '0000004436ce736b000000000000000000000000000000000000000000000000'
+  '0000000000000000000000000000000000000000000000000000000000000000'
+  '0001b9f34145de00000000000000000000000000000000000000000000000000'
+  '0000000000000000000000000000000000000000000000000000000000000000'
+)
+"""What the venue prepared on Arbitrum One to close a whole BTC/USD long at 5% slippage, for
+another trader: it stores the slippage on the trade, then closes it expecting 48592.94."""
+
+
 def refusal(code: str) -> Row:
   """The Trading API's error body, with the venue's `code`."""
   return {'code': code, 'message': f'{code} from the fake venue'}
@@ -539,7 +592,9 @@ def transaction_of(row: Row) -> Row:
   answer = prepared(row)
   transaction = answer['transaction']
   assert isinstance(transaction, Mapping)
-  if row['status'] == 'prepared':
+  if row['status'] == 'prepared' and row['reduceOnly']:
+    return answer
+  elif row['status'] == 'prepared':
     fields = ('market', 'side', 'size', 'price', 'leverage', 'slippage', 'reduceOnly')
     data = keccak(text=str([row[name] for name in fields])).hex()
   else:

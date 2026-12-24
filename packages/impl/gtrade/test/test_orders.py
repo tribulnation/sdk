@@ -41,6 +41,7 @@ from .rows import (
   Json,
   MARKET,
   POSITION_ID,
+  RECORDED_CLOSE,
   Row,
   TRADER,
   account,
@@ -341,6 +342,52 @@ async def test_a_close_that_could_fill_worse_is_withdrawn(
   assert [row['status'] for row in desk.orders.values()] == ['expired']
 
 
+@pytest.mark.parametrize(('limit', 'closes'), [('46163.2', True), ('46163.3', False)])
+async def test_a_close_recorded_on_the_venue(
+  venue: Venue, desk: Desk, limit: str, closes: bool
+):
+  """Its order has no price: 5% below the one in its transaction is the worst fill."""
+  desk.hold()
+  prices: list[Json] = [price(mark='48590', index='48590')]
+  venue.answer('GET', '/prices', {'data': prices})
+  row = desk.add(order(id='5', price=None, slippage='5', reduceOnly=True))
+  answer = prepared(row)
+  assert isinstance(answer['transaction'], dict)
+  answer['transaction']['data'] = RECORDED_CLOSE
+  venue.answer('POST', f'/positions/{POSITION_ID}/close', answer)
+  async with venue.trader() as gtrade:
+    btc = await gtrade.perp.market(MARKET)
+    if closes:
+      await btc.place_order(sell(price=limit))
+    else:
+      with pytest.raises(OrderRejected, match='worse'):
+        await btc.place_order(sell(price=limit))
+  assert len(venue.node.accepted) == closes
+
+
+async def test_a_close_right_after_an_open(venue: Venue, desk: Desk):
+  """The open fills once it is pending, and then shows the oracle's hash: it is still
+  ours. The close takes the whole position at once, and says what it filled."""
+  desk.status = 'pending'
+  async with venue.trader() as gtrade:
+    btc = await ready(gtrade)
+    opened = await btc.place_order(buy())
+    desk.status = 'filled'
+    desk.land(opened.id, tx_hash(venue.node.accepted[0]))
+    desk.hold()
+    state = await btc.query_order(opened.id)
+    assert state is not None and (state.active, state.filled_qty) == (
+      False,
+      Decimal('0.001'),
+    )
+    closed = await btc.place_order(sell(), confirm=WAIT)
+    state = await btc.query_order(closed.id)
+  assert closed.filled_qty == Decimal('0.001')
+  assert state is not None and (state.active, state.price) == (False, Decimal(73000))
+  (close,) = venue.requests('POST', f'/positions/{POSITION_ID}/close')
+  assert 'size' not in close.body
+
+
 async def test_the_slippage_of_the_other_side_does_not_hold_up_a_close(
   venue: Venue, desk: Desk
 ):
@@ -353,7 +400,7 @@ async def test_the_slippage_of_the_other_side_does_not_hold_up_a_close(
   assert len(venue.node.accepted) == 1
 
 
-async def test_a_close_without_a_mark_uses_the_replys_price(venue: Venue, desk: Desk):
+async def test_a_close_without_a_mark_uses_its_expected_price(venue: Venue, desk: Desk):
   """A disabled market can lose its price; its positions can still be closed."""
   desk.hold()
   venue.answer('GET', '/prices', {'data': []})
@@ -958,6 +1005,33 @@ async def test_the_answer_about_another_order_is_not_ours(
     with pytest.raises(ApiError, match='order 77 .*hedge'):
       await btc.place_order(sell())
   assert len(venue.node.sent) == 1
+
+
+async def test_an_order_that_landed_under_another_id_beside_its_old_record(
+  venue: Venue, desk: Desk
+):
+  """The record under the predicted id still says that nothing was sent: ours is pending,
+  and must not be reported as never placed."""
+
+  def create(call: Call) -> Reply:
+    """Prepare our order, which lands under its own id."""
+    reply = desk.create(call)
+    id = str(desk.next_id)
+
+    def submit(call: Call) -> Reply:
+      """Land it, leaving the old record, and answer about that one."""
+      ours: Row = {**desk.orders[id], 'id': '77', 'status': 'pending'}
+      desk.add({**ours, 'txHash': call.body['txHash']})
+      return Reply(body=refusal('SUBMISSION_MISMATCH'), status=422)
+
+    venue.on('POST', f'/orders/{id}/submit', submit)
+    return reply
+
+  venue.on('POST', '/orders', create)
+  async with venue.trader() as gtrade:
+    btc = await ready(gtrade)
+    placed = await btc.place_order(buy())
+  assert (placed.id, placed.filled_qty) == ('77', None)
 
 
 async def test_a_mismatch_leaves_an_order_nobody_shows_unresolved(

@@ -5,6 +5,8 @@ from uuid import uuid4
 import asyncio
 import logging
 
+from eth_abi.abi import decode
+from eth_abi.exceptions import DecodingError
 from typing_extensions import Literal, Sequence
 from typed_gtrade.trading.orders.create import MarketOrderRequest
 from typed_gtrade.trading.schemas import Order as VenueOrder, Position, PreparedOrder
@@ -32,6 +34,15 @@ CLOSE_MARGIN = Decimal('0.1')
 SLIPPAGE_STEP = Decimal('0.001')
 MAX_SLIPPAGE = Decimal('65.535')
 """The largest slippage the contracts can hold, in percent."""
+DELEGATED = bytes.fromhex('737b84cd')
+"""`delegatedTradingAction(address,bytes)`: a call the agent makes for the trader."""
+MULTICALL = bytes.fromhex('ac9650d8')
+"""`multicall(bytes[])`: a close with a slippage stores it on the trade first."""
+CLOSES = {
+  bytes.fromhex('36ce736b'): ['uint32', 'uint64'],
+  bytes.fromhex('a7cac572'): ['uint32', 'uint120', 'uint24', 'uint64'],
+}
+"""`closeTradeMarket` and `decreasePositionSize`: the last argument is the expected price."""
 
 
 def random_client_order_id() -> str:
@@ -222,7 +233,9 @@ async def prepare_open(
         'client_order_id'
       )
     raise sent_elsewhere(order)
-  await check_bound(shared, placement, order, tolerance=order['slippage'])
+  await check_bound(
+    shared, placement, order, expected=order['price'], tolerance=order['slippage']
+  )
   return prepared
 
 
@@ -312,8 +325,27 @@ async def prepare_close(
     raise OrderRejected(*exc.args) from exc
   order = prepared['order']
   tolerance = max(CLOSE_SLIPPAGE, stored, order['slippage'])
-  await check_bound(shared, placement, order, tolerance=tolerance)
+  expected = expected_price(prepared)
+  await check_bound(shared, placement, order, expected=expected, tolerance=tolerance)
   return prepared
+
+
+def expected_price(close: PreparedOrder) -> Decimal | None:
+  """The price around which a close may fill, read from its transaction: the order has
+  none. `None` when the transaction is not a close as we know it."""
+  if close['transaction'] is None:
+    return None
+  data = bytes.fromhex(close['transaction']['data'].removeprefix('0x'))
+  try:
+    if data[:4] == DELEGATED:
+      _, data = decode(['address', 'bytes'], data[4:])
+    if data[:4] == MULTICALL:
+      (calls,) = decode(['bytes[]'], data[4:])
+      data = calls[-1]
+    if data[:4] in CLOSES:
+      return Decimal(decode(CLOSES[data[:4]], data[4:])[-1]).scaleb(-10)
+  except (DecodingError, IndexError):
+    log.warning('gTrade order %s cannot be read', close['order']['id'], exc_info=True)
 
 
 async def stored_slippage(shared: Shared, position: Position) -> Decimal:
@@ -333,14 +365,23 @@ async def stored_slippage(shared: Shared, position: Position) -> Decimal:
 
 
 async def check_bound(
-  shared: Shared, placement: Placement, order: VenueOrder, *, tolerance: Decimal
+  shared: Shared,
+  placement: Placement,
+  order: VenueOrder,
+  *,
+  expected: Decimal | None,
+  tolerance: Decimal,
 ):
   """Withdraw a prepared order that could fill worse than the caller's price.
+
+  Args:
+    expected: The price it fills around, or `None` when that is not known.
+    tolerance: How far from it the order may fill, in percent.
 
   Raises:
     OrderRejected: It could, or the venue does not say around which price it fills.
   """
-  expected, limit = order['price'], placement.price
+  limit = placement.price
   if expected is not None:
     if placement.qty > 0:
       fits = expected * (1 + tolerance / 100) <= limit
@@ -350,9 +391,10 @@ async def check_bound(
     fits = False
   if not fits:
     await withdraw(shared, order)
+    around = 'a price it does not say' if expected is None else expected
     raise OrderRejected(
-      f'gTrade could fill order {order["id"]} up to {tolerance}% away from {expected}, '
-      f'which is worse than {limit}. Nothing was sent'
+      f'gTrade could fill order {order["id"]} up to {tolerance}% away from {around}, '
+      f'which can be worse than {limit}. Nothing was sent'
     )
 
 
