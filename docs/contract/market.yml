@@ -83,6 +83,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', bid: '60123', ask: '60124'}
         risex: {market_id: 'risex:perp:1', bid: '60123', ask: '60124'}
         evedex: {market_id: 'evedex:perp:BTCUSD', bid: '60123', ask: '60124'}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', bid: '60120.4', ask: '60126.4'}
       callTemplate: |
         book = await sdk.depth('{{ constants[accounts[0]].market_id }}', levels=5)
         bid = book.best_bid.price if book.bids else None
@@ -144,6 +145,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         risex: {market_id: 'risex:perp:1', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
+        gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', ticks: [{bid: '60120.4', ask: '60126.4'}, {bid: '60121.5', ask: '60127.5'}, {bid: '60119.3', ask: '60125.3'}, {bid: '60120.4', ask: '60126.4'}]}
       callTemplate: |
         async with sdk.depth_stream('{{ constants[accounts[0]].market_id }}') as books:
           async for book in books:
@@ -343,7 +345,7 @@ methods:
       kucoin: "Credential-free spot and linear perpetual tickers; quantities use base units."
       okx: "One request for every pair, two for every contract. Contracts have no quote volume, which OKX does not send."
       coinbase: "Authenticated access is recommended: quotes are batched in groups of up to 100 products. Explicit public=True accounts without resolved credentials use one public book request per selected product. Available credentials are still preferred. Select markets to limit public request volume. Authentication errors never trigger an automatic fallback."
-      gtrade: "The last USDC fill of the past 24 hours. No quotes or volumes: there is no order book."
+      gtrade: "The last USDC fill of the past 24 hours. No quotes or volumes: the order book is virtual, in `depth`."
     example:
       accountVenues: [mexc]
       # Exchange-level id (no market segment) — this method is defined on Exchange, not a

@@ -30,12 +30,11 @@ from tribulnation.sdk.market import (
 from tribulnation.sdk.util import inactive_fill, wait_final
 
 from ..core import COLLATERAL, EXCHANGE_ID
-from . import account, history, lookup, orders, prepare
+from . import account, depth, history, lookup, orders, prepare
 from .common import Public, listed, market_id
 
 log = logging.getLogger(__name__)
 
-NO_DEPTH = "gTrade has no order book, and its book endpoint's levels are misplaced"
 NO_CANDLES = 'gTrade candles are mark prices without volume, not trades'
 NO_FUNDING = 'gTrade funding accrues continuously, at a different rate on each side'
 NO_COLLATERAL = 'gTrade margins every trade on its own: there is no shared collateral'
@@ -60,8 +59,18 @@ class GTradePerpMarket(Public, PerpMarket):
     return EXCHANGE_ID
 
   async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
-    """Not supported: gTrade has no order book."""
-    raise NotImplementedError(NO_DEPTH)
+    """The prices a new trade would get now, by size: indicative, since gTrade has no
+    order book. `Book.market_buy_price` and `market_sell_price` give the fill price of a
+    size, before fees.
+
+    A close can get a better or a worse price. The open interest the venue still takes
+    is in `remaining_position_limit`, not here. Empty while the market takes no new
+    positions.
+
+    Raises:
+      MissingData: The venue has no mark price now.
+    """
+    return await depth.depth(self.shared, self.symbol, levels=levels)
 
   def depth_stream(
     self,
@@ -71,8 +80,11 @@ class GTradePerpMarket(Public, PerpMarket):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """Not supported: gTrade has no order book."""
-    raise NotImplementedError(NO_DEPTH)
+    """The book of `depth`, each time it changes: with every price, about twice a
+    second. The open interest and volume behind it are up to 10 seconds old."""
+    return depth.depth_stream(
+      self.shared, self.symbol, levels=levels, queue_size=queue_size, overflow=overflow
+    )
 
   async def rules(self, *, refetch: bool = False) -> Rules:
     """Tick, step, smallest notional, standard fee rates, and whether the market takes

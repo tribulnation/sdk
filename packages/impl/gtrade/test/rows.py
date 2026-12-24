@@ -433,6 +433,166 @@ def collaterals(
   return {'collaterals': [usdc]}
 
 
+DEPTH_OFFSETS: Row = {
+  'slot1': '5300613178351273239961173721973190964866421632391510856218531714580286013440',
+  'slot2': '88343431649127312228376603688152340781794981690689239248513524102514304618000',
+}
+"""The recorded offsets of the depth bands: 130 to 50,000 millionths."""
+NO_BANDS: Row = {
+  'aboveSlot1': '0',
+  'aboveSlot2': '0',
+  'belowSlot1': '0',
+  'belowSlot2': '0',
+}
+"""The depth bands of a pair whose price volume does not move, as BTC/USD's."""
+
+ZEC_BANDS: Row = {
+  'aboveSlot1': '1263313121598940935498748378476530128548934436578463738237803642348429154438',
+  'aboveSlot2': '17668686329825462445675320737630468156359141726728299480742891270113211319108',
+  'belowSlot1': '1263313121598940935498748378476530128548934436578463738237803642348433279283',
+  'belowSlot2': '17668686329825462445675320737630468156359141726728299480742891270113211319108',
+}
+"""The recorded depth bands of ZEC/USD."""
+
+
+def variables(
+  *,
+  bands: Row = NO_BANDS,
+  factor: str = '10000000000',
+  exempt: bool = False,
+  skew_depth: str = '0',
+  interest: tuple[str, str] = ('0', '0'),
+  volumes: Mapping[int, tuple[str, str]] | None = None,
+) -> Row:
+  """The recorded contract parameters, for BTC/USD and ETH/USD alike; the lists that no
+  code reads are empty.
+
+  Args:
+    bands: The packed depth bands.
+    factor: How much recent volume counts, `1e10` for all of it.
+    exempt: Whether opening is exempt from the impact of volume.
+    skew_depth: The depth of the skew, in 1e18 base units.
+    interest: Longs and shorts, in 1e18 base units.
+    volumes: USD bought and sold in 1e18 units, by how many windows of 90 s ago.
+  """
+  long, short = interest
+  pair: Row = {**pair_interest(), 'token': {'oiLongToken': long, 'oiShortToken': short}}
+  answer = collaterals(interests=[pair, pair])
+  assert isinstance(answer['collaterals'], list)
+  usdc = answer['collaterals'][0]
+  assert isinstance(usdc, dict)
+  usdc['pairSkewDepths'] = [skew_depth, skew_depth]
+  start = int(datetime.now(timezone.utc).timestamp()) - 1000 * 90 - 45
+  windows: Row = {
+    str(1000 - ago): {'oiLongUsd': bought, 'oiShortUsd': sold}
+    for ago, (bought, sold) in (volumes or {}).items()
+  }
+  factors: Row = {
+    'protectionCloseFactor': '10000000000',
+    'protectionCloseFactorBlocks': '750',
+    'cumulativeFactor': factor,
+    'exemptOnOpen': exempt,
+    'exemptAfterProtectionCloseFactor': False,
+  }
+  fee_split: Row = {
+    'referralFeeP': '5000',
+    'govFeeP': '84999',
+    'triggerOrderFeeP': '0',
+    'gnsOtcFeeP': '1',
+    'gTokenFeeP': '15000',
+    'gTokenOcFeeP': '0',
+  }
+  return {
+    'lastRefreshed': '2026-12-24T19:47:56.599Z',
+    'refreshId': 6104,
+    'tradingState': 0,
+    'maxGainP': '1000000',
+    'marketOrdersTimeoutBlocks': 200,
+    'globalTradeFeeParams': fee_split,
+    'borrowingFeePerBlockCap': {'minP': '10000', 'maxP': '70000'},
+    'pairs': [],
+    'groups': [],
+    'fees': [],
+    'pairInfos': {
+      'maxLeverages': [0, 0],
+      'pairDepthBands': [bands, bands],
+      'pairFactors': [factors, factors],
+      'pairCloseFeeDecays': [],
+    },
+    'liquidationParams': {'pairs': [], 'groups': []},
+    'counterTradeSettings': [],
+    **answer,
+    'sssTokenBalance': '2863934905542162194460833',
+    'sssLegacyTokenBalance': '65947024018473566016298',
+    'sssRewardTokens': [],
+    'vaultClosingFeeP': '15000',
+    'maxNegativePnlOnOpenP': '400000000000',
+    'blockConfirmations': 3,
+    'otcConfig': {
+      'treasuryShareP': '100000000000',
+      'stakingShareP': '0',
+      'burnShareP': '900000000000',
+      'premiumP': '5000000000',
+    },
+    'oiWindowsSettings': {'startTs': start, 'windowsDuration': 90, 'windowsCount': 4},
+    'oiWindows': [windows, windows],
+    'feeTiers': {
+      'tiers': [],
+      'multipliers': [
+        '6000',
+        '1200',
+        '7000',
+        '7000',
+        '7000',
+        '5000',
+        '5000',
+        '8000',
+        '1600',
+        '2000',
+        '1000',
+        '5000',
+        '2500',
+        '4000',
+        '1000',
+      ],
+      'currentDay': 20811,
+      'stakingTiers': [
+        {'feeMultiplier': '950', 'pointsThreshold': '450'},
+        {'feeMultiplier': '900', 'pointsThreshold': '4500'},
+        {'feeMultiplier': '850', 'pointsThreshold': '10000'},
+        {'feeMultiplier': '800', 'pointsThreshold': '30000'},
+        {'feeMultiplier': '750', 'pointsThreshold': '70000'},
+        {'feeMultiplier': '700', 'pointsThreshold': '150000'},
+        {'feeMultiplier': '600', 'pointsThreshold': '600000'},
+        {'feeMultiplier': '500', 'pointsThreshold': '1000000'},
+      ],
+      'gnsVaultAddress': '0x4BeeF1113F968326905224D2Ca272f3032A9a9F4',
+      'useGnsVaultBalance': True,
+    },
+    'depthBandsMapping': DEPTH_OFFSETS,
+    'congestionLevels': {'low': 0.25, 'high': 3},
+    'allTrades': [],
+    'currentBlock': 536379965,
+    'currentL1Block': None,
+    'isForexOpen': False,
+    'isStocksOpen': False,
+    'isIndicesOpen': False,
+    'isCommoditiesOpen': False,
+  }
+
+
+def zec(volumes: Mapping[int, tuple[str, str]] | None = None) -> Row:
+  """`variables` with ZEC/USD's recorded parameters, before a sell of 135,226 USD on
+  Arbitrum One: 35,577.56 USD had been sold in the last windows."""
+  return variables(
+    bands=ZEC_BANDS,
+    factor='4000000000',
+    skew_depth='1257000000000000000000',
+    interest=('19835116328240568279', '46612520630417544998'),
+    volumes={1: ('0', '35577563061902400000000')} if volumes is None else volumes,
+  )
+
+
 def open_trade(*, trade: Row | None = None, fees: Row | None = None) -> Row:
   """A recorded open trade as the backend holds it, unscaled: a short of pair 102 with
   1487.07 USDC. `trade` and `fees` change its `trade` and `tradeFeesData`."""

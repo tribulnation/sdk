@@ -19,7 +19,7 @@ from typing_extensions import (
   TypeVar,
 )
 from typed_gtrade import ApiError as ClientApiError, GTrade
-from typed_gtrade.backend.schemas import BackendCollateral
+from typed_gtrade.backend.schemas import BackendCollateral, BackendTradingVariables
 from typed_gtrade.backend.streams.new_trade_history import BackendTradeHistoryFrame
 from typed_gtrade.trading.schemas import Market, Position, Price, TraderAccount
 from tribulnation.sdk import SDK
@@ -28,6 +28,7 @@ from tribulnation.sdk.core import (
   AuthError,
   Error,
   ManagedResource,
+  NetworkError,
   SharedReads,
   Subscription,
   exception_wrapper,
@@ -64,6 +65,18 @@ def error_code(exc: Error) -> str | int | None:
   cause = exc.__cause__
   if isinstance(cause, ClientApiError):
     return cause.code
+
+
+def usdc_of(rows: Iterable[BackendCollateral]) -> BackendCollateral:
+  """USDC's row among the collaterals.
+
+  Raises:
+    ApiError: The venue answered without USDC.
+  """
+  for row in rows:
+    if row['collateralIndex'] == COLLATERAL_INDEX:
+      return row
+  raise ApiError('gTrade answered without the USDC collateral')
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -208,6 +221,36 @@ class Shared(SDK):
 
     return Subscription[BackendTradeHistoryFrame].of(connect)
 
+  @cached_property
+  def price_updates(self) -> Subscription[Mapping[str, Price]]:
+    """Every market's prices by symbol, whenever some change: the client takes one
+    subscription to them at a time, so markets share it."""
+
+    @wrap_exceptions
+    async def connect() -> tuple[
+      AsyncIterable[Mapping[str, Price]], Callable[[], Awaitable[object]]
+    ]:
+      """Subscribe to every market's prices."""
+      stack = AsyncExitStack()
+      stream = await stack.enter_async_context(self.client.trading.streams.prices())
+
+      @wrap_exceptions
+      async def prices() -> AsyncIterator[Mapping[str, Price]]:
+        """All the prices after each frame, which has only the ones that changed."""
+        current: Mapping[str, Price] = {}
+        seq: int | None = None
+        async for frame in stream:
+          if seq is not None and frame['seq'] != seq + 1:
+            raise NetworkError(f'gTrade prices skipped: {seq} -> {frame["seq"]}')
+          seq = frame['seq']
+          changed = {price['market']: price for price in frame['data']}
+          current = changed if frame['snapshot'] else {**current, **changed}
+          yield current
+
+      return prices(), wrap_exceptions(stack.aclose)
+
+    return Subscription[Mapping[str, Price]].of(connect)
+
   async def markets(self, *, refetch: bool = False) -> Mapping[str, Market]:
     """Every market quoted in USD, delisted ones included, by symbol (`BTC/USD`)."""
 
@@ -269,9 +312,14 @@ class Shared(SDK):
       variables = await self.call(
         lambda: self.client.backend.trading_variables.by_keys(['collaterals'])
       )
-      for row in variables.get('collaterals', []):
-        if row['collateralIndex'] == COLLATERAL_INDEX:
-          return row
-      raise ApiError('gTrade answered without the USDC collateral')
+      return usdc_of(variables.get('collaterals', []))
 
     return await self.reads.read('collateral', fetch, ttl=ttl)
+
+  async def variables(self, *, ttl: timedelta | None) -> BackendTradingVariables:
+    """Every parameter of the venue's contracts; its lists are indexed by `pairIndex`."""
+    return await self.reads.read(
+      'variables',
+      lambda: self.call(self.client.backend.trading_variables.get),
+      ttl=ttl,
+    )

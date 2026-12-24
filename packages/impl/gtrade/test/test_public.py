@@ -189,15 +189,7 @@ END = datetime(2026, 11, 10, tzinfo=timezone.utc)
 ORDER: Order = {'type': 'MARKET', 'qty': Decimal('0.001'), 'price': Decimal(75000)}
 
 
-async def stream_depth(market: GTradePerpMarket):
-  """Open the depth stream."""
-  async with market.depth_stream():
-    pass
-
-
 UNSERVED: dict[str, tuple[Callable[[GTradePerpMarket], Awaitable[object]], str]] = {
-  'depth': (lambda m: m.depth(), 'no order book'),
-  'depth_stream': (stream_depth, 'no order book'),
   'candles': (lambda m: m.candles('1h', START, END), 'mark prices'),
   'next_funding': (lambda m: m.next_funding(), 'continuously'),
   'funding_rates': (lambda m: m.funding_rates(START, END), 'continuously'),

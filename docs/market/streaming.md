@@ -69,7 +69,7 @@ would raise instead.
 | RISEx | ✅ | ✅ |
 | EVEDEX | ✅ | ✅ |
 | OKX | ✅ | ✅ |
-| gTrade | — | ✅ |
+| gTrade | ✅ | ✅ |
 <!-- /streams -->
 
 Per-venue caveats are on the

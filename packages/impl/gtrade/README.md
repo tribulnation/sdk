@@ -45,8 +45,9 @@ per agent key, and give every order your own `client_order_id`, so that you can 
 
 1. One exchange, `arbitrum-usdc`, with market ids like `arbitrum-usdc:BTC/USD`. Only
    markets quoted in USD, and only USDC as collateral.
-2. Public data: discovery, rules, the last fill as ticker, index, mark and open interest.
-   No candles or funding, and no depth: strategies that read an order book cannot run here.
+2. Public data: discovery, rules, the last fill as ticker, index, mark and open interest,
+   and a virtual order book (`depth`, `depth_stream`) with the prices a new trade would get
+   at each size. It is indicative: nobody's orders rest there. No candles or funding.
 3. Account: fees, positions, open orders, order queries, fills (history and stream), the
    USDC the wallet can spend and what it can open, and what the venue's caps leave.
 4. Trading: `MARKET` orders and cancels. An order against a position closes it. Small longs

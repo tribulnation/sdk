@@ -1,5 +1,5 @@
 """gTrade on localhost: one HTTP server for the Trading API, the public backends and the
-node, and a WebSocket server for the backend's events. The clients under test are real.
+node, and WebSocket servers for the backend's events and the prices. The clients under test are real.
 """
 
 import asyncio
@@ -159,6 +159,8 @@ class Venue:
   url: str = ''
   events_url: str = 'ws://127.0.0.1:1'
   """The WebSocket of the backend's events; the `events` fixture sets it."""
+  prices_url: str = 'ws://127.0.0.1:1'
+  """The WebSocket of the prices; the `price_feed` fixture sets it."""
 
   def answer(self, method: str, path: str, body: Json, *, status: int = 200):
     """Answer `method path` with `body` from now on."""
@@ -206,6 +208,7 @@ class Venue:
         urls={
           'trading': self.url,
           'trading_host': self.url,
+          'trading_ws': self.prices_url,
           'hyperliquid': self.url,
           'backend': self.url,
           'backend_ws': self.events_url,
@@ -295,6 +298,38 @@ class Events:
       await connection.close(1012)
 
 
+@dataclass(kw_only=True)
+class PriceFeed:
+  """The Trading API's `prices` channel."""
+
+  snapshot: list[Json] = field(default_factory=lambda: [price(), price('ETH/USD')])
+  """The rows each new subscription gets first, as frame 0."""
+  subscriptions: list[ServerConnection] = field(default_factory=list[ServerConnection])
+  """The connection of every subscription ever made."""
+
+  async def handler(self, connection: ServerConnection):
+    """Answer one connection's requests."""
+    async for message in connection:
+      request = json.loads(message)
+      if request['op'] == 'subscribe':
+        assert request['channel'] == 'prices'
+        self.subscriptions.append(connection)
+        await self.push(0, *self.snapshot, snapshot=True)
+        await connection.send(json.dumps({'op': 'subscribed', 'channel': 'prices'}))
+      elif request['op'] == 'unsubscribe':
+        await connection.send(json.dumps({'op': 'unsubscribed', 'channel': 'prices'}))
+
+  async def push(self, seq: int, *rows: Json, snapshot: bool = False):
+    """Send one frame to the last subscription."""
+    frame: Row = {
+      'channel': 'prices',
+      'snapshot': snapshot,
+      'seq': seq,
+      'data': rows,
+    }
+    await self.subscriptions[-1].send(json.dumps(frame))
+
+
 @pytest.fixture(autouse=True)
 def localhost_only(monkeypatch: pytest.MonkeyPatch):
   """Refuse every other host, so a URL left out fails instead of reaching the venue."""
@@ -341,6 +376,16 @@ async def events(venue: Venue) -> AsyncIterator[Events]:
     port = next(iter(server.sockets)).getsockname()[1]
     venue.events_url = f'ws://127.0.0.1:{port}'
     yield events
+
+
+@pytest_asyncio.fixture
+async def price_feed(venue: Venue) -> AsyncIterator[PriceFeed]:
+  """The running price stream of `venue`; ask for it before building a client."""
+  feed = PriceFeed()
+  async with serve(feed.handler, '127.0.0.1', 0) as server:
+    port = next(iter(server.sockets)).getsockname()[1]
+    venue.prices_url = f'ws://127.0.0.1:{port}'
+    yield feed
 
 
 @dataclass(kw_only=True)

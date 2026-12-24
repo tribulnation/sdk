@@ -18,8 +18,9 @@ See the [generic market interface](../index.md) for the shared method surface. T
 covers only what is gTrade-specific.
 
 gTrade has no order book: a trade opens against a vault at the oracle's price, on Arbitrum,
-and each trade holds its own collateral. **Strategies that read an order book cannot run
-here**: `depth` and `depth_stream` raise `NotImplementedError`.
+and each trade holds its own collateral. `depth` and `depth_stream` give a
+[virtual order book](#virtual-order-book), computed from the venue's price formula: use it to
+price a market order, not to see what others offer or to place limits.
 
 ## Account
 
@@ -197,11 +198,32 @@ its id, the only place to find it is the text of an error.
   opening its history lacks. Read around it with narrower windows. `fee` is `None` where the
   venue does not say it, as on fills from before v10.
 
+## Virtual order book
+
+`depth` and `depth_stream` say what a market order that opens a position would fill at now,
+for each size. `book.market_buy_price(qty=...)` and `market_sell_price` give that fill price,
+before fees. Nobody's orders rest there: the book is indicative, and does not get thinner as
+others trade, but moves.
+
+- The prices follow the [venue's formula](https://docs.gains.trade/developer/integrators/guides/building-the-virtual-order-book.md):
+  the oracle's price, half of the fixed spread, the impact of volume (the pair's depth and
+  what traded on that side in the last 6 minutes), and the impact of skew. At the sizes where
+  levels end they are the contract's own; between them, the error is about 2% of the
+  impact at most.
+- The order fills at the oracle's price some seconds later, so the price can still move.
+- It prices opening a position. A close can get a better or a worse price: some pairs charge
+  another impact soon after an increase, or none later.
+- A side ends where the pair's depth does, at 10 million USD at most. The venue may take
+  less: `remaining_position_limit` has what its open-interest caps leave.
+- The book is empty while the market is delisted or its session is closed. `MissingData`
+  means that an open market has no price now.
+- The stream gives a book with each new price, about twice a second at most. The volume and
+  the open interest behind it are up to 10 seconds old.
+- The venue's own book endpoint is not used: it puts levels at the wrong distance from the
+  mark on most markets.
+
 ## Not supported
 
-- `depth` and `depth_stream`: gTrade has no order book, and the venue's book endpoint puts
-  levels at the wrong distance from the mark on most markets. A strategy that prices or
-  sizes orders from a book cannot run on gTrade.
 - `candles`: the venue's are mark prices without volume.
 - Funding: `next_funding`, `funding_rates` and `funding_payments` are not available, and
   `perp_stats` leaves funding unset. Longs and shorts each have their own rate, so the one

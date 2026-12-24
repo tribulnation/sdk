@@ -82,8 +82,8 @@ class GTradePerpExchange(Public, PerpExchange):
     settings: Settings = {},
     ttl: timedelta | None = None,
   ) -> Mapping[str, Ticker]:
-    """The last fill of each market, `None` without one in the past 24 hours. gTrade
-    has no order book, so there is no bid or ask, and it publishes no USDC volume."""
+    """The last fill of each market, `None` without one in the past 24 hours. There is no
+    bid or ask, since the order book is virtual (`depth`), and no USDC volume."""
     if markets is not None and not markets:
       return {}
     rows, last = await asyncio.gather(
