@@ -1,7 +1,19 @@
-# tribulnation-okx
+<p align="center">
+  <a href="https://tribulnation.com/sdk/docs/support#okx">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://tribulnation.com/media/lockups/okx-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="https://tribulnation.com/media/lockups/okx-light.svg">
+      <img alt="Tribulnation SDK OKX" src="https://tribulnation.com/media/lockups/okx-light.svg" width="520">
+    </picture>
+  </a>
+</p>
 
-Tribulnation SDK implementation for [OKX](https://www.okx.com/): spot, linear swaps and
-X-Perps (OKX's perpetuals for EU accounts), built on `typed-okx`. Install with
+<p align="center">
+  <em>Tribulnation SDK implementation for OKX spot and perpetual markets.</em>
+</p>
+
+Spot, linear swaps and X-Perps (OKX's perpetuals for EU accounts) on
+[OKX](https://www.okx.com/), built on `typed-okx`. Install with
 `pip install tribulnation-okx`.
 
 ```python
