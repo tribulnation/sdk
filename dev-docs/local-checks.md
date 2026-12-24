@@ -47,8 +47,8 @@ file's own directory, so an accounts file elsewhere silently runs without creden
    `public = true` with public third-party addresses (`NADO_ADDRESS`, `RISEX_ADDRESS`,
    `PACIFICA_ADDRESS`) and no keys:
    every account read of theirs is public, so they qualify in address mode, and
-   RISEx's logged-in `fees` read is a `credential_mode` exclusion. EVEDEX and
-   gTrade are `public = true` with no key: they run no private-data tests by policy
+   RISEx's logged-in `fees` read is a `credential_mode` exclusion. EVEDEX, edgeX and gTrade are
+   `public = true` with no key: they run no private-data tests by policy
    ([ADR 0072](adr/0072-public-only-release-qualification.md)). OKX reads `OKX_API_KEY`,
    `OKX_API_SECRET` and `OKX_PASSPHRASE`, a key of its `eea` site; its demo account,
    `okx_testnet`, the same names prefixed `OKX_TESTNET_`. The `okx` account is in spot mode,
@@ -59,7 +59,7 @@ file's own directory, so an accounts file elsewhere silently runs without creden
    from the credentials actually resolved, so a missing variable lowers it and the
    verifier rejects the report ([ADR 0042](adr/0042-read-only-account-method-qualification.md)).
    A venue may instead opt in to `min_mode = "public"`, with a `note` giving the reason
-   (only EVEDEX and gTrade do). Its account reads and an authenticated Report are then
+   (EVEDEX, edgeX and gTrade do). Its account reads and an authenticated Report are then
    `public_only` exclusions on a public account: recorded, never passed, and NOT
    verified by release evidence. The summary and `sdk-dev results verify` say so
    ([ADR 0072](adr/0072-public-only-release-qualification.md)).

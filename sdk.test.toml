@@ -237,6 +237,10 @@ address = "$RISEX_TESTNET_ADDRESS"
 account_key = "$RISEX_TESTNET_ACCOUNT_KEY"
 signer_key = "$RISEX_TESTNET_SIGNER_KEY"
 
+[accounts.edgex]
+venue = "edgex"
+public = true
+
 # Pacifica testnet: a funded account, signed by its own key or an agent key.
 [accounts.pacifica_testnet]
 venue = "pacifica_testnet"

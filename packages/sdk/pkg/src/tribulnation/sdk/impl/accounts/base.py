@@ -63,6 +63,7 @@ VenueId = Literal[
   'nado_testnet',
   'risex',
   'risex_testnet',
+  'edgex',
   'pacifica',
   'pacifica_testnet',
   'evedex',

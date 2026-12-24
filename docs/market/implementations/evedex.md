@@ -149,6 +149,6 @@ the `Settings` TypedDict (`market/common.py`); other venues' keys are ignored.
 
 ---
 
-← [Deribit Market](deribit.md) · **Next:** [Extended Market](extended.md) →
+← [edgeX Market](edgex.md) · **Next:** [Extended Market](extended.md) →
 
 <!-- /next -->
