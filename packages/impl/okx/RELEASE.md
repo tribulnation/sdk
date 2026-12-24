@@ -11,8 +11,9 @@ typed-okx >=0.2.0.
    position mode. They take `settings['okx']['reduce_only']`.
 4. Report: `snapshot()`.
 5. Checked on the live exchange: public data, the account reads, one run of spot orders
-   (`POST_ONLY`, `MARKET`, a batch and cancels), and one X-Perp contract bought and sold with
-   `reduce_only`. Not checked: `LIMIT` orders, replacements, `cancel_all_after`, settings,
-   demo trading, orders and positions in swaps, short positions and funding payments.
+   (`POST_ONLY`, `MARKET`, a batch and cancels), and one X-Perp contract bought, and sold
+   with `reduce_only`. Not checked: `LIMIT` orders, replacements, `cancel_all_after`,
+   `set_leverage`, demo trading, orders and positions in swaps, short positions, collateral
+   and funding payments.
 6. `OkxMarket` works with SDK 5.0.0. The `okx` account of `MarketSDK`, the `okx` key of
    `Settings` and the `okx` extra need a later SDK release.

@@ -245,7 +245,7 @@ missing on an account that borrows. Isolated, inverse, option and spot margin po
   `MARKET`, `reduce_only`, `perp_position`, `leverage`, `remaining_position_limit`, the stream
   of fills and `trades_history`, whose fees matched `fees`.
 - **Not checked**: `LIMIT` orders, partial fills, `cancel_orders`, `replace_order`,
-  `replace_orders`, `cancel_all_after` and settings; demo trading; and keys of the other
+  `replace_orders`, `cancel_all_after` and demo trading; and keys of the other
   sites.
 - **From OKX's documentation only**: orders and positions in swaps, short positions, funding
   payments, collateral and `set_leverage`.

@@ -27,8 +27,8 @@ venue = OkxMarket.new(site='eea')  # my.okx.com; also 'global', 'us' and 'tr'
 **Perpetuals are barely tested**: one X-Perp contract was bought and sold on the live
 exchange, and orders and positions in swaps follow OKX's documentation only. Also checked
 live are public data, the account reads and one run of spot orders (`POST_ONLY`, `MARKET`, a
-batch and cancels). `LIMIT` orders, replacements, `cancel_all_after`, settings, short
-positions, funding payments and demo trading are not checked.
+batch and cancels). `LIMIT` orders, replacements, `cancel_all_after`, `set_leverage`,
+short positions, collateral, funding payments and demo trading are not checked.
 
 1. Two exchanges: `spot`, and `perp` with the linear swaps and the X-Perps. Market ids are
    OKX's instrument ids (`BTC-USDT`, `BTC-USDT-SWAP`, `BTC-USD_UM_XPERP-310404`). Sizes are
