@@ -185,7 +185,7 @@ def entry_price(row: Position) -> Decimal:
   Raises:
     MissingData: OKX sends none.
   """
-  price = number(row['nonSettleAvgPx'])
+  price = number(row.get('nonSettleAvgPx', ''))
   return present(row['avgPx'], row['instId'], 'avgPx') if price is None else price
 
 
@@ -203,7 +203,7 @@ def position(rows: Sequence[Position], instrument: Instrument) -> PerpPosition:
   if net == 0:
     return PerpPosition()
   side = [row for row in held if contracts(row) * net > 0]
-  liquidation = number(held[0]['liqPx']) if len(held) == 1 else None
+  liquidation = number(held[0].get('liqPx', '')) if len(held) == 1 else None
   return PerpPosition(
     size=net * instrument.size,
     entry_price=sum((contracts(row) * entry_price(row) for row in side), ZERO)

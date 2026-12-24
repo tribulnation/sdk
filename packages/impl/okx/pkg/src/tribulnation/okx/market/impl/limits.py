@@ -20,7 +20,7 @@ def leverage_in_use(rows: Sequence[Position], row: AccountInstrument) -> Decimal
     lever
     for p in rows
     if p['instId'] == row['instId'] and p['mgnMode'] == 'cross' and p['pos'] != 0
-    if (lever := number(p['lever'])) is not None
+    if (lever := number(p.get('lever', ''))) is not None
   ]
   return max(open_at, default=number(row['lever']))
 

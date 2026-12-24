@@ -141,6 +141,18 @@ async def test_a_position(swap: PerpMarket, xperp: PerpMarket, positions: list[A
     await swap.perp_position()
 
 
+async def test_a_position_without_optional_fields(
+  xperp: PerpMarket, positions: list[Any]
+):
+  """OKX can leave out the fields that do not apply to an instrument type."""
+  row = position('BTC-USD_UM_XPERP-310404')
+  del row['nonSettleAvgPx'], row['liqPx']
+  positions.append(row)
+  held = await xperp.perp_position()
+  assert held.entry_price == row['avgPx']
+  assert held.liquidation_price is None
+
+
 async def test_a_caller_can_retry_a_read(
   client: OKX, monkeypatch: pytest.MonkeyPatch, swap: PerpMarket
 ):

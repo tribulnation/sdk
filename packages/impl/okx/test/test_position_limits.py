@@ -94,6 +94,14 @@ async def test_an_open_position_sets_the_tier(swap: PerpMarket, limits: Limits):
   assert await room(swap) == (150_000, 0)
 
 
+async def test_a_position_without_leverage(swap: PerpMarket, limits: Limits):
+  """The instrument's maximum sets the tier."""
+  row = position(ID, 10, 3)
+  del row['lever']
+  limits.positions.append(row)
+  assert await room(swap) == (45_000, 50_000)
+
+
 async def test_an_isolated_position_only_takes_room(swap: PerpMarket, limits: Limits):
   """Orders are cross, so its leverage says nothing of their tier."""
   limits.positions.append({**position(ID, 10, 3), 'mgnMode': 'isolated'})
