@@ -23,7 +23,9 @@ venue = PacificaMarket.new(
 ```
 
 The key is the account's own, or an agent key bound to it. With an agent key the
-`address` is required: without it, the client acts on the agent key's own address.
+`address` is required: without it, the client acts on the agent key's own address. An agent
+key is not trade-only at Pacifica: it can also request withdrawals to the account's own
+address and deposit the account's funds into any vault, including somebody else's.
 `api_key` only raises the rate limits. Pass credentials explicitly: the only variable read
 here is the client's fallback for `api_key`, `PACIFICA_API_KEY` (`PACIFICA_TESTNET_API_KEY`
 on testnet).

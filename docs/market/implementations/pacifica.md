@@ -37,6 +37,9 @@ leverage. It is the account's own key, whose address is then the default `addres
 agent key bound to the account. With an agent key always configure the `address`: without
 it the client acts on the agent key's own address, and nothing tells the two apart.
 
+An agent key is not trade-only at Pacifica: it can also request withdrawals to the account's
+own address and deposit the account's funds into any vault, including somebody else's.
+
 `api_key` is optional and only raises the rate limits. With the fields omitted, `pacifica`
 reads `PACIFICA_ADDRESS`, `PACIFICA_PRIVATE_KEY` and `PACIFICA_API_KEY`, and
 `pacifica_testnet` the same names prefixed `PACIFICA_TESTNET_`. An account with only an
