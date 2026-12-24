@@ -30,22 +30,23 @@ Status = Literal['pass', 'fail', 'unavailable', 'excluded', 'deferred', 'limitat
 
 # Reviewed native ticker quote limitations, by venue and exchange: Bit2Me spot's stale
 # or zero tickers (ADRs 0014/0022), Extended's indicative RFQ tickers (ADR 0048),
-# RISEx's tickers without a top of book (ADR 0067) and margin.trade's ticker sides its
-# `l2Book` omits (ADR 0077).
+# RISEx's and Pacifica's tickers without a top of book (ADRs 0067/0085) and
+# margin.trade's ticker sides its `l2Book` omits (ADR 0077).
 NATIVE_TICKER_SCOPES = frozenset(
   {
     ('bit2me', 'spot'),
     ('extended', 'perp'),
     ('margin-trade', 'perp'),
     ('risex', 'perp'),
+    ('pacifica', 'perp'),
   }
 )
 RFQ_VENUES = frozenset({'extended'})
 """Venues whose native ticker limitation covers RFQ markets only, read from
 `rules().details['is_rfq']` (ADR 0048)."""
-QUOTELESS_TICKER_VENUES = frozenset({'risex'})
+QUOTELESS_TICKER_VENUES = frozenset({'risex', 'pacifica'})
 """Venues whose native ticker limitation covers missing ticker sides only: their
-tickers publish no best bid or ask (ADR 0067)."""
+tickers publish no best bid or ask (ADRs 0067/0085)."""
 HIDDEN_LEVEL_VENUES = frozenset({'margin-trade'})
 """Venues whose native ticker limitation covers only ticker sides the book omits: every
 side the book shows must match the ticker (ADR 0077)."""
@@ -450,10 +451,11 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
 
   ADRs 0014/0022 permit Bit2Me spot's stale, zero or missing native ticker sides,
   ADR 0048 Extended's indicative tickers on RFQ markets (whose book is the RFQ
-  quotes), ADR 0067 RISEx's missing ticker sides and ADR 0077 margin.trade perpetual
-  ticker sides its book omits, against stable nonempty book sides: not wrong IDs,
-  failed requests, slow brackets, malformed/negative prices, Extended order-book
-  markets, RISEx ticker prices or margin.trade sides the book shows.
+  quotes), ADRs 0067/0085 RISEx's and Pacifica's missing ticker sides and ADR 0077
+  margin.trade perpetual ticker sides its book omits, against stable nonempty book
+  sides: not wrong IDs, failed requests, slow brackets, malformed/negative prices,
+  Extended order-book markets, RISEx or Pacifica ticker prices or margin.trade sides
+  the book shows.
   """
   parts: list[object] = json.loads(check.id)
   if (

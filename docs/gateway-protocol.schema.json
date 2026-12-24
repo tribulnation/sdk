@@ -2097,6 +2097,8 @@
             "aster",
             "aster_testnet",
             "binance",
+            "bingx",
+            "bingx_testnet",
             "bit2me",
             "bitget",
             "bybit",
@@ -2125,6 +2127,8 @@
             "nado_testnet",
             "okx",
             "okx_testnet",
+            "pacifica",
+            "pacifica_testnet",
             "risex",
             "risex_testnet"
           ]
@@ -3577,6 +3581,8 @@
             "aster",
             "aster_testnet",
             "binance",
+            "bingx",
+            "bingx_testnet",
             "bit2me",
             "bitget",
             "bybit",
@@ -3605,6 +3611,8 @@
             "nado_testnet",
             "okx",
             "okx_testnet",
+            "pacifica",
+            "pacifica_testnet",
             "risex",
             "risex_testnet"
           ]

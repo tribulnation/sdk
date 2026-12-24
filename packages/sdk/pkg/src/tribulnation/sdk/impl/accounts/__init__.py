@@ -19,6 +19,7 @@ from .base import (
 )
 from .aster import AsterUrls as AsterUrls, Aster as Aster
 from .binance import BinanceUrls as BinanceUrls, Binance as Binance
+from .bingx import Bingx as Bingx
 from .bit2me import Bit2Me as Bit2Me
 from .bitget import Bitget as Bitget
 from .bybit import Bybit as Bybit
@@ -38,6 +39,7 @@ from .margin_trade import MarginTrade as MarginTrade
 from .mexc import Mexc as Mexc
 from .nado import Nado as Nado
 from .okx import Okx as Okx
+from .pacifica import Pacifica as Pacifica
 from .risex import Risex as Risex
 
 Account = _Annotated[
@@ -59,8 +61,10 @@ Account = _Annotated[
   | Grvt
   | Nado
   | Risex
+  | Pacifica
   | Evedex
   | Okx
+  | Bingx
   | GTrade
   | Evm,
   _pydantic.Discriminator('venue'),

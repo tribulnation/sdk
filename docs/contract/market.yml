@@ -65,6 +65,7 @@ methods:
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', bid: '60123.00', ask: '60124.10'}
         deribit: {market_id: 'deribit:spot:BTC_USDT', bid: '60123.00', ask: '60124.10'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', bid: '60123.00', ask: '60124.10'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', bid: '60123.00', ask: '60124.10'}
         okx: {market_id: 'okx:spot:BTC-USDT', bid: '60123.00', ask: '60124.10'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', bid: '60123.00', ask: '60124.10'}
@@ -82,6 +83,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', bid: '60123.00', ask: '60124.10'}
         nado: {market_id: 'nado:perp:BTC-PERP', bid: '60123', ask: '60124'}
         risex: {market_id: 'risex:perp:1', bid: '60123', ask: '60124'}
+        pacifica: {market_id: 'pacifica:perp:BTC', bid: '60123', ask: '60124'}
         evedex: {market_id: 'evedex:perp:BTCUSD', bid: '60123', ask: '60124'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', bid: '60120.4', ask: '60126.4'}
       callTemplate: |
@@ -115,6 +117,7 @@ methods:
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}, {bid: '60122.90', ask: '60123.60'}, {bid: '60123.10', ask: '60123.90'}]}
         deribit: {market_id: 'deribit:spot:BTC_USDT', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}]}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}, {bid: '60122.90', ask: '60123.60'}, {bid: '60123.10', ask: '60123.90'}]}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}]}
         okx: {market_id: 'okx:spot:BTC-USDT', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}]}
         mexc:
@@ -144,6 +147,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}, {bid: '60122.90', ask: '60123.60'}, {bid: '60123.10', ask: '60123.90'}]}
         nado: {market_id: 'nado:perp:BTC-PERP', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         risex: {market_id: 'risex:perp:1', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
+        pacifica: {market_id: 'pacifica:perp:BTC', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', ticks: [{bid: '60120.4', ask: '60126.4'}, {bid: '60121.5', ask: '60127.5'}, {bid: '60119.3', ask: '60125.3'}, {bid: '60120.4', ask: '60126.4'}]}
       callTemplate: |
@@ -181,6 +185,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', instrument_id: BTCUSDT, fee_asset: null, tick_size: '0.1', step_size: '0.001'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', instrument_id: 'BTC-USDT', fee_asset: null, tick_size: '0.01', step_size: '0.000001', kind: 'spot'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', instrument_id: 'BTC-USDT', fee_asset: 'USDT', tick_size: '0.10', step_size: '0.000001', kind: 'spot'}
         okx: {market_id: 'okx:spot:BTC-USDT', instrument_id: 'BTC-USDT', fee_asset: null, tick_size: '0.1', step_size: '0.00000001', kind: 'spot'}
         mexc:
@@ -208,6 +213,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', instrument_id: 'BTC_USDT_Perp', fee_asset: 'USDT', tick_size: '0.1', step_size: '0.001'}
         nado: {market_id: 'nado:perp:BTC-PERP', instrument_id: 'BTC-PERP', fee_asset: 'USDT0', tick_size: '1', step_size: '0.00005'}
         risex: {market_id: 'risex:perp:1', instrument_id: '1', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.000001'}
+        pacifica: {market_id: 'pacifica:perp:BTC', instrument_id: 'BTC', fee_asset: 'USDC', tick_size: '1', step_size: '0.00001'}
         evedex: {market_id: 'evedex:perp:BTCUSD', instrument_id: 'BTCUSD', fee_asset: 'usdt', tick_size: '0.1', step_size: '0.001'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', instrument_id: 'arbitrum-usdc:BTC/USD', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.00001'}
       callTemplate: |
@@ -254,6 +260,7 @@ methods:
       accountVenues: [binance]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP'}
         binance: {market_id: 'binance:spot:BTCUSDT'}
@@ -269,6 +276,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp'}
         nado: {market_id: 'nado:perp:BTC-PERP'}
         risex: {market_id: 'risex:perp:1'}
+        pacifica: {market_id: 'pacifica:perp:BTC'}
         evedex: {market_id: 'evedex:perp:BTCUSD'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD'}
       callTemplate: |
@@ -297,6 +305,7 @@ methods:
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', open1: '60124.10', close1: '60151.30', open2: '60151.30', close2: '60099.00'}
         deribit: {market_id: 'deribit:perp:BTC_USDC-PERPETUAL', open1: '60123.40', close1: '60150.00', open2: '60150.00', close2: '60098.20'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', open1: '60123.40', close1: '60150.00', open2: '60150.00', close2: '60098.20'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', open1: '60123.40', close1: '60150.00', open2: '60150.00', close2: '60098.20'}
         okx: {market_id: 'okx:spot:BTC-USDT', open1: '60123.40', close1: '60150.00', open2: '60150.00', close2: '60098.20'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', open1: '60123.40', close1: '60150.00', open2: '60150.00', close2: '60098.20'}
@@ -314,6 +323,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', open1: '60124.10', close1: '60151.30', open2: '60151.30', close2: '60099.00'}
         nado: {market_id: 'nado:perp:BTC-PERP', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
         risex: {market_id: 'risex:perp:1', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
+        pacifica: {market_id: 'pacifica:perp:BTC', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
         evedex: {market_id: 'evedex:perp:BTCUSD', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
       callTemplate: |
         async for page in sdk.candles('{{ constants[accounts[0]].market_id }}', '1h', start, end):
@@ -353,6 +363,7 @@ methods:
       constants:
         aster: {exchange_id: 'aster:perp', markets: [{key: BTCUSDT, last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
         deribit: {exchange_id: 'deribit:spot', markets: [{key: 'BTC_USDT', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
+        bingx: {exchange_id: 'bingx:spot', markets: [{key: 'BTC-USDT', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
         kucoin: {exchange_id: 'kucoin:spot', markets: [{key: 'BTC-USDT', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
         okx: {exchange_id: 'okx:spot', markets: [{key: 'BTC-USDT', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
         mexc:
@@ -377,13 +388,18 @@ methods:
         grvt: {exchange_id: 'grvt:perp', markets: [{key: 'BTC_USDT_Perp', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
         nado: {exchange_id: 'nado:perp', markets: [{key: 'BTC-PERP', last: '60123', bid: '60123', ask: '60124'}]}
         risex: {exchange_id: 'risex:perp', markets: [{key: '1', last: '60123', bid: '60123', ask: '60124'}]}
+        pacifica: {exchange_id: 'pacifica:perp', markets: [{key: 'BTC', quote_volume_24h: '312000000'}]}
         evedex: {exchange_id: 'evedex:perp', markets: [{key: 'BTCUSD', last: '60123', bid: '60123', ask: '60124'}]}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', markets: [{key: 'arbitrum-usdc:BTC/USD', last: '60123.4', bid: null, ask: null}]}
       callTemplate: |
         snapshot = await sdk.tickers('{{ constants[accounts[0]].exchange_id }}')
       resultTemplate: |
         {% for m in constants[accounts[0]].markets %}
+        {% if m.quote_volume_24h is defined %}
+        '{{ m.key }}': Ticker(quote_volume_24h=Decimal('{{ m.quote_volume_24h }}')),
+        {% else %}
         '{{ m.key }}': Ticker(last=Decimal('{{ m.last }}'), bid={% if m.bid is none %}None{% else %}Decimal('{{ m.bid }}'){% endif %}, ask={% if m.ask is none %}None{% else %}Decimal('{{ m.ask }}'){% endif %}),
+        {% endif %}
         {% endfor %}
     catalogue:
       callTemplate: |
@@ -452,9 +468,11 @@ methods:
         grvt: {exchange_id: 'grvt:perp', key: 'BTC_USDT_Perp', index: '60120.00', mark: '60125.50', funding: '0.000012', open_interest: '812.4'}
         nado: {exchange_id: 'nado:perp', key: 'BTC-PERP', index: '60120.00', mark: '60125.50', funding: '0.0000035', open_interest: '812.4'}
         risex: {exchange_id: 'risex:perp', key: '1', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
+        pacifica: {exchange_id: 'pacifica:perp', key: 'BTC', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         evedex: {exchange_id: 'evedex:perp', key: 'BTCUSD', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', key: 'arbitrum-usdc:BTC/USD', index: '60120.1', mark: '60125.5', funding: null, open_interest: '4.9'}
         aster: {exchange_id: 'aster:perp', key: 'BTCUSDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: '812.4'}
+        bingx: {exchange_id: 'bingx:perp', key: 'BTC-USDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: null}
       callTemplate: |
         stats = await sdk.perp_stats('{{ constants[accounts[0]].exchange_id }}')
       resultTemplate: |
@@ -486,6 +504,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id: '12345678', price: '59500', qty: '0.01'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001', price: '59500', qty: '0.01'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168', price: '59500', qty: '0.01'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id: '1800000000000000008', price: '59500', qty: '0.01'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937', price: '59500', qty: '0.01'}
@@ -503,6 +522,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', order_id: '13835058055282163712', price: '59500', qty: '0.01'}
         nado: {market_id: 'nado:perp:BTC-PERP', order_id: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', price: '59500', qty: '0.01'}
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec', price: '59500', qty: '0.01'}
+        pacifica: {market_id: 'pacifica:perp:BTC', order_id: '315293920', price: '59500', qty: '0.01'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec', price: '59500', qty: '0.01'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', price: '59500', qty: '0.01'}
       callTemplate: |
@@ -534,6 +554,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id: '12345678', price: '59500', qty: '0.01'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001', price: '59500', qty: '0.01'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168', price: '59500', qty: '0.01'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id: '1800000000000000008', price: '59500', qty: '0.01'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937', price: '59500', qty: '0.01'}
@@ -551,6 +572,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', order_id: '13835058055282163712', price: '59500', qty: '0.01'}
         nado: {market_id: 'nado:perp:BTC-PERP', order_id: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', price: '59500', qty: '0.01'}
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec', price: '59500', qty: '0.01'}
+        pacifica: {market_id: 'pacifica:perp:BTC', order_id: '315293920', price: '59500', qty: '0.01'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec', price: '59500', qty: '0.01'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', price: '59500', qty: '0.01'}
       callTemplate: |
@@ -584,6 +606,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: USDT}
@@ -601,6 +624,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
         nado: {market_id: 'nado:perp:BTC-PERP', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDT0'}
         risex: {market_id: 'risex:perp:1', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDC'}
+        pacifica: {market_id: 'pacifica:perp:BTC', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDC'}
         evedex: {market_id: 'evedex:perp:BTCUSD', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'usdt'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', price1: '60123.4', qty1: '0.01', price2: '60050.2', qty2: '-0.02', fee_asset: 'USDC'}
       callTemplate: |
@@ -633,6 +657,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', ticks: [{price: '60123.40', qty: '0.01'}, {price: '60124.00', qty: '-0.02'}, {price: '60125.10', qty: '0.05'}]}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', ticks: [{price: '60123.40', qty: '0.01'}, {price: '60124.00', qty: '-0.02'}, {price: '60125.10', qty: '0.05'}]}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', ticks: [{price: '60123.40', qty: '0.01'}, {price: '60124.00', qty: '-0.02'}, {price: '60125.10', qty: '0.05'}]}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', ticks: [{price: '60123.40', qty: '0.01'}, {price: '60124.00', qty: '-0.02'}, {price: '60125.10', qty: '0.05'}]}
         mexc:
@@ -660,6 +685,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', ticks: [{price: '60123.40', qty: '0.01'}, {price: '60124.00', qty: '-0.02'}, {price: '60125.10', qty: '0.05'}]}
         nado: {market_id: 'nado:perp:BTC-PERP', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         risex: {market_id: 'risex:perp:1', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
+        pacifica: {market_id: 'pacifica:perp:BTC', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', ticks: [{price: '60123.4', qty: '0.01'}, {price: '60124.1', qty: '-0.02'}, {price: '60125.3', qty: '0.05'}]}
       callTemplate: |
@@ -696,6 +722,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', size: '0.014'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', size: '0.014'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', size: '0.014'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', size: '0.014'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', size: '0.014'}
@@ -705,6 +732,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', size: '0.014'}
         nado: {market_id: 'nado:perp:BTC-PERP', size: '0.014'}
         risex: {market_id: 'risex:perp:1', size: '0.014'}
+        pacifica: {market_id: 'pacifica:perp:BTC', size: '0.014'}
         evedex: {market_id: 'evedex:perp:BTCUSD', size: '0.014'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', size: '0.014'}
         hyperliquid: {market_id: 'hyperliquid::BTC', size: '0.014'}
@@ -742,6 +770,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {collateral_id: 'aster:perp', equity: '10240.55', free: '8120.00'}
+        bingx: {collateral_id: 'bingx:perp.USDT', equity: '10240.55', free: '8120.00'}
         kucoin: {collateral_id: 'kucoin:perp', equity: '10240.55', free: '8120.00'}
         okx: {collateral_id: 'okx:spot:USDT', equity: '10240.55', free: '8120.00'}
         bitget: {collateral_id: 'bitget:usdt', equity: '10240.55', free: '8120.00'}
@@ -751,6 +780,7 @@ methods:
         grvt: {collateral_id: 'grvt:perp', equity: '10240.55', free: '8120.00'}
         nado: {collateral_id: 'nado:spot:USDT0', equity: '10240.55', free: '8120.00'}
         risex: {collateral_id: 'risex:perp', equity: '10240.55', free: '8120.00'}
+        pacifica: {collateral_id: 'pacifica:perp', equity: '10240.55', free: '8120.00'}
         evedex: {collateral_id: 'evedex:perp', equity: '10240.55', free: '8120.00'}
         gtrade: {collateral_id: 'gtrade:arbitrum-usdc', equity: '8120.00', free: '8120.00'}
         hyperliquid: {collateral_id: 'hyperliquid:spot:0', equity: '10240.55', free: '8120.00'}
@@ -787,6 +817,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', notional: '81200.00'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', notional: '81200.00'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', notional: '81200.00'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', notional: '81200.00'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', notional: '81200.00'}
@@ -796,6 +827,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', notional: '81200.00'}
         nado: {market_id: 'nado:perp:BTC-PERP', notional: '406000.00'}
         risex: {market_id: 'risex:perp:1', notional: '81200.00'}
+        pacifica: {market_id: 'pacifica:perp:BTC', notional: '81200.00'}
         evedex: {market_id: 'evedex:perp:BTCUSD', notional: '81200.00'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', notional: '81200.00'}
         hyperliquid: {market_id: 'hyperliquid::BTC', notional: '81200.00'}
@@ -838,6 +870,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', long: "Decimal('81198863.20')", short: "Decimal('81200000.00')"}
         nado: {market_id: 'nado:perp:BTC-PERP', long: "Decimal('149471379.47')", short: "Decimal('149471379.47')"}
         risex: {market_id: 'risex:perp:1', long: "Decimal('40800000.00')", short: "Decimal('40800000.00')"}
+        pacifica: {market_id: 'pacifica:perp:BTC', long: "None", short: "None"}
         evedex: {market_id: 'evedex:perp:BTCUSD', long: "Decimal('40800000.00')", short: "Decimal('40800000.00')"}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', long: "Decimal('4986000.00')", short: "Decimal('5000000.00')"}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', long: "Decimal('4000000.00')", short: "Decimal('4000000.00')"}
@@ -858,6 +891,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:spot:ASTERUSDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         okx: {market_id: 'okx:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base_total: '1200.0', base_free: '1000.0', quote_total: '9875.20', quote_free: '7640.00'}
@@ -880,6 +914,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:spot:ASTERUSDT', base: 'ASTER', quote: 'USDT'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         okx: {market_id: 'okx:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base: 'GRVT', quote: 'USDT'}
@@ -902,6 +937,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', collateral_id: 'aster:perp'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', collateral_id: 'bingx:perp.USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', collateral_id: 'kucoin:perp'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', collateral_id: 'okx:spot:USDT'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', collateral_id: 'bitget:usdt'}
@@ -910,6 +946,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', collateral_id: 'grvt:perp'}
         nado: {market_id: 'nado:perp:BTC-PERP', collateral_id: 'nado:spot:USDT0'}
         risex: {market_id: 'risex:perp:1', collateral_id: 'risex:perp'}
+        pacifica: {market_id: 'pacifica:perp:BTC', collateral_id: 'pacifica:perp'}
         evedex: {market_id: 'evedex:perp:BTCUSD', collateral_id: 'evedex:perp'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', collateral_id: 'gtrade:arbitrum-usdc'}
         hyperliquid: {market_id: 'hyperliquid::BTC', collateral_id: 'hyperliquid:spot:0'}
@@ -931,6 +968,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id: '12345678'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id: '1800000000000000008'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', order_id: '1376521890123456789'}
@@ -946,6 +984,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', order_id: '13835058055282163712'}
         nado: {market_id: 'nado:perp:BTC-PERP', order_id: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51'}
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec'}
+        pacifica: {market_id: 'pacifica:perp:BTC', order_id: '315293920'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', type: MARKET}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id: 'OABC12-DE345-FGHI61'}
@@ -978,6 +1017,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id1: '12345678', order_id2: '12345679'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id1: '1800000000000000008', order_id2: '1800000000000000009'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
@@ -991,6 +1031,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', order_id1: '13835058055282163712', order_id2: '13835058055282163713'}
         nado: {market_id: 'nado:perp:BTC-PERP', order_id1: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', order_id2: '0xc3840c0db67d023f68bcf1eaae65077080e232aaaa43f6e38cdf0f420ce6f4fd'}
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
+        pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id1: '5316911983139663', order_id2: '5316911983139664', type: MARKET}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id1: 'OABC12-DE345-FGHI61', order_id2: 'OABC12-DE345-FGHI62'}
@@ -1026,6 +1067,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id: '12345678'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id: '1800000000000000008'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', order_id: '1376521890123456789'}
@@ -1041,6 +1083,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', order_id: '13835058055282163712'}
         nado: {market_id: 'nado:perp:BTC-PERP', order_id: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51'}
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec'}
+        pacifica: {market_id: 'pacifica:perp:BTC', order_id: '315293920'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id: 'OABC12-DE345-FGHI61'}
@@ -1073,6 +1116,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id1: '12345678', order_id2: '12345679'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id1: '1800000000000000008', order_id2: '1800000000000000009'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id1: '4834937', order_id2: '4834938'}
@@ -1087,6 +1131,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', order_id1: '13835058055282163712', order_id2: '13835058055282163713'}
         nado: {market_id: 'nado:perp:BTC-PERP', order_id1: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', order_id2: '0xc3840c0db67d023f68bcf1eaae65077080e232aaaa43f6e38cdf0f420ce6f4fd'}
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
+        pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id1: '5316911983139663', order_id2: '5316911983139664'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id1: 'OABC12-DE345-FGHI61', order_id2: 'OABC12-DE345-FGHI62'}
@@ -1119,6 +1164,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id1: '12345678', order_id2: '12345679'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id1: '1800000000000000008', order_id2: '1800000000000000009'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', order_id1: '1376521890123456789', order_id2: '1376521890123456790'}
@@ -1133,6 +1179,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', order_id1: '13835058055282163712', order_id2: '13835058055282163713'}
         nado: {market_id: 'nado:perp:BTC-PERP', order_id1: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', order_id2: '0xc3840c0db67d023f68bcf1eaae65077080e232aaaa43f6e38cdf0f420ce6f4fd'}
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
+        pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id1: 'OABC12-DE345-FGHI61', order_id2: 'OABC12-DE345-FGHI61'}
       callTemplate: |
@@ -1164,6 +1211,7 @@ methods:
       accountVenues: [hyperliquid]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', order_id1: '12345678', order_id2: '12345679'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id1: '1800000000000000008', order_id2: '1800000000000000009'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
@@ -1177,6 +1225,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', order_id1: '13835058055282163712', order_id2: '13835058055282163713'}
         nado: {market_id: 'nado:perp:BTC-PERP', order_id1: '0x4b673f27af419bd8563c58440555aa6e443cd3a944b1b6a5d72b5941ad905e51', order_id2: '0xc3840c0db67d023f68bcf1eaae65077080e232aaaa43f6e38cdf0f420ce6f4fd'}
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
+        pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
       callTemplate: |
         orders = [
@@ -1210,6 +1259,7 @@ methods:
       accountVenues: [mexc]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT'}
+        bingx: {market_id: 'bingx:spot:BTC-USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT'}
@@ -1225,6 +1275,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp'}
         nado: {market_id: 'nado:perp:BTC-PERP'}
         risex: {market_id: 'risex:perp:1'}
+        pacifica: {market_id: 'pacifica:perp:BTC'}
         evedex: {market_id: 'evedex:perp:BTCUSD'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD'}
         kraken: {market_id: 'kraken:spot:XBTUSD'}
@@ -1257,6 +1308,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', index: '60120.00'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', index: '60120.00'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', index: '60120.00'}
         deribit: {market_id: 'deribit:perp:BTC_USDC-PERPETUAL', index: '60120.00'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', index: '60120.00'}
@@ -1273,6 +1325,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', index: '60120.00'}
         nado: {market_id: 'nado:perp:BTC-PERP', index: '60120.00'}
         risex: {market_id: 'risex:perp:1', index: '60120'}
+        pacifica: {market_id: 'pacifica:perp:BTC', index: '60120'}
         evedex: {market_id: 'evedex:perp:BTCUSD', index: '60120'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', index: '60120.1'}
       callTemplate: |
@@ -1303,6 +1356,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', rate: '0.0001', annualized: '0.1095'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', rate: '0.0001', annualized: '0.1095'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', rate: '0.0001', annualized: '0.1095'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', rate: '0.0001', annualized: '0.1095'}
         dydx: {market_id: 'dydx:perp:BTC-USD', rate: '0.0001', annualized: '0.876'}
@@ -1317,6 +1371,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', rate: '0.0001', annualized: '0.1095'}
         nado: {market_id: 'nado:perp:BTC-PERP', rate: '0.0000035', annualized: '0.03066'}
         risex: {market_id: 'risex:perp:1', rate: '0.000013', annualized: '0.11388'}
+        pacifica: {market_id: 'pacifica:perp:BTC', rate: '0.000013', annualized: '0.11388'}
         evedex: {market_id: 'evedex:perp:BTCUSD', rate: '0.000013', annualized: '0.11388'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', rate: '0.0001', annualized: '0.876'}
       callTemplate: |
@@ -1350,6 +1405,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', rate1: '0.0001', rate2: '0.00012'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', rate1: '0.0001', rate2: '0.00012'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', rate1: '0.0001', rate2: '0.00012'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', rate1: '0.0001', rate2: '0.00012'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', rate1: '0.0001', rate2: '0.00012'}
@@ -1364,6 +1420,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', rate1: '0.0001', rate2: '0.00012'}
         nado: {market_id: 'nado:perp:BTC-PERP', rate1: '0.0000035', rate2: '0.0000041'}
         risex: {market_id: 'risex:perp:1', rate1: '0.000013', rate2: '-0.000004'}
+        pacifica: {market_id: 'pacifica:perp:BTC', rate1: '0.000013', rate2: '-0.000004'}
       callTemplate: |
         async for page in sdk.funding_rates('{{ constants[accounts[0]].market_id }}', start, end):
           for rate in page:
@@ -1396,6 +1453,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', amount1: '0.25', amount2: '-0.10'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', amount1: '0.25', amount2: '-0.10'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', amount1: '0.25', amount2: '-0.10'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', amount1: '0.25', amount2: '-0.10'}
         dydx: {market_id: 'dydx:perp:BTC-USD', amount1: '-1.24', amount2: '0.86'}
@@ -1407,6 +1465,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', amount1: '-1.24', amount2: '0.86'}
         nado: {market_id: 'nado:perp:BTC-PERP', amount1: '-1.24', amount2: '0.86'}
         risex: {market_id: 'risex:perp:1', amount1: '-1.24', amount2: '0.86'}
+        pacifica: {market_id: 'pacifica:perp:BTC', amount1: '-1.24', amount2: '0.86'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', amount1: '-1.24', amount2: '0.86'}
       callTemplate: |
         async for page in sdk.funding_payments('{{ constants[accounts[0]].market_id }}', start, end):
@@ -1456,6 +1515,7 @@ methods:
       accountVenues: [dydx]
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', size: '0.5', entry_price: '58230.10', liquidation_price: "Decimal('55617.42')"}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', size: '0.5', entry_price: '58230.10', liquidation_price: "Decimal('55617.42')"}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', size: '0.5', entry_price: '58230.10', liquidation_price: "Decimal('55617.42')"}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', size: '0.5', entry_price: '58230.10', liquidation_price: "Decimal('55617.42')"}
         dydx: {market_id: 'dydx:perp:BTC-USD', size: '0.5', entry_price: '58230.10', liquidation_price: "None"}
@@ -1468,6 +1528,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', size: '0.5', entry_price: '58230.10', liquidation_price: "Decimal('55617.42')"}
         nado: {market_id: 'nado:perp:BTC-PERP', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         risex: {market_id: 'risex:perp:1', size: '0.5', entry_price: '58230', liquidation_price: "None"}
+        pacifica: {market_id: 'pacifica:perp:BTC', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         evedex: {market_id: 'evedex:perp:BTCUSD', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', size: '0.5', entry_price: '58230', liquidation_price: "Decimal('52987.3')"}
       callTemplate: |
@@ -1509,8 +1570,10 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         nado: {market_id: 'nado:perp:BTC-PERP', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         risex: {market_id: 'risex:perp:1', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
+        pacifica: {market_id: 'pacifica:perp:BTC', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         evedex: {market_id: 'evedex:perp:BTCUSD', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         aster: {market_id: 'aster:perp:BTCUSDT', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
       callTemplate: |
@@ -1545,6 +1608,7 @@ methods:
       constants:
         hyperliquid: {market_id: 'hyperliquid::BTC', leverage: '20', free: '7640.00', notional: '152800.00'}
         aster: {market_id: 'aster:perp:BTCUSDT', leverage: '20', free: '8120.00', notional: '162400.00'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', leverage: '20', free: '8120.00', notional: '162400.00'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', leverage: '20', free: '8120.00', notional: '162400.00'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', leverage: '20', free: '8120.00', notional: '162400.00'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', leverage: '10', free: '8120.00', notional: '81200.00'}
@@ -1555,6 +1619,7 @@ methods:
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', leverage: '20', free: '8120.00', notional: '162400.00'}
         nado: {market_id: 'nado:perp:BTC-PERP', leverage: '50', free: '8120.00', notional: '406000.00'}
         risex: {market_id: 'risex:perp:1', leverage: '10', free: '8120.00', notional: '81200.00'}
+        pacifica: {market_id: 'pacifica:perp:BTC', leverage: '10', free: '8120.00', notional: '81200.00'}
         evedex: {market_id: 'evedex:perp:BTCUSD', leverage: '10', free: '8120.00', notional: '81200.00'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', leverage: '10', free: '8120.00', notional: '81200.00'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', leverage: '50', free: '7640.00', notional: '382000.00'}
@@ -1575,12 +1640,14 @@ methods:
       constants:
         hyperliquid: {market_id: 'hyperliquid::BTC', leverage: '5'}
         aster: {market_id: 'aster:perp:BTCUSDT', leverage: '5'}
+        bingx: {market_id: 'bingx:perp:BTC-USDT', leverage: '5'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', leverage: '5'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', leverage: '5'}
         extended: {market_id: 'extended:perp:BTC-USD', leverage: '5'}
         grvt: {market_id: 'grvt:perp:BTC_USDT_Perp', leverage: '5'}
         lighter: {market_id: 'lighter:perp:1', leverage: '5'}
         risex: {market_id: 'risex:perp:1', leverage: '10'}
+        pacifica: {market_id: 'pacifica:perp:BTC', leverage: '10'}
         evedex: {market_id: 'evedex:perp:BTCUSD', leverage: '10'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', leverage: '10'}
         margin-trade: {market_id: 'margin-trade:perp:BTC', leverage: '5'}

@@ -43,6 +43,10 @@ CREDENTIAL_OVERRIDES = {
     'account_key': '$RISEX_ACCOUNT_KEY',
     'signer_key': '$RISEX_SIGNER_KEY',
   },
+  'pacifica': {
+    'address': '$PACIFICA_ADDRESS',
+    'private_key': '$PACIFICA_PRIVATE_KEY',
+  },
   'evedex': {
     'api_key': '$EVEDEX_API_KEY',
     'private_key': '$EVEDEX_PRIVATE_KEY',
@@ -51,6 +55,10 @@ CREDENTIAL_OVERRIDES = {
     'api_key': '$OKX_API_KEY',
     'api_secret': '$OKX_API_SECRET',
     'passphrase': '$OKX_PASSPHRASE',
+  },
+  'bingx': {
+    'api_key': '$BINGX_API_KEY',
+    'api_secret': '$BINGX_API_SECRET',
   },
   'gtrade': {
     'address': '$GTRADE_ADDRESS',
@@ -85,6 +93,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     BaseAccount,
     Aster,
     Binance,
+    Bingx,
     Bit2Me,
     Bitget,
     Bybit,
@@ -102,6 +111,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Mexc,
     Nado,
     Risex,
+    Pacifica,
     Evedex,
     Okx,
     GTrade,
@@ -125,8 +135,10 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'grvt': Grvt,
     'nado': Nado,
     'risex': Risex,
+    'pacifica': Pacifica,
     'evedex': Evedex,
     'okx': Okx,
+    'bingx': Bingx,
     'gtrade': GTrade,
     'extended': Extended,
     'deribit': Deribit,

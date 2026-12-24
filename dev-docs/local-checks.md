@@ -43,15 +43,17 @@ file's own directory, so an accounts file elsewhere silently runs without creden
    `extended_testnet` signs for the testnet wallet's main sub-account
    (`EXTENDED_TESTNET_*`); the same wallet's sub-account 1 has its own key and Stark key
    (`EXTENDED_TESTNET_SUB1_*`), the counterparty and transfer target of testnet trading
-   runs, since testnet order books are usually empty. Nado and RISEx are `public = true`
-   with public third-party addresses (`NADO_ADDRESS`, `RISEX_ADDRESS`) and no keys:
+   runs, since testnet order books are usually empty. Nado, RISEx and Pacifica are
+   `public = true` with public third-party addresses (`NADO_ADDRESS`, `RISEX_ADDRESS`,
+   `PACIFICA_ADDRESS`) and no keys:
    every account read of theirs is public, so they qualify in address mode, and
    RISEx's logged-in `fees` read is a `credential_mode` exclusion. EVEDEX and
    gTrade are `public = true` with no key: they run no private-data tests by policy
    ([ADR 0072](adr/0072-public-only-release-qualification.md)). OKX reads `OKX_API_KEY`,
    `OKX_API_SECRET` and `OKX_PASSPHRASE`, a key of its `eea` site; its demo account,
    `okx_testnet`, the same names prefixed `OKX_TESTNET_`. The `okx` account is in spot mode,
-   so its margin figures are waived.
+   so its margin figures are waived. BingX reads `BINGX_API_KEY` and `BINGX_API_SECRET`;
+   its demo account, `bingx_testnet`, the same names prefixed `BINGX_TESTNET_`.
 2. Each account must reach its venue's `[qualification.market] min_mode` in
    `impl.toml`: `address`, `token` or `private`. The recorded account mode is derived
    from the credentials actually resolved, so a missing variable lowers it and the
@@ -167,10 +169,11 @@ same observation shape become `limitation/native_ticker_quotes`; order-book mark
 such as the `BTC-USD` reference must pass. See
 [ADR 0048](adr/0048-extended-rfq-indicative-tickers.md).
 
-RISEx `perp` tickers publish no best bid or ask at all. Checks of the same observation
-shape whose ticker sides are missing in every bracket become
-`limitation/native_ticker_quotes`; a RISEx ticker that quotes a side must match. See
-[ADR 0067](adr/0067-risex-quoteless-ticker-limitation.md).
+RISEx and Pacifica `perp` tickers publish no best bid or ask at all. Checks of the same
+observation shape whose ticker sides are missing in every bracket become
+`limitation/native_ticker_quotes`; one that quotes a side must match. See
+[ADR 0067](adr/0067-risex-quoteless-ticker-limitation.md) and
+[ADR 0085](adr/0085-pacifica-quoteless-ticker-limitation.md).
 
 margin.trade `perp` tickers (its CoinGecko feed) can quote a side its `l2Book` omits,
 such as a sub-dollar resting order. Checks of the same observation shape where, in every

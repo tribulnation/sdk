@@ -1139,33 +1139,43 @@ async def test_only_rfq_venues_record_an_rfq_flag(
     verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
 
 
+@pytest.fixture(params=['risex', 'pacifica'])
+def quoteless(request: pytest.FixtureRequest) -> str:
+  """A venue whose tickers carry no best bid or ask."""
+  return request.param
+
+
 @pytest.fixture
-async def risex_sdk(
-  root: Path, sdk: MarketSDK, catalogue: Catalogue, monkeypatch: pytest.MonkeyPatch
+async def quoteless_sdk(
+  quoteless: str,
+  root: Path,
+  sdk: MarketSDK,
+  catalogue: Catalogue,
+  monkeypatch: pytest.MonkeyPatch,
 ) -> MarketSDK:
-  """Exercise RISEx's approved exchange, whose tickers carry no best bid or ask."""
-  directory = root / 'packages/impl/risex'
+  """Exercise the venue's approved exchange with its tickers without a quote."""
+  directory = root / 'packages/impl' / quoteless
   directory.mkdir()
   (directory / 'impl.toml').write_text(
     (root / 'packages/impl/fixture/impl.toml').read_text()
   )
-  monkeypatch.setitem(consistency.CASES, 'risex', [])
-  monkeypatch.setattr(sdk.accounts['local'], 'venue', 'risex')
+  monkeypatch.setitem(consistency.CASES, quoteless, [])
+  monkeypatch.setattr(sdk.accounts['local'], 'venue', quoteless)
   owner = await sdk.venue('local')
   exchange = await owner.exchange('')
   market = await exchange.market('BTC/USD')
   for obj in (owner, exchange, market):
-    monkeypatch.setattr(obj, 'venue_id', 'risex')
+    monkeypatch.setattr(obj, 'venue_id', quoteless)
   for obj in (exchange, market):
     monkeypatch.setattr(obj, 'exchange_id', 'perp')
   cast(AsyncMock, owner.exchanges).return_value = [
-    {'id': 'perp', 'type': 'spot', 'name': 'RISEx'}
+    {'id': 'perp', 'type': 'spot', 'name': quoteless}
   ]
-  catalogue.spot_instruments['risex'] = catalogue.spot_instruments.pop('fixture')
-  catalogue.spot_instruments['risex']['BTC/USD']['exchange'] = 'perp'
+  catalogue.spot_instruments[quoteless] = catalogue.spot_instruments.pop('fixture')
+  catalogue.spot_instruments[quoteless]['BTC/USD']['exchange'] = 'perp'
 
   async def tickers(markets: list[str] | None = None) -> dict[str, Ticker]:
-    """The last price only, as RISEx's market data publishes."""
+    """No bid or ask, as the venue's market data publishes."""
     keys = ['BTC/USD'] if markets is None else markets
     return {key: Ticker(last=Decimal(100)) for key in keys}
 
@@ -1173,11 +1183,13 @@ async def risex_sdk(
   return sdk
 
 
-async def test_risex_quoteless_ticker_is_a_visible_limitation(
-  root: Path, risex_sdk: MarketSDK, catalogue: Catalogue
+async def test_quoteless_ticker_is_a_visible_limitation(
+  root: Path, quoteless: str, quoteless_sdk: MarketSDK, catalogue: Catalogue
 ):
-  """A ticker without bid and ask against a live book is a limitation (ADR 0067)."""
-  report = Payload.model_validate(await collect(risex_sdk, 'local', 'risex', catalogue))
+  """A ticker without bid and ask against a live book is a limitation (ADRs 0067/0085)."""
+  report = Payload.model_validate(
+    await collect(quoteless_sdk, 'local', quoteless, catalogue)
+  )
   quote = next(check for check in report.checks if check.quotes)
   assert (quote.status, quote.code, quote.rfq) == (
     'limitation',
@@ -1193,16 +1205,16 @@ async def test_risex_quoteless_ticker_is_a_visible_limitation(
       verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
     quote.quotes[1] = original
   assert not consistency.native_ticker_limitation(
-    'risex',
+    quoteless,
     quote.model_copy(update={'id': check_id('ticker_depth', 'spot', 'BTC/USD')}),
   )
 
 
-async def test_risex_ticker_prices_must_match(
-  root: Path, risex_sdk: MarketSDK, catalogue: Catalogue
+async def test_quoteless_venue_ticker_prices_must_match(
+  root: Path, quoteless: str, quoteless_sdk: MarketSDK, catalogue: Catalogue
 ):
-  """A RISEx ticker that does quote a side is compared like any other venue's."""
-  exchange = await (await risex_sdk.venue('local')).exchange('perp')
+  """A ticker that does quote a side is compared like any other venue's."""
+  exchange = await (await quoteless_sdk.venue('local')).exchange('perp')
 
   async def tickers(markets: list[str] | None = None) -> dict[str, Ticker]:
     """A quoted ticker far from the book."""
@@ -1210,7 +1222,9 @@ async def test_risex_ticker_prices_must_match(
     return {key: Ticker(bid=Decimal(10), ask=Decimal(20)) for key in keys}
 
   cast(AsyncMock, exchange.tickers).side_effect = tickers
-  report = Payload.model_validate(await collect(risex_sdk, 'local', 'risex', catalogue))
+  report = Payload.model_validate(
+    await collect(quoteless_sdk, 'local', quoteless, catalogue)
+  )
   quote = next(check for check in report.checks if check.quotes)
   assert (quote.status, quote.code) == ('fail', 'mismatch')
   with pytest.raises(ValueError):

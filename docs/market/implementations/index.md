@@ -23,6 +23,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [Coinbase](coinbase.md) — spot only; authenticated access recommended, explicit public fallback
 - [Kraken](kraken.md) — spot and USD linear perpetuals, trading on both; separate Spot and Futures API keys, altname spot market ids
 
+- [BingX](bingx.md) — spot and USDT-M perpetuals (USDT and USDC); one pool per settlement coin, one-way mode to trade
 - [Bit2Me](bit2me.md) — Trading Spot only; `<base>/<quote>` market ids, `MARKET` as a price-protected IOC limit
 - [Deribit](deribit.md) — public spot and linear perpetuals; four intraday candle intervals
 - [EVEDEX](evedex.md) — perpetuals; instrument-name market ids, an API key for account reads, wallet-signed orders
@@ -34,6 +35,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [margin.trade](margin-trade.md) — perpetuals and spot; Solana keys with agent wallets, per-market fee rates
 - [Nado](nado.md) — perpetuals and spot on one unified account; symbol market ids, an address for account reads
 - [OKX](okx.md) — spot, linear swaps and X-Perps on one of four sites; spot or futures account mode to trade
+- [Pacifica](pacifica.md): perpetuals; symbol market ids, an address for account reads, books of 10 levels a side
 - [RISEx](risex.md) — perpetuals; numeric market ids, address-only account reads, signer-key trading
 
 <!-- next -->

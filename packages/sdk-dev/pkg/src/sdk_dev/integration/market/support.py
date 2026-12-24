@@ -113,6 +113,8 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   # opens, so the hourly window fits one page. Some native candles break OHLC ordering
   # (ADR 0061).
   'risex': [CandleCase(market_id='perp:1', page=None, unordered_ohlc=True)],
+  # Symbols are the same on mainnet and testnet; the longest range per request is 4000.
+  'pacifica': [CandleCase(market_id='perp:BTC', page=4000)],
   # One request serves up to 100,000 candles, so the hourly window fits one page.
   'evedex': [CandleCase(market_id='perp:BTCUSD', page=None)],
   'okx': [
@@ -125,6 +127,13 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
     CandleCase(market_id='spot:BTC-USDT', page=300),
     CandleCase(market_id='perp:BTC-USDT-SWAP', page=300),
   ],
+  'bingx': [
+    CandleCase(market_id='spot:BTC-USDT', page=1000),
+    CandleCase(market_id='perp:BTC-USDT', page=1000),
+    CandleCase(market_id='perp:BTC-USDC', page=1000),
+  ],
+  # Demo trading has no spot, and no USDC contracts.
+  'bingx_testnet': [CandleCase(market_id='perp:BTC-USDT', page=1000)],
   # No candles: the case only names the market the other reads use.
   'gtrade': [CandleCase(market_id='arbitrum-usdc:arbitrum-usdc:BTC/USD', page=None)],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.

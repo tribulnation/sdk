@@ -67,8 +67,10 @@ would raise instead.
 | Extended | ✅ | ✅ |
 | Nado | ✅ | ✅ |
 | RISEx | ✅ | ✅ |
+| Pacifica | ✅ | ✅ |
 | EVEDEX | ✅ | ✅ |
 | OKX | ✅ | ✅ |
+| BingX | ✅ | ✅ |
 | gTrade | ✅ | ✅ |
 <!-- /streams -->
 
