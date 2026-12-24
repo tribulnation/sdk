@@ -17,6 +17,7 @@ from .accounts import (
   Risex,
   Evedex,
   Okx,
+  Bingx,
   Evm,
 )
 from . import accounts
@@ -44,6 +45,7 @@ __all__ = [
   'Risex',
   'Evedex',
   'Okx',
+  'Bingx',
   'Evm',
   'MarketSDK',
   'EarnSDK',

@@ -69,6 +69,7 @@ would raise instead.
 | RISEx | ✅ | ✅ |
 | EVEDEX | ✅ | ✅ |
 | OKX | ✅ | ✅ |
+| BingX | ✅ | ✅ |
 <!-- /streams -->
 
 Per-venue caveats are on the

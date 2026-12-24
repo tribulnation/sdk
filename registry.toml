@@ -199,3 +199,12 @@ repo = "https://github.com/tribulnation/sdk"
 path = "packages/impl/okx"
 pypi = "https://pypi.org/project/tribulnation-okx/"
 icon = "https://catalogue.tribulnation.com/icons/platform/okx.svg"
+
+[[venues]]
+slug = "bingx"
+name = "BingX"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/bingx"
+pypi = "https://pypi.org/project/tribulnation-bingx/"
+icon = "https://catalogue.tribulnation.com/icons/platform/bingx.svg"

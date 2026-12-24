@@ -2,6 +2,7 @@ from typing_extensions import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
   from tribulnation.aster.market.settings import Settings as AsterSettings
+  from tribulnation.bingx.core import Settings as BingxSettings
   from tribulnation.bitget.market.impl.trading import BitgetSettings
   from tribulnation.dydx.market.impl.mixin import Settings as DydxSettings
   from tribulnation.evedex.market.common import Settings as EvedexSettings
@@ -19,6 +20,7 @@ Settings = TypedDict(
   'Settings',
   {
     'aster': 'AsterSettings',
+    'bingx': 'BingxSettings',
     'bitget': 'BitgetSettings',
     'dydx': 'DydxSettings',
     'evedex': 'EvedexSettings',
