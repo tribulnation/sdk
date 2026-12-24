@@ -115,6 +115,16 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   'risex': [CandleCase(market_id='perp:1', page=None, unordered_ohlc=True)],
   # One request serves up to 100,000 candles, so the hourly window fits one page.
   'evedex': [CandleCase(market_id='perp:BTCUSD', page=None)],
+  'okx': [
+    CandleCase(market_id='spot:BTC-USDC', page=300),
+    CandleCase(market_id='perp:BTC-USDT-SWAP', page=300),
+    CandleCase(market_id='perp:BTC-USD_UM_XPERP-310404', page=300),
+  ],
+  # Demo trading lists the X-Perp under another ID.
+  'okx_testnet': [
+    CandleCase(market_id='spot:BTC-USDT', page=300),
+    CandleCase(market_id='perp:BTC-USDT-SWAP', page=300),
+  ],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.
   'lighter_testnet': [
     CandleCase(market_id='perp:4096', page=None),

@@ -36,6 +36,7 @@ from .lighter import Lighter as Lighter
 from .margin_trade import MarginTrade as MarginTrade
 from .mexc import Mexc as Mexc
 from .nado import Nado as Nado
+from .okx import Okx as Okx
 from .risex import Risex as Risex
 
 Account = _Annotated[
@@ -58,6 +59,7 @@ Account = _Annotated[
   | Nado
   | Risex
   | Evedex
+  | Okx
   | Evm,
   _pydantic.Discriminator('venue'),
 ]

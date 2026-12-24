@@ -28,6 +28,7 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'nado': '0.5.0',
   'risex': '0.4.0',
   'evedex': '0.4.0',
+  'okx': '0.2.0',
 }
 
 
