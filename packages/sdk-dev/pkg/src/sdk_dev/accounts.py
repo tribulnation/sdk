@@ -51,6 +51,11 @@ CREDENTIAL_OVERRIDES = {
     'api_key': '$EVEDEX_API_KEY',
     'private_key': '$EVEDEX_PRIVATE_KEY',
   },
+  'okx': {
+    'api_key': '$OKX_API_KEY',
+    'api_secret': '$OKX_API_SECRET',
+    'passphrase': '$OKX_PASSPHRASE',
+  },
   'extended': {
     'api_key': '$EXTENDED_API_KEY',
     'stark_private_key': '$EXTENDED_STARK_PRIVATE_KEY',
@@ -98,6 +103,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Risex,
     Pacifica,
     Evedex,
+    Okx,
   )
 
   classes: dict[str, type[BaseAccount]] = {
@@ -120,6 +126,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'risex': Risex,
     'pacifica': Pacifica,
     'evedex': Evedex,
+    'okx': Okx,
     'extended': Extended,
     'deribit': Deribit,
   }

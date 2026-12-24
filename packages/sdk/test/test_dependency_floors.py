@@ -29,6 +29,7 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'risex': '0.4.0',
   'pacifica': '0.1.0',
   'evedex': '0.4.0',
+  'okx': '0.2.0',
 }
 
 

@@ -118,6 +118,6 @@ variable, fails when the account loads.
 
 ---
 
-← [Nado Market](nado.md) · **Next:** [RISEx Market](risex.md) →
+← [OKX Market](okx.md) · **Next:** [RISEx Market](risex.md) →
 
 <!-- /next -->

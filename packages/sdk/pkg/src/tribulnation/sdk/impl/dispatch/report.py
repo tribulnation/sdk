@@ -29,6 +29,7 @@ from tribulnation.sdk.impl.accounts import (
   MarginTrade,
   Mexc,
   Nado,
+  Okx,
   Pacifica,
   Risex,
 )
@@ -52,6 +53,7 @@ from tribulnation.sdk.impl.factories import (
   margin_trade,
   mexc,
   nado,
+  okx,
   pacifica,
   risex,
 )
@@ -150,6 +152,10 @@ class ReportDispatch:
     """Build this venue's Report surface; see `factories.evedex.report`."""
     return evedex.report(account, id)
 
+  def okx(self, account: Okx, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.okx.report`."""
+    return okx.report(account, id)
+
   def dispatch(self, account: Account, id: str) -> Report:
     """Build the surface of the account's venue."""
     match account.venue:
@@ -204,5 +210,7 @@ class ReportDispatch:
         return self.pacifica(account, id)
       case 'evedex':
         return self.evedex(account, id)
+      case 'okx' | 'okx_testnet':
+        return self.okx(account, id)
       case _:
         raise ValueError(f'Unsupported venue: {account.venue}')

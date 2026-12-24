@@ -13,6 +13,7 @@ if TYPE_CHECKING:
   from tribulnation.lighter.market.common import Settings as LighterSettings
   from tribulnation.margin_trade.core import Settings as MarginTradeSettings
   from tribulnation.nado.core import Settings as NadoSettings
+  from tribulnation.okx.core import OkxSettings
   from tribulnation.pacifica.core import Settings as PacificaSettings
 
 Settings = TypedDict(
@@ -30,6 +31,7 @@ Settings = TypedDict(
     'lighter': 'LighterSettings',
     'margin-trade': 'MarginTradeSettings',
     'nado': 'NadoSettings',
+    'okx': 'OkxSettings',
     'pacifica': 'PacificaSettings',
   },
   total=False,

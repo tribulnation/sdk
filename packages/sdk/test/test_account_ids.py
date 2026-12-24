@@ -280,6 +280,8 @@ TRADING_ACCOUNTS: list[accounts.Account] = [
   accounts.Pacifica(public=True),
   accounts.Pacifica(venue='pacifica_testnet', public=True),
   accounts.Evedex(public=True),
+  accounts.Okx(public=True),
+  accounts.Okx(venue='okx_testnet', public=True),
   accounts.Deribit(public=True),
   accounts.Mexc(public=True),
   accounts.Bit2Me(public=True),

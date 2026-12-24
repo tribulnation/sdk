@@ -66,6 +66,8 @@ VenueId = Literal[
   'pacifica',
   'pacifica_testnet',
   'evedex',
+  'okx',
+  'okx_testnet',
   'bit2me',
   'bitget',
   'binance',
