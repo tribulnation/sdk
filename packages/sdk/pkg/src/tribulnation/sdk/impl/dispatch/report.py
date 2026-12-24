@@ -31,6 +31,7 @@ from tribulnation.sdk.impl.accounts import (
   Mexc,
   Nado,
   Okx,
+  Pacifica,
   Risex,
 )
 from tribulnation.sdk.impl.factories import (
@@ -55,6 +56,7 @@ from tribulnation.sdk.impl.factories import (
   mexc,
   nado,
   okx,
+  pacifica,
   risex,
 )
 
@@ -148,6 +150,10 @@ class ReportDispatch:
     """Build this venue's Report surface; see `factories.edgex.report`."""
     return edgex.report(account, id)
 
+  def pacifica(self, account: Pacifica, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.pacifica.report`."""
+    return pacifica.report(account, id)
+
   def evedex(self, account: Evedex, id: str) -> Report:
     """Build this venue's Report surface; see `factories.evedex.report`."""
     return evedex.report(account, id)
@@ -208,6 +214,8 @@ class ReportDispatch:
         return self.risex(account, id)
       case 'edgex':
         return self.edgex(account, id)
+      case 'pacifica' | 'pacifica_testnet':
+        return self.pacifica(account, id)
       case 'evedex':
         return self.evedex(account, id)
       case 'okx' | 'okx_testnet':

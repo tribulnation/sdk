@@ -39,7 +39,7 @@ async with market.trades_stream() as my_trades:
 The SDK sends the string unchanged, so an ID of your own must follow the venue's rules:
 most limit its length and characters and reject an ID already in use.
 `random_client_order_id()` follows them by construction: 128 random bits as 32 hex digits on
-most venues, with `0x` in front on Hyperliquid, a UUID on Coinbase and Kraken, and an integer in
+most venues, with `0x` in front on Hyperliquid, a UUID on Coinbase, Kraken and Pacifica, and an integer in
 `[2^63, 2^64)` on GRVT, a decimal integer below `2^63` on Nado and edgeX, and the
 venue's own order-id form on EVEDEX. On markets without client order IDs it returns
 `None`, which `place_order` treats like no ID at all, so the code above runs unchanged
@@ -66,6 +66,7 @@ everywhere. Either field is `None` on fills that don't report it:
 | MEXC | `newClientOrderId` (spot) | History and stream | History and stream |
 | Nado | The order's `id`: a decimal integer below `2^64`, not kept unique | History and stream | Stream |
 | OKX | `clOrdId`, up to 32 letters and digits, unique among open orders; 32 hex digits generated when none is given | History and stream | History and stream |
+| Pacifica | `client_order_id`: a full UUID | History and stream | History and stream |
 
 Where you give none, Aster, Binance and Bybit spot generate an ID, and so does the SDK on
 Coinbase, which requires one: fills report that one. On Coinbase, reusing an ID doesn't

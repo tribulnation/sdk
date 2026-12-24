@@ -2127,6 +2127,8 @@
             "nado_testnet",
             "okx",
             "okx_testnet",
+            "pacifica",
+            "pacifica_testnet",
             "risex",
             "risex_testnet"
           ]
@@ -3609,6 +3611,8 @@
             "nado_testnet",
             "okx",
             "okx_testnet",
+            "pacifica",
+            "pacifica_testnet",
             "risex",
             "risex_testnet"
           ]

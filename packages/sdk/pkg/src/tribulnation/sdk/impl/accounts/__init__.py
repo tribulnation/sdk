@@ -39,6 +39,7 @@ from .margin_trade import MarginTrade as MarginTrade
 from .mexc import Mexc as Mexc
 from .nado import Nado as Nado
 from .okx import Okx as Okx
+from .pacifica import Pacifica as Pacifica
 from .risex import Risex as Risex
 
 Account = _Annotated[
@@ -61,6 +62,7 @@ Account = _Annotated[
   | Nado
   | Risex
   | Edgex
+  | Pacifica
   | Evedex
   | Okx
   | Bingx

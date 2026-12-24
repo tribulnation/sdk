@@ -27,6 +27,7 @@ pytest-asyncio
 -e packages/impl/nado/pkg
 -e packages/impl/risex/pkg
 -e packages/impl/edgex/pkg
+-e packages/impl/pacifica/pkg
 -e packages/impl/evedex/pkg
 -e packages/impl/okx/pkg
 -e packages/impl/bingx/pkg

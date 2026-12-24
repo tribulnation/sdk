@@ -68,6 +68,7 @@ would raise instead.
 | Nado | ✅ | ✅ |
 | RISEx | ✅ | ✅ |
 | edgeX | ✅ | ✅ |
+| Pacifica | ✅ | ✅ |
 | EVEDEX | ✅ | ✅ |
 | OKX | ✅ | ✅ |
 | BingX | ✅ | ✅ |

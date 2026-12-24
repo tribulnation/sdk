@@ -131,6 +131,13 @@ api_key = "$OKX_API_KEY"
 api_secret = "$OKX_API_SECRET"
 passphrase = "$OKX_PASSPHRASE"
 
+# Every Pacifica account read is public: an address alone serves them (address mode, ADR
+# 0042). `PACIFICA_ADDRESS` is a public third-party account; no signing key.
+[accounts.pacifica]
+venue = "pacifica"
+address = "$PACIFICA_ADDRESS"
+public = true
+
 # EVM chains share one address.
 
 [accounts.ethereum]
@@ -228,3 +235,9 @@ signer_key = "$RISEX_TESTNET_SIGNER_KEY"
 [accounts.edgex]
 venue = "edgex"
 public = true
+
+# Pacifica testnet: a funded account, signed by its own key or an agent key.
+[accounts.pacifica_testnet]
+venue = "pacifica_testnet"
+address = "$PACIFICA_TESTNET_ADDRESS"
+private_key = "$PACIFICA_TESTNET_PRIVATE_KEY"
