@@ -49,8 +49,8 @@ per agent key, and give every order your own `client_order_id`, so that you can 
    No candles or funding, and no depth: strategies that read an order book cannot run here.
 3. Account: fees, positions, open orders, order queries, fills (history and stream), the
    USDC the wallet can spend and what it can open, and what the venue's caps leave.
-4. Trading: `MARKET` orders and cancels. An order against a position closes it. One
-   market open has been placed on the venue with this package; closes are tested offline.
+4. Trading: `MARKET` orders and cancels. An order against a position closes it. Market
+   opens have been placed on the venue with this package; closes are tested offline.
 
 `Report` snapshots one trader by address:
 

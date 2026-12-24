@@ -1,6 +1,6 @@
 """Choosing what an order does, and preparing it so that it cannot fill worse than asked."""
 
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_CEILING, ROUND_DOWN, Decimal
 from uuid import uuid4
 import asyncio
 import logging
@@ -38,11 +38,15 @@ DELEGATED = bytes.fromhex('737b84cd')
 """`delegatedTradingAction(address,bytes)`: a call the agent makes for the trader."""
 MULTICALL = bytes.fromhex('ac9650d8')
 """`multicall(bytes[])`: a close with a slippage stores it on the trade first."""
-CLOSES = {
-  bytes.fromhex('36ce736b'): ['uint32', 'uint64'],
-  bytes.fromhex('a7cac572'): ['uint32', 'uint120', 'uint24', 'uint64'],
+WHOLE_CLOSE = bytes.fromhex('36ce736b')
+"""`closeTradeMarket(uint32,uint64)`: it closes the whole trade, whatever its size."""
+PARTIAL_CLOSE = bytes.fromhex('a7cac572')
+"""`decreasePositionSize(uint32,uint120,uint24,uint64)`"""
+CLOSE_ARGUMENTS = {
+  WHOLE_CLOSE: ['uint32', 'uint64'],
+  PARTIAL_CLOSE: ['uint32', 'uint120', 'uint24', 'uint64'],
 }
-"""`closeTradeMarket` and `decreasePositionSize`: the last argument is the expected price."""
+"""The last one is the expected price."""
 
 
 def random_client_order_id() -> str:
@@ -287,7 +291,11 @@ async def prepare_close(
 
   The contracts may bound a close by the slippage stored on the position instead of the
   one sent, so the order's price has to leave room for the largest of them. The close of
-  a position that may be growing names a size, never all of it.
+  a position that may be growing is never of all of it.
+
+  A whole close names its size too, rounded up to the market's decimals. Without one the
+  venue takes the size it shows, which can have more decimals than it accepts. It cuts a
+  larger size down to the position.
 
   Raises:
     ValueError: The size of a partial close has too many decimals.
@@ -297,14 +305,16 @@ async def prepare_close(
   symbol, qty = placement.symbol, abs(placement.qty)
   decimals = (await shared.market(symbol))['sizePrecision']
   step = Decimal(1).scaleb(-decimals)
+  covering = position['size'].quantize(step, rounding=ROUND_CEILING)
   if placement.growing:
-    size = min(qty, position['size'] // step * step)
+    whole, size = False, min(qty, covering - step)
     if size == 0:
       raise ApiError(f'gTrade {symbol}: the position is too small to close in part')
+  elif qty > position['size'] - step:
+    whole, size = True, covering.normalize()
   else:
-    size = None if qty > position['size'] - step else qty
-  if size is not None:
-    on_grid(size, decimals, 'sizes')
+    whole, size = False, qty
+  on_grid(size, decimals, 'sizes')
   prices, stored = await asyncio.gather(
     shared.prices(ttl=None), stored_slippage(shared, position)
   )
@@ -325,14 +335,14 @@ async def prepare_close(
     raise OrderRejected(*exc.args) from exc
   order = prepared['order']
   tolerance = max(CLOSE_SLIPPAGE, stored, order['slippage'])
-  expected = expected_price(prepared)
+  expected = expected_price(prepared, WHOLE_CLOSE if whole else PARTIAL_CLOSE)
   await check_bound(shared, placement, order, expected=expected, tolerance=tolerance)
   return prepared
 
 
-def expected_price(close: PreparedOrder) -> Decimal | None:
+def expected_price(close: PreparedOrder, function: bytes) -> Decimal | None:
   """The price around which a close may fill, read from its transaction: the order has
-  none. `None` when the transaction is not a close as we know it."""
+  none. `None` when the transaction does not call `function`, the close asked for."""
   if close['transaction'] is None:
     return None
   data = bytes.fromhex(close['transaction']['data'].removeprefix('0x'))
@@ -342,8 +352,8 @@ def expected_price(close: PreparedOrder) -> Decimal | None:
     if data[:4] == MULTICALL:
       (calls,) = decode(['bytes[]'], data[4:])
       data = calls[-1]
-    if data[:4] in CLOSES:
-      return Decimal(decode(CLOSES[data[:4]], data[4:])[-1]).scaleb(-10)
+    if data[:4] == function:
+      return Decimal(decode(CLOSE_ARGUMENTS[function], data[4:])[-1]).scaleb(-10)
   except (DecodingError, IndexError):
     log.warning('gTrade order %s cannot be read', close['order']['id'], exc_info=True)
 
@@ -391,10 +401,15 @@ async def check_bound(
     fits = False
   if not fits:
     await withdraw(shared, order)
-    around = 'a price it does not say' if expected is None else expected
+    if expected is None:
+      raise OrderRejected(
+        f'gTrade did not say around which price order {order["id"]} fills, or prepared '
+        f'another close than the one asked for: it can be worse than {limit}. Nothing was '
+        'sent'
+      )
     raise OrderRejected(
-      f'gTrade could fill order {order["id"]} up to {tolerance}% away from {around}, '
-      f'which can be worse than {limit}. Nothing was sent'
+      f'gTrade could fill order {order["id"]} up to {tolerance}% away from {expected}, '
+      f'which is worse than {limit}. Nothing was sent'
     )
 
 

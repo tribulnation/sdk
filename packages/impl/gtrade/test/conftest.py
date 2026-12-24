@@ -33,6 +33,7 @@ from .rows import (
   TRADER,
   markets,
   order,
+  POSITION_ID,
   order_fill,
   position,
   price,
@@ -434,14 +435,18 @@ class Desk:
     return self.write(**call.body)
 
   def close(self, call: Call) -> Reply:
-    """Prepare the close of a position."""
+    """Prepare the close of a position, whole when `size` covers what it shows. Without
+    a `size` it takes that number, and refuses it past the market's 5 decimals."""
     id = call.path.split('/')[2]
     (held,) = [row for row in self.positions if row['id'] == id]
-    size = call.body.get('size')
+    shown = Decimal(str(held['size']))
+    size = min(shown, Decimal(str(call.body.get('size', shown))))
+    if 'size' not in call.body and round(shown, 5) != shown:
+      return Reply(body=refusal('PRECISION_ERROR'), status=422)
     reply = self.write(
       market=held['market'],
       side=held['side'],
-      size=size or held['size'],
+      size=str(size),
       slippage=call.body.get('slippage', '1'),
       price=None,
       reduceOnly=True,
@@ -449,10 +454,21 @@ class Desk:
     if self.close_price is None:
       data = b'\0' * 36
     else:
-      data = close_call(self.close_price, size=None if size is None else str(size))
+      data = close_call(self.close_price, size=None if size == shown else str(size))
     assert isinstance(reply.body, dict) and isinstance(reply.body['transaction'], dict)
     reply.body['transaction']['data'] = delegated(data)
     return reply
+
+  def answer_close(self, data: str, *, size: str):
+    """Answer every close of the position with this transaction data."""
+    self.next_id += 1
+    row = order(
+      id=str(self.next_id), price=None, slippage='1', size=size, reduceOnly=True
+    )
+    answer = transaction_of(self.add(row))
+    assert isinstance(answer['transaction'], dict)
+    answer['transaction']['data'] = data
+    self.venue.answer('POST', f'/positions/{POSITION_ID}/close', answer)
 
   def submit(self, call: Call) -> Reply:
     """Move an order on: its transaction landed."""

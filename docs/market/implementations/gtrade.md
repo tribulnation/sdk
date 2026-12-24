@@ -92,8 +92,8 @@ are ignored.
 
 ## Orders
 
-One order has been placed on the venue with this package, a market open. Closes are tested
-against a local server only, with an answer recorded on the venue.
+Market opens have been placed on the venue with this package. Closes are tested against a
+local server only, with an answer recorded on the venue.
 
 - `MARKET` only. `LIMIT`, `POST_ONLY` and `replace_order` raise `NotImplementedError`: a
   limit can fill worse than its price, and cannot close a position. Limit and stop orders

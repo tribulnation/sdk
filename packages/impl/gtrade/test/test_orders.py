@@ -45,6 +45,8 @@ from .rows import (
   Row,
   TRADER,
   account,
+  close_call,
+  delegated,
   market,
   millis,
   open_trade,
@@ -234,29 +236,28 @@ async def test_a_conflicting_client_id_is_the_venues_error(venue: Venue, desk: D
   ('qty', 'sent'),
   [
     ('0.0004', '0.0004'),
-    ('0.00123', None),
-    ('0.00124', None),
-    ('0.001234', None),
-    ('0.5', None),
+    ('0.00123', '0.00124'),
+    ('0.00124', '0.00124'),
+    ('0.001234', '0.00124'),
+    ('0.5', '0.00124'),
   ],
 )
-async def test_a_sell_closes_the_long(
-  venue: Venue, desk: Desk, qty: str, sent: str | None
-):
-  """In part, or whole (no size) from within one step of it: a position's size is not on
-  the grid. A sell larger than the long opens nothing."""
+async def test_a_sell_closes_the_long(venue: Venue, desk: Desk, qty: str, sent: str):
+  """In part, or whole from within one step of it: a position's size is not on the grid, so
+  a whole close names it rounded up. A sell larger than the long opens nothing."""
   desk.hold(size='0.001234')
   async with venue.trader() as gtrade:
     btc = await gtrade.perp.market(MARKET)
     placed = await btc.place_order(sell(qty), confirm=WAIT)
     state = await btc.query_order(placed.id)
   (close,) = venue.requests('POST', f'/positions/{POSITION_ID}/close')
-  assert close.body.get('size') == sent
+  assert close.body['size'] == sent
   # 2.018% from the mark, less 0.1% for it to move before the venue prices the close
   assert close.body['slippage'] == '1.918'
-  assert placed.filled_qty == Decimal(sent or '0.001234')
+  filled = min(Decimal(sent), Decimal('0.001234'))
+  assert placed.filled_qty == filled
   assert state is not None and not state.active
-  assert state.filled_qty == -Decimal(sent or '0.001234')
+  assert state.filled_qty == -filled
   assert venue.requests('POST', '/orders') == []
 
 
@@ -342,27 +343,44 @@ async def test_a_close_that_could_fill_worse_is_withdrawn(
   assert [row['status'] for row in desk.orders.values()] == ['expired']
 
 
-@pytest.mark.parametrize(('limit', 'closes'), [('46163.2', True), ('46163.3', False)])
+@pytest.mark.parametrize(('limit', 'closes'), [('48064.3', True), ('48064.4', False)])
 async def test_a_close_recorded_on_the_venue(
   venue: Venue, desk: Desk, limit: str, closes: bool
 ):
-  """Its order has no price: 5% below the one in its transaction is the worst fill."""
-  desk.hold()
-  prices: list[Json] = [price(mark='48590', index='48590')]
+  """Its order has no price: 1% below the one in its transaction is the worst fill. The
+  position shows more decimals than the venue takes, so the size is named, rounded up."""
+  desk.hold(size='0.00009999')
+  prices: list[Json] = [price(mark='48549.8', index='48549.8')]
   venue.answer('GET', '/prices', {'data': prices})
-  row = desk.add(order(id='5', price=None, slippage='5', reduceOnly=True))
-  answer = prepared(row)
-  assert isinstance(answer['transaction'], dict)
-  answer['transaction']['data'] = RECORDED_CLOSE
-  venue.answer('POST', f'/positions/{POSITION_ID}/close', answer)
+  desk.answer_close(RECORDED_CLOSE, size='0.00009999')
   async with venue.trader() as gtrade:
     btc = await gtrade.perp.market(MARKET)
     if closes:
-      await btc.place_order(sell(price=limit))
+      await btc.place_order(sell('0.000100020366716504', limit))
     else:
       with pytest.raises(OrderRejected, match='worse'):
-        await btc.place_order(sell(price=limit))
+        await btc.place_order(sell('0.000100020366716504', limit))
+  (close,) = venue.requests('POST', f'/positions/{POSITION_ID}/close')
+  assert close.body['size'] == '0.0001'
   assert len(venue.node.accepted) == closes
+
+
+@pytest.mark.parametrize(
+  ('held', 'call'),
+  [('0.001', close_call('74504', size='0.0009')), ('0.002', close_call('74504'))],
+)
+async def test_another_close_than_the_one_asked_for_is_not_signed(
+  venue: Venue, desk: Desk, held: str, call: bytes
+):
+  """A part when the whole was asked for would leave a rest, and the whole when a part
+  was would close too much."""
+  desk.hold(size=held)
+  desk.answer_close(delegated(call), size='0.001')
+  async with venue.trader() as gtrade:
+    btc = await gtrade.perp.market(MARKET)
+    with pytest.raises(OrderRejected, match='another close'):
+      await btc.place_order(sell('0.001'))
+  assert venue.node.calls == []
 
 
 async def test_a_close_right_after_an_open(venue: Venue, desk: Desk):
@@ -385,7 +403,7 @@ async def test_a_close_right_after_an_open(venue: Venue, desk: Desk):
   assert closed.filled_qty == Decimal('0.001')
   assert state is not None and (state.active, state.price) == (False, Decimal(73000))
   (close,) = venue.requests('POST', f'/positions/{POSITION_ID}/close')
-  assert 'size' not in close.body
+  assert close.body['size'] == '0.001'
 
 
 async def test_the_slippage_of_the_other_side_does_not_hold_up_a_close(
@@ -408,7 +426,7 @@ async def test_a_close_without_a_mark_uses_its_expected_price(venue: Venue, desk
     btc = await gtrade.perp.market(MARKET)
     await btc.place_order(sell())
   (close,) = venue.requests('POST', f'/positions/{POSITION_ID}/close')
-  assert close.body == {}
+  assert close.body == {'size': '0.001'}
 
 
 async def test_the_id_can_change_after_submit(venue: Venue, desk: Desk):
@@ -820,12 +838,16 @@ async def test_reduce_only_never_opens(venue: Venue, desk: Desk):
   assert len(venue.node.sent) == 2
 
 
+@pytest.mark.parametrize(
+  ('held', 'closed'), [('0.0010049', '0.001'), ('0.001', '0.00099')]
+)
 @pytest.mark.parametrize('status', ['pending', 'timed_out'])
 async def test_a_buy_placed_elsewhere_is_not_hedged(
-  venue: Venue, desk: Desk, status: str
+  venue: Venue, desk: Desk, status: str, held: str, closed: str
 ):
   """Another program, or this one before a restart, may be opening a long. A long that is
-  already there can still be closed, by a named size since it may have grown."""
+  already there can still be closed, but not all of it since it may have
+  grown."""
   desk.add(order(id='5', status=status, txHash='0x' + 'ab' * 32))
   async with venue.trader() as gtrade:
     btc = await ready(gtrade)
@@ -833,10 +855,10 @@ async def test_a_buy_placed_elsewhere_is_not_hedged(
       await btc.place_order(sell())
     assert ('cancel_order' in str(error.value)) == (status == 'timed_out')
     assert venue.node.calls == []
-    desk.hold(size='0.0010049')
+    desk.hold(size=held)
     await btc.place_order(sell('1'))
   (close,) = venue.requests('POST', f'/positions/{POSITION_ID}/close')
-  assert Decimal(str(close.body['size'])) == Decimal('0.001')
+  assert Decimal(str(close.body['size'])) == Decimal(closed)
 
 
 async def test_a_position_closed_elsewhere_is_not_closed_twice(
