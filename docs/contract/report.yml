@@ -18,6 +18,7 @@ methods:
       aster: Mainnet perp, spot and Aster Chain staking, signed by the trading agent.
       binance: Spot, Funding and Simple Earn only; no futures compartment.
       kucoin: Classic main/trade and Earn only; futures and legacy margin compartments excluded.
+      okx: "The trading, funding and earn accounts of the key's own account (cash without unrealized PnL), and open positions by instrument id at their entry price. Isolated, inverse, option and spot margin positions raise NotImplementedError."
       deribit: Accessible subaccounts; cash balances and signed base-unit positions, not equity-as-cash.
       ethereum: Requires an address and configured data providers; provider settings can be supplied in Python.
       extended: The API key's sub-account only, labelled by its account id; another sub-account needs its own key.
@@ -43,6 +44,7 @@ methods:
         hyperliquid: {subaccounts: 1, balances: 2}
         kraken: {subaccounts: 1, balances: 2}
         kucoin: {subaccounts: 1, balances: 2}
+        okx: {subaccounts: 3, balances: 1}
         lighter: {subaccounts: 1, balances: 2}
         margin-trade: {subaccounts: 2, balances: 2}
         grvt: {subaccounts: 3, balances: 2}

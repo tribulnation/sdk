@@ -124,6 +124,13 @@ venue = "nado"
 address = "$NADO_ADDRESS"
 public = true
 
+[accounts.okx]
+venue = "okx"
+site = "eea"
+api_key = "$OKX_API_KEY"
+api_secret = "$OKX_API_SECRET"
+passphrase = "$OKX_PASSPHRASE"
+
 # EVM chains share one address.
 
 [accounts.ethereum]
@@ -167,6 +174,14 @@ venue = "deribit_testnet"
 venue = "dydx_testnet"
 address = "$DYDX_TESTNET_ADDRESS"
 mnemonic = "$DYDX_TESTNET_MNEMONIC"
+
+# Demo trading, with virtual money and its own key.
+[accounts.okx_testnet]
+venue = "okx_testnet"
+site = "eea"
+api_key = "$OKX_TESTNET_API_KEY"
+api_secret = "$OKX_TESTNET_API_SECRET"
+passphrase = "$OKX_TESTNET_PASSPHRASE"
 
 # Funded; the API key's private key also places orders.
 [accounts.grvt_testnet]

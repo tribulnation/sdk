@@ -30,6 +30,7 @@ from tribulnation.sdk.impl.accounts import (
   MarginTrade,
   Mexc,
   Nado,
+  Okx,
   Risex,
 )
 from tribulnation.sdk.impl.factories import (
@@ -53,6 +54,7 @@ from tribulnation.sdk.impl.factories import (
   margin_trade,
   mexc,
   nado,
+  okx,
   risex,
 )
 
@@ -146,6 +148,10 @@ class ReportDispatch:
     """Build this venue's Report surface; see `factories.evedex.report`."""
     return evedex.report(account, id)
 
+  def okx(self, account: Okx, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.okx.report`."""
+    return okx.report(account, id)
+
   def gtrade(self, account: GTrade, id: str) -> Report:
     """Build this venue's Report surface; see `factories.gtrade.report`."""
     return gtrade.report(account, id)
@@ -202,6 +208,8 @@ class ReportDispatch:
         return self.risex(account, id)
       case 'evedex':
         return self.evedex(account, id)
+      case 'okx' | 'okx_testnet':
+        return self.okx(account, id)
       case 'gtrade':
         return self.gtrade(account, id)
       case _:

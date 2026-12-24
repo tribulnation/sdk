@@ -47,6 +47,11 @@ CREDENTIAL_OVERRIDES = {
     'api_key': '$EVEDEX_API_KEY',
     'private_key': '$EVEDEX_PRIVATE_KEY',
   },
+  'okx': {
+    'api_key': '$OKX_API_KEY',
+    'api_secret': '$OKX_API_SECRET',
+    'passphrase': '$OKX_PASSPHRASE',
+  },
   'gtrade': {
     'address': '$GTRADE_ADDRESS',
     'agent_private_key': '$GTRADE_AGENT_PRIVATE_KEY',
@@ -98,6 +103,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Nado,
     Risex,
     Evedex,
+    Okx,
     GTrade,
   )
 
@@ -120,6 +126,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'nado': Nado,
     'risex': Risex,
     'evedex': Evedex,
+    'okx': Okx,
     'gtrade': GTrade,
     'extended': Extended,
     'deribit': Deribit,

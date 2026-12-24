@@ -130,6 +130,26 @@ def nado() -> tuple[Any, Any]:
   return Decimal(o['amount']) / 10**18, Decimal(o['priceX18']) / 10**18
 
 
+def okx() -> tuple[Any, Any]:
+  """OKX's limit request on a spot pair."""
+  from typed_okx.public.instruments import Instrument as Row
+  from tribulnation.okx.market.impl.instruments import Instrument
+  from tribulnation.okx.market.impl.orders import native_order
+
+  row: dict[str, Any] = {
+    'instId': 'BTC-USDT',
+    'instType': 'SPOT',
+    'state': 'live',
+    'tickSz': Decimal('0.1'),
+    'lotSz': Decimal('0.00000001'),
+    'minSz': Decimal('0.00001'),
+    'maxLmtSz': Decimal('9999'),
+  }
+  instrument = Instrument(row=cast(Row, row), size=Decimal(1), base='BTC', quote='USDT')
+  o = native_order(ORDER, instrument).request
+  return o.get('sz'), o.get('px')
+
+
 def risex() -> tuple[Any, Any]:
   """RISEx's request in whole steps of `0.000001` and ticks of `0.1`."""
   from typed_risex.markets.all import MarketInfo
@@ -160,6 +180,7 @@ BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   margin_trade,
   mexc,
   nado,
+  okx,
   risex,
 ]
 

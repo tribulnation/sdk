@@ -26,6 +26,7 @@ from tribulnation.sdk.impl.accounts import (
   MarginTrade,
   Mexc,
   Nado,
+  Okx,
   Risex,
 )
 from tribulnation.sdk.impl.factories import (
@@ -48,6 +49,7 @@ from tribulnation.sdk.impl.factories import (
   margin_trade,
   mexc,
   nado,
+  okx,
   risex,
 )
 
@@ -131,6 +133,10 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.evedex.market`."""
     return evedex.market(account, id)
 
+  def okx(self, account: Okx, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.okx.market`."""
+    return okx.market(account, id)
+
   def gtrade(self, account: GTrade, id: str) -> TradingVenue:
     """Build this venue's Market surface; see `factories.gtrade.market`."""
     return gtrade.market(account, id)
@@ -176,6 +182,8 @@ class MarketDispatch:
         return self.risex(account, id)
       case 'evedex':
         return self.evedex(account, id)
+      case 'okx' | 'okx_testnet':
+        return self.okx(account, id)
       case 'gtrade':
         return self.gtrade(account, id)
       case _:
