@@ -1,6 +1,7 @@
 """The account configuration, through the SDK's own entry points."""
 
 import pytest
+from tribulnation.gtrade.core import PUBLIC_NODE
 from tribulnation.gtrade import GTradeMarket
 from tribulnation.sdk import MarketSDK, ReportSDK
 from tribulnation.sdk.impl.accounts import GTrade
@@ -54,7 +55,7 @@ def test_the_node_url_and_the_keys_stay_out_of_the_repr():
 @pytest.mark.parametrize(
   ('account', 'node'),
   [
-    (GTrade(public=True, address=TRADER), None),
+    (GTrade(public=True, address=TRADER), PUBLIC_NODE),
     (GTrade(public=True, address=TRADER, rpc_url=NODE), NODE),
     (GTrade(public=True, address=TRADER, agent_private_key=AGENT_KEY), NODE),
     (GTrade(address=TRADER, agent_private_key=AGENT_KEY), NODE),
@@ -67,7 +68,7 @@ def test_a_public_account_leaves_the_environments_node_alone(
   monkeypatch.setenv('GTRADE_RPC_URL', NODE)
   venue = MarketSDK({'main': account}).all['main']
   assert isinstance(venue, GTradeMarket)
-  assert (account.resolved_rpc_url, venue.shared.client.transactions.rpc_url) == (
+  assert (account.resolved_rpc_url or PUBLIC_NODE, venue.shared.client.node.url) == (
     node,
     node,
   )
@@ -84,7 +85,7 @@ def test_the_account_reaches_the_client():
   assert shared.client.credentials is not None
   assert shared.client.credentials.agent is not None
   assert shared.client.credentials.agent.address == AGENT
-  assert shared.client.transactions.rpc_url == NODE
+  assert shared.client.node.url == NODE
   assert (shared.address, shared.sender.max_fee_per_gas) == (TRADER, 5)
 
 

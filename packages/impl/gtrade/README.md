@@ -39,7 +39,7 @@ The environment is never read here; `MarketSDK` resolves `GTRADE_ADDRESS`,
 `GTRADE_API_KEY`, `GTRADE_AGENT_PRIVATE_KEY` and `GTRADE_RPC_URL`.
 
 Before the first order, delegate to the agent, approve gTrade's contract to spend the
-trader's USDC, and send the agent ETH for gas: the wallet must have about 0.0018 ETH per
+trader's USDC, and send the agent ETH for gas: the wallet must have about 0.0023 ETH per
 order at the default `max_fee_per_gas`, although an order costs far less. Run one process
 per agent key, and give every order your own `client_order_id`, so that you can retry it.
 
@@ -50,9 +50,9 @@ per agent key, and give every order your own `client_order_id`, so that you can 
    at each size. It is indicative: nobody's orders rest there. No candles or funding.
 3. Account: fees, positions, open orders, order queries, fills (history and stream), the
    USDC the wallet can spend and what it can open, and what the venue's caps leave.
-4. Trading: `MARKET` orders and cancels. An order against a position closes it. Small longs
-   have been opened, and one closed whole, on the venue with this package; shorts and
-   partial closes are tested offline.
+4. Trading: `MARKET` orders and cancels, sent to gTrade's contract through your node, about
+   10 calls each. An order against a position closes it, and none fills worse than its
+   price. Tested on Arbitrum's testnet, not on Arbitrum itself yet.
 
 `Report` snapshots one trader by address:
 

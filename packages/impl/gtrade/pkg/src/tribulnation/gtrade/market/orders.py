@@ -1,19 +1,20 @@
 """Placing and cancelling orders.
 
-An order is prepared by the venue, signed here and sent through the node; the venue then
-fills it at the oracle's price some seconds later.
+An order is a call to gTrade's contract, built and signed here and sent through the node;
+the oracle then fills it at its price about a second later.
 """
 
+from dataclasses import replace
 from decimal import Decimal
 import asyncio
 import logging
 
 from typing_extensions import Sequence
-from typed_gtrade.trading.schemas import Order as VenueOrder, Position, PreparedOrder
+from typed_gtrade import Canceled, Filled, PlacedOrder, SignedTransaction
+from typed_gtrade.trading.schemas import TransactionRequest
 from tribulnation.sdk.core import (
   ApiError,
   BadRequest,
-  Error,
   NetworkError,
   OpenInterestCapped,
   OrderNotFound,
@@ -22,94 +23,46 @@ from tribulnation.sdk.core import (
 from tribulnation.sdk.market import Order, OrderResponse
 from tribulnation.sdk.util import to_decimal
 
-from ..core import Shared, error_code
+from ..core import Shared
 from ..sender import Placement, Sent
 from .common import Settings
 from .lookup import (
-  POLL,
-  get_order,
-  is_final,
-  market_orders,
-  pending_elsewhere,
+  NAMED,
+  delays,
+  land,
+  open_orders,
+  placed_elsewhere,
+  read_state,
   refresh,
-  settled_positions,
+  settled_state,
 )
-from .prepare import (
-  closable,
-  on_grid,
-  opening,
-  prepare_close,
-  prepare_open,
-  random_client_order_id,
-  withdraw,
-)
+from .prepare import build, closable, pair_of, random_client_order_id
 
 log = logging.getLogger(__name__)
 
 CANCEL_WAIT = 10.0
-"""Seconds a cancel may take to show."""
-ID_WAIT = 2.0
-"""Seconds to wait for an order's final id once it is sent."""
-
-
-async def send(
-  shared: Shared, prepared: PreparedOrder, *, placement: Placement | None = None
-) -> Sent:
-  """Sign and send a prepared order. The orders of unknown outcome are looked up first:
-  one the venue has on the chain ran, and the next transaction counts on from it."""
-  for held in shared.sender.unknown()[:1]:
-    await refresh(shared, held)
-  return await shared.sender.send(prepared, placement=placement)
-
-
-async def route(
-  shared: Shared, symbol: str, *, qty: Decimal, price: Decimal, client_id: str
-) -> tuple[Placement, Position | None]:
-  """Decide what an order does now, with the position it closes, if any.
-
-  Raises:
-    ApiError: An earlier order is unresolved: this one could open a hedge, or close a
-      position twice.
-  """
-  # Read before the positions: an order that fills in between shows in one of them.
-  elsewhere = await pending_elsewhere(shared, symbol)
-  positions = await settled_positions(shared, symbol)
-  position = closable(shared, symbol, positions, elsewhere, qty=qty)
-  if position is None:
-    growing, leverage = False, shared.leverages.get(symbol)
-  else:
-    growing = bool(opening(shared, symbol, elsewhere, side=position['side']))
-    leverage = None
-  placement = Placement(
-    symbol=symbol,
-    qty=qty,
-    price=price,
-    client_id=client_id,
-    closes=None if position is None else position['id'],
-    sizes={row['id']: row['size'] for row in positions},
-    growing=growing,
-    leverage=leverage,
-  )
-  return placement, position
+"""Seconds a cancel may take to be mined."""
 
 
 async def place_order(
   shared: Shared, symbol: str, order: Order, *, settings: Settings
 ) -> OrderResponse:
-  """Prepare a market order, sign it and send it: a close of the largest opposite trade
-  if there is one, else an open.
+  """Build a market order, sign it and send it: a close of the largest opposite trade if
+  there is one, else an open.
 
   A `client_order_id` used before is a retry: the bytes signed for it are sent again, and
-  nothing new is signed. An order without one gets a random one, which the errors name.
+  nothing new is signed, unless they can never execute. An order without one gets a random
+  one, which the errors name.
 
   Raises:
     ValueError: The order or its settings are malformed, or its client order id is
       another order's.
     NotImplementedError: The order is not a `MARKET` one.
     LeverageNotSet: The order opens, and no leverage was set.
-    OrderRejected: The venue or the node refused the order; nothing was sent.
+    OrderRejected: The contract or the node refused the order, and nothing was sent; or
+      the order was cancelled.
     ApiError: Nothing was sent: an earlier order is unresolved, and this one could open a
-      hedge, or the venue did not prepare it and gave no code of its own for why.
+      hedge or close a position twice; the node refused a read; or there is no price.
     NetworkError: Whether the order was placed is unknown; it may still fill.
   """
   if order['type'] != 'MARKET':
@@ -124,188 +77,204 @@ async def place_order(
   qty, price = to_decimal(order['qty']), to_decimal(order['price'])
   if qty == 0 or price <= 0:
     raise ValueError(f'gTrade orders need a size and a positive price: {order}')
-  on_grid(price, (await shared.market(symbol))['pricePrecision'], 'prices')
   named = order.get('client_order_id')
-  client_id = named or random_client_order_id()
-  sender = shared.sender
+  placement = Placement(
+    symbol=symbol,
+    qty=qty,
+    price=price,
+    client_id=named or random_client_order_id(),
+    closes=None,
+  )
+  market, sender = await pair_of(shared, symbol), shared.sender
   async with sender.routes[symbol]:
     # A send outlives a cancelled caller, who no longer holds the route: once it is
     # answered, the order is in `sent`.
     async with sender.lock:
       pass
-    sent = sender.find_client_id(client_id)
+    sent = await find_sent(shared, placement) if named else None
     if sent is not None:
-      await retry(
-        shared, sent, symbol=symbol, qty=qty, price=price, reduce_only=reduce_only
-      )
+      check_retry(sent, placement, reduce_only=reduce_only)
+      await sender.resend(sent)
     else:
-      placement, position = await route(
-        shared, symbol, qty=qty, price=price, client_id=client_id
-      )
+      pair = market['pairIndex']
+      state = await settled_state(shared, symbol, pair=pair)
+      position = closable(shared, symbol, state, pair=pair, qty=qty)
       if position is not None:
-        prepared = await prepare_close(shared, placement, position)
+        placement = replace(placement, closes=position.index)
       elif reduce_only:
         raise OrderRejected(f'gTrade {symbol}: there is no position to close')
-      else:
-        prepared = await prepare_open(shared, placement, named=bool(named))
-      try:
-        sent = await send(shared, prepared, placement=placement)
-      except OrderRejected:
-        await withdraw(shared, prepared['order'])
-        raise
-    await wait_landed(shared, sent)
-  sent.ids.add(sent.order['id'])
+      call = await build(
+        shared, placement, market=market, state=state, position=position
+      )
+      sent = await send(shared, call, placement=placement)
   return response_of(sent)
 
 
-async def retry(
-  shared: Shared,
-  sent: Sent,
-  *,
-  symbol: str,
-  qty: Decimal,
-  price: Decimal,
-  reduce_only: bool,
-):
-  """Send an order's own bytes again, unless they landed. An order that never left this
-  machine is routed again first: it must still do what it was signed for.
+async def send(
+  shared: Shared, call: TransactionRequest, *, placement: Placement | None = None
+) -> Sent:
+  """Sign and send a call. A transaction whose outcome is unknown is looked for first: if
+  it ran, the next one counts on from it."""
+  for held in shared.sender.unknown():
+    await land(shared, held)
+  return await shared.sender.send(call, placement=placement)
+
+
+async def find_sent(shared: Shared, placement: Placement) -> Sent | None:
+  """The order already sent under a client order id, by this client or, lately, by an
+  earlier one; `None` when there is none that ran or still can.
 
   Raises:
-    ValueError: The client order id is another order's, or the order opens a position
-      and the retry may only close one.
-    OrderRejected: The order can never execute.
-    ApiError: The order was never sent, and an earlier one is unresolved.
-    NetworkError: The outcome is still unknown.
+    ApiError: The node refused to search for the orders of an earlier client.
+    NetworkError: It could not be reached.
   """
-  placement = sent.placement
-  if placement is None or (placement.symbol, placement.qty, placement.price) != (
-    symbol,
-    qty,
-    price,
-  ):
+  sender = shared.sender
+  sent = sender.find_client_id(placement.client_id)
+  if sent is None:
+    order = await sender.sent_before(placement.client_id, shared.require_address())
+    if order is not None:
+      sent = adopt(shared, order, placement)
+  if sent is not None and sent.tried:
+    await refresh(shared, sent)
+    if not sender.is_dead(sent):
+      return sent
+
+
+def adopt(shared: Shared, order: PlacedOrder, placement: Placement) -> Sent:
+  """Follow an order that an earlier client placed."""
+  sent = Sent(
+    nonce=None,
+    transaction=SignedTransaction(raw='', hash=order.transaction),
+    placement=placement,
+    tried=True,
+  )
+  sent.place(order)
+  shared.sender.sent.append(sent)
+  return sent
+
+
+def check_retry(sent: Sent, placement: Placement, *, reduce_only: bool):
+  """Check that an order sent before is the one asked for now.
+
+  Raises:
+    ValueError: It is another one, or it opens a position and may only close.
+  """
+  before = sent.placement
+  if before is None or replace(before, closes=None) != placement:
     raise ValueError(f'The client_order_id is already that of gTrade {sent}')
-  if reduce_only and placement.closes is None:
+  opens = before.closes is None and sent.nonce is not None
+  if isinstance(sent.outcome, Filled):
+    opens = sent.outcome.opened
+  if reduce_only and opens:
     raise ValueError(f'gTrade {sent} opens a position: it was sent without reduce_only')
-  await refresh(shared, sent)
-  if shared.sender.is_dead(sent):
-    raise OrderRejected(f'gTrade {sent} was not placed: use a new client_order_id')
-  if not sent.tried:
-    now, _ = await route(
-      shared, symbol, qty=qty, price=price, client_id=placement.client_id
-    )
-    if now != placement:
-      sent.refused = True
-      raise OrderRejected(
-        f'gTrade {sent} was never sent, and the positions or the leverage changed since: '
-        'use a new client_order_id'
-      )
-  await shared.sender.resend(sent)
-
-
-async def wait_landed(shared: Shared, sent: Sent):
-  """Report a sent order, and wait a moment for its final id. The order is on its way: no
-  failure of a read is raised.
-
-  Raises:
-    OrderRejected: The transaction was mined without creating an order.
-  """
-  loop = asyncio.get_running_loop()
-  deadline = loop.time() + ID_WAIT
-  while not sent.landed:
-    try:
-      await refresh(shared, sent)
-    except Error:
-      log.warning('gTrade %s was sent, but not read', sent, exc_info=True)
-    if loop.time() >= deadline:
-      break
-    elif not sent.landed:
-      await asyncio.sleep(POLL)
-  if sent.refused:
-    raise OrderRejected(f'gTrade {sent} was mined, but created no order')
 
 
 def response_of(sent: Sent) -> OrderResponse:
   """The placement's answer.
 
   Raises:
-    OpenInterestCapped: The order was rejected at the market's open-interest cap.
-    OrderRejected: The order was rejected or cancelled, filling nothing.
+    OpenInterestCapped: The order was cancelled at the market's open-interest cap.
+    OrderRejected: The order was cancelled, filling nothing.
   """
-  order = sent.order
-  if order['status'] in ('rejected', 'canceled'):
-    kind = OpenInterestCapped if order['reason'] == 'EXPOSURE_LIMITS' else OrderRejected
-    raise kind(f'gTrade {order["status"]} order {order["id"]}: {order["reason"]}')
-  fill = order['fill']
+  outcome = sent.outcome
+  if isinstance(outcome, Canceled):
+    capped = outcome.reason == 'EXPOSURE_LIMITS'
+    kind = OpenInterestCapped if capped else OrderRejected
+    raise kind(f'gTrade cancelled {sent}: {outcome.reason or "it timed out"}')
   return OrderResponse(
-    id=order['id'],
-    details={'order': order, 'transaction': sent.transaction.hash},
-    filled_qty=None if fill is None else fill['size'],
+    id=sent.transaction.hash,
+    details={'transaction': sent.transaction.hash, 'outcome': outcome},
+    filled_qty=None if outcome is None else outcome.size,
   )
 
 
-async def cancel_order(shared: Shared, id: str) -> VenueOrder:
-  """Cancel an order by id, or by transaction hash when this client sent it, and wait
-  until it is: the cancel is a transaction too. A market order that timed out gets its
-  collateral back this way.
+async def cancel_order(shared: Shared, id: str) -> object:
+  """Cancel an order by id, and wait until it is: the cancel is a transaction too. A market
+  order that timed out gets its collateral back this way.
 
   Raises:
     OrderNotFound: The order is unknown or done.
-    BadRequest: The order is pending, and too young to reclaim.
+    BadRequest: The order waits for the oracle, and is too young to cancel.
     ApiError: The order may have been sent, and nothing on the chain can be cancelled yet;
-      the node refused the cancel; or the id names two orders sent here.
-    NetworkError: The cancel may have been sent, or does not show in time.
+      or the contract or the node refused the cancel.
+    NetworkError: The cancel may have been sent, or was not mined in time.
   """
   shared.require_agent()
+  contract = shared.client.contract
+  named = NAMED.fullmatch(id)
+  if named is not None and named[1] == 'trade':
+    index = int(named[2])
+    state = await read_state(shared)
+    if all(row.index != index or row.kind == 'position' for row in state.trades):
+      raise OrderNotFound(f'gTrade has no resting order {id}')
+    return await send_cancel(
+      shared, contract.cancel_open_order(state, index=index), id=id
+    )
   sent = shared.sender.find(id)
   if sent is not None:
     await refresh(shared, sent)
-    if not sent.tried or shared.sender.is_dead(sent) or is_final(sent.order):
+    if not sent.tried or sent.over or shared.sender.is_dead(sent):
       raise OrderNotFound(f'gTrade {sent} was not sent, or is done')
-    elif not sent.landed:
+    elif sent.order is None:
       raise ApiError(f'gTrade {sent} may have been sent, and cannot be cancelled yet')
-    id = sent.order['id']
+    index = sent.order.index
+  elif named is not None:
+    index = int(named[2])
+  else:
+    order = await placed_elsewhere(shared, id)
+    if order is None:
+      raise OrderNotFound(f'gTrade has no order {id}')
+    index = order.index
+  state = await read_state(shared)
+  for row in state.pending:
+    if row.index == index:
+      age = state.block - row.created_block
+      if age < state.timeout_blocks:
+        raise BadRequest(
+          f'gTrade order {id} waits for the oracle: it can be cancelled in '
+          f'{state.timeout_blocks - age} blocks'
+        )
+      call = contract.cancel_after_timeout(state, order_index=index)
+      return await send_cancel(shared, call, id=id)
+  raise OrderNotFound(f'gTrade order {id} is done')
+
+
+async def send_cancel(shared: Shared, call: TransactionRequest, *, id: str) -> object:
+  """Send a cancel, and wait until it is mined."""
   try:
-    prepared = await shared.call(lambda: shared.client.trading.orders.cancel(id))
-  except BadRequest as exc:
-    if error_code(exc) == 'ORDER_NOT_FOUND':
-      raise OrderNotFound(*exc.args) from exc
-    elif error_code(exc) == 'ORDER_NOT_MODIFIABLE':
-      order = await get_order(shared, id)
-      if order is None or is_final(order):
-        raise OrderNotFound(*exc.args) from exc
-    raise
-  if prepared['transaction'] is None:
-    return prepared['order']
-  try:
-    sent = await send(shared, prepared)
+    cancel = await send(shared, call)
   except OrderRejected as exc:
     raise ApiError('The cancel was not sent', *exc.args) from exc
-  deadline = asyncio.get_running_loop().time() + CANCEL_WAIT
-  while asyncio.get_running_loop().time() < deadline:
-    order = await get_order(shared, id)
-    if order is not None and is_final(order):
-      if order['status'] in ('canceled', 'timed_out'):
-        return order
-      raise OrderNotFound(f'gTrade order {id} was {order["status"]} before the cancel')
-    await asyncio.sleep(POLL)
+  loop = asyncio.get_running_loop()
+  deadline = loop.time() + CANCEL_WAIT
+  for delay in delays():
+    await land(shared, cancel)
+    if cancel.refused:
+      raise OrderNotFound(f'gTrade order {id} was done before its cancel')
+    elif cancel.landed:
+      return {'transaction': cancel.transaction.hash}
+    elif loop.time() >= deadline:
+      break
+    await asyncio.sleep(delay)
   raise NetworkError(
-    f'The cancel of gTrade order {id} was sent, but does not show yet '
-    f'(transaction {sent.transaction.hash})'
+    f'The cancel of gTrade order {id} was sent, but is not mined yet '
+    f'(transaction {cancel.transaction.hash})'
   )
 
 
-async def cancel_open_orders(shared: Shared, symbol: str) -> Sequence[VenueOrder]:
-  """Cancel every resting order on a market. A market order is left alone: the venue
-  cancels none that is pending, and does not list one that timed out.
+async def cancel_open_orders(shared: Shared, symbol: str) -> Sequence[object]:
+  """Cancel every resting order on a market. A market order is left alone: it fills or
+  fails by itself, and `cancel_order` ends one that timed out.
 
   Raises:
     Error: A cancel failed, as in `cancel_order`, and every other one was tried. Of several
       errors, `OrderNotFound` is raised only when there is no other: that order is gone.
   """
-  rows = await market_orders(shared, symbol)
+  rows = [
+    row for row in await open_orders(shared, symbol) if row.id.startswith('trade:')
+  ]
   results = await asyncio.gather(
-    *[cancel_order(shared, row['id']) for row in rows if row['status'] == 'open'],
-    return_exceptions=True,
+    *[cancel_order(shared, row.id) for row in rows], return_exceptions=True
   )
   cancelled = [result for result in results if not isinstance(result, BaseException)]
   failures = [result for result in results if isinstance(result, BaseException)]

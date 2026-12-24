@@ -15,32 +15,27 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 import pytest
 import pytest_asyncio
 from eth_account.typed_transactions.typed_transaction import TypedTransaction
-from eth_utils.crypto import keccak
 from hexbytes import HexBytes
-from tribulnation.gtrade import GTradeMarket, Report
+from tribulnation.gtrade import GTradeMarket, Report, sender
 from tribulnation.gtrade.core import Shared
 from tribulnation.gtrade.market import lookup, orders
 from tribulnation.gtrade.market.markets import GTradePerpMarket
 from tribulnation.sdk.market import Order
 from typed_gtrade import GTrade
+from typed_gtrade.core import abi
 from websockets.asyncio.server import ServerConnection, serve
 
+from .chain import Chain
 from .rows import (
   AGENT_KEY,
   Json,
   MARKET,
   Row,
   TRADER,
+  collaterals,
   markets,
-  order,
-  POSITION_ID,
-  order_fill,
-  position,
   price,
   refusal,
-  transaction_of,
-  close_call,
-  delegated,
 )
 
 
@@ -70,76 +65,6 @@ class Reply:
   status: int = 200
 
 
-def tx_hash(raw: str) -> str:
-  """The hash of signed transaction bytes."""
-  return '0x' + keccak(hexstr=raw).hex()
-
-
-@dataclass(kw_only=True)
-class Node:
-  """An Arbitrum node: it takes each signed transaction once and finds it by hash."""
-
-  calls: list[tuple[str, Sequence[Json]]] = field(
-    default_factory=list[tuple[str, Sequence[Json]]]
-  )
-  """Every JSON-RPC method called, with its parameters."""
-  accepted: list[str] = field(default_factory=list[str])
-  """The signed bytes it holds, in order."""
-  nonce: int = 7
-  """The agent's next transaction number."""
-  refuse: str | None = None
-  """The error to refuse a new transaction with (`nonce too low`, ...)."""
-  lose_answers: bool = False
-  """Take a transaction, but answer the sender with a 502."""
-  down: bool = False
-  """Answer every call with a 502, taking nothing."""
-  mined: bool = True
-  """Whether what it accepted is in a block."""
-
-  @property
-  def sent(self) -> list[str]:
-    """The bytes of every send, repeats and refused ones included."""
-    return [
-      str(params[0]) for name, params in self.calls if name.endswith('RawTransaction')
-    ]
-
-  def find(self, hash: Json) -> Json:
-    """The transaction with this hash, if the node holds it."""
-    if hash in [tx_hash(raw) for raw in self.accepted]:
-      return {'hash': hash, 'blockNumber': '0x1' if self.mined else None}
-
-  def error(self, message: str) -> Reply:
-    """A JSON-RPC error."""
-    error: Row = {'code': -32000, 'message': message}
-    return Reply(body={'jsonrpc': '2.0', 'id': 1, 'error': error})
-
-  def answer(self, call: Call) -> Reply:
-    """Answer one JSON-RPC call."""
-    method, params = call.body['method'], call.body['params']
-    assert isinstance(method, str) and isinstance(params, list)
-    self.calls.append((method, params))
-    if self.down:
-      return Reply(body=None, status=502)
-    elif method == 'eth_getTransactionCount':
-      result: Json = hex(self.nonce)
-    elif method == 'eth_getTransactionByHash':
-      result = self.find(params[0])
-    elif method == 'eth_sendRawTransaction':
-      raw = str(params[0])
-      if raw in self.accepted:
-        return self.error('already known')
-      elif self.refuse is not None:
-        return self.error(self.refuse)
-      self.accepted.append(raw)
-      self.nonce += 1
-      if self.lose_answers:
-        return Reply(body=None, status=502)
-      result = tx_hash(raw)
-    else:
-      return self.error(f'the fake node does not serve {method}')
-    return Reply(body={'jsonrpc': '2.0', 'id': 1, 'result': result})
-
-
 @dataclass(kw_only=True)
 class Venue:
   """gTrade's HTTP services and an Arbitrum node, on one localhost server.
@@ -151,11 +76,13 @@ class Venue:
 
   calls: list[Call] = field(default_factory=list[Call])
   """Every request but the node's, in order."""
-  node: Node = field(default_factory=Node)
+  node: Chain = field(default_factory=Chain)
   answers: dict[tuple[str, str], Callable[[Call], Reply]] = field(
     default_factory=dict[tuple[str, str], Callable[[Call], Reply]]
   )
   """How to answer each method and path."""
+  busy: threading.Lock = field(default_factory=threading.Lock)
+  """The node answers one call at a time."""
   url: str = ''
   events_url: str = 'ws://127.0.0.1:1'
   """The WebSocket of the backend's events; the `events` fixture sets it."""
@@ -181,13 +108,32 @@ class Venue:
   def reply(self, call: Call) -> Reply:
     """Record and answer one request."""
     if call.path == '/node':
-      return self.node.answer(call)
+      return self.ask_node(call)
     self.calls.append(call)
     answer = self.answers.get((call.method, call.path))
     if answer is None:
       return Reply(body=refusal('NO_ANSWER'), status=404)
     else:
       return answer(call)
+
+  def ask_node(self, call: Call) -> Reply:
+    """Answer one JSON-RPC call."""
+    method, params = call.body['method'], call.body['params']
+    assert isinstance(method, str) and isinstance(params, list)
+    error: Row
+    try:
+      with self.busy:
+        result = self.node.answer(method, params)
+    except ConnectionError:
+      return Reply(body=None, status=502)
+    except ReferenceError as reverted:
+      data = '0x' + abi.selector(f'{reverted}()').hex()
+      error = {'code': 3, 'message': 'execution reverted', 'data': data}
+    except ValueError as refused:
+      error = {'code': -32000, 'message': str(refused)}
+    else:
+      return Reply(body={'jsonrpc': '2.0', 'id': 1, 'result': result})
+    return Reply(body={'jsonrpc': '2.0', 'id': 1, 'error': error})
 
   def shared(
     self,
@@ -196,6 +142,8 @@ class Venue:
     agent_private_key: str | None = None,
     api_key: str | None = None,
     account_id: str | None = None,
+    max_order_usd: Decimal | None = None,
+    max_leverage: Decimal | None = None,
   ) -> Shared:
     """The package's client owner over a real client of this server; public by default,
     with the trader's address."""
@@ -218,6 +166,8 @@ class Venue:
       ),
       address=address,
       account_id=account_id,
+      max_order_usd=max_order_usd,
+      max_leverage=max_leverage,
     )
 
   def public(self) -> GTradeMarket:
@@ -358,6 +308,7 @@ def venue() -> Iterator[Venue]:
   venue.answer('GET', '/markets', {'data': markets()})
   prices: Sequence[Json] = [price(), price('ETH/USD', mark='2115.8', index='2240.68')]
   venue.answer('GET', '/prices', {'data': prices})
+  venue.answer('GET', '/trading-variables/collaterals', collaterals())
   server = ThreadingHTTPServer(('127.0.0.1', 0), handler_of(venue))
   thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.01})
   thread.start()
@@ -386,157 +337,6 @@ async def price_feed(venue: Venue) -> AsyncIterator[PriceFeed]:
     port = next(iter(server.sockets)).getsockname()[1]
     venue.prices_url = f'ws://127.0.0.1:{port}'
     yield feed
-
-
-@dataclass(kw_only=True)
-class Desk:
-  """gTrade's order endpoints over one trader's orders and positions."""
-
-  venue: Venue
-  orders: dict[str, Row] = field(default_factory=dict[str, Row])
-  """Every order, by its current id."""
-  positions: list[Row] = field(default_factory=list[Row])
-  """What the positions endpoint answers."""
-  next_id: int = 5316911983139700
-  status: str = 'filled'
-  """What an order becomes when its hash is submitted."""
-  reason: str | None = None
-  final_id: str | None = None
-  """The id an order gets when it lands, when not the predicted one."""
-  mismatch: bool = False
-  """Say of every reported hash that it was mined without creating an order."""
-  close_price: str | None = '74504'
-  """The price a close expects in its transaction; `None` for a call nobody knows."""
-
-  def __post_init__(self):
-    """Serve the account's reads and new orders."""
-    self.venue.on('GET', f'{ACCOUNT}/positions', self.read_positions)
-    self.venue.on('GET', f'{ACCOUNT}/orders', self.read_open)
-    self.venue.on('GET', f'{ACCOUNT}/orders/history', self.read_history)
-    self.venue.on('POST', '/orders', self.create)
-    self.venue.answer('GET', f'/open-trades/{TRADER}', [])
-
-  def hold(self, **changes: Json) -> Row:
-    """Open a position, which can be closed."""
-    row = position(**changes)
-    self.positions.append(row)
-    self.venue.on('POST', f'/positions/{row["id"]}/close', self.close)
-    return row
-
-  def read_positions(self, _: Call) -> Reply:
-    """The positions."""
-    return Reply(body={'data': self.positions})
-
-  def read_open(self, _: Call) -> Reply:
-    """The pending and resting orders."""
-    rows = [row for row in self.orders.values() if row['status'] in ('pending', 'open')]
-    return Reply(body={'data': rows})
-
-  def read_history(self, _: Call) -> Reply:
-    """The other orders, newest first."""
-    rows = [
-      row
-      for row in reversed(self.orders.values())
-      if row['status'] not in ('pending', 'open')
-    ]
-    return Reply(body={'data': rows, 'nextCursor': None})
-
-  def add(self, row: Row) -> Row:
-    """Keep an order and serve it under its id."""
-    id = str(row['id'])
-    self.orders[id] = row
-    self.venue.on('GET', f'/orders/{id}', lambda _: self.read(id))
-    self.venue.on('DELETE', f'/orders/{id}', lambda _: self.withdraw(id))
-    self.venue.on('POST', f'/orders/{id}/submit', self.submit)
-    return row
-
-  def read(self, id: str) -> Reply:
-    """One order."""
-    if id in self.orders:
-      return Reply(body=self.orders[id])
-    else:
-      return Reply(body=refusal('ORDER_NOT_FOUND'), status=404)
-
-  def withdraw(self, id: str) -> Reply:
-    """Withdraw a prepared order."""
-    self.orders[id]['status'] = 'expired'
-    return Reply(body={'order': self.orders[id], 'transaction': None})
-
-  def write(self, **changes: Json) -> Reply:
-    """Prepare an order."""
-    self.next_id += 1
-    row = self.add(order(id=str(self.next_id), **changes))
-    return Reply(body=transaction_of(row), status=201)
-
-  def create(self, call: Call) -> Reply:
-    """Prepare an open, or answer the order that has the client id. Another order cannot
-    take that id: not even the same one at another price."""
-    for row in self.orders.values():
-      if row['clientId'] == call.body['clientId']:
-        if {key: row[key] for key in call.body} == call.body:
-          return Reply(body=transaction_of(row))
-        else:
-          return Reply(body=refusal('IDEMPOTENCY_CONFLICT'), status=409)
-    return self.write(**call.body)
-
-  def close(self, call: Call) -> Reply:
-    """Prepare the close of a position, whole when `size` covers what it shows. Without
-    a `size` it takes that number, and refuses it past the market's 5 decimals."""
-    id = call.path.split('/')[2]
-    (held,) = [row for row in self.positions if row['id'] == id]
-    shown = Decimal(str(held['size']))
-    size = min(shown, Decimal(str(call.body.get('size', shown))))
-    if 'size' not in call.body and round(shown, 5) != shown:
-      return Reply(body=refusal('PRECISION_ERROR'), status=422)
-    reply = self.write(
-      market=held['market'],
-      side=held['side'],
-      size=str(size),
-      slippage=call.body.get('slippage', '1'),
-      price=None,
-      reduceOnly=True,
-    )
-    if self.close_price is None:
-      data = b'\0' * 36
-    else:
-      data = close_call(self.close_price, size=None if size == shown else str(size))
-    assert isinstance(reply.body, dict) and isinstance(reply.body['transaction'], dict)
-    reply.body['transaction']['data'] = delegated(data)
-    return reply
-
-  def answer_close(self, data: str, *, size: str):
-    """Answer every close of the position with this transaction data."""
-    self.next_id += 1
-    row = order(
-      id=str(self.next_id), price=None, slippage='1', size=size, reduceOnly=True
-    )
-    answer = transaction_of(self.add(row))
-    assert isinstance(answer['transaction'], dict)
-    answer['transaction']['data'] = data
-    self.venue.answer('POST', f'/positions/{POSITION_ID}/close', answer)
-
-  def submit(self, call: Call) -> Reply:
-    """Move an order on: its transaction landed."""
-    if self.mismatch:
-      return Reply(body=refusal('SUBMISSION_MISMATCH'), status=422)
-    hash = str(call.body['txHash'])
-    return Reply(body={**self.land(call.path.split('/')[2], hash), 'txHash': hash})
-
-  def land(self, id: str, hash: str) -> Row:
-    """What the chain does with an order: it can have another id, and it is done. A filled
-    one no longer shows `hash`, but that of the oracle's transaction, which filled it."""
-    row = self.orders[id]
-    row.update(txHash=hash, status=self.status, reason=self.reason)
-    if self.status == 'filled':
-      fill = order_fill(
-        price=row['price'] or self.close_price, size=row['size'], positionId=None
-      )
-      row.update(fill=fill, txHash=fill['txHash'])
-    if self.final_id is not None:
-      del self.orders[id]
-      row['id'] = self.final_id
-      self.add(row)
-    return row
 
 
 def nonces(venue: Venue) -> list[int]:
@@ -573,17 +373,11 @@ async def ready(venue: GTradeMarket, id: str = MARKET) -> GTradePerpMarket:
   return found
 
 
-@pytest.fixture
-def desk(venue: Venue) -> Desk:
-  """The order endpoints of `venue`."""
-  return Desk(venue=venue)
-
-
 @pytest.fixture(autouse=True)
 def quick(monkeypatch: pytest.MonkeyPatch):
   """Wait less than against the real venue."""
-  monkeypatch.setattr(lookup, 'POLL', 0.02)
+  monkeypatch.setattr(lookup, 'POLL', 0.01)
+  monkeypatch.setattr(lookup, 'MAX_POLL', 0.02)
   monkeypatch.setattr(lookup, 'SETTLE_WAIT', 0.3)
-  monkeypatch.setattr(orders, 'POLL', 0.02)
   monkeypatch.setattr(orders, 'CANCEL_WAIT', 0.3)
-  monkeypatch.setattr(orders, 'ID_WAIT', 0.2)
+  monkeypatch.setattr(sender, 'RETRY_DELAY', 0)

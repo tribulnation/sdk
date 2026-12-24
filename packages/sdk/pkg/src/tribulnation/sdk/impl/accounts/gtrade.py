@@ -2,6 +2,7 @@
 
 from typing_extensions import Literal
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from .base import VenueAccount, resolve_env_var
 
@@ -27,6 +28,10 @@ class GTrade(VenueAccount):
   often carries a key."""
   max_fee_per_gas: int = 1_000_000_000
   """The most a transaction may pay for gas, in wei per unit; 1 gwei by default."""
+  max_order_usd: Decimal | None = None
+  """The largest order that may open a position, in USD; no limit by default."""
+  max_leverage: Decimal | None = None
+  """The highest leverage an order may open at; no limit of its own by default."""
   validate: bool = True
   """Whether to type-validate incoming responses."""
 

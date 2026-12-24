@@ -24,6 +24,8 @@ def market(account: GTrade, id: str) -> 'TradingVenue':
     api_key=account.resolved_api_key,
     rpc_url=account.resolved_rpc_url,
     max_fee_per_gas=account.max_fee_per_gas,
+    max_order_usd=account.max_order_usd,
+    max_leverage=account.max_leverage,
     validate=account.validate,
     account_id=id,
   )

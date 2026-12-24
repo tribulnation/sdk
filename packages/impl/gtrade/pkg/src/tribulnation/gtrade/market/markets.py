@@ -147,9 +147,7 @@ class GTradePerpMarket(Public, PerpMarket):
     response = await orders.place_order(
       self.shared, self.symbol, order, settings=settings.get('gtrade', {})
     )
-    # Unlike its id, an order's hash is never another one's.
-    hash = response.details['transaction']
-    return await wait_final(response, lambda: inactive_fill(self, hash), confirm)
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

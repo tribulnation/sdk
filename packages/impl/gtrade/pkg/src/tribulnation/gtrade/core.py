@@ -1,4 +1,4 @@
-"""gTrade client ownership, venue constants, error codes and the reads markets share."""
+"""gTrade client ownership, venue constants and the reads markets share."""
 
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack
@@ -18,7 +18,7 @@ from typing_extensions import (
   Sequence,
   TypeVar,
 )
-from typed_gtrade import ApiError as ClientApiError, GTrade
+from typed_gtrade import GTrade
 from typed_gtrade.backend.schemas import BackendCollateral, BackendTradingVariables
 from typed_gtrade.backend.streams.new_trade_history import BackendTradeHistoryFrame
 from typed_gtrade.trading.schemas import Market, Position, Price, TraderAccount
@@ -26,7 +26,6 @@ from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
   ApiError,
   AuthError,
-  Error,
   ManagedResource,
   NetworkError,
   SharedReads,
@@ -50,21 +49,16 @@ COLLATERAL_INDEX = 3
 """The number the venue gives USDC on Arbitrum."""
 MAX_FEE_PER_GAS = 1_000_000_000
 """The default cap on the gas price a transaction pays, in wei (1 gwei)."""
+PUBLIC_NODE = 'https://arb1.arbitrum.io/rpc'
+"""Arbitrum's own node, for reads when no other is given."""
 TIMEOUT = 30.0
-"""Seconds a request may take: the venue simulates an order before it answers."""
+"""Seconds a request may take."""
 MARKETS_TTL = timedelta(minutes=1)
 """How old the market list may be: leverage limits, and with them whether a market
 trades, change during the day."""
 
 wrap_exceptions = exception_wrapper()
 """Decorate a function so gTrade client failures surface as SDK exceptions."""
-
-
-def error_code(exc: Error) -> str | int | None:
-  """The venue's (`ORDER_NOT_FOUND`, ...) or the node's code behind a translated error."""
-  cause = exc.__cause__
-  if isinstance(cause, ClientApiError):
-    return cause.code
 
 
 def usdc_of(rows: Iterable[BackendCollateral]) -> BackendCollateral:
@@ -94,6 +88,12 @@ class Shared(SDK):
   """Reads shared between markets and concurrent callers."""
   leverages: dict[str, Decimal] = field(default_factory=dict[str, Decimal])
   """The leverage `set_leverage` last set on each market, by symbol."""
+  max_order_usd: Decimal | None = None
+  """The largest order that may open a position, in USD."""
+  max_leverage: Decimal | None = None
+  """The highest leverage an order may open at."""
+  pairs: dict[str, Market] = field(default_factory=dict[str, Market])
+  """The market list as last read: a position can be closed while the API is down."""
 
   @classmethod
   def new(
@@ -104,6 +104,8 @@ class Shared(SDK):
     api_key: str | None = None,
     rpc_url: str | None = None,
     max_fee_per_gas: int = MAX_FEE_PER_GAS,
+    max_order_usd: Decimal | None = None,
+    max_leverage: Decimal | None = None,
     validate: bool = True,
     account_id: str | None = None,
   ):
@@ -113,8 +115,11 @@ class Shared(SDK):
       address: The trader's address.
       agent_private_key: The key of an agent the trader delegated to.
       api_key: A read-only API key.
-      rpc_url: URL of an Arbitrum node, which orders are sent through.
+      rpc_url: URL of an Arbitrum node, which orders are read and sent through. By
+        default, Arbitrum's public one.
       max_fee_per_gas: The cap on the gas price a transaction pays, in wei.
+      max_order_usd: The largest order that may open a position, in USD.
+      max_leverage: The highest leverage an order may open at.
       validate: Validate responses.
       account_id: Root SDK account key, the first segment of every market ID;
         defaults to the venue ID.
@@ -122,7 +127,7 @@ class Shared(SDK):
     client = GTrade.new(
       agent=agent_private_key,
       api_key=api_key,
-      rpc_url=rpc_url,
+      rpc_url=rpc_url or PUBLIC_NODE,
       public=agent_private_key is None and api_key is None,
       validate=validate,
       timeout=TIMEOUT,
@@ -131,6 +136,8 @@ class Shared(SDK):
       client=client,
       address=address,
       max_fee_per_gas=max_fee_per_gas,
+      max_order_usd=max_order_usd,
+      max_leverage=max_leverage,
       account_id=account_id,
     )
 
@@ -257,7 +264,9 @@ class Shared(SDK):
     async def fetch() -> dict[str, Market]:
       """Read the market list."""
       rows = await self.call(self.client.trading.markets.list)
-      return {row['symbol']: row for row in rows if row['quote'] == 'USD'}
+      found = {row['symbol']: row for row in rows if row['quote'] == 'USD'}
+      self.pairs.update(found)
+      return found
 
     return await self.reads.read('markets', fetch, ttl=None if refetch else MARKETS_TTL)
 

@@ -46,21 +46,22 @@ public = true
 that an account with `public = true`, or that names an `api_key`, trades only if it names an
 `agent_private_key` too. Without one, `public = true` does not read `GTRADE_RPC_URL` either.
 `public = true` with no address serves market data only. `max_fee_per_gas` caps the gas
-price, in wei (1 gwei by default).
+price, in wei (1 gwei by default). `max_order_usd` and `max_leverage` limit what may open a
+position; there is no limit by default.
 
 Before the first order:
 
-1. Register an agent for the trader and send its delegation from the trader's wallet
+1. Create an agent key and send its delegation from the trader's wallet
    ([typed-gtrade's setup](https://tribulnation.com/typed/gtrade/authenticated-setup)).
 2. Approve gTrade's contract to spend the trader's USDC, for at least the collateral you
    will trade.
 3. Send the agent ETH on Arbitrum: it pays the gas. The node refuses an order unless the
-   wallet has its gas limit times the gas price cap: about 0.0018 ETH per order at the
+   wallet has its gas limit times the gas price cap: about 0.0023 ETH per order at the
    default cap of 1 gwei. The real cost is far lower, about 50 times at usual gas prices.
    A lower `max_fee_per_gas` lowers what the wallet must have, but orders are refused while
    the network's gas price is above it.
-4. Choose a node of your own or a hosted one. Its URL often carries a key, so treat it as a
-   secret.
+4. Choose a node of your own or a hosted one ([what an order needs](#calls-to-the-node)).
+   Its URL often carries a key, so treat it as a secret.
 
 Run one process per agent key. The client counts the wallet's transactions itself, and a
 second program using the key makes the node refuse orders.
@@ -75,11 +76,10 @@ second program using the key makes the node refuse orders.
 - `markets()` lists the pairs open to new trades. The venue shows a pair it disabled for a
   while exactly like a delisted one, so both are left out. `market()` still opens them, to
   close a position.
-- The collateral and fee asset is `USDC`. Order ids are the venue's, and one can change once
-  the order's transaction lands. `query_order` and `cancel_order` take the id you were
-  given, the final one, or the transaction hash (`details['transaction']`), as long as the
-  client that placed the order asks. An id can end up naming two orders, when the first
-  never landed: both methods then raise `ApiError`, and the hash tells them apart.
+- The collateral and fee asset is `USDC`.
+- An order's id is the hash of its transaction, known before it is sent. `query_order` finds
+  it whoever placed it. Orders placed by other programs show in `open_orders` by number while
+  they are open: `order:9` waits for the oracle, `trade:4` is a limit or stop order.
 
 ## Settings
 
@@ -93,69 +93,84 @@ are ignored.
 
 ## Orders
 
-Small longs have been opened, and one closed whole, on the venue with this package. Shorts
-and partial closes are tested against a local server only.
+Orders are calls to gTrade's contract, built here, checked and sent by your node, and
+followed on the chain. The venue's API is only read: a position can be closed while it is
+down, once the market has been read. This path has placed longs and shorts, partial and whole
+closes, and cancels on Arbitrum's testnet, not on Arbitrum itself yet.
 
 - `MARKET` only. `LIMIT`, `POST_ONLY` and `replace_order` raise `NotImplementedError`: a
   limit can fill worse than its price, and cannot close a position. Limit and stop orders
   placed elsewhere show in `open_orders` and can be cancelled.
+- An order never fills worse than its price: the contract cancels it instead. The oracle's
+  price comes about a second later, so leave some room. One whose price the mark has already
+  passed raises `OrderRejected`, with nothing sent.
 - An order against a position closes the largest opposite trade, and never opens a hedge.
   What exceeds that trade stays unfilled: order again for the rest.
-- An order fills some seconds after it is placed, or is rejected. Pass `confirm` to wait for
-  it; without it, `filled_qty` is `None`. A rejected order still costs gas, and
-  the venue may charge a fee for it.
+- An open pays collateral, computed at the mark, and the contract sets the size when it
+  fills. So the size differs a little from the one asked for, as the price moves.
+- The node tries every call before it is signed. What the contract refuses raises
+  `OrderRejected` with its reason, such as `InsufficientCollateral`, and costs nothing.
+- An order fills 2 to 4 seconds after it is placed, or is cancelled. Pass `confirm` to wait
+  for it; without it, `filled_qty` is `None`. A cancelled order still costs gas, and the
+  venue may charge a fee for it.
 - Opening needs `set_leverage` first, else it raises `LeverageNotSet`. The client keeps the
   value in memory: set it again after a restart.
-- Price a close more than 1% away from the mark. The contracts may apply their own slippage,
-  1% unless the position stores another, instead of the one sent. A close that could fill
-  worse than its price raises `OrderRejected`, with nothing sent.
-- The venue gives a close no price of its own: `query_order` reports the one you asked for.
-- An order waits up to 10 s for the one before it on the same market to fill and to show in
-  positions. If that one stays unresolved, another position can still be closed. An order
-  that could open a hedge or close a position twice raises `ApiError`, with nothing sent.
-  Orders placed through the Trading API by another program, or before a restart, count
-  too: those pending or timed out, and for a minute those just sent or filled.
-- A market order the oracle never fills times out, and keeps its collateral until
-  `cancel_order(id)` reclaims it. The client logs a warning and never does it by itself.
-  `cancel_open_orders` does not do it either: it cancels resting orders, and the venue's
-  list of open orders has only those and the pending ones.
+- `max_order_usd` and `max_leverage` in the account refuse larger opens, never a close. The
+  limits set for the agent with the venue's API do not apply here.
+- An order waits up to 10 s for the ones before it on the same market, whoever placed them.
+  If one stays unresolved, another position can still be closed. An order that could open a
+  hedge or close a position twice raises `ApiError`, with nothing sent.
+- A market order the oracle never answers keeps its collateral until `cancel_order(id)`
+  reclaims it, 200 blocks later (about 50 seconds); before, it raises `BadRequest`. The client
+  never does it by itself, and `cancel_open_orders` cancels resting orders only.
 - `cancel_open_orders` tries every cancel, even when one fails, and then raises the error.
-- `open_orders` and `query_order` raise `ApiError` on a pending close that another program
-  placed: the venue does not say whether it buys or sells.
+
+### When gTrade upgrades its contract
+
+Before each order the client compares the contract's code with the one it knows. After an
+upgrade, opens raise `OrderRejected` until you update `typed-gtrade`. Whole and partial closes,
+and cancels, go on with a logged warning, as long as the contract still has the same functions
+and the node's trial passes.
+
+### Calls to the node
+
+| | Calls |
+| --- | --- |
+| Place an order | 3 |
+| Wait until it fills, with `confirm` | about 6 more |
+| The first order of a client | 3 more, and 1 for each order of the last 40 minutes |
+| `open_orders` | 1 |
+
+Counted on the testnet: 9 or 10 calls for an order with `confirm`, 13 while one waits for an
+order that does not answer. A free node serves one strategy, but Arbitrum's public one limits
+bursts, so a hosted one is safer. A client's first read also looks for the open trades among
+all the wallet ever had: usually 2 calls, and more for one with thousands of closed trades.
 
 ### Unknown outcomes
 
-`OrderRejected` means that nothing was sent, or that the order was rejected or created
-nothing. A `NetworkError` that names an order id and a transaction hash means the order may
-still execute, unless it says the order was not sent. Look it up with `query_order` and the
-hash: the venue can give the id to a later order.
+`OrderRejected` means that nothing was sent, or that the order was cancelled. A `NetworkError`
+that names a transaction hash means the order may still execute, unless it says the order was
+not sent. Look it up with `query_order` and the hash.
 
 **Bots should always pass their own `client_order_id`**, on closes too, and save it before
-they place the order. Only that id retries an order. A close that never reached the node
-holds up every later close of its position until it is retried, and if you did not choose
-its id, the only place to find it is the text of an error.
+they place the order. Only that id retries an order.
 
 - To retry, place the same order with the same `client_order_id`: the client sends the same
-  signed transaction, which cannot execute twice. If the first never left the client, and
-  the positions or the leverage changed since, it raises `OrderRejected` instead: use a new
-  id. An order placed without a `client_order_id` gets a random one, and the `NetworkError`
+  signed transaction, which cannot execute twice. It signs a new one only when the first can
+  never execute. An order placed without an id gets a random one, and the `NetworkError`
   names it: placed again without it, the order is a new one.
-- An open that may still execute holds up every order the other way on its market, which
-  raises `ApiError`. If the node never answered for it, that error names its
-  `client_order_id`, size and price: placing it again with them settles it, and it may open
-  the position.
+- While an order may still execute, one that would close the same position or open the other
+  way raises `ApiError`. If the node never answered for it, that error names its
+  `client_order_id`, size and price: placing it again with them settles it.
 - Until the first transaction is found, later orders reuse its transaction number, so only
   one of them can execute.
-- The signed transactions are kept in memory. After a restart, an order that would open a
-  position is not signed again under a `client_order_id` the venue already has: it raises
-  `ApiError`. Look for the hash before placing another.
-- That does not cover closes: the venue takes no `clientId` for one. While the first is
-  unresolved, any other order that would close the same position raises `ApiError`, with
-  nothing sent. If the node never answered for the first, the error names its
-  `client_order_id`, size and price: placing it again with them sends it again. Once it has
-  filled, the same order under a new id closes more, or opens a position the other way when
-  nothing is left. After a restart, look for the hash, the positions and the order history
-  before you repeat a close, and set `reduce_only` so that it cannot open.
+- The id also works after a restart: every order carries a mark of it on the chain, and a new
+  client looks for it in the last 10,000 blocks, about 40 minutes, before it sends anything
+  under that id. An order still on its way then cannot run beside the new one. The node must
+  search that range with `eth_getLogs`: Arbitrum's public one does, but many free plans allow
+  10 to 100 blocks, and then an order with an id raises `ApiError`, with nothing sent.
+- Past those 40 minutes, look at the positions before you repeat an order, and set
+  `reduce_only` on a close so that it cannot open.
 
 ## Semantics
 
@@ -183,8 +198,8 @@ its id, the only place to find it is the text of an error.
   0: do not read a liquidation risk from them. Use `perp_position` for that, and the Report
   for the account's whole USDC. `margin_mode` is `cross` because every market draws on this
   USDC; the trades themselves are isolated.
-- `available_notional` is that USDC times the leverage. An agent's own limits are not
-  included.
+- `available_notional` is that USDC times the leverage. The account's `max_order_usd` and
+  `max_leverage` are not included.
 - `remaining_position_limit` is what the open-interest caps of the pair and its group leave
   on each side. The venue's limit on skew is not published, so it is not included.
 - `trades_history` and `trades_stream` read the venue's public history. Fills name no order
