@@ -64,6 +64,7 @@ everywhere. Either field is `None` on fills that don't report it:
 | Lighter | Ignored | History and stream | — |
 | MEXC | `newClientOrderId` (spot) | History and stream | History and stream |
 | Nado | The order's `id`: a decimal integer below `2^64`, not kept unique | History and stream | Stream |
+| OKX | `clOrdId`, up to 32 letters and digits, unique among open orders; 32 hex digits generated when none is given | History and stream | History and stream |
 
 Where you give none, Aster, Binance and Bybit spot generate an ID, and so does the SDK on
 Coinbase, which requires one: fills report that one. On Coinbase, reusing an ID doesn't

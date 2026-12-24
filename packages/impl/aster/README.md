@@ -44,9 +44,9 @@ venue = AsterMarket.new(user='0x…', signer='0x…', mainnet=False)
 4. Trading, verified on mainnet for perpetuals and on testnet for spot: order queries,
    open orders, fill streams, `MARKET`, `LIMIT` (GTC) and `POST_ONLY` (GTX) orders, and
    all cancellation methods.
-   `MARKET` is sent as a `LIMIT` immediate-or-cancel at `price`, rounded to the tick
-   away from the market (buys down, sells up), so it never rests or fills worse than
-   `price`. `settings={'aster': {'time_in_force': 'IOC'}}` sends a `LIMIT` order
+   `MARKET` is sent as a `LIMIT` immediate-or-cancel at `price`, so it never rests
+   or fills worse than `price`. Prices are sent as given, not rounded to the tick.
+   `settings={'aster': {'time_in_force': 'IOC'}}` sends a `LIMIT` order
    immediate-or-cancel.
 5. Unsupported methods raise `NotImplementedError`: hedge-mode positions, exchange-wide
    perpetual trade history, and spot balances and trade history on

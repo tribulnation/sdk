@@ -199,3 +199,12 @@ repo = "https://github.com/tribulnation/sdk"
 path = "packages/impl/evedex"
 pypi = "https://pypi.org/project/tribulnation-evedex/"
 icon = "https://catalogue.tribulnation.com/icons/platform/evedex.svg"
+
+[[venues]]
+slug = "okx"
+name = "OKX"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/okx"
+pypi = "https://pypi.org/project/tribulnation-okx/"
+icon = "https://catalogue.tribulnation.com/icons/platform/okx.svg"
