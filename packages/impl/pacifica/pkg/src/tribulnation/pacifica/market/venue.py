@@ -1,0 +1,73 @@
+"""The Pacifica trading venue: one perpetual exchange, on one account."""
+
+from dataclasses import dataclass
+from functools import cached_property
+
+from typing_extensions import Sequence
+from typed_pacifica.core import Network
+from tribulnation.sdk.market import TradingVenue
+
+from ..core import Shared
+from .common import Public
+from .exchanges import PacificaPerpExchange
+
+
+@dataclass(frozen=True, kw_only=True)
+class PacificaMarket(Public, TradingVenue):
+  """Pacifica's USDC-margined perpetuals, on one account."""
+
+  @classmethod
+  def new(
+    cls,
+    *,
+    address: str | None = None,
+    private_key: str | None = None,
+    api_key: str | None = None,
+    network: Network = 'mainnet',
+    validate: bool = True,
+    account_id: str | None = None,
+  ):
+    """Build a venue for one account.
+
+    An address alone serves every account read, since Pacifica's are public; a private
+    key also trades. Neither: market data only.
+
+    Args:
+      address: The account's address, Solana or EVM. Defaults to the private key's own,
+        so it is required with an agent key.
+      private_key: The account's own key, or an agent key bound to it.
+      api_key: Raises the rate limits; gives no access.
+      network: `mainnet` or `testnet`.
+      validate: Validate responses.
+      account_id: Root SDK account key, the first segment of every market ID;
+        defaults to the venue ID.
+    """
+    return cls(
+      shared=Shared.new(
+        address=address,
+        private_key=private_key,
+        api_key=api_key,
+        network=network,
+        validate=validate,
+        account_id=account_id,
+      )
+    )
+
+  @cached_property
+  def perp(self) -> PacificaPerpExchange:
+    """The perpetual exchange."""
+    return PacificaPerpExchange(shared=self.shared)
+
+  async def exchanges(self) -> Sequence[TradingVenue.ExchangeDescription]:
+    """The perpetual exchange."""
+    return [{'id': 'perp', 'type': 'perp', 'name': 'Perpetuals'}]
+
+  async def exchange(self, exchange_id: str, /) -> PacificaPerpExchange:
+    """An exchange by id: only `perp`."""
+    return await self.perp_exchange(exchange_id)
+
+  async def perp_exchange(self, exchange_id: str, /) -> PacificaPerpExchange:
+    """The perpetual exchange."""
+    if exchange_id != 'perp':
+      raise ValueError(f'Unknown Pacifica exchange: {exchange_id!r}')
+    return self.perp

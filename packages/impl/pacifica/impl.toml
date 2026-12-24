@@ -1,0 +1,31 @@
+# auth = false means market data works on a credential-free (`public = true`) account;
+# auth = true means every call needs a real accounts.Pacifica() entry.
+
+[support.market]
+support = "full"
+auth = false
+kinds = ["perp"]
+note = "USDC-margined perpetuals (`perp`). Market ids are Pacifica's symbols, case-sensitive (`BTC`, `kBONK`); the spot market is not served. Every account read is public, so an `address` alone serves them, the fills stream included; a `private_key` (the account's own, or an agent key together with the `address`) also places and cancels orders and sets leverage. Pacifica counts both sides of each trade and position, so candle volume, 24h volume and open interest are halved. `depth` and `depth_stream` hold at most 10 levels a side; every stream message is a full book. Tickers carry only the 24h quote volume: no last price, bid or ask is published in bulk. `rules().fees` is the lowest tier's schedule; the largest order is in USD, so it stays in `details`. Candles serve `1m` to `1d` in windows of 4,000; periods without trades are missing. `funding_rates` is the rate paid at each record's time, a few seconds after the hour; `next_funding` and `perp_stats` carry the estimate for the current hour, positive when longs pay. `funding_payments` filters neither by market nor by time on the venue, so it pages through the whole account's funding back to `start`; fills are read in windows of 30 days. `LIMIT` is `GTC`, `POST_ONLY` is `ALO` and `MARKET` is an IOC limit at `price` (Pacifica's own market order takes only a slippage percentage); placement answers only an order id, so a fill needs `confirm`. A crossing post-only order is accepted, then `rejected`: nothing raises and `query_order` shows it inactive. A refused placement raises `OrderRejected`, except a reused client order id, which stays `BadRequest` because the earlier order may rest. `settings={'pacifica': {'reduce_only': True}}` makes an order reduce-only. `client_order_id` is a full UUID. `query_order` answers for any account's order. `open_orders` lists limit orders only, while `cancel_open_orders` also cancels the market's stop, take-profit and TWAP orders. `replace_order` is cancel then place. Collateral is the account's one cross bucket, `<account>:perp` for every market, its `leverage` computed from the positions at the mark; accounts holding an isolated position raise NotImplementedError from it. `leverage` is the market's setting, the market maximum where never set; `set_leverage` takes whole multiples up to that maximum, and Pacifica refuses to lower it while a position is open."
+# Credential modes (ADR 0042). Public (`public = true`, no address): market data only. An
+# address alone serves every account read and the fills stream (Pacifica's reads are
+# public). A private key adds orders, cancels and `set_leverage`.
+
+[support.report]
+support = "partial"
+auth = true
+methods = ["snapshot"]
+note = "Snapshots of one account (an address suffices), labelled by its address: the USDC balance before unrealized PnL, the spot balances, and open positions by symbol at their average entry price. Deposits held back over the deposit cap (`pending_balance`) are left out. Isolated positions raise NotImplementedError. History is not supported."
+
+[ids]
+asset = "symbol"
+market = "Pacifica's symbol, case-sensitive (`BTC`, `kBONK`)."
+note = "`USDC` is the collateral, fee and funding asset; spot balances in snapshots use Pacifica's asset symbols (`SOL`)."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+[qualification.market]
+min_mode = "address"
+address_methods = [
+  "fees", "open_orders", "query_order", "trades_history", "funding_payments", "position",
+  "perp_position", "collateral", "perp_collateral", "leverage", "available_notional", "remaining_position_limit",
+  "collateral_id",
+]

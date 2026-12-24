@@ -109,6 +109,6 @@ trading is invite-only.
 
 ---
 
-← [OKX Market](okx.md) · **Next:** [Earn](../../earn/index.md) →
+← [Pacifica Market](pacifica.md) · **Next:** [Earn](../../earn/index.md) →
 
 <!-- /next -->

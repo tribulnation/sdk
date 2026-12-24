@@ -15,6 +15,7 @@ if TYPE_CHECKING:
   from tribulnation.margin_trade.core import Settings as MarginTradeSettings
   from tribulnation.nado.core import Settings as NadoSettings
   from tribulnation.okx.core import OkxSettings
+  from tribulnation.pacifica.core import Settings as PacificaSettings
 
 Settings = TypedDict(
   'Settings',
@@ -33,6 +34,7 @@ Settings = TypedDict(
     'margin-trade': 'MarginTradeSettings',
     'nado': 'NadoSettings',
     'okx': 'OkxSettings',
+    'pacifica': 'PacificaSettings',
   },
   total=False,
 )

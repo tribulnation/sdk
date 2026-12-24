@@ -1,0 +1,147 @@
+"""Books, and the streams every subscriber shares."""
+
+import asyncio
+from datetime import datetime, timezone
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from typing_extensions import Any, AsyncIterator, cast
+
+import pytest
+from typed_core.util import Stream, StreamManager
+from typed_pacifica import NetworkError as ClientNetworkError
+from typed_pacifica import Pacifica
+
+from tribulnation.pacifica.core import Shared
+from tribulnation.pacifica.market.markets import PacificaPerpMarket
+from tribulnation.sdk.core import NetworkError
+
+T0 = datetime(2026, 12, 23, 10, tzinfo=timezone.utc)
+
+
+class Feed:
+  """One channel of the fake client: counts its subscriptions and pushes messages."""
+
+  def __init__(self):
+    self.opened = 0
+    self.closed = 0
+    self.queue = asyncio.Queue[Any]()
+
+  def manager(self, *args: Any, **kwargs: Any) -> StreamManager[Any, Any, Any]:
+    """The client's subscription; an exception pushed ends it."""
+
+    async def messages() -> AsyncIterator[Any]:
+      """What was pushed."""
+      while True:
+        message = await self.queue.get()
+        if isinstance(message, Exception):
+          raise message
+        yield message
+
+    async def unsubscribe():
+      """Count the unsubscription."""
+      self.closed += 1
+
+    async def connect() -> Stream[Any, Any, Any]:
+      """Count the subscription."""
+      self.opened += 1
+      return Stream(None, messages(), unsubscribe)
+
+    return StreamManager(connect)
+
+
+def level(price: int) -> dict[str, Any]:
+  """One price level."""
+  return {'p': Decimal(price), 'a': Decimal(2), 'n': 1}
+
+
+def book(bid: int) -> dict[str, Any]:
+  """A two-level book: bids, then asks."""
+  bids, asks = [level(bid), level(bid - 1)], [level(bid + 1), level(bid + 2)]
+  return {'s': 'BTC', 'l': (bids, asks), 't': T0}
+
+
+def fill(symbol: str, **overrides: Any) -> dict[str, Any]:
+  """An `account_trades` row: a maker sell that closes a long, with a rebate."""
+  row: dict[str, Any] = {
+    'h': 9,
+    'i': 5,
+    'I': None,
+    's': symbol,
+    'p': Decimal(100),
+    'a': Decimal(3),
+    'te': 'fulfill_maker',
+    'ts': 'close_long',
+    'f': Decimal('-0.01'),
+    't': T0,
+  }
+  return row | overrides
+
+
+def shared(**streams: Any) -> Shared:
+  """A `Shared` over a fake client with the given channels."""
+  client = SimpleNamespace(
+    streams=SimpleNamespace(**streams),
+    markets=SimpleNamespace(orderbook=AsyncMock(return_value=book(100))),
+  )
+  return Shared(client=cast(Pacifica, client), address='addr')
+
+
+async def test_depth_trims_to_levels():
+  """`l` is bids then asks; `levels` is an upper bound."""
+  market = PacificaPerpMarket(shared=shared(), symbol='BTC')
+  full = await market.depth(levels=1000)
+  assert [e.price for e in full.bids] == [100, 99] and full.time == T0
+  assert [e.price for e in full.asks] == [101, 102] and full.asks[0].qty == 2
+  assert len((await market.depth(levels=1)).asks) == 1
+
+
+async def test_depth_streams_share_one_upstream():
+  """Two subscribers read one subscription, each its own trimmed copy; the last to leave
+  closes it."""
+  feed = Feed()
+  market = PacificaPerpMarket(shared=shared(orderbook=feed.manager), symbol='BTC')
+  async with market.depth_stream() as full:
+    async with market.depth_stream(levels=1) as top:
+      feed.queue.put_nowait(book(100))
+      first, trimmed = await anext(aiter(full)), await anext(aiter(top))
+      assert (len(first.bids), len(trimmed.bids)) == (2, 1)
+      first.bids.clear()
+      assert trimmed.bids[0].price == 100
+      feed.queue.put_nowait(book(200))
+      assert (await anext(aiter(full))).best_bid.price == 200
+    assert (feed.opened, feed.closed) == (1, 0)
+  assert (feed.opened, feed.closed) == (1, 1)
+
+
+async def test_fills_are_shared_and_filtered():
+  """Every market reads one account subscription and keeps only its own fills."""
+  feed = Feed()
+  ctx = shared(account_trades=feed.manager)
+  btc = PacificaPerpMarket(shared=ctx, symbol='BTC')
+  eth = PacificaPerpMarket(shared=ctx, symbol='ETH')
+  async with btc.trades_stream() as b, eth.trades_stream() as e:
+    feed.queue.put_nowait(
+      [fill('ETH'), fill('BTC', ts='close_short', te='fulfill_taker', i=None)]
+    )
+    sell, buy = await anext(aiter(e)), await anext(aiter(b))
+  assert (sell.id, sell.order_id, sell.qty, sell.maker) == ('9', '5', -3, True)
+  assert sell.fee is not None
+  assert (sell.fee.amount, sell.fee.asset) == (Decimal('-0.01'), 'USDC')
+  assert (buy.order_id, buy.qty, buy.maker) == (None, 3, False)
+  assert (feed.opened, feed.closed) == (1, 1)
+
+
+async def test_a_dropped_stream_raises_and_can_be_reopened():
+  """The client's error is translated, and the next subscriber subscribes again."""
+  feed = Feed()
+  market = PacificaPerpMarket(shared=shared(orderbook=feed.manager), symbol='BTC')
+  async with market.depth_stream() as stream:
+    feed.queue.put_nowait(ClientNetworkError('dropped'))
+    with pytest.raises(NetworkError):
+      await anext(aiter(stream))
+  async with market.depth_stream() as stream:
+    feed.queue.put_nowait(book(100))
+    assert (await anext(aiter(stream))).best_bid.price == 100
+  assert feed.opened == 2

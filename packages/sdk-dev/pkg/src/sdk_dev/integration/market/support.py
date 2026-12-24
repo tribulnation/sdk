@@ -113,6 +113,8 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   # opens, so the hourly window fits one page. Some native candles break OHLC ordering
   # (ADR 0061).
   'risex': [CandleCase(market_id='perp:1', page=None, unordered_ohlc=True)],
+  # Symbols are the same on mainnet and testnet; the longest range per request is 4000.
+  'pacifica': [CandleCase(market_id='perp:BTC', page=4000)],
   # One request serves up to 100,000 candles, so the hourly window fits one page.
   'evedex': [CandleCase(market_id='perp:BTCUSD', page=None)],
   'okx': [
