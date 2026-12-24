@@ -18,8 +18,8 @@ See the [generic market interface](../index.md) for the shared method surface. T
 covers only what is OKX-specific.
 
 > [!WARNING]
-> Do not trade perpetuals with this package yet: everything about perpetual accounts and
-> orders follows OKX's documentation only. See [What is checked](#what-is-checked).
+> Perpetuals are barely tested: one X-Perp contract was bought and sold, and orders and
+> positions in swaps follow OKX's documentation only. See [What is checked](#what-is-checked).
 
 ## Account
 
@@ -241,11 +241,14 @@ missing on an account that borrows. Isolated, inverse, option and spot margin po
     `ApiError` (51016).
   - OKX took a resting order of the minimum size at a price so low that it was worth almost
     nothing.
+- **With one real X-Perp contract**, bought and sold on 2026-12-24: `POST_ONLY` with a cancel,
+  `MARKET`, `reduce_only`, `perp_position`, `leverage`, `remaining_position_limit`, the stream
+  of fills and `trades_history`, whose fees matched `fees`.
 - **Not checked**: `LIMIT` orders, partial fills, `cancel_orders`, `replace_order`,
   `replace_orders`, `cancel_all_after` and settings; demo trading; and keys of the other
   sites.
-- **From OKX's documentation only**: everything about perpetual accounts and orders, which are
-  positions, fills, funding payments, collateral, position limits and `set_leverage`.
+- **From OKX's documentation only**: orders and positions in swaps, short positions, funding
+  payments, collateral and `set_leverage`.
 
 <!-- next -->
 

@@ -24,11 +24,11 @@ venue = OkxMarket.new(site='eea')  # my.okx.com; also 'global', 'us' and 'tr'
 
 `demo=True` is OKX's demo trading, with virtual money and its own keys.
 
-**Do not trade perpetuals with this package yet**: everything about perpetual accounts and
-orders follows OKX's documentation only. Checked on the live exchange are public data, the
-account reads of an account in spot mode without positions, and one run of spot orders
-(`POST_ONLY`, `MARKET`, a batch and cancels). `LIMIT` orders, replacements,
-`cancel_all_after`, settings and demo trading are not checked.
+**Perpetuals are barely tested**: one X-Perp contract was bought and sold on the live
+exchange, and orders and positions in swaps follow OKX's documentation only. Also checked
+live are public data, the account reads and one run of spot orders (`POST_ONLY`, `MARKET`, a
+batch and cancels). `LIMIT` orders, replacements, `cancel_all_after`, settings, short
+positions, funding payments and demo trading are not checked.
 
 1. Two exchanges: `spot`, and `perp` with the linear swaps and the X-Perps. Market ids are
    OKX's instrument ids (`BTC-USDT`, `BTC-USDT-SWAP`, `BTC-USD_UM_XPERP-310404`). Sizes are
