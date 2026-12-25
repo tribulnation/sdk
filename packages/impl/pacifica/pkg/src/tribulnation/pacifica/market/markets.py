@@ -1,12 +1,19 @@
-"""The perpetual Market object; market ids are Pacifica's symbols."""
+"""The Market objects, spot and perpetual; market ids are Pacifica's symbols."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 import logging
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import (
+  Any,
+  AsyncContextManager,
+  AsyncIterable,
+  ClassVar,
+  Sequence,
+)
+from typed_pacifica.schemas import InstrumentType
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
   Book,
@@ -15,6 +22,7 @@ from tribulnation.sdk.market import (
   Fees,
   FundingPayment,
   FundingRate,
+  Market,
   NextFunding,
   Order,
   OrderResponse,
@@ -24,6 +32,9 @@ from tribulnation.sdk.market import (
   PerpPosition,
   Rules,
   Settings,
+  SpotBalances,
+  SpotMarket,
+  SpotRules,
   Trade,
 )
 from tribulnation.sdk.util import inactive_fill, wait_final
@@ -36,11 +47,13 @@ log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, kw_only=True)
-class PacificaPerpMarket(Public, PerpMarket):
-  """A USDC-margined perpetual market, on the account's cross margin."""
+class NativeMarket(Public, Market):
+  """What spot and perpetual markets share."""
 
   symbol: str
-  """Pacifica's symbol, case-sensitive (`BTC`, `kBONK`)."""
+  """Pacifica's symbol, case-sensitive (`BTC`, `kBONK`, `SOL-USDC`)."""
+  KIND: ClassVar[InstrumentType]
+  """What Pacifica calls its kind of market."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
 
   @property
@@ -48,10 +61,13 @@ class PacificaPerpMarket(Public, PerpMarket):
     """Pacifica's symbol."""
     return self.symbol
 
-  @property
-  def exchange_id(self) -> str:
-    """The perpetual exchange."""
-    return 'perp'
+  def reduce_only(self, settings: Settings) -> bool:
+    """Whether `settings` ask for a reduce-only order.
+
+    Raises:
+      ValueError: They are not Pacifica's, or the market does not take them.
+    """
+    return orders.reduce_only(settings)
 
   async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
     """The REST book, at most 10 levels per side.
@@ -89,7 +105,7 @@ class PacificaPerpMarket(Public, PerpMarket):
     Pacifica's largest order is in USD, so `max_order_size` stays in `details`, as do
     the leverage cap and whether the market only takes isolated positions.
     """
-    m = await self.shared.market(self.symbol, refetch=refetch)
+    m = await self.shared.market(self.symbol, self.KIND, refetch=refetch)
     tiers = await self.shared.reads.read(
       ('fee_levels',),
       lambda: self.shared.call(self.shared.client.markets.fee_levels),
@@ -145,7 +161,7 @@ class PacificaPerpMarket(Public, PerpMarket):
 
     Pacifica accepts a `POST_ONLY` order that would take, then rejects it, so it raises
     nothing: `query_order` shows it inactive and unfilled.
-    `settings={'pacifica': {'reduce_only': True}}` makes it reduce-only.
+    `settings={'pacifica': {'reduce_only': True}}` makes it reduce-only, on perpetuals.
 
     Raises:
       AuthError: The client has no private key.
@@ -153,17 +169,19 @@ class PacificaPerpMarket(Public, PerpMarket):
       BadRequest: The client order id was already used, so the earlier order may rest;
         or the order is invalid and was not sent.
       ApiError: The outcome is unknown: this order may rest.
-      ValueError: The settings are not Pacifica's.
+      ValueError: The settings are not Pacifica's, or the market does not take them.
     """
-    response = await orders.place_order(self.shared, self.symbol, order, settings)
+    response = await orders.place_order(
+      self.shared, self.symbol, order, reduce_only=self.reduce_only(settings)
+    )
     return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}
   ) -> OrderResponse:
-    """Cancel, then place. Settings that are not Pacifica's raise `ValueError` before
+    """Cancel, then place. Settings the market does not take raise `ValueError` before
     the cancel, so the resting order stays."""
-    orders.reduce_only(settings)
+    self.reduce_only(settings)
     return await super().replace_order(id, order, settings=settings)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
@@ -180,9 +198,10 @@ class PacificaPerpMarket(Public, PerpMarket):
     return await orders.cancel_open_orders(self.shared, self.symbol)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
-    """The account's fills, newest first, fees in USDC."""
+    """The account's fills, newest first. Fees are in USDC, a spot buy's in the asset
+    bought."""
     return PaginatedResponse(
-      history.trades_history(self.shared, self.symbol, start, end)
+      history.trades_history(self.shared, self.symbol, self.KIND, start, end)
     )
 
   def trades_stream(
@@ -193,10 +212,62 @@ class PacificaPerpMarket(Public, PerpMarket):
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Trade]]:
     """The account's new fills on this market, from the one stream every market of the
-    account shares. An address is enough."""
+    account shares. An address is enough. A spot buy's fee is worked out from the USD fee
+    the stream sends."""
     return history.trades_stream(
       self.shared, self.symbol, queue_size=queue_size, overflow=overflow
     )
+
+
+@dataclass(frozen=True, kw_only=True)
+class PacificaSpotMarket(NativeMarket, SpotMarket):
+  """A spot market against USDC. Pacifica lends USDC by itself: a buy can spend more than
+  the account's USDC when it has spot collateral, which leaves a negative balance."""
+
+  KIND = 'spot'
+
+  @property
+  def exchange_id(self) -> str:
+    """The spot exchange."""
+    return 'spot'
+
+  def reduce_only(self, settings: Settings) -> bool:
+    """Always false.
+
+    Raises:
+      ValueError: The settings are not Pacifica's, or ask for a reduce-only order.
+    """
+    if super().reduce_only(settings):
+      raise ValueError('Pacifica spot orders cannot be reduce-only')
+    return False
+
+  async def rules(self, *, refetch: bool = False) -> SpotRules:
+    """As a perpetual's, with the pair's assets. `fee_asset` is `None`: a buy pays its fee
+    in the asset bought, a sell in USDC."""
+    rules = replace(await super().rules(refetch=refetch), fee_asset=None)
+    m = await self.shared.market(self.symbol, self.KIND)
+    return SpotRules(**vars(rules), base=m['base_asset'], quote=COLLATERAL)
+
+  async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
+    """The account's balances of both assets. `free` leaves out what resting spot orders
+    hold, and is at most the USDC held and what Pacifica lets the account spend."""
+    m = await self.shared.market(self.symbol, self.KIND)
+    base, quote = await account.balances(
+      self.shared, m['base_asset'], COLLATERAL, ttl=ttl
+    )
+    return SpotBalances(base=base, quote=quote)
+
+
+@dataclass(frozen=True, kw_only=True)
+class PacificaPerpMarket(NativeMarket, PerpMarket):
+  """A USDC-margined perpetual market, on the account's cross margin."""
+
+  KIND = 'perpetual'
+
+  @property
+  def exchange_id(self) -> str:
+    """The perpetual exchange."""
+    return 'perp'
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
     """The signed position, its entry price and Pacifica's liquidation estimate."""
@@ -211,8 +282,9 @@ class PacificaPerpMarket(Public, PerpMarket):
     return await account.collateral(self.shared, ttl=ttl)
 
   async def collateral_id(self) -> str:
-    """The account's cross pool, `<account_id>:perp`, for every market."""
-    return f'{self.account_id}:{self.exchange_id}'
+    """USDC's spot collateral id, `<account_id>:spot:USDC`, for every market: the USDC
+    spot buys spend is what margins the perpetuals (ADR 0051)."""
+    return f'{self.account_id}:spot:{COLLATERAL}'
 
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
     """The account's leverage on the market: its setting, else the market maximum."""

@@ -1,5 +1,5 @@
 """Pacifica Market surface."""
 
-from .exchanges import PacificaPerpExchange
-from .markets import PacificaPerpMarket
+from .exchanges import PacificaPerpExchange, PacificaSpotExchange
+from .markets import PacificaPerpMarket, PacificaSpotMarket
 from .venue import PacificaMarket

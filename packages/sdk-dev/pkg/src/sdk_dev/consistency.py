@@ -38,6 +38,7 @@ NATIVE_TICKER_SCOPES = frozenset(
     ('extended', 'perp'),
     ('margin-trade', 'perp'),
     ('risex', 'perp'),
+    ('pacifica', 'spot'),
     ('pacifica', 'perp'),
     ('gtrade', 'arbitrum-usdc'),
   }

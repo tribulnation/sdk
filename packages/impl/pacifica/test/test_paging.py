@@ -7,12 +7,16 @@ from unittest.mock import AsyncMock
 
 from typing_extensions import Any, cast
 
+import pytest
 from typed_core import PaginatedResponse
 from typed_pacifica import Pacifica
 
 from tribulnation.pacifica.core import Shared
-from tribulnation.pacifica.market.exchanges import PacificaPerpExchange
-from tribulnation.pacifica.market.markets import PacificaPerpMarket
+from tribulnation.pacifica.market.exchanges import (
+  PacificaPerpExchange,
+  PacificaSpotExchange,
+)
+from tribulnation.pacifica.market.markets import PacificaPerpMarket, PacificaSpotMarket
 from tribulnation.sdk.market import ExchangeFundingPayment, ExchangeTrade
 
 T0 = datetime(2026, 12, 23, 10, tzinfo=timezone.utc)
@@ -46,8 +50,8 @@ def shared(*, markets: dict[str, Any] = {}, account: dict[str, Any] = {}) -> Sha
   """A `Shared` over a fake client with the given methods, listing BTC and one spot
   market."""
   listed = [
-    {'symbol': 'BTC', 'instrument_type': 'perpetual'},
-    {'symbol': 'SOL-USDC', 'instrument_type': 'spot'},
+    {'symbol': 'BTC', 'instrument_type': 'perpetual', 'base_asset': 'BTC'},
+    {'symbol': 'SOL-USDC', 'instrument_type': 'spot', 'base_asset': 'SOL'},
   ]
   client = SimpleNamespace(
     markets=SimpleNamespace(info=AsyncMock(return_value=listed), **markets),
@@ -70,9 +74,9 @@ def payment(time: datetime, symbol: str = 'BTC') -> dict[str, Any]:
   return {'created_at': time, 'symbol': symbol, 'payout': Decimal(-2)}
 
 
-def trade(time: datetime, symbol: str = 'BTC') -> dict[str, Any]:
+def trade(time: datetime, symbol: str = 'BTC', **overrides: Any) -> dict[str, Any]:
   """A taker fill that opens a short."""
-  return {
+  row: dict[str, Any] = {
     'history_id': 9,
     'order_id': None,
     'client_order_id': None,
@@ -81,10 +85,12 @@ def trade(time: datetime, symbol: str = 'BTC') -> dict[str, Any]:
     'price': Decimal(100),
     'entry_price': Decimal(90),
     'fee': Decimal('0.1'),
+    'spot_fee': None,
     'event_type': 'fulfill_taker',
     'side': 'open_short',
     'created_at': time,
   }
+  return row | overrides
 
 
 async def test_candles_split_into_windows_and_halve_volume():
@@ -174,8 +180,8 @@ async def test_fills_walk_30_day_windows():
   assert all(c['symbol'] == 'BTC' for c in history.calls)
 
 
-async def test_exchange_fills_leave_spot_out():
-  """Every market in one walk: spot fills are dropped, delisted perpetuals kept."""
+async def test_exchange_fills_are_of_its_own_markets():
+  """Every market in one walk, spot fills apart; a delisted market is a perpetual."""
   history = Paged([trade(T0), trade(T0, 'SOL-USDC'), trade(T0, 'GONE')])
   exchange = PacificaPerpExchange(
     shared=shared(account={'trade_history_paged': history})
@@ -184,3 +190,25 @@ async def test_exchange_fills_leave_spot_out():
   assert [r.market_id for r in rows] == ['BTC', 'GONE']
   assert all(isinstance(r, ExchangeTrade) for r in rows)
   assert history.calls[0]['symbol'] is None
+  spot = await PacificaSpotExchange(shared=exchange.shared).trades_history(
+    None, T0 - DAY, T0
+  )
+  assert [r.market_id for r in spot] == ['SOL-USDC']
+  with pytest.raises(ValueError):
+    await PacificaSpotExchange(shared=exchange.shared).trades_history('BTC', T0, T0)
+  with pytest.raises(ValueError):
+    await exchange.trades_history('SOL-USDC', T0, T0)
+
+
+async def test_spot_fills_pay_their_fee_in_the_asset_received():
+  """A buy's fee is in SOL, a sell's in USDC, of one market or every market."""
+  buy = trade(T0, 'SOL-USDC', side='open_long', spot_fee=Decimal('0.001'))
+  ctx = shared(
+    account={'trade_history_paged': Paged([buy, trade(T0, 'SOL-USDC')], [buy])}
+  )
+  rows = await PacificaSpotMarket(shared=ctx, symbol='SOL-USDC').trades_history(T0, T0)
+  fees = [(r.qty, r.fee.amount, r.fee.asset) for r in rows if r.fee is not None]
+  bought, sold = (3, Decimal('0.001'), 'SOL'), (-3, Decimal('0.1'), 'USDC')
+  assert fees == [bought, sold, bought]
+  every = await PacificaSpotExchange(shared=ctx).trades_history(None, T0, T0)
+  assert [r.fee for r in every] == [r.fee for r in rows]

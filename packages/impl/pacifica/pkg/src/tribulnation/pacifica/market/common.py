@@ -42,15 +42,24 @@ def signed(amount: Decimal, side: OrderSide) -> Decimal:
 
 
 def signed_fill(amount: Decimal, side: TradeSide) -> Decimal:
-  """An unsigned fill amount, negative when it sold: opening a short or closing a long."""
+  """An unsigned fill amount, negative when it sold: opening a short or closing a long.
+  Spot buys are `open_long` and spot sells `open_short`."""
   return -amount if side in ('open_short', 'close_long') else amount
 
 
-def parse_trade(t: TradeRow) -> Trade:
-  """A fill from the account's history, its fee in USDC, negative for a rebate.
+def parse_trade(t: TradeRow, base: str | None) -> Trade:
+  """A fill from the account's history, its fee negative for a rebate.
 
   `order_id` is `None` for a fill no order made, as in a settlement.
+
+  Args:
+    t: The fill.
+    base: The base asset of a spot market, which its buys pay their fee in; `None` for a
+      perpetual.
   """
+  fee = Trade.Fee(amount=t['fee'], asset=COLLATERAL)
+  if base is not None and t['spot_fee'] is not None:
+    fee = Trade.Fee(amount=t['spot_fee'], asset=base)
   return Trade(
     id=str(t['history_id']),
     order_id=None if t['order_id'] is None else str(t['order_id']),
@@ -59,22 +68,30 @@ def parse_trade(t: TradeRow) -> Trade:
     qty=signed_fill(t['amount'], t['side']),
     time=t['created_at'],
     maker=t['event_type'] == 'fulfill_maker',
-    fee=Trade.Fee(amount=t['fee'], asset=COLLATERAL),
+    fee=fee,
     details=t,
   )
 
 
-def parse_stream_trade(t: StreamTrade) -> Trade:
-  """A fill from the account's stream, as `parse_trade` reads one from its history."""
+def parse_stream_trade(t: StreamTrade, base: str | None) -> Trade:
+  """A fill from the account's stream, as `parse_trade` reads one from its history.
+
+  The stream sends the fee in USD only, so a spot buy's is divided by the price: within
+  1e-8 SOL of what the history says (mainnet, 2026-12-25).
+  """
+  qty = signed_fill(t['a'], t['ts'])
+  fee = Trade.Fee(amount=t['f'], asset=COLLATERAL)
+  if base is not None and qty > 0:
+    fee = Trade.Fee(amount=t['f'] / t['p'], asset=base)
   return Trade(
     id=str(t['h']),
     order_id=None if t['i'] is None else str(t['i']),
     client_order_id=t['I'],
     price=t['p'],
-    qty=signed_fill(t['a'], t['ts']),
+    qty=qty,
     time=t['t'],
     maker=t['te'] == 'fulfill_maker',
-    fee=Trade.Fee(amount=t['f'], asset=COLLATERAL),
+    fee=fee,
     details=t,
   )
 

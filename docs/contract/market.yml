@@ -793,7 +793,7 @@ methods:
         nado: {collateral_id: 'nado:spot:USDT0', equity: '10240.55', free: '8120.00'}
         risex: {collateral_id: 'risex:perp', equity: '10240.55', free: '8120.00'}
         edgex: {collateral_id: 'edgex:perp', equity: '10240.55', free: '8120.00'}
-        pacifica: {collateral_id: 'pacifica:perp', equity: '10240.55', free: '8120.00'}
+        pacifica: {collateral_id: 'pacifica:spot:USDC', equity: '10240.55', free: '8120.00'}
         evedex: {collateral_id: 'evedex:perp', equity: '10240.55', free: '8120.00'}
         gtrade: {collateral_id: 'gtrade:arbitrum-usdc', equity: '8120.00', free: '8120.00'}
         hyperliquid: {collateral_id: 'hyperliquid:spot:0', equity: '10240.55', free: '8120.00'}
@@ -909,6 +909,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         okx: {market_id: 'okx:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
+        pacifica: {market_id: 'pacifica:spot:SOL-USDC', base_total: '40', base_free: '32', quote_total: '9875.20', quote_free: '7640.00'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base_total: '1200.0', base_free: '1000.0', quote_total: '9875.20', quote_free: '7640.00'}
         nado: {market_id: 'nado:spot:KBTC', base_total: '0.05', base_free: '0.05', quote_total: '9875.20', quote_free: '7640.00'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
@@ -932,6 +933,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         okx: {market_id: 'okx:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
+        pacifica: {market_id: 'pacifica:spot:SOL-USDC', base: 'SOL', quote: 'USDC'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base: 'GRVT', quote: 'USDT'}
         nado: {market_id: 'nado:spot:KBTC', base: 'KBTC', quote: 'USDT0'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', base: '197', quote: '0'}
@@ -962,7 +964,7 @@ methods:
         nado: {market_id: 'nado:perp:BTC-PERP', collateral_id: 'nado:spot:USDT0'}
         risex: {market_id: 'risex:perp:1', collateral_id: 'risex:perp'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', collateral_id: 'edgex:perp'}
-        pacifica: {market_id: 'pacifica:perp:BTC', collateral_id: 'pacifica:perp'}
+        pacifica: {market_id: 'pacifica:perp:BTC', collateral_id: 'pacifica:spot:USDC'}
         evedex: {market_id: 'evedex:perp:BTCUSD', collateral_id: 'evedex:perp'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', collateral_id: 'gtrade:arbitrum-usdc'}
         hyperliquid: {market_id: 'hyperliquid::BTC', collateral_id: 'hyperliquid:spot:0'}
