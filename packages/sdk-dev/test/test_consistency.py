@@ -1204,9 +1204,9 @@ async def test_quoteless_ticker_is_a_visible_limitation(
     with pytest.raises(ValueError):
       verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
     quote.quotes[1] = original
-  assert not consistency.native_ticker_limitation(
-    quoteless,
-    quote.model_copy(update={'id': check_id('ticker_depth', 'spot', 'BTC/USD')}),
+  spot = quote.model_copy(update={'id': check_id('ticker_depth', 'spot', 'BTC/USD')})
+  assert consistency.native_ticker_limitation(quoteless, spot) == (
+    quoteless == 'pacifica'
   )
 
 

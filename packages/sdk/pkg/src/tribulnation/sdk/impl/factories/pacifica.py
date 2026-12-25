@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 
 def market(account: Pacifica, id: str) -> 'TradingVenue':
-  """Build Pacifica's perpetual Market surface: an address reads the account, a private
+  """Build Pacifica's spot and perpetual Market surface: an address reads the account, a private
   key also trades, and neither (public) serves market data only."""
   try:
     from tribulnation.pacifica import PacificaMarket

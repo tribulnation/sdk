@@ -170,7 +170,7 @@ same observation shape become `limitation/native_ticker_quotes`; order-book mark
 such as the `BTC-USD` reference must pass. See
 [ADR 0048](adr/0048-extended-rfq-indicative-tickers.md).
 
-RISEx and Pacifica `perp` tickers and gTrade's publish no best bid or ask at all. Checks of the same
+RISEx `perp` tickers, Pacifica's and gTrade's publish no best bid or ask at all. Checks of the same
 observation shape whose ticker sides are missing in every bracket become
 `limitation/native_ticker_quotes`; one that quotes a side must match. See
 [ADR 0067](adr/0067-risex-quoteless-ticker-limitation.md),

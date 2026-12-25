@@ -106,6 +106,6 @@ not a changelog or a substitute for API documentation and tests.
 | [0082](0082-browser-owned-evedex-session.md) | Gateway-owned persistent EVEDEX browser login and automatic refresh | Proposed; offline tested, live verification pending |
 | [0083](0083-confirm-is-a-place-order-parameter.md) | `confirm` is a `place_order` parameter; the public confirm helpers are removed | Proposed; supersedes 0076, amends 0081; implemented in the SDK, gateway and every venue, not release-verified |
 | [0084](0084-extended-rfq-indicative-depth.md) | Extended RFQ depth is the indicative book | Proposed; supersedes the depth part of decision 1 of 0048; implemented, not release-verified |
-| [0085](0085-pacifica-quoteless-ticker-limitation.md) | Pacifica tickers without a top of book, as a visible limitation | Accepted; amends 0067; implemented, not release-verified |
+| [0085](0085-pacifica-quoteless-ticker-limitation.md) | Pacifica tickers without a top of book, as a visible limitation | Accepted, its extension to `spot` proposed; amends 0067; implemented, not release-verified |
 | [0086](0086-okx-xperps-and-futures-mode-collateral.md) | OKX X-Perps are perpetuals, and its swaps margin on the spot collateral id | Proposed; applies 0051; implemented, not release-verified |
 | [0087](0087-gtrade-quoteless-ticker-limitation.md) | gTrade tickers without a top of book, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |

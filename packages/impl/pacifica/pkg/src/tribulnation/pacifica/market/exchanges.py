@@ -1,12 +1,22 @@
-"""The perpetual exchange: discovery, bulk snapshots and exchange-wide history."""
+"""The spot and perpetual exchanges: discovery, bulk snapshots, balances and exchange-wide
+history."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from typing_extensions import AsyncIterable, Collection, Mapping, Sequence, overload
-from typed_pacifica.schemas import MarketPrices
+from typing_extensions import (
+  AsyncIterable,
+  ClassVar,
+  Collection,
+  Mapping,
+  Sequence,
+  overload,
+)
+from typed_pacifica.schemas import InstrumentType, MarketPrices
 from tribulnation.sdk.core import PaginatedResponse
 from tribulnation.sdk.market import (
+  Balance,
+  Exchange,
   ExchangeFundingPayment,
   ExchangeTrade,
   FundingPayment,
@@ -14,13 +24,14 @@ from tribulnation.sdk.market import (
   PerpExchange,
   PerpStats,
   Settings,
+  SpotExchange,
   Ticker,
   Trade,
 )
 
 from . import account, history
 from .common import Public, parse_next_funding
-from .markets import PacificaPerpMarket
+from .markets import PacificaPerpMarket, PacificaSpotMarket
 
 
 def parse_stats(p: MarketPrices) -> PerpStats:
@@ -38,28 +49,21 @@ def parse_stats(p: MarketPrices) -> PerpStats:
 
 
 @dataclass(frozen=True, kw_only=True)
-class PacificaPerpExchange(Public, PerpExchange):
-  """Every perpetual market, backed by the account's one cross-margin bucket."""
+class NativeExchange(Public, Exchange):
+  """What both exchanges answer for their own kind of market."""
 
-  @property
-  def exchange_id(self) -> str:
-    """The perpetual exchange."""
-    return 'perp'
+  KIND: ClassVar[InstrumentType]
+  """What Pacifica calls its kind of market."""
 
   async def markets(self) -> Sequence[str]:
-    """Every listed perpetual, by symbol."""
+    """Every listed market of the exchange, by symbol."""
     rows = await self.shared.markets()
-    return [s for s, m in rows.items() if m['instrument_type'] == 'perpetual']
-
-  async def market(self, market_id: str, /) -> PacificaPerpMarket:
-    """A perpetual by symbol."""
-    row = await self.shared.market(market_id)
-    return PacificaPerpMarket(shared=self.shared, symbol=row['symbol'])
+    return [s for s, m in rows.items() if m['instrument_type'] == self.KIND]
 
   async def prices(
     self, markets: Collection[str] | None, *, ttl: timedelta | None
   ) -> Mapping[str, MarketPrices]:
-    """Prices of the listed perpetuals among `markets`, or of every one."""
+    """Prices of the exchange's markets among `markets`, or of every one."""
     wanted = set(await self.markets())
     if markets is not None:
       wanted &= set(markets)
@@ -80,17 +84,6 @@ class PacificaPerpExchange(Public, PerpExchange):
     rows = await self.prices(markets, ttl=ttl)
     return {s: Ticker(quote_volume_24h=p['volume_24h'] / 2) for s, p in rows.items()}
 
-  async def perp_stats(
-    self,
-    markets: Collection[str] | None = None,
-    *,
-    settings: Settings = {},
-    ttl: timedelta | None = None,
-  ) -> Mapping[str, PerpStats]:
-    """Index, mark, funding estimate and open interest in base units, from one read."""
-    rows = await self.prices(markets, ttl=ttl)
-    return {s: parse_stats(p) for s, p in rows.items()}
-
   @overload
   def trades_history(
     self, market_id: None, /, start: datetime, end: datetime
@@ -104,8 +97,60 @@ class PacificaPerpExchange(Public, PerpExchange):
     self, market_id: str | None, /, start: datetime, end: datetime
   ) -> AsyncIterable[Sequence[Trade]]:
     """The account's fills, of one market or every market, newest first."""
-    async for page in history.trades_history(self.shared, market_id, start, end):
+    pages = history.trades_history(self.shared, market_id, self.KIND, start, end)
+    async for page in pages:
       yield page
+
+
+@dataclass(frozen=True, kw_only=True)
+class PacificaSpotExchange(NativeExchange, SpotExchange):
+  """Every spot market, on the balances of the account."""
+
+  KIND = 'spot'
+
+  @property
+  def exchange_id(self) -> str:
+    """The spot exchange."""
+    return 'spot'
+
+  async def market(self, market_id: str, /) -> PacificaSpotMarket:
+    """A spot market by symbol."""
+    row = await self.shared.market(market_id, self.KIND)
+    return PacificaSpotMarket(shared=self.shared, symbol=row['symbol'])
+
+  async def balance(self, asset: str, /, *, ttl: timedelta | None = None) -> Balance:
+    """The account's balance of `USDC` or a spot asset, as `balances` of a market reads
+    it."""
+    [balance] = await account.balances(self.shared, asset, ttl=ttl)
+    return balance
+
+
+@dataclass(frozen=True, kw_only=True)
+class PacificaPerpExchange(NativeExchange, PerpExchange):
+  """Every perpetual market, backed by the account's one cross-margin bucket."""
+
+  KIND = 'perpetual'
+
+  @property
+  def exchange_id(self) -> str:
+    """The perpetual exchange."""
+    return 'perp'
+
+  async def market(self, market_id: str, /) -> PacificaPerpMarket:
+    """A perpetual by symbol."""
+    row = await self.shared.market(market_id, self.KIND)
+    return PacificaPerpMarket(shared=self.shared, symbol=row['symbol'])
+
+  async def perp_stats(
+    self,
+    markets: Collection[str] | None = None,
+    *,
+    settings: Settings = {},
+    ttl: timedelta | None = None,
+  ) -> Mapping[str, PerpStats]:
+    """Index, mark, funding estimate and open interest in base units, from one read."""
+    rows = await self.prices(markets, ttl=ttl)
+    return {s: parse_stats(p) for s, p in rows.items()}
 
   @overload
   def funding_payments(
@@ -129,5 +174,5 @@ class PacificaPerpExchange(Public, PerpExchange):
   ) -> PerpCollateral:
     """The account's one cross bucket, whatever the market."""
     if market_id is not None:
-      await self.shared.market(market_id)
+      await self.shared.market(market_id, self.KIND)
     return await account.collateral(self.shared, ttl=ttl)

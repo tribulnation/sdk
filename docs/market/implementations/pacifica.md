@@ -12,7 +12,7 @@
 
 # Pacifica Market
 
-> Perpetuals. `tribulnation-pacifica`, venue names `pacifica` and `pacifica_testnet`.
+> Spot and perpetuals. `tribulnation-pacifica`, venue names `pacifica` and `pacifica_testnet`.
 
 See the [generic market interface](../index.md) for the shared method surface. This page
 covers only what is Pacifica-specific.
@@ -53,10 +53,34 @@ variable, fails when the account loads.
 
 ## IDs
 
-- One exchange, `perp`. Market ids are Pacifica's symbols, unchanged and case-sensitive
-  (`BTC`, `kBONK`). `markets()` lists every perpetual; the spot market is not served.
-- The collateral, fee and funding asset is `USDC`. Order ids are Pacifica's integers, as
-  strings.
+- Two exchanges, `spot` and `perp`, on the one account. Market ids are Pacifica's symbols,
+  unchanged and case-sensitive: `SOL-USDC`, the one spot market of mainnet, and `BTC` or
+  `kBONK` on `perp`. `SOL` is the perpetual, and the spot asset in balances.
+- The quote, collateral and funding asset is `USDC`. It is the fee asset too, except that a
+  spot buy pays its fee in the asset bought. Order ids are Pacifica's integers, as strings.
+
+## Spot
+
+- `rules().fee_asset` is `None`, and each fill names its own: a buy of 10 SOL at a 0.04% rate
+  credits 9.996 SOL. A sell of the whole amount ordered therefore fails after a buy: sell
+  what `balances` says is there, cut to the lot size.
+- `trades_history` has the exact fee of a buy. `trades_stream` divides the USD fee Pacifica
+  sends by the price, which is within 1e-8 SOL of it.
+- Pacifica names no free balance. `balances` takes what resting limit orders hold off the
+  total: the value of a buy in USDC, the size of a sell in the asset. Stop orders hold
+  nothing. Each call reads the account and its open orders.
+- **Pacifica lends USDC by itself.** An account with spot collateral can buy more than its
+  USDC, which leaves a negative balance. It pays interest on what its USDC and unrealized
+  PnL together fall below zero, and Pacifica can sell the spot assets to repay the debt.
+  `free` is at most the USDC held and at most what Pacifica lets the account spend. With an
+  unrealized loss on the perpetuals, spending all of it can still borrow, and `place_order`
+  stops no buy that does.
+- `collateral_ids()` are `<account>:spot:SOL` and `<account>:spot:USDC`. The USDC is the
+  perpetuals' margin too, so their `collateral_id()` is the same one.
+- A sell of more than the account holds is refused: `OrderRejected`.
+- Exchange-wide `trades_history` files the fills of a delisted market under `perp`.
+- Rates are the perpetuals'. Orders cannot be reduce-only: the setting raises `ValueError`
+  before anything is sent. There is no leverage to set.
 
 ## Semantics
 
@@ -82,7 +106,7 @@ variable, fails when the account loads.
   one such read costs about 9 of the 100 credits a minute an IP has without one.
 - A `POST_ONLY` order that would take is accepted, then rejected: `place_order` does not
   raise, and `query_order` shows it inactive with nothing filled.
-- `settings={'pacifica': {'reduce_only': True}}` makes an order reduce-only, on testnet
+- `settings={'pacifica': {'reduce_only': True}}` makes a perpetual order reduce-only, on testnet
   too (the key is always `pacifica`). Any other `pacifica` setting raises `ValueError`
   before anything is sent.
 - `LIMIT` and `MARKET` orders wait about 200 ms at Pacifica, `POST_ONLY` ones do not. An
@@ -99,11 +123,13 @@ variable, fails when the account loads.
   market's stop, take-profit and TWAP orders. `replace_order` cancels, then places.
 - Pacifica has no dead man's switch: `cancel_all_after` raises `NotSupported`, and resting
   orders survive a disconnect.
-- Collateral is the account's one cross bucket, whatever the market, and every market's
-  `collateral_id()` is that pool, `<account>:perp`. Its `leverage` is computed from the
-  positions at the mark price. Free collateral plus initial margin is the equity.
-  Accounts holding an isolated position raise `NotImplementedError` from it: Pacifica
+- Collateral is the account's one cross bucket, whatever the perpetual. Its `leverage` is
+  computed from the positions at the mark price. Free collateral plus initial margin and
+  what resting spot buys hold is the equity. Accounts holding an isolated position raise
+  `NotImplementedError` from `perp_collateral()` and `available_notional()`: Pacifica
   counts that margin as used, but not in the cross equity.
+- Every perpetual's `collateral_id()` is `<account>:spot:USDC`, whose free amount leaves out
+  spot assets and unrealized profit.
 - `leverage()` is the market's setting, the market's maximum where it was never set.
   `set_leverage` takes whole multiples up to that maximum, and Pacifica refuses to lower it
   while a position is open.
@@ -113,6 +139,9 @@ variable, fails when the account loads.
   the orders with one small BTC cycle and an agent key (2026-12-24). `replace_order`,
   `cancel_open_orders`, `trades_stream` and `set_leverage` are verified on testnet only.
   All orders used EVM accounts, none a Solana account.
+- On spot, market data, balances and fills are checked on mainnet, by address. Orders are
+  checked on testnet only, where no spot order has filled (2026-12-25). That a balance still
+  counts what a resting sell holds comes from Pacifica's docs.
 
 <!-- next -->
 

@@ -1,4 +1,4 @@
-"""The Pacifica trading venue: one perpetual exchange, on one account."""
+"""The Pacifica trading venue: spot and perpetuals, on one account."""
 
 from dataclasses import dataclass
 from functools import cached_property
@@ -9,12 +9,12 @@ from tribulnation.sdk.market import TradingVenue
 
 from ..core import Shared
 from .common import Public
-from .exchanges import PacificaPerpExchange
+from .exchanges import PacificaPerpExchange, PacificaSpotExchange
 
 
 @dataclass(frozen=True, kw_only=True)
 class PacificaMarket(Public, TradingVenue):
-  """Pacifica's USDC-margined perpetuals, on one account."""
+  """Pacifica's spot markets and USDC-margined perpetuals, on one account."""
 
   @classmethod
   def new(
@@ -54,20 +54,33 @@ class PacificaMarket(Public, TradingVenue):
     )
 
   @cached_property
+  def spot(self) -> PacificaSpotExchange:
+    """The spot exchange."""
+    return PacificaSpotExchange(shared=self.shared)
+
+  @cached_property
   def perp(self) -> PacificaPerpExchange:
     """The perpetual exchange."""
     return PacificaPerpExchange(shared=self.shared)
 
   async def exchanges(self) -> Sequence[TradingVenue.ExchangeDescription]:
-    """The perpetual exchange."""
-    return [{'id': 'perp', 'type': 'perp', 'name': 'Perpetuals'}]
+    """The spot and perpetual exchanges."""
+    return [
+      {'id': 'spot', 'type': 'spot', 'name': 'Spot'},
+      {'id': 'perp', 'type': 'perp', 'name': 'Perpetuals'},
+    ]
 
-  async def exchange(self, exchange_id: str, /) -> PacificaPerpExchange:
-    """An exchange by id: only `perp`."""
-    return await self.perp_exchange(exchange_id)
+  async def exchange(
+    self, exchange_id: str, /
+  ) -> PacificaSpotExchange | PacificaPerpExchange:
+    """An exchange by id: `spot` or `perp`.
 
-  async def perp_exchange(self, exchange_id: str, /) -> PacificaPerpExchange:
-    """The perpetual exchange."""
-    if exchange_id != 'perp':
+    Raises:
+      ValueError: The venue has no such exchange.
+    """
+    if exchange_id == 'spot':
+      return self.spot
+    elif exchange_id == 'perp':
+      return self.perp
+    else:
       raise ValueError(f'Unknown Pacifica exchange: {exchange_id!r}')
-    return self.perp

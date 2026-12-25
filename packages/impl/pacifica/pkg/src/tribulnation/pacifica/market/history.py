@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
 from typing_extensions import AsyncIterable, AsyncIterator, Iterator, Sequence
+from typed_pacifica.schemas import InstrumentType
 from typed_pacifica.streams.account_trades import Payload as Fills
 from tribulnation.sdk.core import OverflowPolicy
 from tribulnation.sdk.market import (
@@ -131,13 +132,23 @@ def trade_windows(
 
 
 async def trades_history(
-  shared: Shared, symbol: str | None, start: datetime, end: datetime
+  shared: Shared,
+  symbol: str | None,
+  kind: InstrumentType,
+  start: datetime,
+  end: datetime,
 ) -> AsyncIterable[Sequence[Trade]]:
   """The account's fills with `start <= time <= end`, newest first; exchange-wide rows
-  are `ExchangeTrade`s, spot fills left out."""
+  are `ExchangeTrade`s, of the markets of `kind`. A delisted market counts as a
+  perpetual.
+
+  Raises:
+    ValueError: `symbol` is a market of the other kind.
+  """
   account = shared.require_account()
-  markets = await shared.markets()
-  spot = {s for s, m in markets.items() if m['instrument_type'] == 'spot'}
+  spot = await shared.spot_assets()
+  if symbol is not None and (symbol in spot) != (kind == 'spot'):
+    raise ValueError(f'Unknown Pacifica {kind} market: {symbol!r}')
   for lower, upper in trade_windows(start, end):
     pages = shared.client.account.trade_history_paged(
       account=account, symbol=symbol, start_time=lower, end_time=upper, limit=PAGE
@@ -146,12 +157,14 @@ async def trades_history(
       found = [t for t in page if start <= t['created_at'] <= end]
       if symbol is None:
         rows = [
-          ExchangeTrade(**vars(parse_trade(t)), market_id=t['symbol'])
+          ExchangeTrade(
+            **vars(parse_trade(t, spot.get(t['symbol']))), market_id=t['symbol']
+          )
           for t in found
-          if t['symbol'] not in spot
+          if (t['symbol'] in spot) == (kind == 'spot')
         ]
       else:
-        rows = [parse_trade(t) for t in found]
+        rows = [parse_trade(t, spot.get(symbol)) for t in found]
       if rows:
         yield rows
 
@@ -164,13 +177,14 @@ async def trades_stream(
 
   The bounded queue holds every market's fills, since they share one upstream.
   """
+  base = (await shared.spot_assets()).get(symbol)
 
   async def fills(stream: AsyncIterable[Fills]) -> AsyncIterator[Trade]:
     """The market's fills, as `Trade`s."""
     async for rows in stream:
       for row in rows:
         if row['s'] == symbol:
-          yield parse_stream_trade(row)
+          yield parse_stream_trade(row, base)
 
   async with shared.fills.subscribe(queue_size=queue_size, overflow=overflow) as stream:
     yield fills(stream)

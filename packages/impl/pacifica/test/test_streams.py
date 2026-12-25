@@ -14,7 +14,7 @@ from typed_pacifica import NetworkError as ClientNetworkError
 from typed_pacifica import Pacifica
 
 from tribulnation.pacifica.core import Shared
-from tribulnation.pacifica.market.markets import PacificaPerpMarket
+from tribulnation.pacifica.market.markets import PacificaPerpMarket, PacificaSpotMarket
 from tribulnation.sdk.core import NetworkError
 
 T0 = datetime(2026, 12, 23, 10, tzinfo=timezone.utc)
@@ -83,7 +83,15 @@ def shared(**streams: Any) -> Shared:
   """A `Shared` over a fake client with the given channels."""
   client = SimpleNamespace(
     streams=SimpleNamespace(**streams),
-    markets=SimpleNamespace(orderbook=AsyncMock(return_value=book(100))),
+    markets=SimpleNamespace(
+      info=AsyncMock(
+        return_value=[
+          {'symbol': 'BTC', 'instrument_type': 'perpetual', 'base_asset': 'BTC'},
+          {'symbol': 'SOL-USDC', 'instrument_type': 'spot', 'base_asset': 'SOL'},
+        ]
+      ),
+      orderbook=AsyncMock(return_value=book(100)),
+    ),
   )
   return Shared(client=cast(Pacifica, client), address='addr')
 
@@ -131,6 +139,23 @@ async def test_fills_are_shared_and_filtered():
   assert (sell.fee.amount, sell.fee.asset) == (Decimal('-0.01'), 'USDC')
   assert (buy.order_id, buy.qty, buy.maker) == (None, 3, False)
   assert (feed.opened, feed.closed) == (1, 1)
+
+
+async def test_spot_fills_pay_their_fee_in_the_asset_received():
+  """The stream sends every fee in USD: a buy's is turned into SOL at the fill's price."""
+  feed = Feed()
+  market = PacificaSpotMarket(
+    shared=shared(account_trades=feed.manager), symbol='SOL-USDC'
+  )
+  async with market.trades_stream() as stream:
+    feed.queue.put_nowait(
+      [fill('SOL-USDC', ts=side, f=Decimal(3)) for side in ('open_long', 'open_short')]
+    )
+    trades = aiter(stream)
+    buy, sell = await anext(trades), await anext(trades)
+  assert buy.fee is not None and sell.fee is not None
+  assert (buy.qty, buy.fee.amount, buy.fee.asset) == (3, Decimal('0.03'), 'SOL')
+  assert (sell.qty, sell.fee.amount, sell.fee.asset) == (-3, 3, 'USDC')
 
 
 async def test_a_dropped_stream_raises_and_can_be_reopened():

@@ -44,15 +44,12 @@ def reduce_only(settings: Settings) -> bool:
 
 
 def order_request(
-  symbol: str, order: Order, settings: Settings = {}
+  symbol: str, order: Order, *, reduce_only: bool = False
 ) -> RestingLimitOrder | ImmediateLimitOrder:
   """Pacifica's request for an SDK order: always a limit order, `GTC` for `LIMIT`, `ALO`
   for `POST_ONLY` and `IOC` for `MARKET`.
 
   Not Pacifica's own market order: it is bounded by a slippage percentage, not a price.
-
-  Raises:
-    ValueError: The settings are not Pacifica's (see `reduce_only`).
   """
   qty = to_decimal(order['qty'])
   side = 'bid' if qty > 0 else 'ask'
@@ -65,7 +62,7 @@ def order_request(
       price=price,
       amount=amount,
       tif='IOC',
-      reduce_only=reduce_only(settings),
+      reduce_only=reduce_only,
     )
   else:
     request = RestingLimitOrder(
@@ -74,7 +71,7 @@ def order_request(
       price=price,
       amount=amount,
       tif='ALO' if order['type'] == 'POST_ONLY' else 'GTC',
-      reduce_only=reduce_only(settings),
+      reduce_only=reduce_only,
     )
   client_id = order.get('client_order_id')
   if client_id is not None:
@@ -83,7 +80,7 @@ def order_request(
 
 
 async def place_order(
-  shared: Shared, symbol: str, order: Order, settings: Settings = {}
+  shared: Shared, symbol: str, order: Order, *, reduce_only: bool
 ) -> OrderResponse:
   """Send one order. The reply is only its id, so `filled_qty` is `None`.
 
@@ -93,9 +90,8 @@ async def place_order(
     BadRequest: The client order id was already used, so the earlier order may rest; or
       the order is invalid and was not sent.
     ApiError: The outcome is unknown: this order may rest.
-    ValueError: The settings are not Pacifica's.
   """
-  request = order_request(symbol, order, settings)
+  request = order_request(symbol, order, reduce_only=reduce_only)
 
   async def send() -> CreatedOrder:
     """Send it. A client `BadRequest` proves nothing was placed; every unknown outcome,
@@ -194,10 +190,8 @@ async def query_order(shared: Shared, symbol: str, id: str) -> OrderState | None
 async def open_orders(shared: Shared, symbol: str) -> Sequence[OrderState]:
   """The account's resting limit orders in the market; stop, take-profit and TWAP orders
   are left out."""
-  account = shared.require_account()
-  found = await shared.call(lambda: shared.client.orders.open(account))
   return [
     order_state(o, price=o['price'], active=True)
-    for o in found['data']
-    if o['symbol'] == symbol and o['order_type'] == 'limit'
+    for o in await shared.open_orders(ttl=None)
+    if o['symbol'] == symbol
   ]
