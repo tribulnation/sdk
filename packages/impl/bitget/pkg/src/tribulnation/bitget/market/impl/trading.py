@@ -1,5 +1,5 @@
-"""Trading a USDT-margined perpetual or a spot-margin pair on a Unified Trading
-Account (UTA).
+"""Trading a USDT-margined perpetual, a spot-margin pair or a spot pair on a Unified
+Trading Account (UTA).
 
 Perpetual orders go on cross margin in one-way position mode, the account's settings
 this adapter supports: a Classic account and the USDC product line raise
@@ -8,8 +8,8 @@ hedge-mode account is refused by Bitget itself (it requires a `posSide`).
 
 Spot-margin (`MARGIN`) orders trade the pair's spot book on the unified pool: a sell of
 more base than the pool holds auto-borrows the rest at placement, and a buy repays
-debt first (the account's `repayMode: auto`). Bitget takes no `marginMode` or
-`reduceOnly` on them.
+debt first (the account's `repayMode: auto`). Spot (`SPOT`) orders trade the same book
+with the coins the pool owns. Bitget takes no `marginMode` or `reduceOnly` on either.
 """
 
 from typing_extensions import Any, Literal, TypedDict, cast
@@ -49,7 +49,7 @@ class BitgetSettings(TypedDict, total=False):
   """Time in force a `LIMIT` order is sent with: `gtc` (rests, the default), `ioc` or
   `fok`."""
   reduce_only: bool
-  """Only reduce the position. Perpetuals only: a spot-margin order refuses it."""
+  """Only reduce the position. Perpetuals only: spot and spot-margin orders refuse it."""
 
 
 NOT_FOUND_CODES = frozenset({'25204', '40768', '43001'})
@@ -63,7 +63,7 @@ seen live), size over the balance (`40762`), insufficient balance (`43012`), und
 minimum order value (`45110`). Malformed requests (`BadRequest`) are refusals too; any other
 error stays an ambiguous `ApiError`."""
 
-TradingProduct = Literal['USDT-FUTURES', 'MARGIN']
+TradingProduct = Literal['USDT-FUTURES', 'MARGIN', 'SPOT']
 """The categories this adapter trades."""
 
 TERMINAL_STATUSES = frozenset({'filled', 'cancelled', 'canceled', 'rejected'})
@@ -101,26 +101,24 @@ def trading_product(market: MarketMixin) -> TradingProduct:
   """The market's category, when it is one this adapter trades.
 
   Raises:
-    NotImplementedError: Not a `USDT-FUTURES` or `MARGIN` market.
+    NotImplementedError: A USDC-margined perpetual.
   """
   product = market.product
-  if product == PERP or product == MARGIN:
-    return product
+  if product == 'USDC-FUTURES':
+    raise NotImplementedError(f'Trading is not implemented for Bitget {product}.')
   else:
-    raise NotImplementedError(
-      f'Bitget trading is implemented for USDT-FUTURES and MARGIN only, not {product}.'
-    )
+    return product
 
 
 def order_request(
   market: MarketMixin, order: Order, settings: BitgetSettings
 ) -> LimitOrderRequest:
   """The UTA `place-order` request placing `order`: on cross margin for a perpetual,
-  on the unified pool (auto-borrowing) for a spot-margin pair.
+  on the unified pool for a spot-margin (auto-borrowing) or spot pair.
 
   Raises:
-    NotImplementedError: `reduce_only` was asked of a spot-margin order, which Bitget
-      does not take: sending the order without it would place a different order.
+    NotImplementedError: `reduce_only` was asked of a spot or spot-margin order, which
+      Bitget does not take: sending the order without it would place a different order.
   """
   qty = to_decimal(order['qty'])
   product = trading_product(market)
@@ -138,8 +136,8 @@ def order_request(
   if (client_oid := order.get('client_order_id')) is not None:
     request['clientOid'] = client_oid
   if (reduce_only := settings.get('reduce_only')) is not None:
-    if product == MARGIN:
-      raise NotImplementedError('Bitget spot-margin orders take no reduce-only flag.')
+    if product != PERP:
+      raise NotImplementedError(f'Bitget {product} orders take no reduce-only flag.')
     request['reduceOnly'] = 'yes' if reduce_only else 'no'
   return request
 
@@ -158,12 +156,11 @@ def parse_order_info(info: OrderInfo) -> OrderState:
 
 
 async def require_trading(self: MarketMixin) -> TradingProduct:
-  """Refuse to trade anywhere but a UTA account's USDT-margined perpetuals and
-  spot-margin pairs; the market's category otherwise.
+  """Refuse to trade a USDC-margined perpetual or on a Classic account; the market's
+  category otherwise.
 
   Raises:
-    NotImplementedError: Not a `USDT-FUTURES` or `MARGIN` market, or a Classic
-      account.
+    NotImplementedError: A USDC-margined perpetual, or a Classic account.
   """
   product = trading_product(self)
   if not await self.is_uta():
@@ -285,17 +282,22 @@ async def replace_order(
 ) -> OrderResponse:
   """Replace resting order `id` with `order`.
 
-  On a perpetual, an order with nothing filled, of the same side and time in force, is
-  modified in place (`modify-order` with `autoCancel`, so a failed modify leaves
-  nothing resting) and the answer's order ID returned. Any other is cancelled and
+  On a perpetual or a spot pair, an order with nothing filled, of the same side and
+  time in force, is modified in place (`modify-order` with `autoCancel`, so a failed
+  modify leaves nothing resting) and the answer's order ID returned. A modified order
+  keeps its client order ID, so a spot order given a different one is not modified. Any other is cancelled and
   `order` placed anew: Bitget's modified `qty` is the order's total size, filled part
   included. A spot-margin order is always cancelled and placed anew, so the borrow
   taken at placement follows the new order alone.
 
   Raises:
     OrderRejected: Bitget refused the modification; `id` is cancelled.
+    NotImplementedError: `reduce_only` was asked of a spot order; `id` still rests.
   """
   product = await require_trading(self)
+  if product == 'SPOT':
+    # Refuses `reduce_only` before the resting order is touched.
+    order_request(self, order, venue_settings(settings))
   info = None if product == MARGIN else await order_info(self, id)
   qty = to_decimal(order['qty'])
   modifiable = (
@@ -304,6 +306,7 @@ async def replace_order(
     and info['cumExecQty'] == 0
     and info['side'] == ('buy' if qty > 0 else 'sell')
     and info['timeInForce'] == time_in_force(order, venue_settings(settings))
+    and (product == PERP or order.get('client_order_id') in (None, info['clientOid']))
   )
   if modifiable:
     try:
@@ -338,7 +341,7 @@ async def query_order(self: MarketMixin, id: str) -> OrderState | None:
   A Classic account finds resting orders only (the scan of `open_orders`).
   """
   self.require_account_surface()
-  if self.product in (PERP, MARGIN) and await self.is_uta():
+  if await self.is_uta():
     info = await order_info(self, id)
     return None if info is None else parse_order_info(info)
   else:

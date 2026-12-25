@@ -1,10 +1,9 @@
 from .account import (
   classic_mix_account,
+  coin_balance,
   perp_position,
-  spot_collateral,
-  spot_position,
+  spot_balances,
   uta_perp_collateral,
-  uta_pool,
 )
 from .candles import CANDLE_INTERVALS, perp_candles, spot_candles
 from .history import funding_rates, interest_pair, interest_payments, trades_history
@@ -31,6 +30,7 @@ __all__ = [
   'Product',
   'VenueMixin',
   'classic_mix_account',
+  'coin_balance',
   'depth_stream',
   'funding_rates',
   'interest_pair',
@@ -46,11 +46,9 @@ __all__ = [
   'perp_candles',
   'perp_depth_limit',
   'perp_position',
+  'spot_balances',
   'spot_candles',
-  'spot_collateral',
-  'spot_position',
   'trades_history',
   'trades_stream',
   'uta_perp_collateral',
-  'uta_pool',
 ]

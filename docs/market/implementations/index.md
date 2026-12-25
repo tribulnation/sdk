@@ -19,7 +19,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [dYdX](dydx.md) — perpetuals only; subaccounts as the exchange qualifier
 - [Hyperliquid](hyperliquid.md) — spot and perpetuals, several exchanges under one venue
 - [MEXC](mexc.md) — spot only
-- [Bitget](bitget.md) — spot and USDT-, USDC- and coin-margined perpetual data; account reads on spot and USDT only
+- [Bitget](bitget.md) — spot and USDT-, USDC- and coin-margined perpetual data; account reads and UTA trading on spot, spot margin and USDT
 - [Coinbase](coinbase.md) — spot only; authenticated access recommended, explicit public fallback
 - [Kraken](kraken.md) — spot and USD linear perpetuals, trading on both; separate Spot and Futures API keys, altname spot market ids
 

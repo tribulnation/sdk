@@ -908,6 +908,7 @@ methods:
         aster: {market_id: 'aster:spot:ASTERUSDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         bingx: {market_id: 'bingx:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
+        bitget: {market_id: 'bitget:spot:BTCUSDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         okx: {market_id: 'okx:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base_total: '1200.0', base_free: '1000.0', quote_total: '9875.20', quote_free: '7640.00'}
         nado: {market_id: 'nado:spot:KBTC', base_total: '0.05', base_free: '0.05', quote_total: '9875.20', quote_free: '7640.00'}
@@ -931,6 +932,7 @@ methods:
         aster: {market_id: 'aster:spot:ASTERUSDT', base: 'ASTER', quote: 'USDT'}
         bingx: {market_id: 'bingx:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
+        bitget: {market_id: 'bitget:spot:BTCUSDT', base: 'BTC', quote: 'USDT'}
         okx: {market_id: 'okx:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base: 'GRVT', quote: 'USDT'}
         nado: {market_id: 'nado:spot:KBTC', base: 'KBTC', quote: 'USDT0'}

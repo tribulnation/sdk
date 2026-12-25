@@ -51,7 +51,7 @@ everywhere. Either field is `None` on fills that don't report it:
 | Binance | No trading | History and stream | Stream |
 | BingX | `newClientOrderId` (spot), `clientOrderId` (perpetuals, no capitals): 1 to 40 letters, digits or `_`; 32 hex digits generated when none is given | History; spot stream | Spot stream; perpetual history |
 | Bit2Me | `clientOrderId` | History and stream | History and stream |
-| Bitget | `clientOid` (UTA `usdt` and `margin`); 32 hex digits generated | History and stream | UTA history and stream; Classic futures stream |
+| Bitget | `clientOid` (UTA `spot`, `usdt` and `margin`); 32 hex digits generated | History and stream | UTA history and stream; Classic futures stream |
 | Bybit | `orderLinkId`, up to 36 characters | History and stream | History and stream |
 | Coinbase | `client_order_id` | History and stream | Stream |
 | dYdX | Ignored | Stream | — |

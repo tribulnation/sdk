@@ -2,7 +2,8 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed; implemented, not release-verified; builds on
+1. Status: proposed; implemented, not release-verified; amended by
+   [ADR 0088](0088-bitget-trades-spot.md) (spot trades too); builds on
    [ADR 0060](0060-bitget-qualifies-uta.md) and [ADR 0043](0043-order-rejected.md)
 2. Date: 2026-11-17
 

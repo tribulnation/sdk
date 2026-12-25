@@ -6,25 +6,17 @@ pool (`account.assets`) every product line draws on. Each read below dispatches 
 account's detected mode.
 """
 
-from typing_extensions import Literal
+from typing_extensions import Literal, Mapping
+from datetime import timedelta
 from decimal import Decimal
 import asyncio
 
-from tribulnation.sdk.market import Collateral, PerpCollateral, PerpPosition, Position
+from tribulnation.sdk.market import Balance, PerpCollateral, PerpPosition, Position
 from typed_bitget.classic.mix.account.get import MixAccountAsset
-from typed_bitget.classic.spot.account.assets import SpotAccountAsset
 from typed_bitget.uta.account.assets import AccountAsset, AccountAssets
 
 from .mixin import VenueMixin
 from .parse import MARGIN_COIN, PERP
-
-
-async def classic_spot_asset(self: VenueMixin, coin: str) -> SpotAccountAsset | None:
-  """One coin's row in a Classic account's spot wallet, if it has one."""
-  rows = await self.call(
-    lambda: self.client.classic.spot.account.assets(coin=coin, validate=self.validate)
-  )
-  return next((r for r in rows if r['coin'] == coin), None)
 
 
 async def uta_assets(self: VenueMixin) -> AccountAssets:
@@ -41,19 +33,47 @@ async def uta_coin(self: VenueMixin, coin: str) -> AccountAsset | None:
   return next((a for a in assets['assets'] if a['coin'] == coin), None)
 
 
-async def spot_position(self: VenueMixin, base: str) -> Position:
-  """The base-asset balance backing a spot market, orders and holds included.
+async def spot_balances(
+  self: VenueMixin, *, ttl: timedelta | None
+) -> Mapping[str, Balance]:
+  """Every coin's spot balance, from one read shared by the client's spot markets.
 
-  On a UTA it is what the pool owns of the coin, borrowed coins not yet sold included
-  (`spot_holding`), never what it owes: a borrowed-and-sold short is the margin pair's
-  position, so spot reads 0 for it rather than repeating the margin pair's figure.
+  On a UTA, `total` is what the pool owns of the coin, borrowed coins not yet sold
+  included (`spot_holding`), never what it owes: a borrowed-and-sold short is the margin
+  pair's position, so spot reads 0 for it rather than repeating the margin pair's figure.
+  `free` is Bitget's `available`, floored at 0: Bitget reports it negative while the
+  coin is owed.
   """
-  if await self.is_uta():
-    return Position(size=spot_holding(await uta_coin(self, base)))
-  asset = await classic_spot_asset(self, base)
-  if asset is None:
-    return Position()
-  return Position(size=asset['available'] + asset['frozen'] + asset['locked'])
+
+  async def fetch() -> Mapping[str, Balance]:
+    if await self.is_uta():
+      return {
+        a['coin']: Balance(total=spot_holding(a), free=max(a['available'], Decimal(0)))
+        for a in (await uta_assets(self))['assets']
+      }
+    else:
+      rows = await self.call(
+        lambda: self.client.classic.spot.account.assets(validate=self.validate)
+      )
+      return {
+        r['coin']: Balance(
+          total=r['available'] + r['frozen'] + r['locked'], free=r['available']
+        )
+        for r in rows
+      }
+
+  return await self.cache.reads.read('spot.balances', fetch, ttl=ttl)
+
+
+def coin_balance(balances: Mapping[str, Balance], coin: str) -> Balance:
+  """One coin's balance; Bitget omits the coins it holds none of."""
+  return balances.get(coin) or Balance(total=Decimal(0), free=Decimal(0))
+
+
+async def spot_position(self: VenueMixin, base: str) -> Position:
+  """The whole spot balance of one coin, as a position."""
+  balances = await spot_balances(self, ttl=None)
+  return Position(size=coin_balance(balances, base).total)
 
 
 def margin_exposure(row: AccountAsset | None) -> Decimal:
@@ -88,28 +108,6 @@ async def margin_position(self: VenueMixin, base: str) -> Position:
   into `debt`, so it is in this figure before the ledger books it.
   """
   return Position(size=margin_exposure(await uta_coin(self, base)))
-
-
-async def spot_collateral(self: VenueMixin, quote: str) -> Collateral:
-  """The quote-asset balance backing a spot market: total held, and the free part."""
-  if await self.is_uta():
-    row = await uta_coin(self, quote)
-    if row is None:
-      return Collateral(equity=Decimal(0), free_collateral=Decimal(0))
-    return Collateral(equity=row['balance'], free_collateral=row['available'])
-  asset = await classic_spot_asset(self, quote)
-  if asset is None:
-    return Collateral(equity=Decimal(0), free_collateral=Decimal(0))
-  return Collateral(
-    equity=asset['available'] + asset['frozen'] + asset['locked'],
-    free_collateral=asset['available'],
-  )
-
-
-async def uta_pool(self: VenueMixin) -> Collateral:
-  """A UTA account's whole unified pool, valued in USD."""
-  assets = await uta_assets(self)
-  return Collateral(equity=assets['accountEquity'], free_collateral=assets['effEquity'])
 
 
 async def classic_mix_account(self: VenueMixin, symbol: str) -> MixAccountAsset:

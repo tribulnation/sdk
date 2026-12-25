@@ -200,7 +200,12 @@ def test_spot_rules_derive_sizes_from_decimal_place_counts():
     Decimal('0.002'),
     Decimal('0.002'),
   )
+  assert (rules.base, rules.quote) == ('BTC', 'USDT')
   assert rules.api and rules.fee_asset is None
+  crypto_quoted = parse_spot_rules(
+    cast(SpotSymbol, {**SPOT_SYMBOL, 'quoteCoin': 'BTC'})
+  )
+  assert rules.min_value is not None and crypto_quoted.min_value is None
   halted = parse_spot_rules(cast(SpotSymbol, {**SPOT_SYMBOL, 'status': 'halt'}))
   assert not halted.api
 

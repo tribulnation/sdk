@@ -1,50 +1,59 @@
 """Bitget's spot market."""
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import (
+  Any,
+  AsyncContextManager,
+  AsyncIterable,
+  Literal,
+  Sequence,
+)
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import Decimal
 
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
   Book,
   Candle,
   CandleInterval,
-  Collateral,
-  Market,
   Order,
   OrderResponse,
   OrderState,
-  Position,
-  Rules,
   Settings,
+  SpotBalances,
+  SpotMarket as _SpotMarket,
+  SpotRules,
   Trade,
 )
+from tribulnation.sdk.util import inactive_fill, wait_final
 
 from .impl import (
   CANDLE_INTERVALS,
   MarketMixin,
-  Product,
+  coin_balance,
   depth_stream,
   open_orders,
   parse_book,
   parse_spot_rules,
+  spot_balances,
   spot_candles,
-  spot_collateral,
-  spot_position,
   trades_history,
   trades_stream,
 )
+from .impl import trading
 
 
 @dataclass(kw_only=True, frozen=True)
-class SpotMarket(MarketMixin, Market):
-  """One Bitget spot pair, e.g. `BTCUSDT`."""
+class SpotMarket(MarketMixin, _SpotMarket):
+  """One Bitget spot pair, e.g. `BTCUSDT`.
+
+  Trading needs a Unified Trading Account (UTA) and spends only what the pool owns
+  (see `impl.trading`).
+  """
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
 
   @property
-  def product(self) -> Product:
+  def product(self) -> Literal['SPOT']:
     return 'SPOT'
 
   @property
@@ -75,7 +84,7 @@ class SpotMarket(MarketMixin, Market):
     """Subscribe to the market order book."""
     return depth_stream(self, levels=levels, queue_size=queue_size, overflow=overflow)
 
-  async def rules(self, *, refetch: bool = False) -> Rules:
+  async def rules(self, *, refetch: bool = False) -> SpotRules:
     """Fetch the market rules from the public symbol catalogue.
 
     Args:
@@ -112,26 +121,40 @@ class SpotMarket(MarketMixin, Market):
     """Subscribe to your real-time trades."""
     return trades_stream(self, queue_size=queue_size, overflow=overflow)
 
-  async def position(self, *, ttl: timedelta | None = None) -> Position:
-    """Fetch your base-asset balance in the market."""
-    symbols = await self.spot_symbols()
-    return await spot_position(self, symbols[self.symbol]['baseCoin'])
-
-  async def collateral(self, *, ttl: timedelta | None = None) -> Collateral:
-    """Fetch the quote-asset balance backing this market."""
-    symbols = await self.spot_symbols()
-    return await spot_collateral(self, symbols[self.symbol]['quoteCoin'])
-
-  async def available_notional(self, *, ttl: timedelta | None = None) -> Decimal:
-    """Fetch the free quote-asset balance."""
-    return (await self.collateral()).free_collateral
+  async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
+    """Fetch the pair's base and quote balances; see `impl.account.spot_balances`."""
+    rules = await self.rules()
+    balances = await spot_balances(self, ttl=ttl)
+    return SpotBalances(
+      base=coin_balance(balances, rules.base), quote=coin_balance(balances, rules.quote)
+    )
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Not implemented: trading is not supported for Bitget."""
-    raise NotImplementedError('Trading is not implemented for Bitget.')
+    """Place an order; see `impl.trading.place_order`."""
+    response = await trading.place_order(self, order, settings=settings)
+    if response.filled_qty is not None:
+      return response
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
-    """Not implemented: trading is not supported for Bitget."""
-    raise NotImplementedError('Trading is not implemented for Bitget.')
+    """Cancel an order; see `impl.trading.cancel_order`."""
+    return await trading.cancel_order(self, id)
+
+  async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
+    """Cancel every open spot order on the pair in one request."""
+    return await trading.cancel_open_orders(self)
+
+  async def replace_order(
+    self, id: str, order: Order, *, settings: Settings = {}
+  ) -> OrderResponse:
+    """Replace a resting order; see `impl.trading.replace_order`."""
+    return await trading.replace_order(self, id, order, settings=settings)
+
+  async def query_order(self, id: str) -> OrderState | None:
+    """The state of an order, resting or done; see `impl.trading.query_order`."""
+    return await trading.query_order(self, id)

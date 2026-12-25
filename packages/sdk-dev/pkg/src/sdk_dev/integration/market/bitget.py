@@ -25,9 +25,9 @@ from tribulnation.sdk.core import PaginatedResponse
 from tribulnation.sdk.market import (
   Book,
   Candle,
-  Collateral,
   PerpCollateral,
   Rules,
+  SpotBalances,
   Ticker,
 )
 from ..support import describe_exception
@@ -153,7 +153,7 @@ async def collect(sdk: MarketSDK, account_id: str, public: bool, results: Result
   end = datetime.now(timezone.utc)
   start = end - timedelta(days=30)
   async with venue:
-    spot = await venue.exchange('spot')
+    spot = await venue.spot_exchange('spot')
     perp = await venue.perp_exchange('usdt')
     await results.attempt('exchanges', venue.exchanges)
     spot_market = await spot.market(SYMBOL)
@@ -197,10 +197,7 @@ async def collect(sdk: MarketSDK, account_id: str, public: bool, results: Result
     await results.attempt('spot.open_orders', spot_market.open_orders)
     if public:
       return
-    # Bitget's spot pool is still a venue method: the base `Exchange` dropped it in
-    # SDK 3.0 (ADR 0051), and Bitget has not moved to `SpotExchange.balance` yet.
-    spot_pool: Callable[[], Awaitable[Collateral]] = getattr(spot, 'collateral')
-    await results.attempt('spot.collateral.pool', spot_pool)
+    await results.attempt('spot.balances', spot_market.balances)
     await results.subscribes('spot.trades_stream', spot_market.trades_stream)
     await results.attempt('perp.perp_collateral', perp_market.perp_collateral)
     await results.attempt('perp.perp_collateral.pool', perp.perp_collateral)
@@ -396,12 +393,11 @@ def test_spot_open_orders(bitget: Results):
     assert isinstance(bitget.check('spot.open_orders'), list)
 
 
-def test_spot_collateral_pool(bitget: Results):
-  """The exchange-level spot pool exists only on UTA; Classic refuses it."""
-  if is_classic(bitget):
-    bitget.expect('spot.collateral.pool', NotImplementedError)
-  else:
-    assert bitget.check('spot.collateral.pool').equity >= 0
+def test_spot_balances(bitget: Results):
+  """Both coins are read, on either account mode, what is free within what is owned."""
+  balances: SpotBalances = bitget.check('spot.balances')
+  for balance in (balances.base, balances.quote):
+    assert 0 <= balance.free <= balance.total
 
 
 def test_spot_trades_stream(bitget: Results):
