@@ -156,6 +156,24 @@ async def test_an_unfilled_order_is_modified_in_place(
   assert listed.id == new.id and listed.price == Decimal('0.0021')
 
 
+async def test_numbers_are_sent_as_plain_digits(fake: 'FakeBitget', market: PerpMarket):
+  """The SDK's rounding helpers normalize 2000 to `2E+3`, and a small price prints as
+  `1E-7`: neither placing, modifying nor setting the leverage sends an exponent."""
+  r = await market.place_order(
+    {'type': 'POST_ONLY', 'qty': Decimal('2E+3'), 'price': Decimal('1E-7')}
+  )
+  [body] = placed(fake)
+  assert (body['qty'], body['price']) == ('2000', '0.0000001')
+  await market.replace_order(
+    r.id, {'type': 'POST_ONLY', 'qty': Decimal('3E+3'), 'price': Decimal('2E-7')}
+  )
+  [modify] = [p for _, e, p in fake.requests if e == 'trade/modify-order']
+  assert (modify['qty'], modify['price']) == ('3000', '0.0000002')
+  await market.set_leverage(Decimal('1E+1'))
+  [leverage] = [p for _, e, p in fake.requests if e == 'account/set-leverage']
+  assert leverage['leverage'] == '10'
+
+
 async def test_a_partly_filled_order_is_cancelled_and_placed_anew(
   fake: 'FakeBitget', market: PerpMarket
 ):
