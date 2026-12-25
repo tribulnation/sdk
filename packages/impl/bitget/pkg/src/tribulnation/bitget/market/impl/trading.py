@@ -310,7 +310,8 @@ async def replace_order(
       result = await self.call(
         lambda: self.client.uta.trade.order.modify(
           order_id=id,
-          qty=str(abs(qty)),
+          # Typed `str`, so sent as is: `str` would send a normalized 200 as `2E+2`.
+          qty=f'{abs(qty):f}',
           price=to_decimal(order['price']),
           auto_cancel='yes',
           symbol=self.symbol,
