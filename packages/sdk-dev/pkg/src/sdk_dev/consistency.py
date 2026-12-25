@@ -30,7 +30,7 @@ Status = Literal['pass', 'fail', 'unavailable', 'excluded', 'deferred', 'limitat
 
 # Reviewed native ticker quote limitations, by venue and exchange: Bit2Me spot's stale
 # or zero tickers (ADRs 0014/0022), Extended's indicative RFQ tickers (ADR 0048),
-# RISEx's and Pacifica's tickers without a top of book (ADRs 0067/0085) and
+# RISEx's, Pacifica's and gTrade's tickers without a top of book (ADRs 0067/0085/0087) and
 # margin.trade's ticker sides its `l2Book` omits (ADR 0077).
 NATIVE_TICKER_SCOPES = frozenset(
   {
@@ -39,14 +39,15 @@ NATIVE_TICKER_SCOPES = frozenset(
     ('margin-trade', 'perp'),
     ('risex', 'perp'),
     ('pacifica', 'perp'),
+    ('gtrade', 'arbitrum-usdc'),
   }
 )
 RFQ_VENUES = frozenset({'extended'})
 """Venues whose native ticker limitation covers RFQ markets only, read from
 `rules().details['is_rfq']` (ADR 0048)."""
-QUOTELESS_TICKER_VENUES = frozenset({'risex', 'pacifica'})
+QUOTELESS_TICKER_VENUES = frozenset({'risex', 'pacifica', 'gtrade'})
 """Venues whose native ticker limitation covers missing ticker sides only: their
-tickers publish no best bid or ask (ADRs 0067/0085)."""
+tickers publish no best bid or ask (ADRs 0067/0085/0087)."""
 HIDDEN_LEVEL_VENUES = frozenset({'margin-trade'})
 """Venues whose native ticker limitation covers only ticker sides the book omits: every
 side the book shows must match the ticker (ADR 0077)."""
@@ -71,6 +72,19 @@ CATALOGUE_EXCLUSIONS = frozenset(
     ('gtrade', 'perp', 'polygon-weth'),
   }
 )
+CATALOGUE_MARKET_EXCLUSIONS = frozenset(
+  {
+    ('gtrade', 'perp', 'arbitrum-usdc:EUR/AUD'),
+    ('gtrade', 'perp', 'arbitrum-usdc:GBP/CAD'),
+    ('gtrade', 'perp', 'arbitrum-usdc:GBP/JPY'),
+    ('gtrade', 'perp', 'arbitrum-usdc:USD/CAD'),
+    ('gtrade', 'perp', 'arbitrum-usdc:USD/CNH'),
+    ('gtrade', 'perp', 'arbitrum-usdc:USD/JPY'),
+    ('gtrade', 'perp', 'arbitrum-usdc:USD/SGD'),
+  }
+)
+"""Markets left out of an exchange the SDK serves, each by name so that a new one still
+fails: gTrade sizes pairs not quoted in USD in USD notional, so the adapter omits them."""
 
 
 class StrictModel(BaseModel):
@@ -171,9 +185,20 @@ def catalogue_rows(catalogue: Catalogue, venue: str):
         yield kind, market_id, row
 
 
+SAMPLE_MARKETS = {
+  ('gtrade', 'arbitrum-usdc'): (
+    'arbitrum-usdc:1000BONK/USD',
+    'arbitrum-usdc:AAVE/USD',
+    'arbitrum-usdc:ETH/USD',
+  )
+}
+"""Named samples instead of an exchange's first three markets: gTrade's stocks and forex
+have no price while their session is closed, so these crypto markets trade around the clock."""
+
+
 def samples(venue: str, item: Discovery) -> list[str]:
   """Select deterministic coverage plus all established reference markets."""
-  selected = set(sorted(item.markets)[:3])
+  selected = set(SAMPLE_MARKETS.get((venue, item.exchange), sorted(item.markets)[:3]))
   for case in CASES.get(venue, []):
     exchange, market = case.market_id.split(':', 1)
     if exchange == item.exchange:
@@ -248,9 +273,15 @@ def coverage_missing(report: Payload, exchange: str | None, market: str) -> bool
   )
 
 
-def catalogue_excluded(venue: str, kind: str, exchange: str | None) -> bool:
+def catalogue_excluded(
+  venue: str, kind: str, exchange: str | None, market: str | None = None
+) -> bool:
   """Only previously agreed product deferrals are out of qualification scope."""
-  return (venue, kind, exchange) in CATALOGUE_EXCLUSIONS
+  return (venue, kind, exchange) in CATALOGUE_EXCLUSIONS or (
+    venue,
+    kind,
+    market,
+  ) in CATALOGUE_MARKET_EXCLUSIONS
 
 
 def catalogue_delisted(
@@ -289,7 +320,7 @@ def inventory(payload: Payload, catalogue: Catalogue) -> dict[str, str | None]:
         else 'depth+tickers'
       )
   for kind, market, row in catalogue_rows(catalogue, payload.venue):
-    excluded = catalogue_excluded(payload.venue, kind, row.get('exchange'))
+    excluded = catalogue_excluded(payload.venue, kind, row.get('exchange'), market)
     expected[check_id('catalogue_identity', kind, market)] = (
       'out_of_scope' if excluded else None
     )
@@ -334,7 +365,7 @@ def verify_payload(
   deferred = {
     check_id('catalogue_coverage', kind, market)
     for kind, market, row in catalogue_rows(catalogue, report.venue)
-    if not catalogue_excluded(report.venue, kind, row.get('exchange'))
+    if not catalogue_excluded(report.venue, kind, row.get('exchange'), market)
     and coverage_missing(report, row.get('exchange'), market)
   }
   for id, method in expected.items():
@@ -386,7 +417,7 @@ def verify_payload(
     elif check.status != 'excluded' or check.code != 'unsupported':
       raise ValueError('Unsupported checks must be explicit exclusions')
   for kind, market, row in catalogue_rows(catalogue, report.venue):
-    if catalogue_excluded(report.venue, kind, row.get('exchange')):
+    if catalogue_excluded(report.venue, kind, row.get('exchange'), market):
       continue
     item = next(
       (item for item in report.discovery if item.exchange == row.get('exchange')), None
@@ -451,11 +482,11 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
 
   ADRs 0014/0022 permit Bit2Me spot's stale, zero or missing native ticker sides,
   ADR 0048 Extended's indicative tickers on RFQ markets (whose book is the RFQ
-  quotes), ADRs 0067/0085 RISEx's and Pacifica's missing ticker sides and ADR 0077
-  margin.trade perpetual ticker sides its book omits, against stable nonempty book
+  quotes), ADRs 0067/0085/0087 RISEx's, Pacifica's and gTrade's missing ticker sides and ADR
+  0077 margin.trade perpetual ticker sides its book omits, against stable nonempty book
   sides: not wrong IDs, failed requests, slow brackets, malformed/negative prices,
-  Extended order-book markets, RISEx or Pacifica ticker prices or margin.trade sides
-  the book shows.
+  Extended order-book markets, RISEx, Pacifica or gTrade ticker prices or margin.trade
+  sides the book shows.
   """
   parts: list[object] = json.loads(check.id)
   if (
@@ -832,7 +863,7 @@ async def collect(
 
   for kind, market_id, row in catalogue_rows(catalogue, venue):
     exchange_id = row.get('exchange')
-    if catalogue_excluded(venue, kind, exchange_id):
+    if catalogue_excluded(venue, kind, exchange_id, market_id):
       for name in ('catalogue_identity', 'catalogue_coverage'):
         report.checks.append(
           Check(
