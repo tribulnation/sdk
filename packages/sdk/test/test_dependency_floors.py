@@ -37,6 +37,7 @@ COMPATIBLE_IMPLEMENTATIONS = {
 
 NEW_IN_SDK_5_1 = {'okx', 'bingx', 'pacifica', 'edgex', 'gtrade'}
 
+
 def dependencies(path: Path) -> list[str]:
   """Read a package's declared runtime dependencies without importing its code."""
   return cast(list[str], tomllib.loads(path.read_text())['project']['dependencies'])
