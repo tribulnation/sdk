@@ -12,8 +12,8 @@ Fixed:
 2. **`replace_order` on `usdt` sends its quantity as plain digits** (#561). A quantity the
    SDK's rounding helpers had normalized, such as 200, was sent as `2E+2`.
 3. **`rules().fee_asset` is `None` on `spot`**; it was the quote coin. Bitget charges a fill
-   in the coin it delivers, so a buy of `BTCUSDT` pays its fee in BTC. Read the coin from
-   each fill's `fee.asset`.
+   in the coin it delivers, or in BGB, so a buy of `BTCUSDT` normally pays its fee in BTC.
+   Read the coin from each fill's `fee.asset`.
 
 Unchanged: placing and cancelling orders, every other read, and the Classic and UTA account
 modes. `spot` markets still do not trade.
