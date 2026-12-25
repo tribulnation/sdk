@@ -95,8 +95,8 @@ are ignored.
 
 Orders are calls to gTrade's contract, built here, checked and sent by your node, and
 followed on the chain. The venue's API is only read: a position can be closed while it is
-down, once the market has been read. This path has placed longs and shorts, partial and whole
-closes, and cancels on Arbitrum's testnet, not on Arbitrum itself yet.
+down, once the market has been read. This path has placed longs and shorts, with partial and
+whole closes, on Arbitrum and its testnet. Cancels have run on the testnet only.
 
 - `MARKET` only. `LIMIT`, `POST_ONLY` and `replace_order` raise `NotImplementedError`: a
   limit can fill worse than its price, and cannot close a position. Limit and stop orders

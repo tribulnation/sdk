@@ -52,7 +52,7 @@ per agent key, and give every order your own `client_order_id`, so that you can 
    USDC the wallet can spend and what it can open, and what the venue's caps leave.
 4. Trading: `MARKET` orders and cancels, sent to gTrade's contract through your node, about
    10 calls each. An order against a position closes it, and none fills worse than its
-   price. Tested on Arbitrum's testnet, not on Arbitrum itself yet.
+   price. Tested on Arbitrum and its testnet; cancels on the testnet only.
 
 `Report` snapshots one trader by address:
 
