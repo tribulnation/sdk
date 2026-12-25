@@ -13,7 +13,6 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from uuid import uuid4
 
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
@@ -249,10 +248,6 @@ class MarginMarket(MarketMixin, _MarginMarket):
     """Read this account's margin rates for the pair (UTA `fee-rate`, `MARGIN`)."""
     await self.require_uta()
     return await super().fees(refetch=refetch)
-
-  def random_client_order_id(self) -> str:
-    """A fresh 32-character client order ID, Bitget's maximum."""
-    return uuid4().hex
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None

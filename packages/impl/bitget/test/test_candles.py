@@ -86,11 +86,12 @@ async def test_half_open_windows_preserve_native_order(harness: Harness):
 
 
 async def test_trading_is_unimplemented_offline(harness: Harness):
-  """Check the deliberate trading gap on spot and USDC futures using a fixture client,
-  never a live account. USDT futures trade (`test_perp_trading.py`)."""
-  if harness.market.product == 'USDT-FUTURES':
-    pytest.skip('USDT futures trade on a UTA account: see test_perp_trading.py')
-  gap = 'Trading is not implemented|implemented for USDT-FUTURES and MARGIN only'
+  """Check the deliberate trading gap on USDC futures using a fixture client, never a
+  live account. Spot (`test_spot_trading.py`) and USDT futures
+  (`test_perp_trading.py`) trade."""
+  if harness.market.product != 'USDC-FUTURES':
+    pytest.skip('spot and USDT futures trade on a UTA account')
+  gap = 'Trading is not implemented'
   with pytest.raises(NotImplementedError, match=gap):
     await harness.market.place_order(
       {'type': 'LIMIT', 'qty': Decimal(1), 'price': Decimal(1)}

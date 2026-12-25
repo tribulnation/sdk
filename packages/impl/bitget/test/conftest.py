@@ -23,7 +23,7 @@ from typed_core.http import HttpClient
 
 from tribulnation.bitget.core import SdkMixin
 from tribulnation.bitget.market.impl import Cache
-from tribulnation.bitget.market import BitgetMarket, MarginMarket
+from tribulnation.bitget.market import BitgetMarket, MarginMarket, SpotMarket
 from tribulnation.bitget.market.perp_market import PerpMarket
 
 ACCESS_KEY = 'fake-access'
@@ -550,3 +550,149 @@ async def classic_margin(margin_fake: FakeMargin) -> MarginMarket:
   market = await venue_on(margin_fake, uta=False).market(f'margin:{PAIR}')
   assert isinstance(market, MarginMarket)
   return market
+
+
+# --- Spot (UTA `SPOT` category) ----------------------------------------------------
+
+SPOT_SYMBOL: dict[str, Any] = {
+  'symbol': PAIR,
+  'baseCoin': 'LIT',
+  'quoteCoin': 'USDT',
+  'minTradeAmount': Decimal('0.01'),
+  'maxTradeAmount': Decimal('900000000000000000000'),
+  'takerFeeRate': Decimal('0.001'),
+  'makerFeeRate': Decimal('0.001'),
+  'pricePrecision': 4,
+  'quantityPrecision': 2,
+  'minTradeUSDT': Decimal('1'),
+  'status': 'online',
+  'buyLimitPriceRatio': Decimal('0.1'),
+  'sellLimitPriceRatio': Decimal('0.1'),
+}
+"""The public spot row of LITUSDT, narrowed to the fields the mapping reads."""
+
+
+CLASSIC_LIT: dict[str, str] = {
+  'coin': 'LIT',
+  'available': '5',
+  'frozen': '2',
+  'locked': '1',
+  'limitAvailable': '0',
+  'uTime': NOW,
+}
+"""A Classic spot wallet row, as `spot/account/assets` lists it."""
+
+
+@dataclass
+class FakeSpot(FakeMargin):
+  """`FakeBitget`, trading the `SPOT` category of one pair with owned coins only."""
+
+  fee: Decimal = Decimal('0.001')
+
+  def handle(self, request: httpx.Request) -> httpx.Response:
+    """Serve a Classic spot wallet and a pool that reports owed coins as unavailable."""
+    path = request.url.path
+    if path == '/api/v2/spot/account/assets':
+      self.requests.append((request.method, path, {}))
+      return self.answer([CLASSIC_LIT])
+    if path == '/api/v3/account/assets':
+      self.requests.append((request.method, 'account/assets', {}))
+      rows = [self.lit.row('LIT'), self.usdt.row('USDT')]
+      # A live short of 548 LIT read `available` -548 (2026-11-21).
+      rows[0]['available'] = str(self.lit.free - self.lit.debt)
+      return self.answer({**ASSETS, 'assets': rows})
+    return super().handle(request)
+
+  def place(self, params: dict[str, Any]) -> httpx.Response:
+    """Place a spot order: what it spends is locked, never borrowed."""
+    if self.reject_code is not None:
+      return self.error(self.reject_code, self.reject_msg)
+    assert params['category'] == 'SPOT' and params['symbol'] == PAIR
+    assert params['orderType'] == 'limit'
+    assert 'marginMode' not in params and 'reduceOnly' not in params
+    order = Resting(
+      id=str(next(self.ids)),
+      client_oid=params.get('clientOid', ''),
+      side=params['side'],
+      price=Decimal(params['price']),
+      qty=Decimal(params['qty']),
+      tif=params['timeInForce'],
+    )
+    coin, spent = self.spends(order)
+    if spent > coin.free:
+      return self.error('43012', 'Insufficient balance')
+    self.orders[order.id] = order
+    coin.free -= spent
+    coin.locked += spent
+    crosses = (
+      order.price >= self.ask if order.side == 'buy' else order.price <= self.bid
+    )
+    if crosses and order.tif == 'post_only':
+      self.release(order)
+    elif crosses:
+      self.execute(order, min(order.qty, self.depth))
+    if order.tif in ('ioc', 'fok') and order.status not in ('filled', 'cancelled'):
+      self.release(order)
+    return self.answer({'orderId': order.id, 'clientOid': order.client_oid})
+
+  def spends(self, order: Resting) -> tuple[Coin, Decimal]:
+    """The coin and amount the unfilled part of `order` locks."""
+    rest = order.qty - order.filled
+    return (self.usdt, rest * order.price) if order.side == 'buy' else (self.lit, rest)
+
+  def execute(self, order: Resting, qty: Decimal):
+    """Fill `qty` of `order`, the fee taken from the coin it delivers."""
+    order.filled += qty
+    order.status = 'filled' if order.filled == order.qty else 'partially_filled'
+    if order.side == 'buy':
+      self.usdt.locked -= qty * order.price
+      self.lit.free += qty * (1 - self.fee)
+    else:
+      self.lit.locked -= qty
+      self.usdt.free += qty * order.price * (1 - self.fee)
+
+  def release(self, order: Resting):
+    """Cancel `order`, unlocking what it had left to spend."""
+    coin, rest = self.spends(order)
+    coin.locked -= rest
+    coin.free += rest
+    order.status = 'cancelled'
+
+  def modify(self, params: dict[str, Any]) -> httpx.Response:
+    """Modify a resting order in place: a spot order keeps its ID (seen live)."""
+    assert params['category'] == 'SPOT'
+    order = self.orders.get(params['orderId'])
+    if order is None or order.status not in ('new', 'partially_filled'):
+      return self.error('25204', 'Order does not exist')
+    self.release(order)
+    order.price, order.qty = Decimal(params['price']), Decimal(params['qty'])
+    coin, spent = self.spends(order)
+    coin.free -= spent
+    coin.locked += spent
+    order.status = 'new'
+    return self.answer({'orderId': order.id, 'clientOid': order.client_oid})
+
+
+def spot_on(fake: FakeSpot, *, uta: bool = True) -> SpotMarket:
+  """The LITUSDT spot market of a venue whose client talks to `fake`."""
+  venue = venue_on(fake, uta=uta)
+  venue.cache.spot = {PAIR: SPOT_SYMBOL}  # type: ignore[dict-item]
+  return SpotMarket(account=venue.account, cache=venue.cache, symbol=PAIR)
+
+
+@pytest.fixture
+def spot_fake() -> FakeSpot:
+  """A fresh unified pool with 1000 USDT and no LIT."""
+  return FakeSpot()
+
+
+@pytest.fixture
+def spot(spot_fake: FakeSpot) -> SpotMarket:
+  """The LITUSDT spot market on a Unified Trading Account."""
+  return spot_on(spot_fake)
+
+
+@pytest.fixture
+def classic_spot(spot_fake: FakeSpot) -> SpotMarket:
+  """The LITUSDT spot market on a Classic account."""
+  return spot_on(spot_fake, uta=False)

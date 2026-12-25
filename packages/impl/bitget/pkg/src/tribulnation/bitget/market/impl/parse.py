@@ -10,6 +10,7 @@ from tribulnation.sdk.market import (
   OrderState,
   PerpStats,
   Rules,
+  SpotRules,
   Ticker,
   Trade,
 )
@@ -175,23 +176,25 @@ def parse_perp_stats(
   )
 
 
-def parse_spot_rules(symbol: SpotSymbol) -> Rules:
-  """Map one spot symbol's trading rules onto `Rules`.
+def parse_spot_rules(symbol: SpotSymbol) -> SpotRules:
+  """Map one spot symbol's trading rules onto `SpotRules`.
 
   Bitget publishes decimal-place *counts* (`pricePrecision`, `quantityPrecision`)
   rather than tick and step sizes, so both are derived as powers of ten. The fee rates
   are the venue's default tier, not the account's. `minTradeAmount` is `0` on 1299 of
   1305 symbols, in which case the step size is the effective minimum. `minTradeUSDT`
-  is Bitget's USDT-denominated minimum notional, reported as `min_value` whatever the
-  quote coin. A fill is charged in the coin it delivers, or in BGB, so there is no one
+  is Bitget's minimum notional in USDT, while `min_value` is in the quote coin, so it is
+  `None` for pairs quoted in anything else. A fill is charged in the coin it delivers, or in BGB, so there is no one
   `fee_asset`.
   """
-  return Rules(
+  return SpotRules(
+    base=symbol['baseCoin'],
+    quote=symbol['quoteCoin'],
     fee_asset=None,
     tick_size=Decimal(10) ** -symbol['pricePrecision'],
     step_size=Decimal(10) ** -symbol['quantityPrecision'],
     fixed_min_qty=symbol['minTradeAmount'] or None,
-    min_value=symbol['minTradeUSDT'],
+    min_value=symbol['minTradeUSDT'] if symbol['quoteCoin'] == 'USDT' else None,
     max_qty=symbol['maxTradeAmount'],
     rel_min_price=1 - symbol['sellLimitPriceRatio'],
     rel_max_price=1 + symbol['buyLimitPriceRatio'],

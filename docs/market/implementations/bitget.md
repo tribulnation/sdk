@@ -12,9 +12,9 @@
 
 # Bitget Market
 
-> Spot, spot margin and USDT-, USDC- and coin-margined perpetuals. Trading covers USDT-margined
-> perpetuals and cross spot-margin pairs on a Unified Trading Account; everything else is
-> read-only. `tribulnation-bitget`, venue name
+> Spot, spot margin and USDT-, USDC- and coin-margined perpetuals. Trading covers spot,
+> USDT-margined perpetuals and cross spot-margin pairs on a Unified Trading Account;
+> everything else is read-only. `tribulnation-bitget`, venue name
 > `bitget`.
 
 See the [generic market interface](../index.md) for the shared method surface. This page
@@ -73,9 +73,11 @@ dropped).
     counts too. Every margin pair of a coin (`LINKUSDT`, `LINKUSDC`) reads this same
     figure, so count it once per account and coin. Accrued interest is added to the
     debt, so it is in the position before the ledger books it.
-  - On a UTA, the `spot` markets' `position()` is what the pool owns of the coin,
+  - On a UTA, the `spot` markets' `balances()` is what the pool owns of the coin,
     `balance + locked + debt`, never what it owes: a borrowed-and-sold short reads 0 on
-    `spot:LITUSDT` and minus its size on `margin:LITUSDT`, not twice.
+    `spot:LITUSDT` and minus its size on `margin:LITUSDT`, not twice. Coins a resting
+    margin sell has borrowed count until it fills or is cancelled: read net exposure from
+    the margin market.
   - `collateral()` is the unified pool, as on `usdt`, and `collateral_id()` is
     `<account>:usdt`; resolving `<account>:margin` gives the same pool.
   - `leverage()` is the account's listed cross `MARGIN` setting for the pair, else 1.
@@ -99,13 +101,19 @@ dropped).
   endpoints, so they answer the same on a Classic account, a UTA account and a
   `public=True` one. Account-scoped reads on `spot` and `usdt` dispatch on the account's mode;
   `usdc` account reads are not implemented.
-- **Trading is implemented for UTA `usdt` and `margin` only**; `usdt` on cross margin in one-way position mode.
-  On a Classic account, on `spot` and on `usdc`, `place_order` and `cancel_order` raise
+- **Trading is implemented for UTA `spot`, `usdt` and `margin`**; `usdt` on cross margin in one-way position mode.
+  On a Classic account and on `usdc`, `place_order` and `cancel_order` raise
   `NotImplementedError`, and so does `leverage` on a perpetual. Bitget itself refuses
-  orders from an account in hedge mode.
+  `usdt` orders from an account in hedge mode.
   - `LIMIT` is sent `gtc`, or with `settings['bitget']['time_in_force']` (`ioc` or `fok`).
     `POST_ONLY` is `post_only`, and `MARKET` is an `ioc` limit at the order's price, which
-    bounds it. `settings['bitget']['reduce_only']` sends `reduceOnly`.
+    bounds it. `settings['bitget']['reduce_only']` sends `reduceOnly` on `usdt`; `spot`
+    and `margin` refuse it.
+  - A `spot` order spends only coins the pool owns and never borrows. `qty` is in the base
+    coin for buys and sells alike, `MARKET` buys included. Unless the account pays its fees
+    in BGB, the fee of a fill is charged in the coin it delivers, so a buy of 10 leaves a
+    little less than 10: round what `balances()` says is free with
+    `rules.trunc_qty` before selling it; a remainder under the minimum cannot be sold.
   - Bitget's placement answers only the order ID. An immediate order (`ioc`, `fok` or
     `MARKET`) is read back once, and `filled_qty` is its final fill if it is already done,
     else `None`.
@@ -113,15 +121,18 @@ dropped).
     done, with no other request; otherwise it polls `order-info` until the order is done.
     An IOC that matched nothing is cancelled by Bitget, not refused: it confirms `0`.
   - A malformed request (`BadRequest`) and the codes `22002` (no position to reduce),
+    `40092` (service unavailable to the account for regulatory or eligibility reasons),
     `40762` (size over the balance), `43012` (insufficient balance) and `45110` (under the
     minimum order value) raise `OrderRejected`. Any other error stays an ambiguous
     `ApiError`.
   - `cancel_order` of an order Bitget does not know (`25204`) raises `OrderNotFound`.
     `cancel_open_orders` cancels the symbol in one request, and with nothing open it
     returns an empty result.
-  - `replace_order` modifies an order in place (with `autoCancel`) when nothing of it is
+  - On `spot` and `usdt`, `replace_order` modifies an order in place (with `autoCancel`) when nothing of it is
     filled and the side and time in force are unchanged. Otherwise it cancels the order
-    and places the new one, because Bitget's modified `qty` includes the filled part.
+    and places the new one, because Bitget's modified `qty` includes the filled part. A modified order keeps its
+    client order ID, so a `spot` order replaced under a different one is cancelled and
+    placed too.
   - `leverage` is the symbol's cross row of the account settings. It raises `ValueError`
     until a cross leverage has been set for the symbol. `collateral_id` is the unified
     pool `<account>:usdt`.
@@ -131,9 +142,10 @@ dropped).
   rates are the venue's default tier, not the account's; nonzero `feeRateUpRatio`
   leaves public contract fees unknown until its composition is verified. Active futures
   products use the quote coin as `fee_asset`; on `spot` it is `None`, since a fill is
-  charged in the coin it delivers, or in BGB. Futures
-  `min_value` is reported only for `usdt`: Bitget's `minTradeUSDT` cannot be reported
-  as USDC without conversion, so it is `None` for `usdc`.
+  charged in the coin it delivers, or in BGB. On
+  `spot` and futures, `min_value` is reported only for pairs quoted in USDT: Bitget's
+  `minTradeUSDT` is a USDT amount, so elsewhere it is `None`, and an order under it is
+  refused by Bitget.
 - **`depth`** on `spot` takes any `levels` (150 a side by default); on futures the venue
   serves a fixed depth of 1, 5, 15, 50 or 100 levels, so a request is served by the next
   size up and trimmed. **`depth_stream`** folds the `books` channel (a full snapshot, then
@@ -167,15 +179,11 @@ dropped).
   ("User not logged in"), typed-bitget 0.6.1+ closes the private connection, so running
   private streams raise `NetworkError`, and the next subscribe opens a fresh connection
   and logs in there (a `30004` subscribe is retried that way, with backoff).
-- SDK 3.0 removed the spot stand-ins from `Market` (ADR 0051); this venue does not map spot `balances` or collateral IDs yet, so the spot `position`, `collateral` and `available_notional` below are the
-  adapter's own methods, reachable on its concrete `SpotMarket`/`SpotExchange` only.
-- **`position`** on `spot` is the base-coin balance (available, frozen and locked on
-  Classic; the unified pool's `balance` on UTA). **`perp_position`** nets a hedge-mode
-  account's long and short rows into one signed size.
-- **`collateral`** on a spot market is the quote-coin balance (`equity` = total,
-  `free_collateral` = available); `available_notional` is that free part. The
-  exchange-level pool (`collateral('bitget:spot')`) is the unified pool on UTA and
-  unsupported on Classic, whose spot wallet has no pool-level figure.
+- **`balances`** on `spot` are the pair's two coins, `total` (what is owned, locked in
+  orders included) and `free` (what can be spent): the spot wallet's on Classic, the
+  unified pool's on UTA. `collateral_ids()` are `<account>:spot:<coin>`. On a UTA,
+  `<account>:spot:USDT` and the pool `<account>:usdt` are the same money: do not add them.
+- **`perp_position`** nets a hedge-mode account's long and short rows into one signed size.
 - **`perp_collateral`** on UTA is the unified margin pool (`accountEquity`, `effEquity`,
   `imr`, `mmr`, `leverage`), with `margin_mode` read from the account's per-symbol
   settings (`cross` unless the symbol has only `isolated` rows, and always for the
@@ -189,8 +197,8 @@ dropped).
 - **Fees** on trades are reported the SDK's way, positive when charged: Classic signs a
   fee charged negative and is flipped, UTA already agrees. A fill charged in several
   coins reports the first coin only.
-- **`query_order`** on UTA `usdt` reads `order-info`, so it answers for filled and cancelled
-  orders too, and returns `None` for an order Bitget does not know. Elsewhere it scans
+- **`query_order`** on a UTA reads `order-info`, so it answers for filled and cancelled
+  orders too, and returns `None` for an order Bitget does not know. On Classic it scans
   `open_orders()`.
 
 ## Example
@@ -207,6 +215,7 @@ stats = await sdk.perp_stats('bg:usdt', markets=['BTCUSDT', 'ETHUSDT'])
 
 # account-scoped, dispatched on the account's Classic/UTA mode
 position = await sdk.perp_position('bg:usdt:BTCUSDT')
+balances = await sdk.balances('bg:spot:BTCUSDT')
 ```
 
 <!-- next -->
