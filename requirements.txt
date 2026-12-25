@@ -31,3 +31,4 @@ pytest-asyncio
 -e packages/impl/evedex/pkg
 -e packages/impl/okx/pkg
 -e packages/impl/bingx/pkg
+-e packages/impl/gtrade/pkg

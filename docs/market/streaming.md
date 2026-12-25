@@ -42,7 +42,7 @@ async with sdk.trades_stream('mexc_account1:spot:BTCUSDT') as my_trades:
 
 ## Which venues stream
 
-Every venue with a Market implementation streams both, natively over the venue's own
+Almost every venue with a Market implementation streams both, natively over the venue's own
 websocket. There's no polling fallback anywhere in the SDK: a venue that didn't stream
 would raise instead.
 
@@ -72,6 +72,7 @@ would raise instead.
 | EVEDEX | ✅ | ✅ |
 | OKX | ✅ | ✅ |
 | BingX | ✅ | ✅ |
+| gTrade | ✅ | ✅ |
 <!-- /streams -->
 
 Per-venue caveats are on the

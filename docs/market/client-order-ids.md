@@ -59,6 +59,7 @@ everywhere. Either field is `None` on fills that don't report it:
 | EVEDEX | The order's `id`: `DDDDD:<26 hex>`, days since 2025-07-24 then random hex; generated when none is given | History and stream | History and stream (the order id) |
 | Extended | The order's `id` (`externalId`), not kept unique; 32 hex digits generated | History and stream | History and stream, except on RFQ markets (`None`) |
 | GRVT | `client_order_id`: an integer, also the SDK order id | History and stream | History and stream |
+| gTrade | `clientId` when opening; a close sends none, and the client keeps it in memory; 32 hex digits generated | — | — |
 | Hyperliquid | `cloid`: `0x` and 32 hex digits | History and stream | History and stream |
 | Kraken | `cl_ord_id` (spot), `cliOrdId` (perpetuals) | History and stream | Spot stream; perpetual history and stream |
 | KuCoin | `clientOid`, up to 40 characters; 32 hex digits generated when none is given | History and stream | Stream |

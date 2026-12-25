@@ -21,6 +21,7 @@ from tribulnation.sdk.impl.accounts import (
   Pacifica,
   Risex,
   Evedex,
+  GTrade,
 )
 from tribulnation.sdk.market import (
   Balance,
@@ -67,6 +68,10 @@ def clean_env(monkeypatch: pytest.MonkeyPatch):
     'PACIFICA_PRIVATE_KEY',
     'EVEDEX_API_KEY',
     'EVEDEX_PRIVATE_KEY',
+    'GTRADE_ADDRESS',
+    'GTRADE_AGENT_PRIVATE_KEY',
+    'GTRADE_API_KEY',
+    'GTRADE_RPC_URL',
   ):
     monkeypatch.delenv(name, raising=False)
   return monkeypatch
@@ -130,6 +135,19 @@ def test_evedex_api_key_reads_and_the_wallet_trades(clean_env: pytest.MonkeyPatc
   assert account_mode(Evedex()) == 'token'
   clean_env.setenv('EVEDEX_PRIVATE_KEY', '0x' + '1' * 64)
   assert account_mode(Evedex()) == 'private'
+
+
+def test_gtrade_modes_follow_the_strongest_credential(clean_env: pytest.MonkeyPatch):
+  """An address alone reads public fills, an API key the account, an agent key trades."""
+  assert account_mode(GTrade(public=True)) == 'public'
+  assert account_mode(GTrade(public=True, address='0xT')) == 'address'
+  assert account_mode(GTrade(address='$T', api_key='$K'), resolve=False) == 'token'
+  assert account_mode(GTrade(), resolve=False) == 'private'
+  clean_env.setenv('GTRADE_ADDRESS', '0xT')
+  clean_env.setenv('GTRADE_API_KEY', 'key')
+  assert account_mode(GTrade()) == 'token'
+  clean_env.setenv('GTRADE_AGENT_PRIVATE_KEY', '0x' + '1' * 64)
+  assert account_mode(GTrade()) == 'private'
 
 
 def test_grvt_api_key_reads_as_a_token(clean_env: pytest.MonkeyPatch):

@@ -1,0 +1,51 @@
+# auth = false means market data works on a credential-free (`public = true`) account;
+# auth = true means every call needs a real accounts.GTrade() entry.
+
+[support.market]
+support = "partial"
+auth = false
+kinds = ["perp"]
+methods = [
+  "depth", "depth_stream", "rules", "fees", "tickers", "perp_stats", "index", "query_order", "open_orders",
+  "trades_history", "trades_stream", "position", "perp_position", "collateral",
+  "collateral_id", "leverage", "set_leverage", "available_notional",
+  "remaining_position_limit",
+  "place_order", "place_orders", "cancel_order", "cancel_orders", "cancel_open_orders",
+]
+note = "The order book is virtual: gTrade has no resting orders, so `depth` and `depth_stream` give the prices its formula fills a new market order at, by size. They are indicative, cover opening a position, and are empty while the session is closed. Perpetuals margined in USDC on Arbitrum (`arbitrum-usdc`) and quoted in USD: the venue sizes the others in USD notional, so they are left out. `markets()` lists the pairs open to new trades. The venue shows a pair it disabled for a while exactly like a delisted one, so both are left out; `market()` still opens them, to close a position. `rules().api` is also false while a market's session is closed, and the venue can switch every market to close-only. Orders are calls to gTrade's contract, sent through your node, about 10 calls each; they are tested on Arbitrum's testnet, not on Arbitrum itself yet. Orders are `MARKET` only: a limit can fill worse than its price and cannot close a position. An order against a position closes it, the largest trade first, and never opens a hedge; what exceeds that trade stays unfilled. Pass `confirm`: an order fills 2 to 4 seconds after it is placed. Set a leverage with `set_leverage` before opening; it is kept in memory. No order fills worse than its price: the contract cancels it instead. After gTrade upgrades its contract, positions can be closed but not opened until `typed-gtrade` is updated. An order waits up to 10 s for the one before it on the same market. Run one process per agent key: the client counts the wallet's transactions itself. The book is not the venue's book endpoint, which puts levels at the wrong distance from the mark on most markets. No `candles`: the venue's are mark prices without volume. Funding accrues continuously and longs and shorts pay different rates, so `perp_stats` leaves funding out and `next_funding`, `funding_rates` and `funding_payments` are not supported. Its open interest adds the longs and shorts of trades in USDC, and leaves out other collaterals. `tickers` gives the last USDC fill of the past 24 hours, without quotes or volumes. The fee rates leave out the venue's minimum fee (about 0.10 USD per open and per close) and half of the spread, charged on every fill. `rules().min_value` is the minimum at the lowest leverage; opening also needs the market's minimum collateral. Each trade holds its own collateral. `collateral_id` names the wallet's spendable USDC (the smaller of its balance and its allowance), which `collateral` resolves; the collateral of open trades is not in it, so its margins and leverage are always 0. `perp_collateral` of a market is not supported: the venue does not say what a trade's maintenance margin is. `cancel_open_orders` leaves out market orders that timed out: `cancel_order` gets their collateral back. Bots should pass their own `client_order_id` with every order, closes included: it is what retries one whose outcome is unknown, also in the 40 minutes after a restart if the node's `eth_getLogs` takes 10,000 blocks. The agent's wallet must have about 0.0023 ETH per order at the default `max_fee_per_gas`; the real cost is far lower."
+
+# Credential modes (ADR 0042). Public (`public = true`, no keys): market data only. The
+# trader's address alone adds `trades_history`, `trades_stream` and the Report. A
+# read-only API key adds the other account reads; the agent key and a node URL, orders.
+# Open orders and order queries read the chain, so the address serves them.
+# `remaining_position_limit` is the venue's, not the trader's, and needs no credentials.
+
+[support.report]
+support = "partial"
+auth = true
+methods = ["snapshot"]
+note = "Snapshots of one trader on Arbitrum, from the address alone: USDC in the wallet, the collateral of open trades (with realized P&L, less realized fees) and of resting orders, and positions by market id. It raises while a market order is pending, whose USDC is in neither place, and for a trade in another collateral or on a market not quoted in USD. The USDC is the wallet's own: leave gTrade or the wallet out when adding this to a Report of the same address on Arbitrum. History is not supported."
+
+[ids]
+asset = "symbol"
+market = "`arbitrum-usdc:<base>/<quote>` (`arbitrum-usdc:BTC/USD`): the chain and collateral, then the venue's pair name."
+note = "The one asset id is `USDC`, the collateral and fee asset."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+# Public-only qualification (ADR 0072): the tracked `gtrade` account is public, so its
+# account reads and Report are `public_only` exclusions. `address_methods` and
+# `token_methods` still say what the address and an API key serve.
+[qualification.market]
+min_mode = "public"
+note = "No private-data tests for gTrade: release evidence runs a public account."
+address_methods = [
+  "trades_history", "remaining_position_limit", "open_orders", "query_order",
+]
+token_methods = [
+  "fees", "position", "perp_position", "leverage", "available_notional", "collateral_id",
+]
+
+# Evidence reads `collateral` on a market, where it is a trade's own bucket; the exchange's
+# is covered by `collateral_id`.
+[qualification.market.unsupported]
+arbitrum-usdc = ["collateral"]

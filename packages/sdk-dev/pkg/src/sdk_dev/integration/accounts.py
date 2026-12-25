@@ -21,6 +21,7 @@ from tribulnation.sdk.impl.accounts import (
   Pacifica,
   Risex,
   Evedex,
+  GTrade,
 )
 from sdk_dev.repo import IMPL_DIR, repo_root
 from sdk_dev.support import AccountMode, ImplSurfaceSupport, load_impl_files, mainnet_of
@@ -179,6 +180,18 @@ def account_mode(account: Account, *, resolve: bool = True) -> AccountMode:
     if configured(account, 'api_key', resolve=resolve):
       return 'token'
     return 'public'
+  if isinstance(account, GTrade):
+    # A read-only API key reads every account method, and the agent key adds trading;
+    # the address alone serves the public fills and the Report.
+    if not account.public and not resolve:
+      return 'token' if account.api_key and not account.agent_private_key else 'private'
+    if configured(account, 'agent_private_key', resolve=resolve):
+      return 'private'
+    if configured(account, 'api_key', resolve=resolve):
+      return 'token'
+    if configured(account, 'address', resolve=resolve):
+      return 'address'
+    return 'public'
   if isinstance(account, Aster):
     if not account.public and not resolve:
       return 'private'
@@ -248,7 +261,7 @@ def require_report_credentials(account: Account):
     if owner is None:
       pytest.skip('Report checks require a configured address or key')
     return
-  if isinstance(account, (Dydx, Hyperliquid)):
+  if isinstance(account, (Dydx, GTrade, Hyperliquid)):
     try:
       address = account.resolved_address
     except ValueError:

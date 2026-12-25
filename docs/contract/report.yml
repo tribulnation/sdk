@@ -30,6 +30,7 @@ methods:
       edgex: The API key's account only, labelled by its edgeX account id (USDC balance without unrealized PnL; positions at their entry price); the Spot account is not read and isolated positions raise NotImplementedError. Verified live on an account without positions only.
       pacifica: One account, read by address and labelled by it, with the USDC balance (without unrealized PnL), spot balances and open positions; isolated positions raise NotImplementedError.
       evedex: The trading balance (USDT without unrealized PnL; positions) and the smart-account wallet, with an API key.
+      gtrade: One trader on Arbitrum, read by address, with the USDC in the wallet, in open trades (without unrealized PnL) and in resting orders, and open positions.
     example:
       accountVenues: [hyperliquid]
       constants:
@@ -54,6 +55,7 @@ methods:
         edgex: {subaccounts: 1, balances: 1}
         pacifica: {subaccounts: 1, balances: 1}
         evedex: {subaccounts: 2, balances: 2}
+        gtrade: {subaccounts: 1, balances: 1}
         mexc: {subaccounts: 1, balances: 2}
       callTemplate: |
         sdk = report.venue('{{ accounts[0] }}')

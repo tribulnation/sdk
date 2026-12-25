@@ -20,6 +20,7 @@ from .accounts import (
   Evedex,
   Okx,
   Bingx,
+  GTrade,
   Evm,
 )
 from . import accounts
@@ -50,6 +51,7 @@ __all__ = [
   'Evedex',
   'Okx',
   'Bingx',
+  'GTrade',
   'Evm',
   'MarketSDK',
   'EarnSDK',

@@ -168,6 +168,6 @@ toggles response validation.
 
 ---
 
-← [Extended Market](extended.md) · **Next:** [KuCoin Market](kucoin.md) →
+← [Extended Market](extended.md) · **Next:** [gTrade Market](gtrade.md) →
 
 <!-- /next -->

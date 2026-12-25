@@ -76,6 +76,11 @@ api_key = "$GRVT_API_KEY_ADMIN_TRADE"
 private_key = "$GRVT_ADMIN_TRADE_SECRET_PRIVATE_KEY"
 trading_account_id = "$GRVT_TRADING_ACCOUNT_ID"
 
+# Public, no keys: gTrade qualifies public-only, so release evidence holds no private data.
+[accounts.gtrade]
+venue = "gtrade"
+public = true
+
 [accounts.hyperliquid]
 venue = "hyperliquid"
 address = "$HYPERLIQUID_ADDRESS"

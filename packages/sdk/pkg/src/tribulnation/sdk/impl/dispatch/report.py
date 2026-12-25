@@ -23,6 +23,7 @@ from tribulnation.sdk.impl.accounts import (
   Evm,
   Extended,
   Grvt,
+  GTrade,
   Hyperliquid,
   Kraken,
   Kucoin,
@@ -48,6 +49,7 @@ from tribulnation.sdk.impl.factories import (
   evedex,
   extended,
   grvt,
+  gtrade,
   hyperliquid,
   kraken,
   kucoin,
@@ -162,6 +164,10 @@ class ReportDispatch:
     """Build this venue's Report surface; see `factories.okx.report`."""
     return okx.report(account, id)
 
+  def gtrade(self, account: GTrade, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.gtrade.report`."""
+    return gtrade.report(account, id)
+
   def dispatch(self, account: Account, id: str) -> Report:
     """Build the surface of the account's venue."""
     match account.venue:
@@ -220,5 +226,7 @@ class ReportDispatch:
         return self.evedex(account, id)
       case 'okx' | 'okx_testnet':
         return self.okx(account, id)
+      case 'gtrade':
+        return self.gtrade(account, id)
       case _:
         raise ValueError(f'Unsupported venue: {account.venue}')

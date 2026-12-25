@@ -285,6 +285,7 @@ TRADING_ACCOUNTS: list[accounts.Account] = [
   accounts.Okx(venue='okx_testnet', public=True),
   accounts.Bingx(public=True),
   accounts.Bingx(venue='bingx_testnet', public=True),
+  accounts.GTrade(public=True),
   accounts.Deribit(public=True),
   accounts.Mexc(public=True),
   accounts.Bit2Me(public=True),
