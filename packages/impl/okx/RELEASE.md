@@ -1,6 +1,6 @@
 # tribulnation-okx 0.2.0
 
-First release: 0.1.0 on PyPI is a placeholder of the same name. Requires SDK >=5.0.0,<6 and
+First release: 0.1.0 on PyPI is a placeholder of the same name. Requires SDK >=5.1.0,<6 and
 typed-okx >=0.2.0.
 
 1. Market: OKX spot, exchange `spot`, and linear swaps and X-Perps, exchange `perp` (support
@@ -15,5 +15,5 @@ typed-okx >=0.2.0.
    with `reduce_only`. Not checked: `LIMIT` orders, replacements, `cancel_all_after`,
    `set_leverage`, demo trading, orders and positions in swaps, short positions, collateral
    and funding payments.
-6. `OkxMarket` works with SDK 5.0.0. The `okx` account of `MarketSDK`, the `okx` key of
-   `Settings` and the `okx` extra need a later SDK release.
+6. The `okx` account of `MarketSDK`, the `okx` key of `Settings` and the `okx` extra come with
+   SDK 5.1.0.

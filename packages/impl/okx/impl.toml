@@ -35,28 +35,28 @@ min_mode = "private"
 exchange = "perp"
 method = "collateral"
 reason = "account_setting"
-note = "The qualification account is in spot mode, which has no derivatives margin."
+note = "Not available for X-Perps: OKX does not document which balances margin them. Swaps pass."
 
 [[qualification.market.waived]]
 exchange = "perp"
 method = "perp_collateral"
 reason = "account_setting"
-note = "The qualification account is in spot mode, which has no derivatives margin."
+note = "Not available for X-Perps: OKX does not document which balances margin them. Swaps pass."
 
 [[qualification.market.waived]]
 exchange = "perp"
 method = "collateral_id"
 reason = "account_setting"
-note = "The qualification account is in spot mode, which has no derivatives margin."
+note = "Not available for X-Perps: OKX does not document which balances margin them. Swaps pass."
 
 [[qualification.market.waived]]
 exchange = "perp"
 method = "available_notional"
 reason = "account_setting"
-note = "The qualification account is in spot mode, which has no derivatives margin."
+note = "Not available for X-Perps: OKX does not document which balances margin them. Swaps pass."
 
 [[qualification.market.waived]]
 exchange = "perp"
 method = "remaining_position_limit"
 reason = "account_setting"
-note = "The qualification account is in spot mode, which has no derivatives margin."
+note = "OKX does not list the limit of USDT swaps for the qualification account. X-Perps pass."
