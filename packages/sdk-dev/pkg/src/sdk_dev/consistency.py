@@ -54,8 +54,7 @@ side the book shows must match the ticker (ADR 0077)."""
 
 # Bitget UTA coin is an explicitly deferred product, and Coinbase INTX perpetuals were
 # dropped ahead of their Advanced Trade retirement (ADR 0031). gTrade serves USDC on
-# Arbitrum only: every other chain and collateral is a separate exchange. Pacifica serves
-# perpetuals only, not its spot market.
+# Arbitrum only: every other chain and collateral is a separate exchange.
 # Keep their Catalogue rows visible as exclusions; never infer scope from discovery
 # failures or automatically exclude other unrecognized exchange IDs.
 CATALOGUE_EXCLUSIONS = frozenset(
@@ -71,7 +70,6 @@ CATALOGUE_EXCLUSIONS = frozenset(
     ('gtrade', 'perp', 'polygon-dai'),
     ('gtrade', 'perp', 'polygon-usdc'),
     ('gtrade', 'perp', 'polygon-weth'),
-    ('pacifica', 'spot', 'spot'),
   }
 )
 CATALOGUE_MARKET_EXCLUSIONS = frozenset(
@@ -187,9 +185,20 @@ def catalogue_rows(catalogue: Catalogue, venue: str):
         yield kind, market_id, row
 
 
+SAMPLE_MARKETS = {
+  ('gtrade', 'arbitrum-usdc'): (
+    'arbitrum-usdc:1000BONK/USD',
+    'arbitrum-usdc:AAVE/USD',
+    'arbitrum-usdc:ETH/USD',
+  )
+}
+"""Named samples instead of an exchange's first three markets: gTrade's stocks and forex
+have no price while their session is closed, so these crypto markets trade around the clock."""
+
+
 def samples(venue: str, item: Discovery) -> list[str]:
   """Select deterministic coverage plus all established reference markets."""
-  selected = set(sorted(item.markets)[:3])
+  selected = set(SAMPLE_MARKETS.get((venue, item.exchange), sorted(item.markets)[:3]))
   for case in CASES.get(venue, []):
     exchange, market = case.market_id.split(':', 1)
     if exchange == item.exchange:

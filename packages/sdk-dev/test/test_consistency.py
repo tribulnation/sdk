@@ -1264,14 +1264,26 @@ def test_gtrade_quoteless_ticker_limitation_is_narrow():
 
 
 def test_market_exclusions_name_each_market():
-  """A new gTrade pair not quoted in USD is not excluded, nor another Pacifica product."""
+  """A new gTrade pair not quoted in USD is not excluded."""
   excluded = consistency.catalogue_excluded
   assert excluded('gtrade', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:USD/JPY')
   assert not excluded('gtrade', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:EUR/CHF')
   assert not excluded('gtrade', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD')
   assert not excluded('kraken', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:USD/JPY')
-  assert excluded('pacifica', 'spot', 'spot', 'SOL-USDC')
-  assert not excluded('pacifica', 'perp', 'perp', 'SOL')
+
+
+def test_gtrade_samples_markets_that_never_close():
+  """The named samples stay required even when discovery lacks them; no other venue has any."""
+  markets = ['arbitrum-usdc:AAPL/USD', 'arbitrum-usdc:BTC/USD', 'x', 'y', 'z']
+  item = consistency.Discovery(exchange='arbitrum-usdc', kind='perp', markets=markets)
+  assert consistency.samples('gtrade', item) == [
+    'arbitrum-usdc:1000BONK/USD',
+    'arbitrum-usdc:AAVE/USD',
+    'arbitrum-usdc:BTC/USD',
+    'arbitrum-usdc:ETH/USD',
+  ]
+  assert consistency.samples('fixture', item) == sorted(markets)[:3]
+  assert {venue for venue, _ in consistency.SAMPLE_MARKETS} == {'gtrade'}
 
 
 @pytest.fixture

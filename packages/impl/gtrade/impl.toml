@@ -37,7 +37,7 @@ note = "The one asset id is `USDC`, the collateral and fee asset."
 # `token_methods` still say what the address and an API key serve.
 [qualification.market]
 min_mode = "public"
-note = "No private-data tests for gTrade: release evidence runs a public account."
+note = "No private-data tests for gTrade: release evidence runs a public account. Its named samples are crypto markets, which trade around the clock: stocks and forex have no price while closed."
 address_methods = [
   "trades_history", "remaining_position_limit", "open_orders", "query_order",
 ]
