@@ -1231,6 +1231,61 @@ async def test_quoteless_venue_ticker_prices_must_match(
     verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
 
 
+def test_gtrade_quoteless_ticker_limitation_is_narrow():
+  """gTrade tickers without a bid and ask qualify on its served exchange only (ADR 0087)."""
+  book = {
+    'before_bid': '99',
+    'before_ask': '101',
+    'after_bid': '99',
+    'after_ask': '101',
+  }
+  check = consistency.Check(
+    id=check_id('ticker_depth', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD'),
+    status='fail',
+    code='mismatch',
+    quotes=[
+      consistency.QuoteObservation(
+        attempt=attempt, elapsed_seconds=1.0, ticker_ids_match=True, **book
+      )
+      for attempt in (1, 2, 3)
+    ],
+  )
+  assert consistency.native_ticker_limitation('gtrade', check)
+  assert not consistency.native_ticker_limitation('kraken', check)
+  quoted = check.quotes[1].model_copy(update={'bid': '50', 'ask': '51'})
+  assert not consistency.native_ticker_limitation(
+    'gtrade',
+    check.model_copy(update={'quotes': [check.quotes[0], quoted, check.quotes[2]]}),
+  )
+  other = check_id('ticker_depth', 'base-usdc', 'base-usdc:BTC/USD')
+  assert not consistency.native_ticker_limitation(
+    'gtrade', check.model_copy(update={'id': other})
+  )
+
+
+def test_market_exclusions_name_each_market():
+  """A new gTrade pair not quoted in USD is not excluded."""
+  excluded = consistency.catalogue_excluded
+  assert excluded('gtrade', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:USD/JPY')
+  assert not excluded('gtrade', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:EUR/CHF')
+  assert not excluded('gtrade', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD')
+  assert not excluded('kraken', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:USD/JPY')
+
+
+def test_gtrade_samples_markets_that_never_close():
+  """The named samples stay required even when discovery lacks them; no other venue has any."""
+  markets = ['arbitrum-usdc:AAPL/USD', 'arbitrum-usdc:BTC/USD', 'x', 'y', 'z']
+  item = consistency.Discovery(exchange='arbitrum-usdc', kind='perp', markets=markets)
+  assert consistency.samples('gtrade', item) == [
+    'arbitrum-usdc:1000BONK/USD',
+    'arbitrum-usdc:AAVE/USD',
+    'arbitrum-usdc:BTC/USD',
+    'arbitrum-usdc:ETH/USD',
+  ]
+  assert consistency.samples('fixture', item) == sorted(markets)[:3]
+  assert {venue for venue, _ in consistency.SAMPLE_MARKETS} == {'gtrade'}
+
+
 @pytest.fixture
 async def margin_trade_sdk(
   root: Path, sdk: MarketSDK, catalogue: Catalogue, monkeypatch: pytest.MonkeyPatch

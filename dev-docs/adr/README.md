@@ -108,3 +108,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0084](0084-extended-rfq-indicative-depth.md) | Extended RFQ depth is the indicative book | Proposed; supersedes the depth part of decision 1 of 0048; implemented, not release-verified |
 | [0085](0085-pacifica-quoteless-ticker-limitation.md) | Pacifica tickers without a top of book, as a visible limitation | Accepted; amends 0067; implemented, not release-verified |
 | [0086](0086-okx-xperps-and-futures-mode-collateral.md) | OKX X-Perps are perpetuals, and its swaps margin on the spot collateral id | Proposed; applies 0051; implemented, not release-verified |
+| [0087](0087-gtrade-quoteless-ticker-limitation.md) | gTrade tickers without a top of book, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
