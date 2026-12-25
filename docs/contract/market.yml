@@ -202,7 +202,7 @@ methods:
           fee_asset: null  # fill-dependent on spot (ADR 0028)
           tick_size: '0.001'
           step_size: '0.00001'
-        bitget: {market_id: 'bitget:spot:BTCUSDT', instrument_id: 'BTCUSDT', fee_asset: 'USDT', tick_size: '0.10', step_size: '0.00001', kind: 'spot'}
+        bitget: {market_id: 'bitget:spot:BTCUSDT', instrument_id: 'BTCUSDT', fee_asset: null, tick_size: '0.10', step_size: '0.00001', kind: 'spot'}
         kraken: {market_id: 'kraken:spot:XBTUSD', instrument_id: 'XBTUSD', fee_asset: 'ZUSD', tick_size: '0.10', step_size: '0.00001', kind: 'spot'}
         binance: {market_id: 'binance:spot:BTCUSDT', instrument_id: 'BTCUSDT', fee_asset: 'USDT', tick_size: '0.10', step_size: '0.00001'}
         bit2me: {market_id: 'bit2me:spot:BTC/EUR', instrument_id: 'BTC/EUR', fee_asset: 'EUR', tick_size: '0.10', step_size: '0.00001'}
@@ -623,7 +623,7 @@ methods:
         coinbase: {market_id: 'coinbase:spot:BTC-USD', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USD'}
         binance: {market_id: 'binance:spot:BTCUSDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
         bit2me: {market_id: 'bit2me:spot:BTC/EUR', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'EUR'}
-        bitget: {market_id: 'bitget:spot:BTCUSDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
+        bitget: {market_id: 'bitget:spot:BTCUSDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'BTC'}
         bybit: {market_id: 'bybit:spot:BTCUSDT', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDT'}
         dydx: {market_id: 'dydx:perp:BTC-USD', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'USDC'}
         kraken: {market_id: 'kraken:spot:XBTUSD', price1: '60123.40', qty1: '0.01', price2: '60050.00', qty2: '-0.02', fee_asset: 'ZUSD'}

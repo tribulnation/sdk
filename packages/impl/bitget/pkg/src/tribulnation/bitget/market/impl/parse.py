@@ -183,10 +183,11 @@ def parse_spot_rules(symbol: SpotSymbol) -> Rules:
   are the venue's default tier, not the account's. `minTradeAmount` is `0` on 1299 of
   1305 symbols, in which case the step size is the effective minimum. `minTradeUSDT`
   is Bitget's USDT-denominated minimum notional, reported as `min_value` whatever the
-  quote coin.
+  quote coin. A fill is charged in the coin it delivers, or in BGB, so there is no one
+  `fee_asset`.
   """
   return Rules(
-    fee_asset=symbol['quoteCoin'],
+    fee_asset=None,
     tick_size=Decimal(10) ** -symbol['pricePrecision'],
     step_size=Decimal(10) ** -symbol['quantityPrecision'],
     fixed_min_qty=symbol['minTradeAmount'] or None,
