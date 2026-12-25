@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 import logging
-from uuid import uuid4
 
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
@@ -223,10 +222,6 @@ class PerpMarket(MarketMixin, _PerpMarket):
       '`futureTaxType`, `uta.account.financial_records` `type`), so there is no '
       'documented funding-fee value to filter on'
     )
-
-  def random_client_order_id(self) -> str:
-    """A fresh 32-character client order ID, Bitget's maximum."""
-    return uuid4().hex
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None

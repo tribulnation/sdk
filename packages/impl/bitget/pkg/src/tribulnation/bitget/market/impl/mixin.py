@@ -20,6 +20,7 @@ from typing_extensions import (
 )
 from dataclasses import dataclass, field
 from datetime import timedelta
+from uuid import uuid4
 import asyncio
 
 from tribulnation.sdk.core import (
@@ -149,7 +150,7 @@ class Cache:
   uta_fills: Subscription[FillUpdate] | None = None
   reads: SharedReads = field(default_factory=SharedReads, repr=False)
   """Account reads shared by every market and task of the client: fees per symbol,
-  `uta.account.settings`. A gateway's restarting tasks then ask once, not once each."""
+  `uta.account.settings`, spot balances. A gateway's restarting tasks then ask once, not once each."""
   spot_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
   margin_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
   perp_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
@@ -389,6 +390,10 @@ class MarketMixin(VenueMixin):
       raise NotImplementedError(
         'Bitget USDC and coin futures support public market data only.'
       )
+
+  def random_client_order_id(self) -> str:
+    """A fresh 32-character client order ID, Bitget's maximum."""
+    return uuid4().hex
 
   async def fees(self, *, refetch: bool = False) -> Fees:
     """Read this account's symbol-specific rates, in its actual account mode.
