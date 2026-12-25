@@ -269,7 +269,7 @@ def test_spot_tickers(bitget: Results):
 def test_spot_rules(bitget: Results):
   """Rules carry the pair's assets, sizes and the venue's default fees."""
   rules: Rules = bitget.check('spot.rules')
-  assert rules.fee_asset == 'USDT'
+  assert rules.fee_asset is None
   assert rules.tick_size > 0 and rules.step_size > 0
   if rules.fees is not None:
     for rate in (

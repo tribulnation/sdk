@@ -200,7 +200,7 @@ def test_spot_rules_derive_sizes_from_decimal_place_counts():
     Decimal('0.002'),
     Decimal('0.002'),
   )
-  assert rules.api and rules.fee_asset == 'USDT'
+  assert rules.api and rules.fee_asset is None
   halted = parse_spot_rules(cast(SpotSymbol, {**SPOT_SYMBOL, 'status': 'halt'}))
   assert not halted.api
 

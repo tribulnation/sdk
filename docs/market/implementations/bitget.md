@@ -130,7 +130,8 @@ dropped).
   `step_size` are derived from them (`priceEndStep * 10 ** -pricePlace` on perps). The fee
   rates are the venue's default tier, not the account's; nonzero `feeRateUpRatio`
   leaves public contract fees unknown until its composition is verified. Active futures
-  products use the quote coin as `fee_asset`. Futures
+  products use the quote coin as `fee_asset`; on `spot` it is `None`, since a fill is
+  charged in the coin it delivers, or in BGB. Futures
   `min_value` is reported only for `usdt`: Bitget's `minTradeUSDT` cannot be reported
   as USDC without conversion, so it is `None` for `usdc`.
 - **`depth`** on `spot` takes any `levels` (150 a side by default); on futures the venue
