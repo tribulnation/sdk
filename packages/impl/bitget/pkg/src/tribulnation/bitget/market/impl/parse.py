@@ -45,7 +45,7 @@ MARGIN: Literal['MARGIN'] = 'MARGIN'
 """The UTA cross spot-margin category behind the `margin` exchange."""
 
 ClassicProduct = Literal['SPOT', 'USDT-FUTURES', 'USDC-FUTURES']
-"""The product lines Classic v2 endpoints and public channels address."""
+"""The product lines of public data and of Classic v2 endpoints: no `MARGIN`."""
 
 
 STREAM_TYPES: dict[ClassicProduct, Literal['spot', 'usdt-futures', 'usdc-futures']] = {

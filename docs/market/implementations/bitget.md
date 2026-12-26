@@ -155,8 +155,9 @@ dropped).
   - Neither includes Bitget's RPI (retail price improvement) orders.
   - Bitget holds at most about 50 levels a side for most stock tokens (e.g. `RMSTRUSDT`).
     Many of their books are empty while US markets are closed: `depth` then answers an
-    empty book, and `depth_stream` delivers nothing until Bitget pushes one. It was also
-    seen to push nothing for a stock token with orders on one side only.
+    empty book. `depth_stream` can deliver nothing for a quiet stock token, even while
+    `depth` shows orders, until Bitget pushes a book. Do not wait for a first book
+    without a timeout.
 - **`candles`** serves every `CandleInterval` (`CANDLE_INTERVALS` is the full set) on all three
   exchanges, with required timezone-aware `start` and `end` bounds. Opening timestamps
   are filtered to `[start, end)`; responses retain their native order with no ordering
