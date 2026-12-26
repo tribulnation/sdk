@@ -6,7 +6,7 @@ ask again (Bitget answers a burst of them with 429).
 
 from datetime import timedelta
 from decimal import Decimal
-from typing_extensions import TYPE_CHECKING
+from typing_extensions import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock
 import asyncio
 
@@ -17,11 +17,12 @@ from typed_bitget.uta.account.all_fee_rates import AllFeeRates
 from tribulnation.bitget.core import SdkMixin
 from tribulnation.bitget.market import PerpMarket, SpotMarket
 from tribulnation.bitget.market.impl.mixin import Cache
+from tribulnation.sdk.core import MissingData
 
 if TYPE_CHECKING:
   from conftest import FakeBitget
 
-RATES = [
+RATES: list[dict[str, Any]] = [
   {'symbol': s, 'makerFeeRate': Decimal('0.0002'), 'takerFeeRate': Decimal('0.0006')}
   for s in ('BTCUSDT', 'ETHUSDT')
 ]
@@ -50,6 +51,40 @@ async def test_fees_are_read_once_per_product_until_refetched(
   await spot.fees()
   assert request.await_count == 2
   await asyncio.gather(a.fees(refetch=True), b.fees(refetch=True))
+  assert request.await_count == 3
+
+
+async def test_a_symbol_listed_after_the_fees_were_read_is_found(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """The kept table lacks it, so it is read again, but not on every call: a symbol
+  Bitget has no rate for must not spend the 3 fee reads a second it allows."""
+  new: dict[str, Any] = {**RATES[0], 'symbol': 'NEWUSDT'}
+  request = AsyncMock(side_effect=[RATES, RATES, [*RATES, new]])
+  monkeypatch.setattr(AllFeeRates, 'all_fee_rates', request)
+  account, cache = SdkMixin(client=Bitget.new(public=True), uta=True), Cache()
+  old, listed = (
+    PerpMarket(account=account, cache=cache, symbol=s) for s in ('BTCUSDT', 'NEWUSDT')
+  )
+  key = ('fees', 'USDT-FUTURES')
+
+  def age_table():
+    started, table = cache.reads.answers[key]
+    cache.reads.answers[key] = (started - 61, table)
+
+  await old.fees()
+  for _ in range(2):  # Read within the last minute: not asked again.
+    with pytest.raises(MissingData, match='NEWUSDT'):
+      await listed.fees()
+  assert request.await_count == 1
+  age_table()
+  for _ in range(2):  # Asked once more, still without it.
+    with pytest.raises(MissingData, match='NEWUSDT'):
+      await listed.fees()
+  assert request.await_count == 2
+  age_table()
+  await asyncio.gather(listed.fees(), listed.fees())
+  await old.fees()
   assert request.await_count == 3
 
 
