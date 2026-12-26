@@ -235,3 +235,12 @@ repo = "https://github.com/tribulnation/sdk"
 path = "packages/impl/gtrade"
 pypi = "https://pypi.org/project/tribulnation-gtrade/"
 icon = "https://catalogue.tribulnation.com/icons/platform/gtrade.svg"
+
+[[venues]]
+slug = "variational"
+name = "Variational"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/variational"
+pypi = "https://pypi.org/project/tribulnation-variational/"
+icon = "https://catalogue.tribulnation.com/icons/platform/variational.svg"

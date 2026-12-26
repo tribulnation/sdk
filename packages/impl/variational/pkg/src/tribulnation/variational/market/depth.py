@@ -4,11 +4,11 @@ Variational has no order book: one liquidity provider quotes a price for a whole
 Its public statistics have a bid and an ask for orders of 1,000, 100,000 and sometimes
 1,000,000 USDC. Each is the average price of the whole order, so a level holds what a
 size adds to the one before it, at the price that makes the average right. Buying
-100,000 USDC in the book then costs what the venue quoted for it.
+100,000 USDC in the book then costs what the venue quoted for it, or slightly more.
 """
 
 from datetime import datetime, timedelta, timezone
-from decimal import Context, Decimal
+from decimal import ROUND_CEILING, Context, Decimal
 
 from typing_extensions import Literal, Sequence
 from typed_variational.schemas import Quotes
@@ -23,12 +23,15 @@ can be up to 10 minutes old."""
 
 trim = Context(prec=18).plus
 """Round to 18 digits, which drops what divisions leave in the last ones."""
+trim_up = Context(prec=18, rounding=ROUND_CEILING).plus
+"""`trim`, never down: a level must hold all of the size it was quoted for."""
 
 
 def levels(
   sizes: Sequence[tuple[Decimal, Decimal]], *, sign: Literal[1, -1]
 ) -> list[Book.Entry]:
-  """One side's levels, best first.
+  """One side's levels, best first. They stop at a size without a usable price: one that
+  is not positive, or so much worse that it would buy less than the size before it.
 
   Args:
     sizes: Each size in USDC with its average price, smallest first.
@@ -37,14 +40,16 @@ def levels(
   levels: list[Book.Entry] = []
   value = qty = Decimal(0)
   for total, average in sizes:
+    if average <= 0 or total / average <= qty:
+      break
     price = trim((total - value) / (total / average - qty))
     added = (total - value) / price
-    # The same price for more; or a better one, which is not shown: the worse one stays.
+    # No worse than the level before: more of that one, whose price stays.
     if levels and sign * (price - levels[-1].price) <= 0:
       added = (total - value) / levels[-1].price
-      levels[-1].qty = trim(levels[-1].qty + added)
+      levels[-1].qty = trim_up(levels[-1].qty + added)
     else:
-      levels.append(Book.Entry(price, trim(added)))
+      levels.append(Book.Entry(price, trim_up(added)))
     value, qty = total, qty + added
   return levels
 
@@ -80,7 +85,8 @@ def depth(row: Listing) -> Book:
     MissingData: The market has no quotes, or they are too old.
   """
   symbol, quotes = row['ticker'], row.get('quotes')
-  if quotes is None:
+  book = Book() if quotes is None else book_of(quotes)
+  if quotes is None or not (book.asks or book.bids):
     problem = f'Variational has no quotes for {symbol} now: its market may be closed'
   elif not is_fresh(quotes):
     problem = (
@@ -88,5 +94,5 @@ def depth(row: Listing) -> Book:
       'too long ago to use'
     )
   else:
-    return book_of(quotes)
+    return book
   raise MissingData(problem, market_id=symbol, field='depth')

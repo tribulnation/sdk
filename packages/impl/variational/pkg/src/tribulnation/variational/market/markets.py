@@ -88,7 +88,7 @@ class VariationalPerpMarket(Public, PerpMarket):
 
     It has at most three levels a side: `Book.market_buy_price` and `market_sell_price`
     give the quoted price for orders of 1,000, 100,000 and, on the largest markets,
-    1,000,000 USDC, and an estimate in between. `Book.time` is when the venue made the
+    1,000,000 USDC, or a slightly worse one, and an estimate in between. `Book.time` is when the venue made the
     quotes, usually up to 100 seconds ago.
 
     Raises:
@@ -114,7 +114,8 @@ class VariationalPerpMarket(Public, PerpMarket):
     now (`api`). Needs an API key. There are no trading fees.
 
     Both steps depend on the price and are read each time. `tick_size` is the one at the
-    mark price: a limit price far above it may need a coarser one.
+    mark price. The step changes at every power of ten, and below 1, so a limit price on
+    the other side of one from the mark may need a coarser step.
 
     Raises:
       MissingData: The venue has no price for the market now, and so no steps.
@@ -141,7 +142,8 @@ class VariationalPerpMarket(Public, PerpMarket):
     )
 
   async def index(self, *, settings: Settings = {}) -> Decimal:
-    """The index price. Needs an API key.
+    """The index price. Needs an API key. When it stops updating, the venue keeps giving
+    the last one, without a sign here.
 
     Raises:
       MissingData: The venue has none for the market now.
@@ -160,7 +162,8 @@ class VariationalPerpMarket(Public, PerpMarket):
     """The rate and time of a perpetual's next payment; longs pay when it is positive.
 
     One request reads every market, and the venue allows 10 in 10 seconds: for many
-    markets, pass a `ttl` or use `perp_stats`.
+    markets, pass a `ttl` or use `perp_stats`. Just after a payment, `time` can still be
+    that payment's for a few minutes: it is served as the venue gives it.
 
     Raises:
       NotImplementedError: The market is a swap: longs and shorts pay different rates,

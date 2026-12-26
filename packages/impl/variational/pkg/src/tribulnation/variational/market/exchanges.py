@@ -1,7 +1,7 @@
 """The one exchange: discovery and bulk snapshots."""
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 import asyncio
 
@@ -13,6 +13,7 @@ from tribulnation.sdk.market import (
   Settings,
   Ticker,
 )
+from tribulnation.sdk.market.exchange import ticker_from_book
 
 from ..core import Listing
 from .common import Public
@@ -24,15 +25,7 @@ def ticker(row: Listing) -> Ticker:
   """The top of the indicative book, if its quotes are recent, and the 24h volume."""
   quotes = row.get('quotes')
   book = Book() if quotes is None or not is_fresh(quotes) else book_of(quotes)
-  bid = book.bids[0] if book.bids else None
-  ask = book.asks[0] if book.asks else None
-  return Ticker(
-    bid=bid and bid.price,
-    bid_qty=bid and bid.qty,
-    ask=ask and ask.price,
-    ask_qty=ask and ask.qty,
-    quote_volume_24h=row['volume_24h'],
-  )
+  return replace(ticker_from_book(book), quote_volume_24h=row['volume_24h'])
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -97,6 +90,8 @@ class VariationalPerpExchange(Public, PerpExchange):
     funding here: longs and shorts pay different rates, and the SDK holds one.
 
     Reading every market leaves out those without an index price; naming one raises.
+    When a price stops updating, the venue keeps giving the last one, without a sign here.
+    The funding time can be a few minutes in the past (see `next_funding`).
 
     Raises:
       MissingData: A named market has no index price now.

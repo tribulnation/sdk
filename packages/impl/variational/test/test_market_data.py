@@ -139,13 +139,10 @@ async def test_depth_gives_the_quotes_back(venue: Venue):
   book = await book_with(venue, **sizes)
   assert len(book.bids) == len(book.asks) == 3
   for size, (bid, ask) in sizes.items():
-    notional = Decimal(SIZES[size])
-    bought, sold = (
-      book.market_buy_price(notional=notional * (1 - Decimal('1e-12'))),
-      book.market_sell_price(notional=notional * (1 - Decimal('1e-12'))),
-    )
-    assert bought is not None and abs(bought - Decimal(ask)) < Decimal('1e-6')
-    assert sold is not None and abs(sold - Decimal(bid)) < Decimal('1e-6')
+    bought = book.market_buy_price(notional=Decimal(SIZES[size]))
+    sold = book.market_sell_price(notional=Decimal(SIZES[size]))
+    assert bought is not None and abs(bought - Decimal(ask)) < Decimal('1e-9')
+    assert sold is not None and abs(sold - Decimal(bid)) < Decimal('1e-9')
 
 
 @pytest.mark.asyncio
@@ -172,6 +169,17 @@ async def test_depth_with_one_price_for_two_sizes(venue: Venue):
 
 
 @pytest.mark.asyncio
+async def test_depth_stops_at_an_unusable_price(venue: Venue):
+  """A size quoted at zero, or absurdly badly, ends its side, and only its side."""
+  book = await book_with(
+    venue, size_1k=('99', '100'), size_100k=('0', '101'), size_1m=('0', '2000')
+  )
+  assert [level.price for level in book.bids] == [99]
+  assert len(book.asks) == 2
+  assert book.market_buy_price(notional=Decimal(1_000_000)) is None
+
+
+@pytest.mark.asyncio
 async def test_depth_time_and_levels(venue: Venue):
   """The book has the quotes' own time, and `levels` keeps the best ones."""
   row = listing()
@@ -195,6 +203,40 @@ async def test_depth_without_usable_quotes(venue: Venue):
     for ticker in (await sdk.perp.tickers()).values():
       assert (ticker.bid, ticker.ask) == (None, None)
       assert ticker.quote_volume_24h == Decimal('5000.5')
+
+
+@pytest.mark.parametrize('sizes', [{}, {'size_1k': ('0', '0')}])
+@pytest.mark.asyncio
+async def test_depth_without_a_usable_size(venue: Venue, sizes: Any):
+  """It raises instead of giving an empty book."""
+  with pytest.raises(MissingData):
+    await book_with(venue, **sizes)
+
+
+@pytest.mark.asyncio
+async def test_quote_age_limit(venue: Venue):
+  """Quotes are used until they are 3 minutes old."""
+  sizes = {'size_1k': ('99', '101')}
+  recent, old = timedelta(minutes=2, seconds=55), timedelta(minutes=3, seconds=1)
+  venue.list(
+    listing(quotes=quotes(sizes, age=recent)),
+    listing('ETH-PERP', quotes=quotes(sizes, age=old)),
+  )
+  async with venue.market() as sdk:
+    assert (await sdk.perp.depth('BTC-PERP')).asks
+    with pytest.raises(MissingData):
+      await sdk.perp.depth('ETH-PERP')
+
+
+@pytest.mark.asyncio
+async def test_ttl(venue: Venue):
+  """Without a `ttl` every read asks again; with one it may not."""
+  async with venue.market() as sdk:
+    await sdk.perp.tickers()
+    await sdk.perp.tickers()
+    assert len(venue.asked) == 2
+    await sdk.perp.tickers(ttl=timedelta(minutes=1))
+  assert len(venue.asked) == 2
 
 
 @pytest.mark.asyncio
@@ -228,6 +270,9 @@ async def test_funding(venue: Venue):
     assert funding.interval == timedelta(hours=8)
     with pytest.raises(NotImplementedError):
       await sdk.perp.next_funding('XAU-SWAP')
+    venue.list(listing(funding=None))
+    with pytest.raises(MissingData):
+      await sdk.perp.next_funding('BTC-PERP')
 
 
 @pytest.mark.asyncio
@@ -244,7 +289,8 @@ async def test_unknown_market(venue: Venue):
 async def test_with_an_api_key(venue: Venue):
   """Rules, index and stats, in the shapes of the docs: none has run on Variational yet."""
   price = {'symbol': 'BTC-PERP', 'mark_price': '123.4', 'index_price': '123.5'}
-  venue.answers['/v1/tickers'] = {'results': [price]}
+  swap = {'symbol': 'XAU-SWAP', 'mark_price': '4000', 'index_price': '4001'}
+  venue.answers['/v1/tickers'] = {'results': [price, swap]}
   venue.answers['/v1/tickers/BTC-PERP'] = price
   venue.answers['/v1/instruments/BTC-PERP'] = {
     'symbol': 'BTC-PERP',
@@ -264,11 +310,15 @@ async def test_with_an_api_key(venue: Venue):
     assert (rules.min_value, rules.fee_asset, rules.api) == (10, 'USDC', True)
     assert await sdk.perp.index('BTC-PERP') == Decimal('123.5')
     stats = await sdk.perp.perp_stats()
-    assert list(stats) == ['BTC-PERP']
+    assert (stats['XAU-SWAP'].index, stats['XAU-SWAP'].funding) == (4001, None)
     assert stats['BTC-PERP'].index == Decimal('123.5')
     assert stats['BTC-PERP'].funding == Decimal('-0.0002')
+    venue.answers['/v1/tickers'] = {'results': [price]}
+    assert list(await sdk.perp.perp_stats()) == ['BTC-PERP']
     with pytest.raises(MissingData):
       await sdk.perp.perp_stats(['XAU-SWAP'])
+    venue.answers['/v1/instruments/BTC-PERP']['close_only'] = True
+    assert not (await sdk.perp.rules('BTC-PERP')).api
 
 
 @pytest.mark.asyncio

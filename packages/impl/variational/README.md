@@ -32,7 +32,9 @@ async with VariationalMarket.new(public=True) as venue:
    100,000 and sometimes 1,000,000 USDC. It is **indicative, not executable**, and usually
    up to 100 seconds old: check `Book.time`. A market without quotes, or with quotes more
    than 3 minutes old, raises `MissingData`.
-5. No streams, candles or funding history: the venue has none.
-6. The venue allows 10 public requests in 10 seconds per IP address, and each reads every
+5. What works without a key comes from Variational's older public API, which it plans to
+   retire.
+6. No streams, candles or funding history: the venue has none.
+7. The venue allows 10 public requests in 10 seconds per IP address, and each reads every
    market. `depth` shares one for 2 seconds; to read `next_funding` of many markets, pass it a
    `ttl`.

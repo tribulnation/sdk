@@ -16,7 +16,7 @@ USDC, with the time they were made.
 
 Observed on 2026-12-26, over 580 mainnet and 388 testnet perpetuals:
 
-1. All quotes are renewed together, about every 74 seconds, and were up to 100 seconds old
+1. Quotes are renewed in one sweep, about every 74 seconds, and were up to 100 seconds old
    when read. The docs allow 10 minutes.
 2. Every perpetual had quotes for 1,000 and 100,000 USDC, and 5 per environment for
    1,000,000. No swap had any: their markets were closed.
@@ -27,20 +27,22 @@ Observed on 2026-12-26, over 580 mainnet and 388 testnet perpetuals:
 1. `depth` is made from those quotes, and documented as indicative and not executable.
 2. A quote is the average price of a whole order, so each level holds what a size adds to
    the one before it, at the price that makes the average right. `Book.market_buy_price` of
-   1,000, 100,000 or 1,000,000 USDC then gives the quote back. On the quotes above it did,
-   for all 3,892.
-3. A level that would have a better price than the one before it, because a bigger size
-   was quoted better, joins the one before, at its price; so does one at the same price.
-   The book then never shows a better price than was quoted. Levels are always in order,
-   and only get worse with size, so the book can only be crossed if the quote for 1,000
-   USDC is; that would be served as quoted.
-4. The quote for the smallest order is left out: it comes without its size.
-5. `Book.time` is the time the venue gives the quotes, never the time they were read.
-6. A market without quotes raises `MissingData`, and so does one whose quotes are more than
-   3 minutes old: twice the usual worst age, and well under the 10 minutes the docs allow.
-7. Tickers take their bid, ask and sizes from the same book. Without recent quotes they
+   1,000, 100,000 or 1,000,000 USDC then gives the quote back.
+3. A level whose price would be no worse than the one before it joins that one, at its
+   price. This happens when a bigger size is quoted better, the same, or only slightly
+   worse; the book then shows a slightly worse price than the quote, never a better one.
+   Levels only get worse with size, so the book can only be crossed if the quote for the
+   smallest size it has is; that would be served as quoted.
+4. A side stops before a size whose price is not positive, or is so bad that the order would
+   buy less than the size before it. No quote seen came close.
+5. The quote for the smallest order is left out: it comes without its size.
+6. `Book.time` is the time the venue gives the quotes, never the time they were read.
+7. A market without usable quotes raises `MissingData`, and so does one whose quotes are
+   more than 3 minutes old: almost twice the worst age seen, and well under the 10 minutes
+   the docs allow.
+8. Tickers take their bid, ask and sizes from the same book. Without recent quotes they
    have neither, and do not raise.
-8. `depth_stream` is not supported: the venue has no streams.
+9. `depth_stream` is not supported: the venue has no streams.
 
 ## Alternatives considered
 
@@ -52,6 +54,8 @@ Observed on 2026-12-26, over 580 mainnet and 388 testnet perpetuals:
 
 ## Consequences
 
-1. Prices between the quoted sizes are estimates, and there is no depth past the biggest.
-2. Callers that need a fresh price must check `Book.time`: up to 100 seconds is normal.
-3. An order must be bounded by its own price, never by the book.
+1. The source is the venue's older public API, which "will soon be deprecated". The trading
+   API has no quotes, funding or volume yet: when the old one goes, so does `depth`.
+2. Prices between the quoted sizes are estimates, and there is no depth past the biggest.
+3. Callers that need a fresh price must check `Book.time`: up to 100 seconds is normal.
+4. An order must be bounded by its own price, never by the book.

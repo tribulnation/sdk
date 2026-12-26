@@ -81,6 +81,11 @@ trading_account_id = "$GRVT_TRADING_ACCOUNT_ID"
 venue = "gtrade"
 public = true
 
+# Public, no key: discovery, books, tickers and next funding.
+[accounts.variational]
+venue = "variational"
+public = true
+
 [accounts.hyperliquid]
 venue = "hyperliquid"
 address = "$HYPERLIQUID_ADDRESS"
