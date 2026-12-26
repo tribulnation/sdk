@@ -3,7 +3,7 @@
 [ADR index](README.md) · [Developer documentation](../README.md)
 
 1. Status: accepted by the maintainer on 2026-12-23 ("Yes no problem"); implemented, not
-   release-verified
+   release-verified. The extension to `spot` (decision 3, 2026-12-25) is proposed
 2. Date: 2026-12-23
 3. Amends: [ADR 0067](0067-risex-quoteless-ticker-limitation.md) (tickers without a top
    of book, until now RISEx only).
@@ -22,6 +22,8 @@ consistency suite fails against every live book, as it did for RISEx.
 2. Extend the `limitation/native_ticker_quotes` eligibility of ADR 0067 to Pacifica
    `perp` quote checks, on the same terms: a ticker that quotes a side is compared, and a
    mismatch blocks.
+3. The same for `spot` quote checks: spot tickers come from the same bulk read, with the
+   same fields.
 
 ## Alternatives considered
 

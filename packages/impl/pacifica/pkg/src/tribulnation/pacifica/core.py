@@ -23,7 +23,8 @@ from typed_pacifica.core import Network
 from typed_pacifica.account.info import AccountInfo
 from typed_pacifica.account.positions import Position
 from typed_pacifica.markets.info import Market
-from typed_pacifica.schemas import MarketPrices
+from typed_pacifica.orders.open import OpenOrder
+from typed_pacifica.schemas import InstrumentType, MarketPrices
 from typed_pacifica.streams.account_trades import Payload as Fills
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
@@ -42,7 +43,7 @@ class Settings(TypedDict, total=False):
   """Pacifica order settings, under `settings['pacifica']`."""
 
   reduce_only: bool
-  """Only ever reduce the position. Defaults to false."""
+  """Only ever reduce the position. Defaults to false; spot orders refuse it."""
 
 
 VenueId = Literal['pacifica', 'pacifica_testnet']
@@ -51,7 +52,8 @@ VenueId = Literal['pacifica', 'pacifica_testnet']
 wrap_exceptions = exception_wrapper()
 
 COLLATERAL = 'USDC'
-"""The collateral asset: PnL, trading fees and funding all settle in it."""
+"""The collateral and quote asset: PnL, funding and every fee but a spot buy's settle in
+it."""
 FUNDING_INTERVAL = timedelta(hours=1)
 """Pacifica settles funding every hour, on the hour."""
 CACHED = timedelta.max
@@ -182,16 +184,25 @@ class Shared(SDK):
 
     return await self.reads.read(('markets',), fetch, ttl=None if refetch else CACHED)
 
-  async def market(self, symbol: str, *, refetch: bool = False) -> Market:
-    """One perpetual's row.
+  async def market(
+    self, symbol: str, kind: InstrumentType, *, refetch: bool = False
+  ) -> Market:
+    """One market's row.
 
     Raises:
-      ValueError: Pacifica lists no perpetual of that symbol.
+      ValueError: Pacifica lists no market of that symbol and kind.
     """
     row = (await self.markets(refetch=refetch)).get(symbol)
-    if row is None or row['instrument_type'] != 'perpetual':
-      raise ValueError(f'Unknown Pacifica perpetual: {symbol!r}')
+    if row is None or row['instrument_type'] != kind:
+      raise ValueError(f'Unknown Pacifica {kind} market: {symbol!r}')
     return row
+
+  async def spot_assets(self) -> Mapping[str, str]:
+    """The base asset of every listed spot market, by symbol."""
+    rows = await self.markets()
+    return {
+      s: m['base_asset'] for s, m in rows.items() if m['instrument_type'] == 'spot'
+    }
 
   async def prices(self, *, ttl: timedelta | None) -> Mapping[str, MarketPrices]:
     """Every market's prices, funding, open interest and volume by symbol."""
@@ -221,6 +232,17 @@ class Shared(SDK):
       ttl=ttl,
     )
     return found['data']
+
+  async def open_orders(self, *, ttl: timedelta | None) -> Sequence[OpenOrder]:
+    """The account's resting limit orders in every market; stop, take-profit and TWAP
+    orders are left out."""
+    account = self.require_account()
+    found = await self.reads.read(
+      ('open_orders',),
+      lambda: self.call(lambda: self.client.orders.open(account)),
+      ttl=ttl,
+    )
+    return [o for o in found['data'] if o['order_type'] == 'limit']
 
   @cached_property
   def fills(self) -> Subscription[Fills]:

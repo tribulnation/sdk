@@ -14,7 +14,7 @@ from typed_pacifica import Pacifica
 from typed_pacifica.core.envelope import raise_rest_error
 
 from tribulnation.pacifica.core import Shared
-from tribulnation.pacifica.market.markets import PacificaPerpMarket
+from tribulnation.pacifica.market.markets import PacificaPerpMarket, PacificaSpotMarket
 from tribulnation.sdk.core import (
   ApiError,
   BadRequest,
@@ -135,6 +135,24 @@ async def test_unknown_settings_send_nothing(venue: Any):
   with pytest.raises(ValueError, match='Pacifica'):
     await market.replace_order('5', order, settings=settings)
   orders.create_limit.assert_not_awaited()
+  orders.cancel.assert_not_awaited()
+
+
+async def test_spot_orders():
+  """The same order on a spot market; asking for reduce-only sends nothing, not even the
+  cancel of a replace."""
+  btc, orders = perp()
+  market = PacificaSpotMarket(shared=btc.shared, symbol='SOL-USDC')
+  order: Order = {'type': 'LIMIT', 'qty': 1, 'price': 1}
+  await market.place_order(order, settings={'pacifica': {'reduce_only': False}})
+  sent = orders.create_limit.await_args.args[0]
+  assert (sent['symbol'], sent['reduce_only']) == ('SOL-USDC', False)
+  settings: Settings = {'pacifica': {'reduce_only': True}}
+  with pytest.raises(ValueError, match='reduce-only'):
+    await market.place_order(order, settings=settings)
+  with pytest.raises(ValueError, match='reduce-only'):
+    await market.replace_order('5', order, settings=settings)
+  assert orders.create_limit.await_count == 1
   orders.cancel.assert_not_awaited()
 
 

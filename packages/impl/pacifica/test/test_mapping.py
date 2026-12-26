@@ -5,7 +5,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from typing_extensions import Any, cast
+from typing_extensions import Any, Sequence, cast
 
 import pytest
 from typed_pacifica import Pacifica
@@ -23,6 +23,7 @@ def listing(symbol: str, kind: str = 'perpetual') -> dict[str, Any]:
   return {
     'symbol': symbol,
     'instrument_type': kind,
+    'base_asset': symbol.split('-')[0],
     'tick_size': Decimal(1),
     'lot_size': Decimal('0.00001'),
     'min_tick': Decimal(0),
@@ -63,6 +64,8 @@ def position(**overrides: Any) -> dict[str, Any]:
 def info(**overrides: Any) -> dict[str, Any]:
   """An `account.info` reply."""
   row: dict[str, Any] = {
+    'balance': Decimal(1000),
+    'spot_balances': [],
     'cross_account_equity': Decimal(1000),
     'available_to_spend': Decimal(900),
     'total_margin_used': Decimal(100),
@@ -73,8 +76,24 @@ def info(**overrides: Any) -> dict[str, Any]:
   return row | overrides
 
 
-def venue(*positions: dict[str, Any], **account: Any) -> tuple[PacificaMarket, Any]:
-  """A venue over a fake client holding `positions`, and that client."""
+def order(symbol: str, side: str, **overrides: Any) -> dict[str, Any]:
+  """An `orders.open` row: 3 of 5 left at 60, 1 filled and 1 cancelled."""
+  row: dict[str, Any] = {
+    'symbol': symbol,
+    'side': side,
+    'price': Decimal(60),
+    'initial_amount': Decimal(5),
+    'filled_amount': Decimal(1),
+    'cancelled_amount': Decimal(1),
+    'order_type': 'limit',
+  }
+  return row | overrides
+
+
+def venue(
+  *positions: dict[str, Any], orders: Sequence[dict[str, Any]] = (), **account: Any
+) -> tuple[PacificaMarket, Any]:
+  """A venue over a fake client holding `positions` and `orders`, and that client."""
   tiers: list[dict[str, Any]] = [
     {
       'level': level,
@@ -99,21 +118,24 @@ def venue(*positions: dict[str, Any], **account: Any) -> tuple[PacificaMarket, A
       ),
       update_leverage=AsyncMock(return_value={'success': True}),
     ),
+    orders=SimpleNamespace(open=AsyncMock(return_value={'data': list(orders)})),
   )
   shared = Shared(client=cast(Pacifica, client), address='addr')
   return PacificaMarket(shared=shared), client
 
 
-async def test_only_perpetuals_are_served():
-  """The spot market is neither listed nor opened; unknown symbols raise."""
+async def test_each_exchange_serves_its_own_markets():
+  """Neither lists nor opens the other's markets; unknown symbols and exchanges raise."""
   v, _ = venue()
   assert await v.perp.markets() == ['BTC', 'ETH']
-  assert (await v.perp.market('BTC')).id == 'pacifica:perp:BTC'
-  for symbol in ('SOL-USDC', 'btc'):
+  assert await v.spot.markets() == ['SOL-USDC']
+  assert (await v.market('perp:BTC')).id == 'pacifica:perp:BTC'
+  assert (await v.spot_market('spot:SOL-USDC')).id == 'pacifica:spot:SOL-USDC'
+  for id in ('perp:SOL-USDC', 'perp:btc', 'spot:BTC', 'spot:SOL', 'margin:BTC'):
     with pytest.raises(ValueError):
-      await v.perp.market(symbol)
-  with pytest.raises(ValueError):
-    await v.exchange('spot')
+      await v.market(id)
+  kinds = {e['id']: e['type'] for e in await v.exchanges()}
+  assert kinds == {'spot': 'spot', 'perp': 'perp'}
 
 
 async def test_stats_and_tickers_halve_double_counted_figures():
@@ -132,6 +154,7 @@ async def test_stats_and_tickers_halve_double_counted_figures():
   assert tickers['BTC'].quote_volume_24h == 1500000 and tickers['BTC'].last is None
   assert client.markets.prices.await_count == 1
   assert await v.perp.tickers([]) == {}
+  assert list(await v.spot.tickers(ttl=MINUTE)) == ['SOL-USDC']
 
 
 async def test_index_and_next_funding():
@@ -155,6 +178,65 @@ async def test_rules():
   assert client.markets.info.await_count == client.markets.fee_levels.await_count == 1
   await market.rules(refetch=True)
   assert client.markets.info.await_count == client.markets.fee_levels.await_count == 2
+
+
+async def test_spot_rules():
+  """The pair's assets, and no one fee asset: a buy pays in SOL, a sell in USDC."""
+  v, client = venue()
+  market = await v.spot.market('SOL-USDC')
+  rules = await market.rules()
+  assert (rules.base, rules.quote, rules.fee_asset) == ('SOL', 'USDC', None)
+  assert rules.api and rules.min_value == 10
+  await market.rules(refetch=True)
+  assert client.markets.info.await_count == 2
+  ids = await market.collateral_ids()
+  assert (ids.base, ids.quote) == ('pacifica:spot:SOL', 'pacifica:spot:USDC')
+  assert await (await v.perp.market('BTC')).collateral_id() == ids.quote
+
+
+SOL: dict[str, Any] = {'symbol': 'SOL', 'amount': Decimal(10)}
+
+
+async def test_spot_balances_leave_out_what_orders_hold():
+  """A resting buy holds USDC and a sell SOL, for what is left of it; perpetual and stop
+  orders hold neither."""
+  v, client = venue(
+    orders=[
+      order('SOL-USDC', 'bid'),
+      order('SOL-USDC', 'ask'),
+      order('SOL-USDC', 'ask', order_type='stop_limit'),
+      order('BTC', 'bid'),
+    ],
+    spot_balances=[SOL],
+    available_to_spend=Decimal(5000),
+  )
+  held = await (await v.spot.market('SOL-USDC')).balances(ttl=MINUTE)
+  assert (held.base.total, held.base.free) == (10, 7)
+  assert (held.quote.total, held.quote.free) == (1000, 820)
+  assert (await v.collateral('spot:SOL', ttl=MINUTE)).free_collateral == 7
+  assert client.account.info.await_count == client.orders.open.await_count == 1
+  assert (await v.spot.balance('WIF')).total == 0
+
+
+@pytest.mark.parametrize(
+  'balance,spendable,free', [('1000', '300', 300), ('1000', '-5', 0), ('-20', '80', 0)]
+)
+async def test_free_usdc_is_at_most_what_is_held(
+  balance: str, spendable: str, free: int
+):
+  """What the perpetuals need is not free, nor is a loan against SOL; a debt is a
+  negative total."""
+  v, _ = venue(
+    spot_balances=[SOL], balance=Decimal(balance), available_to_spend=Decimal(spendable)
+  )
+  usdc = await v.spot.balance('USDC')
+  assert (usdc.total, usdc.free) == (Decimal(balance), free)
+
+
+async def test_spendable_usdc_already_leaves_out_resting_buys():
+  """Pacifica takes a buy off `available_to_spend`, so it is not taken off twice."""
+  v, _ = venue(orders=[order('SOL-USDC', 'bid')], available_to_spend=Decimal(500))
+  assert (await v.spot.balance('USDC')).free == 500
 
 
 async def test_fees_keep_rebates():

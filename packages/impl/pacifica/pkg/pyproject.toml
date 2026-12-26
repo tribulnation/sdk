@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tribulnation-pacifica"
 version = "0.1.0"
-description = "Tribulnation SDK implementation for Pacifica perpetuals."
+description = "Tribulnation SDK implementation for Pacifica spot and perpetuals."
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"

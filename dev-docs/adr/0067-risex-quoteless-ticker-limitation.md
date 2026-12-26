@@ -6,8 +6,7 @@
 2. Date: 2026-11-18
 3. Amends: [ADR 0048](0048-extended-rfq-indicative-tickers.md) (the native ticker
    limitation, until now Bit2Me spot and Extended RFQ markets).
-4. Amended by: [ADR 0085](0085-pacifica-quoteless-ticker-limitation.md) (Pacifica `perp`
-   tickers as well).
+4. Amended by: [ADR 0085](0085-pacifica-quoteless-ticker-limitation.md) (Pacifica tickers as well).
 
 ## Context
 
