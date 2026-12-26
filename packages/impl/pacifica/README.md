@@ -12,9 +12,9 @@
   <em>Tribulnation SDK implementation for Pacifica.</em>
 </p>
 
-Tribulnation SDK implementation for [Pacifica](https://pacifica.fi/) spot and
-perpetuals: Market and Report support, built on `typed-pacifica`. Install with
-`pip install tribulnation-pacifica`.
+Tribulnation SDK implementation for [Pacifica](https://pacifica.fi/) spot and perpetuals:
+Market and Report support, built on `typed-pacifica`. Install with
+`pip install tribulnation-pacifica`, or with the SDK: `pip install 'tribulnation-sdk[pacifica]'`.
 
 ```python
 from tribulnation.pacifica import PacificaMarket
