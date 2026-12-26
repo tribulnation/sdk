@@ -14,7 +14,7 @@
 
 Spot, linear swaps and X-Perps (OKX's perpetuals for EU accounts) on
 [OKX](https://www.okx.com/), built on `typed-okx`. Install with
-`pip install tribulnation-okx`.
+`pip install tribulnation-okx`, or with the SDK: `pip install 'tribulnation-sdk[okx]'`.
 
 ```python
 from tribulnation.okx import OkxMarket
