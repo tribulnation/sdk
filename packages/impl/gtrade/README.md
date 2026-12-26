@@ -14,7 +14,7 @@
 
 USDC-margined perpetual Market support, and Report snapshots, for
 [gTrade](https://gains.trade/) on Arbitrum, built on `typed-gtrade`. Install with
-`pip install tribulnation-gtrade`.
+`pip install tribulnation-gtrade`, or with the SDK: `pip install 'tribulnation-sdk[gtrade]'`.
 
 ```python
 from tribulnation.gtrade import GTradeMarket
