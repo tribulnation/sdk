@@ -1,42 +1,56 @@
-# tribulnation-bitget 0.18.0
+# tribulnation-bitget 0.19.0
 
-Requires typed-bitget >=0.6.4 and SDK >=5.0.0,<6, both unchanged. A minor release:
-`spot` markets trade on a Unified Trading Account (UTA) (#564,
-[ADR 0088](../../../dev-docs/adr/0088-bitget-trades-spot.md)).
+Requires typed-bitget >=0.6.5 (was 0.6.4) and SDK >=5.0.0,<6. A minor release: every order
+book is read from Bitget's v3 API (#567), and fees take far fewer requests (#569, #570).
 
 Added:
 
-1. **Spot orders.** `place_order`, `cancel_order`, `cancel_open_orders` and
-   `replace_order` work on a UTA's `spot` markets, and `query_order` there answers for
-   filled and cancelled orders too. Orders spend owned coins only and never borrow. `qty`
-   is in the base coin, market buys included: `MARKET` is an `ioc` limit at the price you
-   give. `reduce_only` raises `NotImplementedError`. A Classic account stays read-only.
-2. **Spot balances.** `balances()` and `collateral_ids()` work on `spot`, on UTA and
-   Classic. On a UTA, `<account>:spot:USDT` and the pool `<account>:usdt` are the same
-   money: do not add them.
+1. **Order books of stock tokens**, such as `RMSTRUSDT`, on `spot` and `margin`. Bitget's v2
+   API refused `depth` for them (`40502`), and `depth_stream` delivered one empty book.
 
 Changed:
 
-1. **`rules().min_value` is `None` on `spot` pairs not quoted in USDT.** Bitget publishes
-   that minimum in USDT, and it was reported as if in the quote coin. `rules()` there
-   returns `SpotRules`, which names the pair's `base` and `quote`.
+1. **`depth_stream` gives 200 levels a side when `levels` is omitted.** Pass `levels` for
+   more, up to 1000. Before, BTC and ETH had 500 and other coins at most 200. Ask for more
+   only where you need it: with all 1000 levels, 30 busy futures took 89% of a CPU core,
+   against 29% at 200.
+2. **`depth` takes any `levels` up to 1000 on every market**, 150 a side by default. Futures
+   used to round up to 5, 15, 50 or 100 and stop there, and `spot` stopped at 150.
+   `levels=0` is now refused by Bitget.
+3. **`depth` on `spot` and `margin` leaves out RPI (retail price improvement) orders**, as
+   the live books always did. Its best prices can differ from what 0.18.0 showed.
+4. **Busy books update about twice as often**: 16 to 20 times a second, from 5 to 10. The
+   typical delay is the same.
+5. `depth_stream` fails with `NetworkError` on a lost update on every market. Subscribe
+   again to continue.
+6. **`fees()` on a Unified Trading Account reads a product line's whole fee table once**
+   and shares it between all markets of the client, instead of one request per symbol.
+   Bitget allows 3 fee reads a second, so opening many markets at once used to fail.
+   A symbol listed later is looked up again, at most once a minute, and `MissingData` is
+   raised if Bitget lists no rate for it.
+7. **A 429 from Bitget raises `RateLimited`**, no longer a plain `ApiError`, so retries on
+   rate limits work (typed-bitget 0.6.5).
 
-Removed:
+Know before you upgrade:
 
-1. The adapter's own `position`, `collateral` and `available_notional` on `SpotMarket`, and
-   `collateral` on `SpotExchange`, which the SDK dropped in 3.0. Use `balances()`.
+1. **CPU.** Streaming 30 busy futures takes about 29% of a core, from 19%; 10 take 12%, from
+   9%.
+2. **Slow readers.** Bitget can drop the connection of a client that reads too slowly, and
+   v3 sends more data. It dropped one carrying 185 busy futures in two test runs, where v2
+   kept its own. A client that kept up with 185, and this package with 150, were not dropped.
+3. **ETHUSDT on `spot`.** The slowest 5% of its updates arrived about 190 ms after Bitget's
+   timestamp, against 139 ms on v2. The median is the same.
+4. **Quiet stock tokens.** `depth_stream` can deliver nothing until Bitget pushes a book,
+   even while `depth` shows orders. Wait for a first book with a timeout.
 
-Selling what you bought: Bitget charges a buy in the coin bought (or in BGB), so round
-`balances().base.free` with `rules.trunc_qty` before selling it.
-
-Unchanged: `usdt` and `margin` markets, and the Report, Wallet and Earn surfaces.
+Unchanged: tickers, candles, rules, funding, orders and account reads, and the Report,
+Wallet and Earn surfaces.
 
 Upgrade: `pip install -U tribulnation-bitget`.
 
-Release qualification on 2026-12-25 passed the read suites (80 passed, 33 excluded,
-spot balances and collateral IDs included) and market consistency (2839 pass, 38 excluded, 18 deferred) against pinned
-Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3` (account `bitget_uta`). Evidence is in
-`release-evidence/bitget/`. Spot orders were also run live on BTCUSDT, about 5 USDT each:
-post-only, replace in place, replace under a new client order ID, cancel, cancel all, market
-buy and sell. Pairs not quoted in USDT, partly filled orders and fees in BGB were not checked
-live.
+Release qualification on 2026-12-26 passed the read suites (80 passed, 33 excluded) and
+market consistency (2839 pass, 38 excluded, 18 deferred) with SDK 5.1.0 and typed-bitget
+0.6.5, against pinned Catalogue `047280006e2654465ef2975cd3554fa6746719fc` (account
+`bitget_uta`). Evidence is in `release-evidence/bitget/`. The order books were also compared
+live with v2's on public feeds, on 22 markets. Not checked live: a symbol listed after the
+client started (#570), and stock tokens' books on a US trading day.
