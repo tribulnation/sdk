@@ -13,7 +13,8 @@
 </p>
 
 Perpetual Market and Report support for [edgeX](https://www.edgex.exchange/), built on
-`typed-edgex`. Install with `pip install tribulnation-edgex`.
+`typed-edgex`. Install with `pip install tribulnation-edgex`, or with the SDK:
+`pip install 'tribulnation-sdk[edgex]'`.
 
 ```python
 from tribulnation.edgex import EdgexMarket
