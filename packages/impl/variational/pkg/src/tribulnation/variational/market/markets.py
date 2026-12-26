@@ -114,8 +114,8 @@ class VariationalPerpMarket(Public, PerpMarket):
     now (`api`). Needs an API key. There are no trading fees.
 
     Both steps depend on the price and are read each time. `tick_size` is the one at the
-    mark price. The step changes at every power of ten, and below 1, so a limit price on
-    the other side of one from the mark may need a coarser step.
+    mark price. The step can change at a power of ten, so a limit price on the other side
+    of one from the mark may need a coarser step.
 
     Raises:
       MissingData: The venue has no price for the market now, and so no steps.

@@ -138,7 +138,8 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   ],
   # Demo trading has no spot, and no USDC contracts.
   'bingx_testnet': [CandleCase(market_id='perp:BTC-USDT', page=1000)],
-  # No candles: the case only names the market the other reads use.
+  # No candles: these cases only name the market the other reads use.
+  'variational': [CandleCase(market_id='perp:BTC-PERP', page=None)],
   'gtrade': [CandleCase(market_id='arbitrum-usdc:arbitrum-usdc:BTC/USD', page=None)],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.
   'lighter_testnet': [

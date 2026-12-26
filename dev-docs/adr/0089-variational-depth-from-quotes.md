@@ -33,8 +33,8 @@ Observed on 2026-12-26, over 580 mainnet and 388 testnet perpetuals:
    worse; the book then shows a slightly worse price than the quote, never a better one.
    Levels only get worse with size, so the book can only be crossed if the quote for the
    smallest size it has is; that would be served as quoted.
-4. A side stops before a size whose price is not positive, or is so bad that the order would
-   buy less than the size before it. No quote seen came close.
+4. A side stops before a size whose price is not positive, or is so far off that the order
+   would trade no more than the size before it. No quote seen came close.
 5. The quote for the smallest order is left out: it comes without its size.
 6. `Book.time` is the time the venue gives the quotes, never the time they were read.
 7. A market without usable quotes raises `MissingData`, and so does one whose quotes are

@@ -31,7 +31,7 @@ def levels(
   sizes: Sequence[tuple[Decimal, Decimal]], *, sign: Literal[1, -1]
 ) -> list[Book.Entry]:
   """One side's levels, best first. They stop at a size without a usable price: one that
-  is not positive, or so much worse that it would buy less than the size before it.
+  is not positive, or so far off that the order would trade no more than the size before.
 
   Args:
     sizes: Each size in USDC with its average price, smallest first.

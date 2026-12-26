@@ -85,6 +85,7 @@ methods:
         risex: {market_id: 'risex:perp:1', bid: '60123', ask: '60124'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', bid: '60123.0', ask: '60124.1'}
         pacifica: {market_id: 'pacifica:perp:BTC', bid: '60123', ask: '60124'}
+        variational: {market_id: 'variational:perp:BTC-PERP', bid: '60123.45', ask: '60124.05'}
         evedex: {market_id: 'evedex:perp:BTCUSD', bid: '60123', ask: '60124'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', bid: '60120.4', ask: '60126.4'}
       callTemplate: |
@@ -217,6 +218,7 @@ methods:
         risex: {market_id: 'risex:perp:1', instrument_id: '1', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.000001'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', instrument_id: 'BTCUSDC', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.001'}
         pacifica: {market_id: 'pacifica:perp:BTC', instrument_id: 'BTC', fee_asset: 'USDC', tick_size: '1', step_size: '0.00001'}
+        variational: {market_id: 'variational:perp:BTC-PERP', instrument_id: 'BTC-PERP', fee_asset: 'USDC', tick_size: '0.01', step_size: '0.000001'}
         evedex: {market_id: 'evedex:perp:BTCUSD', instrument_id: 'BTCUSD', fee_asset: 'usdt', tick_size: '0.1', step_size: '0.001'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', instrument_id: 'arbitrum-usdc:BTC/USD', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.00001'}
       callTemplate: |
@@ -395,6 +397,7 @@ methods:
         risex: {exchange_id: 'risex:perp', markets: [{key: '1', last: '60123', bid: '60123', ask: '60124'}]}
         edgex: {exchange_id: 'edgex:perp', markets: [{key: 'BTCUSDC', last: '60123.0', bid: '60123.0', ask: '60124.1'}]}
         pacifica: {exchange_id: 'pacifica:perp', markets: [{key: 'BTC', quote_volume_24h: '312000000'}]}
+        variational: {exchange_id: 'variational:perp', markets: [{key: 'BTC-PERP', bid: '60123.45', ask: '60124.05'}]}
         evedex: {exchange_id: 'evedex:perp', markets: [{key: 'BTCUSD', last: '60123', bid: '60123', ask: '60124'}]}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', markets: [{key: 'arbitrum-usdc:BTC/USD', last: '60123.4', bid: null, ask: null}]}
       callTemplate: |
@@ -404,7 +407,7 @@ methods:
         {% if m.quote_volume_24h is defined %}
         '{{ m.key }}': Ticker(quote_volume_24h=Decimal('{{ m.quote_volume_24h }}')),
         {% else %}
-        '{{ m.key }}': Ticker(last=Decimal('{{ m.last }}'), bid={% if m.bid is none %}None{% else %}Decimal('{{ m.bid }}'){% endif %}, ask={% if m.ask is none %}None{% else %}Decimal('{{ m.ask }}'){% endif %}),
+        '{{ m.key }}': Ticker({% if m.last is defined %}last=Decimal('{{ m.last }}'), {% endif %}bid={% if m.bid is none %}None{% else %}Decimal('{{ m.bid }}'){% endif %}, ask={% if m.ask is none %}None{% else %}Decimal('{{ m.ask }}'){% endif %}),
         {% endif %}
         {% endfor %}
     catalogue:
@@ -476,6 +479,7 @@ methods:
         risex: {exchange_id: 'risex:perp', key: '1', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         edgex: {exchange_id: 'edgex:perp', key: 'BTCUSDC', index: '60120.5', mark: '60125.5', funding: '0.00005', open_interest: '812.4'}
         pacifica: {exchange_id: 'pacifica:perp', key: 'BTC', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
+        variational: {exchange_id: 'variational:perp', key: 'BTC-PERP', index: '60120.12', mark: '60125.37', funding: '0.0001', open_interest: null}
         evedex: {exchange_id: 'evedex:perp', key: 'BTCUSD', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', key: 'arbitrum-usdc:BTC/USD', index: '60120.1', mark: '60125.5', funding: null, open_interest: '4.9'}
         aster: {exchange_id: 'aster:perp', key: 'BTCUSDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: '812.4'}
@@ -484,7 +488,7 @@ methods:
         stats = await sdk.perp_stats('{{ constants[accounts[0]].exchange_id }}')
       resultTemplate: |
         {'{{ constants[accounts[0]].key }}': PerpStats(index=Decimal('{{ constants[accounts[0]].index }}'), mark=Decimal('{{ constants[accounts[0]].mark }}'),
-                               funding={% if constants[accounts[0]].funding is none %}None{% else %}Decimal('{{ constants[accounts[0]].funding }}'){% endif %}, open_interest=Decimal('{{ constants[accounts[0]].open_interest }}'))}
+                               funding={% if constants[accounts[0]].funding is none %}None{% else %}Decimal('{{ constants[accounts[0]].funding }}'){% endif %}, open_interest={% if constants[accounts[0]].open_interest is none %}None{% else %}Decimal('{{ constants[accounts[0]].open_interest }}'){% endif %})}
     catalogue:
       callTemplate: |
         # pip install tribulnation-catalogue
@@ -1354,6 +1358,7 @@ methods:
         risex: {market_id: 'risex:perp:1', index: '60120'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', index: '60120.5'}
         pacifica: {market_id: 'pacifica:perp:BTC', index: '60120'}
+        variational: {market_id: 'variational:perp:BTC-PERP', index: '60120.12'}
         evedex: {market_id: 'evedex:perp:BTCUSD', index: '60120'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', index: '60120.1'}
       callTemplate: |
@@ -1401,6 +1406,7 @@ methods:
         risex: {market_id: 'risex:perp:1', rate: '0.000013', annualized: '0.11388'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', rate: '0.00005', annualized: '0.1095'}
         pacifica: {market_id: 'pacifica:perp:BTC', rate: '0.000013', annualized: '0.11388'}
+        variational: {market_id: 'variational:perp:BTC-PERP', rate: '0.0001', annualized: '0.1095'}
         evedex: {market_id: 'evedex:perp:BTCUSD', rate: '0.000013', annualized: '0.11388'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', rate: '0.0001', annualized: '0.876'}
       callTemplate: |

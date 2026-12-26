@@ -49,7 +49,9 @@ READS = (
   'perp_stats',
 )
 TIMEOUT = 30
-AUTHENTICATED_READS: dict[str, frozenset[str]] = {}
+AUTHENTICATED_READS: dict[str, frozenset[str]] = {
+  'variational': frozenset({'rules', 'index', 'perp_stats'}),
+}
 """Explicit exceptions for market-data paths that require account credentials."""
 
 

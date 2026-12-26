@@ -37,6 +37,6 @@ for account, sdk in earn.all.items():
 
 ---
 
-← [RISEx Market](../market/implementations/risex.md) · **Next:** [Methods](methods.md) →
+← [Variational Market](../market/implementations/variational.md) · **Next:** [Methods](methods.md) →
 
 <!-- /next -->

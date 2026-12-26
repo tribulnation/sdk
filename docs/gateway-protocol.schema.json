@@ -2131,7 +2131,9 @@
             "pacifica",
             "pacifica_testnet",
             "risex",
-            "risex_testnet"
+            "risex_testnet",
+            "variational",
+            "variational_testnet"
           ]
         }
       },
@@ -3616,7 +3618,9 @@
             "pacifica",
             "pacifica_testnet",
             "risex",
-            "risex_testnet"
+            "risex_testnet",
+            "variational",
+            "variational_testnet"
           ]
         }
       },
