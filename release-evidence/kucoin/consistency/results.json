@@ -163,12 +163,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"AEONUSDTM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -595,12 +595,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"AXISUSDTM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -2747,12 +2747,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"LRCUSDTM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -3227,12 +3227,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"NEXUSDTM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -5147,12 +5147,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"XDPUSDTM\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -26368,14 +26368,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.06909",
-            "after_bid": "0.06888",
-            "ask": "0.06909",
+            "after_ask": "0.06982",
+            "after_bid": "0.0697",
+            "ask": "0.06982",
             "attempt": 1,
-            "before_ask": "0.06909",
-            "before_bid": "0.06883",
-            "bid": "0.06887",
-            "elapsed_seconds": 1.2226143861189485,
+            "before_ask": "0.06982",
+            "before_bid": "0.0697",
+            "bid": "0.0697",
+            "elapsed_seconds": 1.8388042571023107,
             "ticker_ids_match": true
           }
         ],
@@ -26388,14 +26388,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0523",
-            "after_bid": "0.0508",
-            "ask": "0.0523",
+            "after_ask": "0.0544",
+            "after_bid": "0.0527",
+            "ask": "0.0545",
             "attempt": 1,
-            "before_ask": "0.0523",
-            "before_bid": "0.0508",
-            "bid": "0.0508",
-            "elapsed_seconds": 1.1770685026422143,
+            "before_ask": "0.0545",
+            "before_bid": "0.0527",
+            "bid": "0.0527",
+            "elapsed_seconds": 1.808808121830225,
             "ticker_ids_match": true
           }
         ],
@@ -26408,14 +26408,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.01232",
-            "after_bid": "0.01099",
-            "ask": "0.01232",
+            "after_ask": "0.01236",
+            "after_bid": "0.01179",
+            "ask": "0.01236",
             "attempt": 1,
-            "before_ask": "0.01232",
-            "before_bid": "0.01099",
-            "bid": "0.01099",
-            "elapsed_seconds": 1.2177697215229273,
+            "before_ask": "0.01236",
+            "before_bid": "0.01179",
+            "bid": "0.01179",
+            "elapsed_seconds": 2.0544390194118023,
             "ticker_ids_match": true
           }
         ],
@@ -26428,14 +26428,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "45391.9",
-            "after_bid": "45391.8",
-            "ask": "45391.9",
+            "after_ask": "49712.3",
+            "after_bid": "49712.2",
+            "ask": "49703.5",
             "attempt": 1,
-            "before_ask": "45391.9",
-            "before_bid": "45391.8",
-            "bid": "45391.8",
-            "elapsed_seconds": 1.2515336144715548,
+            "before_ask": "49703.5",
+            "before_bid": "49703.4",
+            "bid": "49703.4",
+            "elapsed_seconds": 3.031674706377089,
             "ticker_ids_match": true
           }
         ],
@@ -26448,14 +26448,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0715",
-            "after_bid": "0.0589",
-            "ask": "0.0715",
+            "after_ask": "0.0724",
+            "after_bid": "0.0639",
+            "ask": "0.0724",
             "attempt": 1,
-            "before_ask": "0.0715",
-            "before_bid": "0.0589",
-            "bid": "0.0589",
-            "elapsed_seconds": 0.8008493846282363,
+            "before_ask": "0.0724",
+            "before_bid": "0.0639",
+            "bid": "0.0639",
+            "elapsed_seconds": 0.7869661273434758,
             "ticker_ids_match": true
           }
         ],
@@ -26468,14 +26468,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.04915",
-            "after_bid": "0.04856",
-            "ask": "0.04915",
+            "after_ask": "0.05065",
+            "after_bid": "0.05015",
+            "ask": "0.05065",
             "attempt": 1,
-            "before_ask": "0.04915",
-            "before_bid": "0.04856",
-            "bid": "0.04856",
-            "elapsed_seconds": 0.8068082900717854,
+            "before_ask": "0.05065",
+            "before_bid": "0.05015",
+            "bid": "0.05015",
+            "elapsed_seconds": 0.8092659804970026,
             "ticker_ids_match": true
           }
         ],
@@ -26488,14 +26488,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.00419",
-            "after_bid": "0.00417",
-            "ask": "0.00419",
+            "after_ask": "0.00299",
+            "after_bid": "0.00275",
+            "ask": "0.00299",
             "attempt": 1,
-            "before_ask": "0.00419",
-            "before_bid": "0.00417",
-            "bid": "0.00417",
-            "elapsed_seconds": 0.8654276290908456,
+            "before_ask": "0.00299",
+            "before_bid": "0.00275",
+            "bid": "0.00275",
+            "elapsed_seconds": 0.7953522522002459,
             "ticker_ids_match": true
           }
         ],
@@ -26508,14 +26508,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "45376.6",
-            "after_bid": "45375.6",
-            "ask": "45379.4",
+            "after_ask": "49658.7",
+            "after_bid": "49658.6",
+            "ask": "49658.7",
             "attempt": 1,
-            "before_ask": "45379.9",
-            "before_bid": "45378.3",
-            "bid": "45375.6",
-            "elapsed_seconds": 0.8061374956741929,
+            "before_ask": "49658.7",
+            "before_bid": "49658.6",
+            "bid": "49658.6",
+            "elapsed_seconds": 1.476924965158105,
             "ticker_ids_match": true
           }
         ],
@@ -27536,13 +27536,15 @@
           "GOOGLX-USDT",
           "SNDKX-USDT",
           "MUX-USDT",
+          "QQQX-USDT",
           "PWT-USDT",
           "TAKE-USDT",
           "STRN-USDT",
           "PREDICT-USDT",
           "PHELIX-USDT",
           "GEN-USDT",
-          "POWER-USDT"
+          "POWER-USDT",
+          "NEA-USDT"
         ]
       },
       {
@@ -27578,7 +27580,6 @@
           "ACUUSDTM",
           "ADAUSDTM",
           "ADBEUSDTM",
-          "AEONUSDTM",
           "AEROUSDTM",
           "AEVOUSDTM",
           "AGLDUSDTM",
@@ -27638,7 +27639,6 @@
           "AVGOUSDTM",
           "AVNTUSDTM",
           "AWEUSDTM",
-          "AXISUSDTM",
           "AXLUSDTM",
           "AXSUSDTM",
           "AXTIUSDTM",
@@ -27799,7 +27799,6 @@
           "FHEUSDTM",
           "FIGHTUSDTM",
           "FILUSDTM",
-          "FLEXUSDTM",
           "FLNCUSDTM",
           "FLOCKUSDTM",
           "FLOKIUSDTM",
@@ -27920,7 +27919,6 @@
           "LONGXIAUSDTM",
           "LPTUSDTM",
           "LQTYUSDTM",
-          "LRCUSDTM",
           "LRCXUSDTM",
           "LTCUSDTM",
           "LUNAUSDTM",
@@ -27981,7 +27979,6 @@
           "NESUSDTM",
           "NETUSDTM",
           "NEWTUSDTM",
-          "NEXUSDTM",
           "NFLXUSDTM",
           "NIGHTUSDTM",
           "NILUSDTM",
@@ -28239,7 +28236,6 @@
           "XBIUSDTM",
           "XBTUSDCM",
           "XDCUSDTM",
-          "XDPUSDTM",
           "XECUSDTM",
           "XIAOMIHKDUSDTM",
           "XLEUSDTM",
