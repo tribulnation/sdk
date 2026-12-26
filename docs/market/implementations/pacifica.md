@@ -135,13 +135,15 @@ variable, fails when the account loads.
   while a position is open.
 - `remaining_position_limit` names no cap: Pacifica publishes none. An order refused
   because the market's open interest is at its cap raises `OpenInterestCapped`.
-- Market data, account reads, orders, cancels and `reduce_only` are verified on mainnet,
-  the orders with one small BTC cycle and an agent key (2026-12-24). `replace_order`,
-  `cancel_open_orders`, `trades_stream` and `set_leverage` are verified on testnet only.
-  All orders used EVM accounts, none a Solana account.
-- On spot, market data, balances and fills are checked on mainnet, by address. Orders are
-  checked on testnet only, where no spot order has filled (2026-12-25). That a balance still
-  counts what a resting sell holds comes from Pacifica's docs.
+- On perpetuals, market data, account reads, orders, cancels and `reduce_only` are verified
+  on mainnet, the orders with one small BTC cycle and an agent key (2026-12-24).
+  `replace_order`, `cancel_open_orders`, `trades_stream` and `set_leverage` are verified on
+  testnet only.
+- On spot, market data, balances, orders, cancels, fills and `trades_stream` are verified on
+  mainnet, the orders with one small `SOL-USDC` cycle and an agent key (2026-12-26): a buy, a
+  resting sell and its cancel, and a sell. A balance still counts what a resting sell holds.
+  `replace_order` and `cancel_open_orders` are verified on testnet only.
+- All orders used EVM accounts, none a Solana account.
 
 <!-- next -->
 
