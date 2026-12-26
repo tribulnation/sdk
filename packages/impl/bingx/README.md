@@ -14,7 +14,8 @@
 
 
 Market data, account reads and trading on [BingX](https://bingx.com/), spot and USDT-M
-perpetuals, built on `typed-bingx`. Install with `pip install tribulnation-bingx`.
+perpetuals, built on `typed-bingx`. Install with `pip install tribulnation-bingx`, or with
+the SDK: `pip install 'tribulnation-sdk[bingx]'`.
 
 ```python
 from tribulnation.bingx import BingXMarket
