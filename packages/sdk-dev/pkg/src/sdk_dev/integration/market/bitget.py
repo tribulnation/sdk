@@ -324,7 +324,7 @@ def test_perp_markets(bitget: Results):
 
 
 def test_perp_depth(bitget: Results):
-  """The futures book is two-sided and trimmed to a depth off the venue's enum."""
+  """The futures book is two-sided and capped by `levels`."""
   book: Book = bitget.check('perp.depth')
   assert book.best_bid.price < book.best_ask.price
   assert len(book.bids) > 50

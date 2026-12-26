@@ -48,9 +48,17 @@ ClassicProduct = Literal['SPOT', 'USDT-FUTURES', 'USDC-FUTURES']
 """The product lines Classic v2 endpoints and public channels address."""
 
 
-def classic_product(product: Product) -> ClassicProduct:
-  """The Classic v2 product line serving `product`'s public data: a margin pair's
-  book and candles are its spot pair's."""
+STREAM_TYPES: dict[ClassicProduct, Literal['spot', 'usdt-futures', 'usdc-futures']] = {
+  'SPOT': 'spot',
+  'USDT-FUTURES': 'usdt-futures',
+  'USDC-FUTURES': 'usdc-futures',
+}
+"""How UTA v3 streams spell each product line."""
+
+
+def public_category(product: Product) -> ClassicProduct:
+  """The product line serving `product`'s public data: a margin pair's book is its
+  spot pair's."""
   return 'SPOT' if product == MARGIN else product
 
 
@@ -83,31 +91,6 @@ def perp_exchange_id(product: PerpProduct) -> str:
 MARGIN_COIN = 'USDT'
 """Margin coin of every `USDT-FUTURES` contract (confirmed live: 780 of 780)."""
 
-DepthLimit = Literal['1', '5', '15', '50', 'max']
-"""Order book depths `classic.mix.market.orderbook` serves."""
-
-DEPTH_LIMITS: Sequence[tuple[int, DepthLimit]] = (
-  (1, '1'),
-  (5, '5'),
-  (15, '15'),
-  (50, '50'),
-)
-"""Numeric depths of the fixed limit enum, ascending; `'max'` is 100 levels (confirmed live)."""
-
-
-def perp_depth_limit(levels: int | None) -> DepthLimit:
-  """The smallest fixed depth that covers `levels`, `'max'` for `None` or anything past 50.
-
-  The futures order book takes a fixed enum where the spot one takes any integer, so a
-  requested size is served by the next enum member up and trimmed to size by the caller.
-  """
-  if levels is None:
-    return 'max'
-  for depth, limit in DEPTH_LIMITS:
-    if levels <= depth:
-      return limit
-  return 'max'
-
 
 def parse_book(
   bids: Sequence[tuple[Decimal | float, Decimal | float]],
@@ -115,9 +98,9 @@ def parse_book(
 ) -> Book:
   """Build a `Book` from Bitget's `[price, size]` level arrays, whichever number shape.
 
-  Spot books arrive as decimal strings (parsed to `Decimal`); futures and UTA books as
-  JSON numbers (`[78381.6, 0.0205]`, confirmed live), which `to_decimal` reads by their
-  shortest repr so the venue's own digits survive.
+  Streamed books arrive as decimal strings (parsed to `Decimal`), requested ones as JSON
+  numbers (`[78381.6, 0.0205]`), which `to_decimal` reads by their shortest repr so the
+  venue's own digits survive.
   """
   return Book(
     bids=[Book.Entry(to_decimal(price), to_decimal(qty)) for price, qty in bids],
