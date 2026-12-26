@@ -132,8 +132,16 @@ async def test_a_cancelled_confirm_keeps_the_placed_order_in_mind(
   `OrderRejected`."""
   reads(edgex, [None])
   mine: Order = {**SELL, 'client_order_id': '77'}
-  with pytest.raises(asyncio.TimeoutError):
-    await asyncio.wait_for(account.place_order('BTCUSDC', mine, confirm=WAIT), 1)
+  placing = asyncio.create_task(account.place_order('BTCUSDC', mine, confirm=WAIT))
+
+  def cancel(query: dict[str, Any]) -> Any:
+    """Cancel the caller while its first read waits for this answer."""
+    placing.cancel()
+    return []
+
+  edgex.answers['getOrderById'] = cancel
+  with pytest.raises(asyncio.CancelledError):
+    await placing
 
   def refuse(body: dict[str, Any]) -> Any:
     """Refuse the repeat, for want of the margin the first order holds."""
