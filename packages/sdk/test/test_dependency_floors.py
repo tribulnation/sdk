@@ -35,6 +35,8 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'gtrade': '0.1.0',
 }
 
+NEW_IN_SDK_5_1 = {'okx', 'bingx', 'pacifica', 'edgex', 'gtrade'}
+
 
 def dependencies(path: Path) -> list[str]:
   """Read a package's declared runtime dependencies without importing its code."""
@@ -96,7 +98,7 @@ def test_evedex_requires_delegate_credentials():
 def test_adapters_require_sdk_5():
   """SDK 5.0 makes `confirm` a parameter of the abstract `place_order` that every market
   takes, and removes the confirm helpers adapters released before it call (ADR 0083),
-  so none may resolve against SDK 4."""
+  so none may resolve against SDK 4. The venues new in 5.1 need its accounts and settings."""
   for manifest in sorted((ROOT / 'packages/impl').glob('*/pkg/pyproject.toml')):
     if manifest.parents[1].name.startswith('.'):
       continue
@@ -106,7 +108,9 @@ def test_adapters_require_sdk_5():
       if Requirement(value).name == 'tribulnation-sdk'
     )
     assert Version('4.99.0') not in requirement.specifier, manifest
-    assert Version('5.0.0') in requirement.specifier, manifest
+    new_in_5_1 = manifest.parents[1].name in NEW_IN_SDK_5_1
+    assert (Version('5.0.0') in requirement.specifier) is not new_in_5_1, manifest
+    assert Version('5.1.0') in requirement.specifier, manifest
     assert Version('6.0.0') not in requirement.specifier, manifest
 
 

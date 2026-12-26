@@ -1,6 +1,6 @@
 # tribulnation-pacifica 0.1.0
 
-First release. Requires SDK >=5.0.0,<6 and typed-pacifica >=0.1.0.
+First release. Requires SDK >=5.1.0,<6 and typed-pacifica >=0.1.0.
 
 1. Market: Pacifica spot (exchange `spot`) and USDC-margined perpetuals (exchange `perp`),
    support `full`. Every account read is public, keyed by the account's `address`; a private

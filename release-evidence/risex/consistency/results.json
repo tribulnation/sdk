@@ -420,6 +420,22 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"58\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"59\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"6\"]",
         "missing_data": null,
         "quotes": [],
@@ -428,7 +444,111 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"60\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"61\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"62\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"63\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"64\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "coverage_deferred",
+        "id": "[\"catalogue_coverage\",\"perp\",\"65\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "deferred"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"66\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"67\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"68\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"69\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"7\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"70\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"71\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"72\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -868,6 +988,22 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"58\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"59\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"6\"]",
         "missing_data": null,
         "quotes": [],
@@ -876,7 +1012,111 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"60\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"61\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"62\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"63\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"64\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"65\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"66\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"67\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"68\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"69\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"7\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"70\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"71\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"72\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -960,36 +1200,36 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "45315.3",
-            "after_bid": "45315.2",
+            "after_ask": "49698",
+            "after_bid": "49697.9",
             "ask": null,
             "attempt": 1,
-            "before_ask": "45315.3",
-            "before_bid": "45315.2",
+            "before_ask": "49698",
+            "before_bid": "49697.9",
             "bid": null,
-            "elapsed_seconds": 0.8371842531487346,
+            "elapsed_seconds": 0.7777886679396033,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "45322.3",
-            "after_bid": "45322.2",
+            "after_ask": "49698",
+            "after_bid": "49697.9",
             "ask": null,
             "attempt": 2,
-            "before_ask": "45315.3",
-            "before_bid": "45315.2",
+            "before_ask": "49698",
+            "before_bid": "49697.9",
             "bid": null,
-            "elapsed_seconds": 0.8304848037660122,
+            "elapsed_seconds": 0.7913560476154089,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "45322.2",
-            "after_bid": "45322.1",
+            "after_ask": "49695.6",
+            "after_bid": "49695.5",
             "ask": null,
             "attempt": 3,
-            "before_ask": "45322.3",
-            "before_bid": "45322.2",
+            "before_ask": "49695.6",
+            "before_bid": "49695.5",
             "bid": null,
-            "elapsed_seconds": 0.8021780801936984,
+            "elapsed_seconds": 0.7829564744606614,
             "ticker_ids_match": true
           }
         ],
@@ -1002,36 +1242,36 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "2.26184",
-            "after_bid": "2.2616",
+            "after_ask": "2.23631",
+            "after_bid": "2.23593",
             "ask": null,
             "attempt": 1,
-            "before_ask": "2.26184",
-            "before_bid": "2.2616",
+            "before_ask": "2.23631",
+            "before_bid": "2.23593",
             "bid": null,
-            "elapsed_seconds": 0.7830751398578286,
+            "elapsed_seconds": 0.7755152033641934,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "2.26285",
-            "after_bid": "2.26259",
+            "after_ask": "2.23631",
+            "after_bid": "2.23593",
             "ask": null,
             "attempt": 2,
-            "before_ask": "2.26184",
-            "before_bid": "2.2616",
+            "before_ask": "2.23631",
+            "before_bid": "2.23593",
             "bid": null,
-            "elapsed_seconds": 0.8099236572161317,
+            "elapsed_seconds": 0.7761685559526086,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "2.26285",
-            "after_bid": "2.26259",
+            "after_ask": "2.23732",
+            "after_bid": "2.23693",
             "ask": null,
             "attempt": 3,
-            "before_ask": "2.26285",
-            "before_bid": "2.26259",
+            "before_ask": "2.23631",
+            "before_bid": "2.23593",
             "bid": null,
-            "elapsed_seconds": 0.7748773181810975,
+            "elapsed_seconds": 0.7797909267246723,
             "ticker_ids_match": true
           }
         ],
@@ -1044,36 +1284,36 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "30.0751",
-            "after_bid": "30.0663",
+            "after_ask": "33.3788",
+            "after_bid": "33.3663",
             "ask": null,
             "attempt": 1,
-            "before_ask": "30.0751",
-            "before_bid": "30.0663",
+            "before_ask": "33.3747",
+            "before_bid": "33.3663",
             "bid": null,
-            "elapsed_seconds": 0.7851761737838387,
+            "elapsed_seconds": 0.7748107211664319,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "30.0751",
-            "after_bid": "30.0663",
+            "after_ask": "33.379",
+            "after_bid": "33.375",
             "ask": null,
             "attempt": 2,
-            "before_ask": "30.0751",
-            "before_bid": "30.0663",
+            "before_ask": "33.379",
+            "before_bid": "33.375",
             "bid": null,
-            "elapsed_seconds": 0.8034339072182775,
+            "elapsed_seconds": 0.7760894428938627,
             "ticker_ids_match": true
           },
           {
-            "after_ask": "30.0751",
-            "after_bid": "30.0663",
+            "after_ask": "33.379",
+            "after_bid": "33.375",
             "ask": null,
             "attempt": 3,
-            "before_ask": "30.0751",
-            "before_bid": "30.0663",
+            "before_ask": "33.379",
+            "before_bid": "33.375",
             "bid": null,
-            "elapsed_seconds": 0.7928078109398484,
+            "elapsed_seconds": 0.7846923777833581,
             "ticker_ids_match": true
           }
         ],
@@ -1178,7 +1418,10 @@
           "69",
           "70",
           "71",
-          "72"
+          "72",
+          "73",
+          "74",
+          "75"
         ]
       }
     ],
