@@ -37,6 +37,7 @@ from typed_bitget.classic.spot.symbols import SpotSymbol
 from typed_bitget.classic_streams.fill import MixFill1, SpotFill
 from typed_bitget.classic_streams.orderbook import OrderBookPush
 from typed_bitget.uta_streams.fill import FillUpdate
+from typed_bitget.uta_streams.orderbook import OrderbookPush as UtaOrderBookPush
 
 from tribulnation.bitget.core import SdkMixin, wrap_exceptions
 from .parse import (
@@ -68,40 +69,57 @@ def open_subscription(
   return Subscription.of(subscribe)  # pyright: ignore[reportUnknownVariableType]
 
 
-async def merged_books(pushes: AsyncIterable[OrderBookPush]) -> AsyncIterator[Book]:
+async def merged_books(
+  pushes: AsyncIterable[OrderBookPush | UtaOrderBookPush],
+) -> AsyncIterator[Book]:
   """Fold Bitget's `books` channel pushes into whole books.
 
-  The channel pushes one full `snapshot` on subscribe (500 levels a side, confirmed
-  live) and then `update`s carrying only the changed levels, a zero size meaning the
-  level was removed -- `Book.update`'s exact contract. Each yielded book is
-  `Book.frozen`, so a later push never mutates it; `depth_stream` gives each
-  subscriber its own copy.
+  The channel pushes one full `snapshot` on subscribe (up to 500 levels a side, 200 on
+  many coins and usually at most 50 on a stock token; confirmed live) and then
+  `update`s carrying only the changed levels, a zero size meaning the level was removed -- `Book.update`'s exact
+  contract. Each yielded book is `Book.frozen`, so a later push never mutates it;
+  `depth_stream` gives each subscriber its own copy.
 
-  Futures updates chain: each one's `pseq` is the previous push's `seq` (confirmed
-  live, 2026-11-16, unbroken over every update observed; the futures `books` channel
-  carries no `checksum`). A broken chain means a lost update, so the stream fails with
-  `NetworkError` and subscribers reconnect from a fresh snapshot instead of keeping a
-  wrong book. Spot pushes carry no `pseq` and are not checked.
+  Updates chain, on spot and futures alike: each one's `pseq` is the previous push's
+  `seq` (confirmed live, 2026-11-16 and 2026-12-26, unbroken over every update
+  observed; the futures `books` channel carries no `checksum`). A broken chain means a
+  lost update, so the stream fails with `NetworkError` and subscribers reconnect from a
+  fresh snapshot instead of keeping a wrong book. A push without a `pseq` is not
+  checked. The first update after a snapshot may follow a push older than the snapshot,
+  which already includes it: stock tokens' snapshots are often numbered later than the
+  last change (confirmed live, 2026-12-26).
+
+  An empty snapshot numbered 0 is how Bitget answers for a book the channel does not
+  serve, so it is not delivered. A served book with no orders has a real number.
 
   Raises:
-    NetworkError: A futures update did not follow the previous push.
+    NetworkError: An update did not follow the previous push.
   """
   book = Book()
   seq: int | None = None
+  after_snapshot = False
   async for push in pushes:
     for levels in push['data']:
-      delta = parse_book(levels['bids'], levels['asks'])
+      if 'a' in levels:
+        delta = parse_book(levels['b'], levels['a'])
+      else:
+        delta = parse_book(levels['bids'], levels['asks'])
       pseq = levels.get('pseq')
       if push['action'] == 'snapshot':
         book = delta
-      elif pseq and seq is not None and pseq != seq:
+      elif pseq and (seq is None or pseq > seq or (pseq < seq and not after_snapshot)):
+        arg = push['arg']
+        symbol = arg['symbol'] if 'symbol' in arg else arg['instId']
         raise NetworkError(
-          f'Bitget book {push["arg"]["instId"]} out of sequence: '
+          f'Bitget book {symbol} out of sequence: '
           f'update follows {pseq}, last seen {seq}'
         )
       else:
         book.update(delta)
+      after_snapshot = push['action'] == 'snapshot'
       seq = levels['seq']
+      if seq == 0 and not book.bids and not book.asks:
+        continue
       yield book.frozen()
 
 
@@ -126,6 +144,15 @@ async def wrapped(stream: AsyncIterable[T]) -> AsyncIterator[T]:
 FEES_TTL = timedelta(days=365)
 """How long `fees()` reuses an answer without `refetch`: until asked again."""
 
+SPOT_TYPES_TTL = timedelta(days=365)
+"""How long `is_stock_token` reuses the catalogue for a symbol it lists."""
+
+NEW_LISTING_TTL = timedelta(minutes=1)
+"""How old a catalogue without the asked symbol may be before it is read again."""
+
+MAX_SPOT_LEVELS = 150
+"""Most levels a side Classic v2 answers for a spot book, asked of v3 too."""
+
 
 @dataclass
 class Cache:
@@ -149,8 +176,9 @@ class Cache:
   )
   uta_fills: Subscription[FillUpdate] | None = None
   reads: SharedReads = field(default_factory=SharedReads, repr=False)
-  """Account reads shared by every market and task of the client: fees per symbol,
-  `uta.account.settings`, spot balances. A gateway's restarting tasks then ask once, not once each."""
+  """Reads shared by every market and task of the client: fees per symbol, the
+  kind of every spot symbol, `uta.account.settings`, spot balances. A gateway's
+  restarting tasks then ask once, not once each."""
   spot_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
   margin_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
   perp_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
@@ -261,6 +289,30 @@ class VenueMixin(SDK):
       self.cache.spot = {s['symbol']: s for s in symbols}
       return self.cache.spot
 
+  async def is_stock_token(self, symbol: str) -> bool:
+    """Whether a spot symbol is a tokenized stock or fund, e.g. `RMSTRUSDT`.
+
+    UTA v3 serves all their order books. Classic v2 refuses nearly every one (`40502`)
+    and streams it as one empty snapshot. Only the v3 `SPOT` catalogue tells them apart:
+    v2 has no such field, and v3 `MARGIN` rows call them `crypto`.
+
+    The catalogue is read whole, once per client, so that opening many books at once
+    stays within Bitget's rate limit, and again when it lacks `symbol`. It is read
+    unvalidated, so that other fields cannot break a coin's book.
+    """
+
+    async def fetch() -> dict[str, str]:
+      rows = await self.call(
+        lambda: self.client.uta.market.instruments('SPOT', validate=False)
+      )
+      return {r['symbol']: r['symbolType'] for r in rows}
+
+    read = self.cache.reads.read
+    types = await read('spot_types', fetch, ttl=SPOT_TYPES_TTL)
+    if symbol not in types:
+      types = await read('spot_types', fetch, ttl=NEW_LISTING_TTL)
+    return types.get(symbol) == 'stock'
+
   async def margin_instruments(
     self, *, refetch: bool = False
   ) -> Mapping[str, MarginInstrument]:
@@ -319,7 +371,8 @@ class VenueMixin(SDK):
   ) -> Subscription[Book]:
     """Get (or open) the shared full-depth order book subscription for one symbol.
 
-    Public channels are served by the Classic v2 socket in either account mode.
+    Public channels are served by the Classic v2 socket in either account mode, except
+    stock tokens' books, which only the UTA v3 one serves (see `is_stock_token`).
     """
     key = f'{product}.{symbol}'
     subscription = self.cache.depth.get(key)
@@ -327,9 +380,14 @@ class VenueMixin(SDK):
 
       @wrap_exceptions
       async def subscribe():
-        stream = await self.client.classic_streams.orderbook(
-          product, inst_id=symbol, depth='', validate=self.validate
-        )
+        if product == 'SPOT' and await self.is_stock_token(symbol):
+          stream = await self.client.uta_streams.orderbook(
+            'spot', symbol=symbol, depth='', validate=self.validate
+          )
+        else:
+          stream = await self.client.classic_streams.orderbook(
+            product, inst_id=symbol, depth='', validate=self.validate
+          )
         # Fold to whole books once here, not per consumer: subscribers then buffer
         # snapshots rather than a growing backlog of deltas they'd have to replay.
         return wrapped(merged_books(stream.stream)), stream.unsubscribe
@@ -433,6 +491,28 @@ class MarketMixin(VenueMixin):
   def product(self) -> Product:
     """The Bitget product line this market is addressed under."""
     raise NotImplementedError
+
+  async def spot_depth(self, levels: int | None) -> Book:
+    """Fetch the symbol's spot book, which its margin pair shares.
+
+    Bitget serves up to 150 levels a side (the default), usually up to 50 on stock
+    tokens, whose book comes from UTA v3 (see `is_stock_token`).
+    """
+    if await self.is_stock_token(self.symbol):
+      # Sent explicitly: v3 answers 5 levels by default and refuses very large limits.
+      limit = MAX_SPOT_LEVELS if levels is None else min(levels, MAX_SPOT_LEVELS)
+      stock_book = await self.call(
+        lambda: self.client.uta.market.orderbook(
+          'SPOT', symbol=self.symbol, limit=limit, validate=self.validate
+        )
+      )
+      return parse_book(stock_book['b'], stock_book['a'])
+    book = await self.call(
+      lambda: self.client.classic.spot.orderbook(
+        self.symbol, limit=levels, validate=self.validate
+      )
+    )
+    return parse_book(book['bids'], book['asks'])
 
   def subscribe_depth(
     self, *, queue_size: int = 1, overflow: OverflowPolicy = 'latest'

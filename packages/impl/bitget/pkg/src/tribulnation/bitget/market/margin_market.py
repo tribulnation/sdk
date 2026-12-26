@@ -40,7 +40,6 @@ from .impl import (
   interest_pair,
   interest_payments,
   open_orders,
-  parse_book,
   spot_candles,
   trades_history,
   trades_stream,
@@ -100,13 +99,8 @@ class MarginMarket(MarketMixin, _MarginMarket):
     return instruments[self.symbol]['baseCoin']
 
   async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
-    """Fetch the pair's spot order book (150 levels a side when `levels` is omitted)."""
-    book = await self.call(
-      lambda: self.client.classic.spot.orderbook(
-        self.symbol, limit=levels, validate=self.validate
-      )
-    )
-    return parse_book(book['bids'], book['asks'])
+    """Fetch the pair's order book, its spot book; see `spot_depth`."""
+    return await self.spot_depth(levels)
 
   def depth_stream(
     self,

@@ -32,7 +32,6 @@ from .impl import (
   coin_balance,
   depth_stream,
   open_orders,
-  parse_book,
   parse_spot_rules,
   spot_balances,
   spot_candles,
@@ -65,13 +64,8 @@ class SpotMarket(MarketMixin, _SpotMarket):
     return 'spot'
 
   async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
-    """Fetch the market order book (150 levels a side when `levels` is omitted)."""
-    book = await self.call(
-      lambda: self.client.classic.spot.orderbook(
-        self.symbol, limit=levels, validate=self.validate
-      )
-    )
-    return parse_book(book['bids'], book['asks'])
+    """Fetch the market order book; see `spot_depth`."""
+    return await self.spot_depth(levels)
 
   def depth_stream(
     self,

@@ -9,6 +9,7 @@ import asyncio
 import json
 
 from typing_extensions import Any
+import pytest
 from websockets.asyncio.server import ServerConnection, serve
 from typed_bitget import Bitget
 from typed_bitget.core.transport.ws.classic import ClassicSocketStreamClient
@@ -56,10 +57,18 @@ async def first_book(market: SpotMarket | MarginMarket | PerpMarket) -> Book:
   raise AssertionError('the stream ended before a book')
 
 
-async def test_each_market_of_a_coin_streams_its_own_book():
+async def crypto_instruments(self: object, category: str, **kwargs: Any):
+  """The v3 catalogue row that tells a coin from a stock token."""
+  return [{'symbol': SYMBOL, 'symbolType': 'crypto'}]
+
+
+async def test_each_market_of_a_coin_streams_its_own_book(
+  monkeypatch: pytest.MonkeyPatch,
+):
   """Spot and margin read the spot book, the perpetual its own."""
   async with serve(serve_books, '127.0.0.1', 0) as server:
     client = Bitget.new(public=True)
+    monkeypatch.setattr(type(client.uta.market), 'instruments', crypto_instruments)
     port = next(iter(server.sockets)).getsockname()[1]
     streams = client.classic_streams.client
     assert isinstance(streams, ClassicSocketStreamClient)
