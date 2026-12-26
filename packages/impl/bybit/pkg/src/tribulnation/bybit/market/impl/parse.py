@@ -109,13 +109,14 @@ def order_request(
     price_text = f'{price.normalize():f}'
   else:
     time_in_force = 'PostOnly' if order['type'] == 'POST_ONLY' else 'GTC'
-    price_text = str(price)
+    price_text = f'{price:f}'
   request = CreateLimitOrderRequest(
     category=category,
     symbol=symbol,
     side=side,
     orderType='Limit',
-    qty=str(abs(qty)),
+    # Typed `str`, so sent as is: `str` would send a normalized 200 as `2E+2`.
+    qty=f'{abs(qty):f}',
     price=price_text,
     timeInForce=time_in_force,
   )
