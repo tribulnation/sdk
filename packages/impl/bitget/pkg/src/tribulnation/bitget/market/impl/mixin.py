@@ -25,6 +25,7 @@ import asyncio
 
 from tribulnation.sdk.core import (
   SDK,
+  MissingData,
   NetworkError,
   OverflowPolicy,
   SharedReads,
@@ -125,6 +126,9 @@ async def wrapped(stream: AsyncIterable[T]) -> AsyncIterator[T]:
 
 FEES_TTL = timedelta(days=365)
 """How long `fees()` reuses an answer without `refetch`: until asked again."""
+
+NEW_LISTING_TTL = timedelta(minutes=1)
+"""How old a fee table without the asked symbol may be before it is read again."""
 
 
 @dataclass
@@ -404,20 +408,37 @@ class MarketMixin(VenueMixin):
     later calls reuse it, and concurrent ones share one request, until `refetch`
     asks again. A UTA reads its whole product line at once, since Bitget allows 3 fee
     reads a second per account, fewer than an engine's markets ask for when it starts.
+    A symbol missing from it, listed since, has it read again, at most once a minute.
+
+    Raises:
+      MissingData: Bitget lists no UTA rate for the symbol.
     """
     self.require_account_surface()
     ttl = timedelta(0) if refetch else FEES_TTL
     if await self.is_uta():
-      rows = await self.cache.reads.read(
-        ('fees', self.product),
-        lambda: self.call(
-          lambda: self.client.uta.account.all_fee_rates(
-            self.product, validate=self.validate
-          )
-        ),
-        ttl=ttl,
-      )
-      rates = {row['symbol']: row for row in rows}[self.symbol]
+
+      async def fee_table(ttl: timedelta):
+        rows = await self.cache.reads.read(
+          ('fees', self.product),
+          lambda: self.call(
+            lambda: self.client.uta.account.all_fee_rates(
+              self.product, validate=self.validate
+            )
+          ),
+          ttl=ttl,
+        )
+        return {row['symbol']: row for row in rows}
+
+      table = await fee_table(ttl)
+      if self.symbol not in table:
+        table = await fee_table(NEW_LISTING_TTL)
+      if self.symbol not in table:
+        raise MissingData(
+          f'Bitget lists no {self.product} fee rate for {self.symbol}',
+          market_id=self.symbol,
+          field='makerFeeRate',
+        )
+      rates = table[self.symbol]
     else:
       rates = await self.cache.reads.read(
         ('fees', self.product, self.symbol),
