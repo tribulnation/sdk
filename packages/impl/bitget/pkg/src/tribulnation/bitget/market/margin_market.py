@@ -245,7 +245,7 @@ class MarginMarket(MarketMixin, _MarginMarket):
     return PaginatedResponse(pages())
 
   async def fees(self, *, refetch: bool = False) -> Fees:
-    """Read this account's margin rates for the pair (UTA `fee-rate`, `MARGIN`)."""
+    """Read this account's margin rates for the pair (UTA `all-fee-rate`, `MARGIN`)."""
     await self.require_uta()
     return await super().fees(refetch=refetch)
 

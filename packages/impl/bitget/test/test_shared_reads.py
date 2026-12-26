@@ -1,4 +1,4 @@
-"""Account reads shared by every market of a client: fees per symbol, `account.settings`.
+"""Account reads shared by every market of a client: fees, `account.settings`.
 
 In a gateway every task's markets share one client, so restarting tasks must not each
 ask again (Bitget answers a burst of them with 429).
@@ -12,45 +12,50 @@ import asyncio
 
 import pytest
 from typed_bitget import Bitget
-from typed_bitget.uta.account.fee_rate import FeeRateEndpoint
+from typed_bitget.uta.account.all_fee_rates import AllFeeRates
 
 from tribulnation.bitget.core import SdkMixin
-from tribulnation.bitget.market import PerpMarket
+from tribulnation.bitget.market import PerpMarket, SpotMarket
 from tribulnation.bitget.market.impl.mixin import Cache
 
 if TYPE_CHECKING:
   from conftest import FakeBitget
 
-RATES = {'makerFeeRate': Decimal('0.0002'), 'takerFeeRate': Decimal('0.0006')}
+RATES = [
+  {'symbol': s, 'makerFeeRate': Decimal('0.0002'), 'takerFeeRate': Decimal('0.0006')}
+  for s in ('BTCUSDT', 'ETHUSDT')
+]
 
 
 def settings_reads(fake: 'FakeBitget') -> int:
   return sum('account/settings' in path for _, path, _ in fake.requests)
 
 
-async def test_fees_are_read_once_per_symbol_until_refetched(
+async def test_fees_are_read_once_per_product_until_refetched(
   monkeypatch: pytest.MonkeyPatch,
 ):
   request = AsyncMock(return_value=RATES)
-  monkeypatch.setattr(FeeRateEndpoint, 'fee_rate', request)
+  monkeypatch.setattr(AllFeeRates, 'all_fee_rates', request)
   account = SdkMixin(client=Bitget.new(public=True), uta=True)
   cache = Cache()
-  a, b = (PerpMarket(account=account, cache=cache, symbol='BTCUSDT') for _ in range(2))
-  other = PerpMarket(account=account, cache=cache, symbol='ETHUSDT')
+  a, b = (
+    PerpMarket(account=account, cache=cache, symbol=s) for s in ('BTCUSDT', 'ETHUSDT')
+  )
+  spot = SpotMarket(account=account, cache=cache, symbol='BTCUSDT')
   first = await asyncio.gather(a.fees(), b.fees())
   assert first[0] == first[1]
   assert request.await_count == 1
   await a.fees()
   assert request.await_count == 1
-  await other.fees()
+  await spot.fees()
   assert request.await_count == 2
-  await b.fees(refetch=True)
+  await asyncio.gather(a.fees(refetch=True), b.fees(refetch=True))
   assert request.await_count == 3
 
 
 async def test_a_failed_fee_read_is_not_kept(monkeypatch: pytest.MonkeyPatch):
   request = AsyncMock(side_effect=[RuntimeError('429'), RATES])
-  monkeypatch.setattr(FeeRateEndpoint, 'fee_rate', request)
+  monkeypatch.setattr(AllFeeRates, 'all_fee_rates', request)
   market = PerpMarket(
     account=SdkMixin(client=Bitget.new(public=True), uta=True), symbol='BTCUSDT'
   )
