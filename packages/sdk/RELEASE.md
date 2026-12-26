@@ -10,8 +10,8 @@ New venues, each with its account class, its key in `Settings` and its extra:
    `okx_testnet`. Market and Report snapshots.
 2. **BingX** (`[bingx]`): spot and perpetuals settled in USDT or USDC, and demo trading as
    `bingx_testnet`. Market.
-3. **Pacifica** (`[pacifica]`): USDC-margined perpetuals, on mainnet and testnet. An address
-   alone serves every account read. Market and Report snapshots.
+3. **Pacifica** (`[pacifica]`): spot and USDC-margined perpetuals, on mainnet and testnet. An
+   address alone serves every account read. Market and Report snapshots.
 4. **edgeX** (`[edgex]`): USDC-margined perpetuals. Market and Report snapshots.
 5. **gTrade** (`[gtrade]`): perpetuals margined in USDC on Arbitrum. Its order book is virtual:
    `depth` gives the prices a new market order would fill at. Market and Report snapshots.
