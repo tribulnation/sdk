@@ -146,11 +146,18 @@ dropped).
   `spot` and futures, `min_value` is reported only for pairs quoted in USDT: Bitget's
   `minTradeUSDT` is a USDT amount, so elsewhere it is `None`, and an order under it is
   refused by Bitget.
-- **`depth`** on `spot` takes any `levels` (150 a side by default); on futures the venue
-  serves a fixed depth of 1, 5, 15, 50 or 100 levels, so a request is served by the next
-  size up and trimmed. **`depth_stream`** folds the `books` channel (a full snapshot, then
-  deltas) into whole books; `levels` trims each delivered book. On futures it fails with
-  `NetworkError` on a broken `seq`/`pseq` chain, since the channel has no checksum.
+- **`depth`** and **`depth_stream`** read Bitget's v3 API on every market and account mode;
+  a `margin` pair's book is its `spot` pair's. `depth` takes any `levels` up to 1000 and
+  defaults to 150 a side. `depth_stream` folds the `books` channel (a full snapshot, then
+  deltas, up to 20 a second) into whole books, trimmed to `levels`, or to 200 a side by
+  default. Asking for more, up to 1000, costs much more CPU on busy markets. It fails with
+  `NetworkError` on a broken `seq`/`pseq` chain, so be ready to subscribe again.
+  - Neither includes Bitget's RPI (retail price improvement) orders.
+  - Bitget holds at most about 50 levels a side for most stock tokens (e.g. `RMSTRUSDT`).
+    Many of their books are empty while US markets are closed: `depth` then answers an
+    empty book. `depth_stream` can deliver nothing for a quiet stock token, even while
+    `depth` shows orders, until Bitget pushes a book. Do not wait for a first book
+    without a timeout.
 - **`candles`** serves every `CandleInterval` (`CANDLE_INTERVALS` is the full set) on all three
   exchanges, with required timezone-aware `start` and `end` bounds. Opening timestamps
   are filtered to `[start, end)`; responses retain their native order with no ordering

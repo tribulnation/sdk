@@ -32,7 +32,6 @@ from .impl import (
   coin_balance,
   depth_stream,
   open_orders,
-  parse_book,
   parse_spot_rules,
   spot_balances,
   spot_candles,
@@ -64,15 +63,6 @@ class SpotMarket(MarketMixin, _SpotMarket):
   def exchange_id(self) -> str:
     return 'spot'
 
-  async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
-    """Fetch the market order book (150 levels a side when `levels` is omitted)."""
-    book = await self.call(
-      lambda: self.client.classic.spot.orderbook(
-        self.symbol, limit=levels, validate=self.validate
-      )
-    )
-    return parse_book(book['bids'], book['asks'])
-
   def depth_stream(
     self,
     *,
@@ -81,7 +71,8 @@ class SpotMarket(MarketMixin, _SpotMarket):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """Subscribe to the market order book."""
+    """Subscribe to the market order book: 200 levels a side when `levels` is omitted,
+    and at most 1000."""
     return depth_stream(self, levels=levels, queue_size=queue_size, overflow=overflow)
 
   async def rules(self, *, refetch: bool = False) -> SpotRules:

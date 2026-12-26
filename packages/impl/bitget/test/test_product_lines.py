@@ -114,7 +114,7 @@ async def test_public_requests_address_the_product(
   exchange = await venue.perp_exchange(exchange_id)
   market = await exchange.market('SAME')
   api = venue.client.classic.mix.market
-  book = AsyncMock(return_value={'bids': [(99, 1)], 'asks': [(101, 2)]})
+  book = AsyncMock(return_value={'b': [(99, 1)], 'a': [(101, 2)]})
   prices = AsyncMock(return_value=[{'indexPrice': Decimal(100)}])
   now = datetime.now(timezone.utc)
   funding = AsyncMock(
@@ -127,19 +127,19 @@ async def test_public_requests_address_the_product(
       }
     ]
   )
-  monkeypatch.setattr(type(api), 'orderbook', book)
+  monkeypatch.setattr(type(venue.client.uta.market), 'orderbook', book)
   monkeypatch.setattr(type(api), 'symbol_price', prices)
   monkeypatch.setattr(type(venue.client.uta.market.funding_rate), 'current', funding)
   assert (await market.depth(levels=1)).best_bid.price == 99
   assert await market.index() == 100
   assert (await market.next_funding()).interval == timedelta(hours=8)
-  for endpoint in (book, prices):
+  assert prices.await_args is not None
+  assert prices.await_args.args == ('SAME',)
+  assert prices.await_args.kwargs['product_type'] == market.product
+  for endpoint in (book, funding):
     assert endpoint.await_args is not None
-    assert endpoint.await_args.args == ('SAME',)
-    assert endpoint.await_args.kwargs['product_type'] == market.product
-  assert funding.await_args is not None
-  assert funding.await_args.args == (market.product,)
-  assert funding.await_args.kwargs['symbol'] == 'SAME'
+    assert endpoint.await_args.args == (market.product,)
+    assert endpoint.await_args.kwargs['symbol'] == 'SAME'
   assert await exchange.tickers([]) == {}
   assert await exchange.perp_stats([]) == {}
 

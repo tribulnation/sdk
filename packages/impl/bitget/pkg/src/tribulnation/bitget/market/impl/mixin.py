@@ -31,13 +31,13 @@ from tribulnation.sdk.core import (
   SharedReads,
   Subscription,
 )
-from tribulnation.sdk.market import Book, Fees
+from tribulnation.sdk.market import Book, Fees, Settings
 from typed_bitget import Bitget
 from typed_bitget.classic.mix.market.contracts import MixContract
 from typed_bitget.classic.spot.symbols import SpotSymbol
 from typed_bitget.classic_streams.fill import MixFill1, SpotFill
-from typed_bitget.classic_streams.orderbook import OrderBookPush
 from typed_bitget.uta_streams.fill import FillUpdate
+from typed_bitget.uta_streams.orderbook import OrderbookPush
 
 from tribulnation.bitget.core import SdkMixin, wrap_exceptions
 from .parse import (
@@ -47,8 +47,9 @@ from .parse import (
   MarginInstrument,
   PerpProduct,
   Product,
-  classic_product,
+  STREAM_TYPES,
   parse_book,
+  public_category,
 )
 
 T = TypeVar('T')
@@ -69,39 +70,42 @@ def open_subscription(
   return Subscription.of(subscribe)  # pyright: ignore[reportUnknownVariableType]
 
 
-async def merged_books(pushes: AsyncIterable[OrderBookPush]) -> AsyncIterator[Book]:
-  """Fold Bitget's `books` channel pushes into whole books.
+async def merged_books(pushes: AsyncIterable[OrderbookPush]) -> AsyncIterator[Book]:
+  """Fold Bitget's v3 `books` channel pushes into whole books.
 
-  The channel pushes one full `snapshot` on subscribe (500 levels a side, confirmed
-  live) and then `update`s carrying only the changed levels, a zero size meaning the
-  level was removed -- `Book.update`'s exact contract. Each yielded book is
-  `Book.frozen`, so a later push never mutates it; `depth_stream` gives each
-  subscriber its own copy.
+  The channel pushes one full `snapshot` on subscribe (up to 1000 levels a side) and
+  then `update`s carrying only the changed levels, a zero size meaning the level was
+  removed -- `Book.update`'s exact contract. Each yielded book is `Book.frozen`, so a
+  later push never mutates it; `depth_stream` gives each subscriber its own copy.
 
-  Futures updates chain: each one's `pseq` is the previous push's `seq` (confirmed
-  live, 2026-11-16, unbroken over every update observed; the futures `books` channel
-  carries no `checksum`). A broken chain means a lost update, so the stream fails with
-  `NetworkError` and subscribers reconnect from a fresh snapshot instead of keeping a
-  wrong book. Spot pushes carry no `pseq` and are not checked.
+  Updates chain: each one's `pseq` is the previous push's `seq`. The first one after a
+  snapshot may follow an older push, which the snapshot already includes: stock tokens'
+  snapshots are often numbered later than the last change. Any other break means a lost
+  update, so the stream fails and subscribers reconnect from a fresh snapshot instead of
+  keeping a wrong book. A `pseq` of 0 is not checked: Bitget sends it when it restarts
+  its numbering. (Checked live on spot and futures, 2026-12-26.)
 
   Raises:
-    NetworkError: A futures update did not follow the previous push.
+    NetworkError: An update did not follow the previous push.
   """
   book = Book()
   seq: int | None = None
+  after_snapshot = False
   async for push in pushes:
+    snapshot = push['action'] == 'snapshot'
     for levels in push['data']:
-      delta = parse_book(levels['bids'], levels['asks'])
-      pseq = levels.get('pseq')
-      if push['action'] == 'snapshot':
+      delta = parse_book(levels['b'], levels['a'])
+      pseq = levels['pseq']
+      if snapshot:
         book = delta
-      elif pseq and seq is not None and pseq != seq:
+      elif pseq and (seq is None or pseq > seq or (pseq < seq and not after_snapshot)):
         raise NetworkError(
-          f'Bitget book {push["arg"]["instId"]} out of sequence: '
+          f'Bitget book {push["arg"]["symbol"]} out of sequence: '
           f'update follows {pseq}, last seen {seq}'
         )
       else:
         book.update(delta)
+      after_snapshot = snapshot
       seq = levels['seq']
       yield book.frozen()
 
@@ -320,20 +324,17 @@ class VenueMixin(SDK):
       return self.cache.perp[product]
 
   def depth_subscription(
-    self, product: ClassicProduct, symbol: str
+    self, category: ClassicProduct, symbol: str
   ) -> Subscription[Book]:
-    """Get (or open) the shared full-depth order book subscription for one symbol.
-
-    Public channels are served by the Classic v2 socket in either account mode.
-    """
-    key = f'{product}.{symbol}'
+    """Get (or open) the shared full-depth order book subscription for one symbol."""
+    key = f'{category}.{symbol}'
     subscription = self.cache.depth.get(key)
     if subscription is None:
 
       @wrap_exceptions
       async def subscribe():
-        stream = await self.client.classic_streams.orderbook(
-          product, inst_id=symbol, depth='', validate=self.validate
+        stream = await self.client.uta_streams.orderbook(
+          STREAM_TYPES[category], symbol=symbol, depth='', validate=self.validate
         )
         # Fold to whole books once here, not per consumer: subscribers then buffer
         # snapshots rather than a growing backlog of deltas they'd have to replay.
@@ -458,12 +459,27 @@ class MarketMixin(VenueMixin):
     """The Bitget product line this market is addressed under."""
     raise NotImplementedError
 
+  @SDK.method
+  async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
+    """Fetch the market order book: 150 levels a side when `levels` is omitted, and at
+    most 1000. Bitget may hold fewer."""
+    limit = 150 if levels is None else min(levels, 1000)
+    book = await self.call(
+      lambda: self.client.uta.market.orderbook(
+        public_category(self.product),
+        symbol=self.symbol,
+        limit=limit,
+        validate=self.validate,
+      )
+    )
+    return parse_book(book['b'], book['a'])
+
   def subscribe_depth(
     self, *, queue_size: int = 1, overflow: OverflowPolicy = 'latest'
   ):
     """Subscribe to this market's shared order book stream."""
-    product = classic_product(self.product)
-    return self.depth_subscription(product, self.symbol).subscribe(
+    category = public_category(self.product)
+    return self.depth_subscription(category, self.symbol).subscribe(
       queue_size=queue_size, overflow=overflow
     )
 

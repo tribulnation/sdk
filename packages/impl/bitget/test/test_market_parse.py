@@ -10,7 +10,6 @@ from tribulnation.bitget.market.impl import (
   parse_perp_stats,
   parse_spot_rules,
   parse_spot_ticker,
-  perp_depth_limit,
 )
 from tribulnation.bitget.market.impl.candles import parse_perp_candle, parse_spot_candle
 from tribulnation.bitget.market.impl.parse import (
@@ -87,8 +86,8 @@ def test_a_spot_book_keeps_the_venue_digits():
   assert str(book.bids[0].qty) == '0.0199830000000000'
 
 
-def test_a_futures_book_converts_floats_through_their_repr():
-  """Futures levels arrive as JSON numbers; `Decimal(float)` would expand the binary
+def test_a_requested_book_converts_floats_through_their_repr():
+  """Requested levels arrive as JSON numbers; `Decimal(float)` would expand the binary
   fraction (`78381.6` -> `78381.600000000005820766...`), so the repr is what's kept."""
   book = parse_book([(78381.5, 0.0205)], [(78381.6, 0.0205)])
   assert book.best_ask.price == Decimal('78381.6')
@@ -101,19 +100,6 @@ def test_a_book_is_sorted_best_first_whatever_the_wire_order():
   book = parse_book([(1, 1), (3, 1), (2, 1)], [(6, 1), (4, 1), (5, 1)])
   assert [e.price for e in book.bids] == [3, 2, 1]
   assert [e.price for e in book.asks] == [4, 5, 6]
-
-
-def test_the_futures_depth_enum_rounds_up_and_caps_at_max():
-  """The futures book takes a fixed enum: serve the next member up, `max` past 50."""
-  assert perp_depth_limit(None) == 'max'
-  assert perp_depth_limit(1) == '1'
-  assert perp_depth_limit(2) == '5'
-  assert perp_depth_limit(5) == '5'
-  assert perp_depth_limit(7) == '15'
-  assert perp_depth_limit(50) == '50'
-  assert perp_depth_limit(51) == 'max'
-  assert perp_depth_limit(500) == 'max'
-  assert perp_depth_limit(10**6) == 'max'
 
 
 def test_a_one_sided_spot_ticker_reports_no_size():

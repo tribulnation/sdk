@@ -18,7 +18,6 @@ from .parse import (
   parse_perp_ticker,
   parse_spot_rules,
   parse_spot_ticker,
-  perp_depth_limit,
 )
 from .streams import depth_stream, trades_stream
 
@@ -44,7 +43,6 @@ __all__ = [
   'parse_spot_rules',
   'parse_spot_ticker',
   'perp_candles',
-  'perp_depth_limit',
   'perp_position',
   'spot_balances',
   'spot_candles',

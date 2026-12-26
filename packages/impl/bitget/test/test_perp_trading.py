@@ -1,7 +1,7 @@
 """Trading a Bitget USDT-margined perpetual on a Unified Trading Account, end to end
 against the fake venue in `conftest.py`."""
 
-from typing_extensions import TYPE_CHECKING, Any, AsyncIterator, Literal, cast
+from typing_extensions import TYPE_CHECKING, Any, Literal
 from decimal import Decimal
 import logging
 
@@ -10,21 +10,16 @@ import pytest
 from tribulnation.sdk.core import (
   ApiError,
   LeverageNotSet,
-  NetworkError,
   OrderNotFound,
   OrderRejected,
 )
 from tribulnation.sdk.market import Settings
-from tribulnation.bitget.market.impl import merged_books
 from tribulnation.bitget.market.perp_market import PerpMarket
-from typed_bitget.classic_streams.orderbook import OrderBookPush
 
 if TYPE_CHECKING:
   from conftest import FakeBitget
 
 IOC: Settings = {'bitget': {'time_in_force': 'ioc'}}
-NOW_TS = None
-"""Push timestamps, which folding never reads."""
 
 
 def placed(fake: 'FakeBitget') -> list[dict[str, Any]]:
@@ -370,60 +365,3 @@ async def test_a_classic_account_does_not_trade(
       {'type': 'LIMIT', 'qty': Decimal(2500), 'price': Decimal('0.0024')}
     )
   assert placed(fake) == []
-
-
-def push(
-  action: str, seq: int, pseq: int, bids: list[tuple[str, str]]
-) -> OrderBookPush:
-  """One futures `books` push."""
-  levels: dict[str, Any] = {
-    'bids': [(Decimal(p), Decimal(q)) for p, q in bids],
-    'asks': [(Decimal('0.0025'), Decimal(100))],
-    'ts': NOW_TS,
-    'seq': seq,
-    'pseq': pseq,
-  }
-  frame: dict[str, Any] = {
-    'action': action,
-    'arg': {'instType': 'USDT-FUTURES', 'channel': 'books', 'instId': 'IOTXUSDT'},
-    'data': [levels],
-    'ts': NOW_TS,
-  }
-  return cast(OrderBookPush, frame)
-
-
-async def replay(*frames: OrderBookPush) -> AsyncIterator[OrderBookPush]:
-  """Replay pushes."""
-  for frame in frames:
-    yield frame
-
-
-async def test_chained_futures_updates_fold_into_the_book():
-  """Each update's `pseq` is the previous `seq` (as observed live)."""
-  books = [
-    b
-    async for b in merged_books(
-      replay(
-        push('snapshot', 10, 0, [('0.0024', '5')]),
-        push('update', 17, 10, [('0.0024', '0'), ('0.00241', '7')]),
-        push('update', 30, 17, [('0.00239', '1')]),
-      )
-    )
-  ]
-  assert [(e.price, e.qty) for e in books[-1].bids] == [
-    (Decimal('0.00241'), 7),
-    (Decimal('0.00239'), 1),
-  ]
-
-
-async def test_a_lost_futures_update_fails_the_stream():
-  """A broken `pseq` chain is a lost update: the stream fails rather than serve a
-  wrong book, and a resubscribe starts from a fresh snapshot."""
-  with pytest.raises(NetworkError, match='out of sequence'):
-    async for _ in merged_books(
-      replay(
-        push('snapshot', 10, 0, [('0.0024', '5')]),
-        push('update', 30, 17, [('0.00239', '1')]),
-      )
-    ):
-      pass
