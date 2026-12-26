@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 import asyncio
 
 from typing_extensions import Any, AsyncContextManager, AsyncIterable
@@ -27,15 +28,15 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
+from tribulnation.sdk.util import inactive_fill, wait_final
 
 from ..core import STATS_TTL, Listing
-from . import depth
+from . import account, depth, orders
 from .common import Public
 
 NO_STREAMS = 'Variational has no streams'
 NO_CANDLES = 'Variational has no candles'
 NO_FUNDING_HISTORY = 'Variational has no funding history'
-NOT_YET = 'Variational accounts and orders are not implemented yet'
 
 
 def next_funding(row: Listing) -> NextFunding | None:
@@ -213,27 +214,91 @@ class VariationalPerpMarket(Public, PerpMarket):
     raise NotImplementedError(NO_STREAMS)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
-    """Not implemented yet."""
-    raise NotImplementedError(NOT_YET)
+    """The account's fills, newest first, liquidations included. They carry no fee: the
+    venue charges none. A fill can appear a few seconds late."""
+    return PaginatedResponse(
+      account.trades_history(self.shared, self.symbol, start, end)
+    )
+
+  async def query_order(self, id: str) -> OrderState | None:
+    """Look an order up by id, whatever its status. An order fills whole or not at all."""
+    return await orders.query_order(self.shared, self.symbol, id)
 
   async def open_orders(self) -> Sequence[OrderState]:
-    """Not implemented yet."""
-    raise NotImplementedError(NOT_YET)
+    """The account's limit orders waiting or executing in the market. Take-profit,
+    stop-loss and stop-limit orders are left out."""
+    return await orders.open_orders(self.shared, self.symbol)
+
+  def random_client_order_id(self) -> str:
+    """A random UUID. Variational takes up to 36 letters, digits, `_`, `:` or `-`."""
+    return str(uuid4())
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Not implemented yet."""
-    raise NotImplementedError(NOT_YET)
+    """Place a limit order, which fills whole or not at all, never worse than its price.
+
+    `LIMIT` waits until Variational would fill it at `price`, then fills or is rejected.
+
+    `MARKET` is that same order, cancelled if it has not filled in about two seconds, and
+    the call returns once it is over: `filled_qty` is always its final fill, whatever
+    `confirm` is. **Until it is cancelled it can wait on the venue, and it keeps waiting
+    if this process dies.** If the calling task is cancelled, the order is still followed
+    to its end first.
+
+    `settings={'variational': {'reduce_only': True}}` makes it reduce-only.
+
+    Raises:
+      AuthError: The client has no API key, or it may not trade.
+      OrderRejected: Variational refused or rejected the order: nothing rests or filled.
+      BadRequest: The client order id was already used, so the earlier order may rest;
+        or the order is invalid and was not sent.
+      ApiError: The outcome is unknown: this order may rest or fill. For `MARKET`, the
+        message has its ids.
+      NotImplementedError: The order is `POST_ONLY`: the venue has none.
+      ValueError: The settings are not Variational's.
+    """
+    request = orders.order_request(self.symbol, order, settings=settings)
+    if order['type'] == 'MARKET':
+      return await orders.place_market(self.shared, request)
+    response = orders.response(await orders.send(self.shared, request))
+    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
+
+  async def replace_order(
+    self, id: str, order: Order, *, settings: Settings = {}
+  ) -> OrderResponse:
+    """Cancel, then place. An order or settings the market does not take raise before the
+    cancel, so the resting order stays."""
+    orders.order_request(self.symbol, order, settings=settings)
+    return await super().replace_order(id, order, settings=settings)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
-    """Not implemented yet."""
-    raise NotImplementedError(NOT_YET)
+    """Cancel by id.
+
+    Raises:
+      OrderNotFound: The order filled, was rejected or is unknown.
+      BadRequest: The order is being executed: it may still fill.
+    """
+    return await orders.cancel_order(self.shared, id)
+
+  async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
+    """Cancel every order waiting in the market, in one request: take-profit, stop-loss
+    and stop-limit orders included. One being executed may still fill."""
+    return await orders.cancel_open_orders(self.shared, self.symbol)
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
-    """Not implemented yet."""
-    raise NotImplementedError(NOT_YET)
+    """The signed position, its entry price and the venue's liquidation estimate."""
+    return await account.perp_position(self.shared, self.symbol, ttl=ttl)
 
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
-    """Not implemented yet."""
-    raise NotImplementedError(NOT_YET)
+    """The margin behind this market: the account's cross pool, or the collateral set
+    aside for it in isolated margin."""
+    return await account.collateral(self.shared, self.symbol, ttl=ttl)
+
+  async def collateral_id(self) -> str:
+    """The cross pool, `<account_id>:perp`, which isolated markets draw on too."""
+    return f'{self.account_id}:perp'
+
+  async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
+    """The leverage set for this market. The API cannot change it."""
+    return await account.leverage(self.shared, self.symbol, ttl=ttl)

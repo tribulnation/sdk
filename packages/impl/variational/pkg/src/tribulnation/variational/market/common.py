@@ -2,8 +2,9 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from decimal import Decimal
 
-from typing_extensions import AsyncContextManager
+from typing_extensions import AsyncContextManager, Literal
 from tribulnation.sdk import SDK
 
 from ..core import Shared, VenueId
@@ -28,3 +29,8 @@ class Public(SDK):
   def resources(self) -> Iterable[AsyncContextManager[object]]:
     """Enter the shared client through the SDK lifecycle."""
     yield self.shared
+
+
+def signed(amount: Decimal, side: Literal['buy', 'sell']) -> Decimal:
+  """An unsigned amount, negative for a sell."""
+  return -amount if side == 'sell' else amount

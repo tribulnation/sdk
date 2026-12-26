@@ -1,14 +1,15 @@
 """Variational client ownership, venue constants and the reads markets share."""
 
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import cached_property
 
-from typing_extensions import AsyncContextManager, Literal, TypeVar
+from typing_extensions import AsyncContextManager, Literal, TypedDict, TypeVar
 from typed_variational import Environment, Variational
+from typed_variational.account.summary import AccountSummary
 from typed_variational.legacy.stats import PerpetualListing, SwapListing
-from typed_variational.schemas import Ticker
+from typed_variational.schemas import Position, Ticker
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import ManagedResource, SharedReads, exception_wrapper
 
@@ -16,6 +17,14 @@ T = TypeVar('T')
 VenueId = Literal['variational', 'variational_testnet']
 Listing = PerpetualListing | SwapListing
 """One market in the venue's public statistics."""
+
+
+class Settings(TypedDict, total=False):
+  """Variational order settings, under `settings['variational']`."""
+
+  reduce_only: bool
+  """Only ever reduce the position. Defaults to false."""
+
 
 COLLATERAL = 'USDC'
 """Margin, P&L and funding settle in it."""
@@ -108,3 +117,27 @@ class Shared(SDK):
       return {row['symbol']: row for row in page['results']}
 
     return await self.reads.read('prices', fetch, ttl=ttl)
+
+  async def position(self, symbol: str, *, ttl: timedelta | None) -> Position:
+    """The account's position in one market, with its margin mode and leverage; its size
+    is zero when there is none."""
+    return await self.reads.read(
+      ('position', symbol),
+      lambda: self.call(lambda: self.client.account.position(symbol)),
+      ttl=ttl,
+    )
+
+  async def positions(self, *, ttl: timedelta | None) -> Sequence[Position]:
+    """The account's open positions."""
+
+    async def fetch() -> Sequence[Position]:
+      """Read them all."""
+      return (await self.call(self.client.account.positions))['results']
+
+    return await self.reads.read('positions', fetch, ttl=ttl)
+
+  async def summary(self, *, ttl: timedelta | None) -> AccountSummary:
+    """The account's equity and margin."""
+    return await self.reads.read(
+      'summary', lambda: self.call(self.client.account.summary), ttl=ttl
+    )

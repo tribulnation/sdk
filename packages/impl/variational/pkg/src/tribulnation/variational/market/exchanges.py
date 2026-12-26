@@ -8,6 +8,7 @@ import asyncio
 from tribulnation.sdk.core import MissingData
 from tribulnation.sdk.market import (
   Book,
+  PerpCollateral,
   PerpExchange,
   PerpStats,
   Settings,
@@ -16,6 +17,7 @@ from tribulnation.sdk.market import (
 from tribulnation.sdk.market.exchange import ticker_from_book
 
 from ..core import Listing
+from . import account
 from .common import Public
 from .depth import book_of, is_fresh
 from .markets import VariationalPerpMarket, next_funding
@@ -122,3 +124,11 @@ class VariationalPerpExchange(Public, PerpExchange):
           field='index',
         )
     return stats
+
+  async def perp_collateral(
+    self, market_id: str | None = None, /, *, ttl: timedelta | None = None
+  ) -> PerpCollateral:
+    """The account's cross pool, or the margin behind one market."""
+    if market_id is None:
+      return await account.cross_collateral(self.shared, ttl=ttl)
+    return await super().perp_collateral(market_id, ttl=ttl)

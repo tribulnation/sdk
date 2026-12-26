@@ -18,6 +18,7 @@ if TYPE_CHECKING:
   from tribulnation.nado.core import Settings as NadoSettings
   from tribulnation.okx.core import OkxSettings
   from tribulnation.pacifica.core import Settings as PacificaSettings
+  from tribulnation.variational.core import Settings as VariationalSettings
 
 Settings = TypedDict(
   'Settings',
@@ -39,6 +40,7 @@ Settings = TypedDict(
     'nado': 'NadoSettings',
     'okx': 'OkxSettings',
     'pacifica': 'PacificaSettings',
+    'variational': 'VariationalSettings',
   },
   total=False,
 )
