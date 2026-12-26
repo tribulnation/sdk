@@ -15,3 +15,8 @@ Unchanged: numbers that already printed as plain digits, the price of a `MARKET`
 leverage, cancels and every read.
 
 Upgrade: `pip install -U tribulnation-bybit`.
+
+Release qualification on 2026-12-26 passed the read suites (43 passed, 20 excluded) and market
+consistency (2639 pass, 62 deferred) with tribulnation-sdk 5.1.0 against pinned Catalogue
+`047280006e2654465ef2975cd3554fa6746719fc` (account `bybit`, `private` mode). Evidence
+is in `release-evidence/bybit/`. Only read-only suites ran, and no order was placed.
