@@ -149,8 +149,9 @@ class Cache:
   )
   uta_fills: Subscription[FillUpdate] | None = None
   reads: SharedReads = field(default_factory=SharedReads, repr=False)
-  """Account reads shared by every market and task of the client: fees per symbol,
-  `uta.account.settings`, spot balances. A gateway's restarting tasks then ask once, not once each."""
+  """Account reads shared by every market and task of the client: fees,
+  `uta.account.settings`, spot balances. A gateway's restarting tasks then ask once,
+  not once each."""
   spot_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
   margin_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
   perp_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
@@ -401,33 +402,35 @@ class MarketMixin(VenueMixin):
     Each endpoint returns applicable rates, not the public contract's base tier; no
     optional fee-token discount is applied here. The answer is kept for the client:
     later calls reuse it, and concurrent ones share one request, until `refetch`
-    asks again.
+    asks again. A UTA reads its whole product line at once, since Bitget allows 3 fee
+    reads a second per account, fewer than an engine's markets ask for when it starts.
     """
     self.require_account_surface()
-
-    async def fetch() -> Fees:
-      if await self.is_uta():
-        rates = await self.call(
-          lambda: self.client.uta.account.fee_rate(
-            self.product,
-            symbol=self.symbol,
-            validate=self.validate,
+    ttl = timedelta(0) if refetch else FEES_TTL
+    if await self.is_uta():
+      rows = await self.cache.reads.read(
+        ('fees', self.product),
+        lambda: self.call(
+          lambda: self.client.uta.account.all_fee_rates(
+            self.product, validate=self.validate
           )
-        )
-      else:
-        rates = await self.call(
+        ),
+        ttl=ttl,
+      )
+      rates = {row['symbol']: row for row in rows}[self.symbol]
+    else:
+      rates = await self.cache.reads.read(
+        ('fees', self.product, self.symbol),
+        lambda: self.call(
           lambda: self.client.classic.common.trade_rate(
             self.symbol,
             business_type='spot' if self.product == 'SPOT' else 'mix',
             validate=self.validate,
           )
-        )
-      return Fees.symmetric(maker=rates['makerFeeRate'], taker=rates['takerFeeRate'])
-
-    ttl = None if refetch else FEES_TTL
-    return await self.cache.reads.read(
-      ('fees', self.product, self.symbol), fetch, ttl=ttl
-    )
+        ),
+        ttl=ttl,
+      )
+    return Fees.symmetric(maker=rates['makerFeeRate'], taker=rates['takerFeeRate'])
 
   @property
   def product(self) -> Product:
