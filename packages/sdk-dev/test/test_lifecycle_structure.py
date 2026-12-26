@@ -26,6 +26,7 @@ OWNERS = [
   ('tribulnation.edgex.core', 'Shared', 'client'),
   ('tribulnation.pacifica.core', 'Shared', 'client'),
   ('tribulnation.evedex.core', 'Shared', 'client'),
+  ('tribulnation.variational.core', 'Shared', 'client'),
   ('tribulnation.okx.core', 'Mixin', 'client'),
   ('tribulnation.bingx.core', 'Shared', 'client'),
   ('tribulnation.gtrade.core', 'Shared', 'client'),

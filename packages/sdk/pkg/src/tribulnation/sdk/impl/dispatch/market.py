@@ -31,6 +31,7 @@ from tribulnation.sdk.impl.accounts import (
   Okx,
   Pacifica,
   Risex,
+  Variational,
 )
 from tribulnation.sdk.impl.factories import (
   aster,
@@ -57,6 +58,7 @@ from tribulnation.sdk.impl.factories import (
   okx,
   pacifica,
   risex,
+  variational,
 )
 
 
@@ -159,6 +161,10 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.gtrade.market`."""
     return gtrade.market(account, id)
 
+  def variational(self, account: Variational, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.variational.market`."""
+    return variational.market(account, id)
+
   def dispatch(self, account: Account, id: str) -> TradingVenue:
     """Build the surface of the account's venue."""
     match account.venue:
@@ -210,5 +216,7 @@ class MarketDispatch:
         return self.bingx(account, id)
       case 'gtrade':
         return self.gtrade(account, id)
+      case 'variational' | 'variational_testnet':
+        return self.variational(account, id)
       case _:
         raise ValueError(f'Unsupported venue: {account.venue}')
