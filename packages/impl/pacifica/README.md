@@ -12,8 +12,8 @@
   <em>Tribulnation SDK implementation for Pacifica.</em>
 </p>
 
-Tribulnation SDK implementation for [Pacifica](https://pacifica.fi/) perpetuals: Market
-and Report support, built on `typed-pacifica`. Install with
+Tribulnation SDK implementation for [Pacifica](https://pacifica.fi/) spot and
+perpetuals: Market and Report support, built on `typed-pacifica`. Install with
 `pip install tribulnation-pacifica`.
 
 ```python
@@ -42,8 +42,10 @@ address and deposit the account's funds into any vault, including somebody else'
 here is the client's fallback for `api_key`, `PACIFICA_API_KEY` (`PACIFICA_TESTNET_API_KEY`
 on testnet).
 
-1. One exchange, `perp`. Market ids are Pacifica's symbols, case-sensitive (`BTC`,
-   `kBONK`); the collateral, fee and funding asset is `USDC`. The spot market is not served.
+1. Two exchanges, `spot` and `perp`, on the one account. Market ids are Pacifica's symbols,
+   case-sensitive: `SOL-USDC` on spot, `BTC` or `kBONK` on `perp`. Prices,
+   collateral, PnL and funding are in `USDC`, and so are fees, except that a spot buy pays
+   its fee in the asset bought.
 2. Pacifica counts both sides of each trade and position. Candle volume, 24h volume and
    open interest are halved here, so they are half of what its site shows.
 3. Books hold at most 10 levels a side. Tickers carry only the 24h quote volume: Pacifica
@@ -54,8 +56,11 @@ on testnet).
    raise, and `query_order` shows it inactive with nothing filled.
 5. `cancel_open_orders` also cancels the market's stop, take-profit and TWAP orders.
 6. `query_order` answers for any account's order: Pacifica does not say whose it is.
-7. Accounts holding an isolated position raise `NotImplementedError` from collateral reads
-   and snapshots.
+7. Pacifica lends USDC by itself: a spot buy can spend more than the account's USDC when it
+   has spot collateral, and the balance goes negative. The `free` of `balances` is at most
+   the USDC held.
+8. Accounts holding an isolated position raise `NotImplementedError` from `perp_collateral`,
+   `available_notional` and snapshots.
 
 `Report` snapshots one account by address: its USDC balance before unrealized PnL, its spot
 balances and its open positions. Deposits Pacifica holds back over its deposit cap are left

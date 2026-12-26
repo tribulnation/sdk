@@ -36,7 +36,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [margin.trade](margin-trade.md) — perpetuals and spot; Solana keys with agent wallets, per-market fee rates
 - [Nado](nado.md) — perpetuals and spot on one unified account; symbol market ids, an address for account reads
 - [OKX](okx.md) — spot, linear swaps and X-Perps on one of four sites; spot or futures account mode to trade
-- [Pacifica](pacifica.md): perpetuals; symbol market ids, an address for account reads, books of 10 levels a side
+- [Pacifica](pacifica.md): spot and perpetuals; symbol market ids, an address for account reads, books of 10 levels a side
 - [RISEx](risex.md) — perpetuals; numeric market ids, address-only account reads, signer-key trading
 
 <!-- next -->
