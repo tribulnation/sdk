@@ -18,9 +18,11 @@ See the [generic market interface](../index.md) for the shared method surface. T
 covers only what is Gate-specific.
 
 > [!WARNING]
-> The account and trading methods have never run against Gate. They follow Gate's
-> documentation, and only tests without a network cover them. See
-> [What is checked](#what-is-checked).
+> Beta: only public market data has run against Gate. Account reads and orders have
+> never run on a real or test account, only against a simulated Gate. They follow Gate's
+> documentation. See [What is checked](#what-is-checked).
+>
+> Gate's EU site (gate.com/en-eu) offers no perpetuals, and its API keys cannot trade them.
 
 ## Account
 
@@ -237,9 +239,9 @@ at the same time, so keep a batch within that.
 
 - **On the live exchange and the testnet**, through this package on 2026-12-27: public market
   data of both exchanges.
-- **Never run against Gate**: every account read, `fees`, orders, cancels, `cancel_all_after`,
+- **Never run on a real or test account**: every account read, `fees`, orders, cancels, `cancel_all_after`,
   `set_leverage`, the stream of fills, fills and funding payments. They follow Gate's
-  documentation and are tested without a network only. Start on the testnet, or with the
+  documentation, and only ran against a simulated Gate. Start on the testnet, or with the
   smallest order.
 
 <!-- next -->

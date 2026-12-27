@@ -30,9 +30,11 @@ async with GateMarket.new(public=True) as venue:
 and its secret, passed or in `GATE_API_KEY` and `GATE_API_SECRET`. `testnet=True` uses Gate's
 testnet, which has fewer perpetuals and needs its own key.
 
-**The account and trading methods have never run against Gate.** They follow Gate's
-documentation, and only tests without a network cover them. Only market data was checked live.
-Start on the testnet, or with the smallest order.
+**Beta: only public market data has run against Gate.** Account reads and orders have
+never run on a real or test account, only against a simulated Gate. They follow Gate's
+documentation: start on the testnet, or with the smallest order.
+
+Gate's EU site (gate.com/en-eu) offers no perpetuals, and its API keys cannot trade them.
 
 1. Two exchanges: `spot`, and `perp` with the perpetuals settled in USDT. Market ids are
    Gate's own, and a pair and a contract can have the same one (`BTC_USDT`). Sizes are always
