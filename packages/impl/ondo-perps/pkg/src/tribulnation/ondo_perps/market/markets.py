@@ -230,8 +230,8 @@ class OndoPerpMarket(NativeMarket, PerpMarket):
   def funding_rates(
     self, start: datetime | None = None, end: datetime | None = None
   ) -> PaginatedResponse[FundingRate]:
-    """Paid hourly rates, newest first, with inclusive bounds. Each is stamped a fraction
-    of a second after its hour."""
+    """Paid hourly rates, newest first, with inclusive bounds. Each is stamped just
+    after its hour, usually by seconds but at times by many minutes."""
     return PaginatedResponse(
       history.funding_rates(self.shared, self.symbol, start, end)
     )

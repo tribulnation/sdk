@@ -70,8 +70,9 @@ accounts and API keys.
   without trades are included, with a volume of zero.
 - `index` and the index in `perp_stats` are the oracle price.
 - Funding is paid every hour, positive when longs pay. `next_funding` and the funding in
-  `perp_stats` are the estimate for the current hour. `funding_rates` holds the paid rates,
-  stamped a fraction of a second after the hour.
+  `perp_stats` are the estimate for the current hour. `funding_rates` holds the paid rates.
+  They are stamped just after their hour, usually by seconds but at times by many minutes:
+  round the time down to find the hour.
 - `leverage()` is the account's setting on the market.
 
 Market data is checked on live and on the sandbox (2026-12-27); `candles`, `fees` and

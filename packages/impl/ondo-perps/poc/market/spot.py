@@ -32,7 +32,6 @@ from tribulnation.sdk.market import (
   Settings,
   Ticker,
   Trade,
-  VolumeQuota,
   candle_windows,
 )
 from tribulnation.sdk.core import OverflowPolicy

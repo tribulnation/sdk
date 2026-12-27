@@ -70,6 +70,33 @@ async def test_subscribers_share_one_subscription(venue: OndoPerpsMarket, fake: 
   ]
 
 
+async def test_each_market_has_its_own_stream(venue: OndoPerpsMarket, fake: Fake):
+  """Two markets on one connection never mix."""
+  gold, btc = await venue.market(PERP), await venue.market('perp:BTC-USD.P')
+  async with gold.depth_stream() as first, btc.depth_stream() as second:
+    await fake.push('depthBooksPerps', book('3638.12'))
+    await fake.push('depthBooksPerps', book('3638.13', market='BTC-USD.P'))
+    found = await asyncio.gather(anext(aiter(first)), anext(aiter(second)))
+  assert [b.best_bid.price for b in found] == [Decimal('3638.12'), Decimal('3638.13')]
+
+
+async def test_a_slow_subscriber(venue: OndoPerpsMarket, fake: Fake):
+  """It gets the newest book by default, and every book from a queue that holds them."""
+  market = await venue.market(PERP)
+  async with (
+    market.depth_stream() as newest,
+    market.depth_stream(queue_size=10, overflow='fail') as every,
+    market.depth_stream(queue_size=10, overflow='fail') as watched,
+  ):
+    watching = aiter(watched)
+    for bid in ('3636', '3637', '3638'):
+      await fake.push('depthBooksPerps', book(bid))
+      await anext(watching)
+    books = aiter(every)
+    assert [(await anext(books)).bids[0].price for _ in range(3)] == [3636, 3637, 3638]
+    assert (await anext(aiter(newest))).bids[0].price == 3638
+
+
 @pytest.mark.parametrize(
   'id,channel', [(PERP, 'depthBooksPerps'), (SPOT, 'depthBooksSpot')]
 )

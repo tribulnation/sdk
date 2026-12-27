@@ -1,6 +1,7 @@
 """Candles and funding rates across pages."""
 
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 import pytest
 
@@ -20,9 +21,13 @@ async def test_candles_across_requests(
   """Every open in `[start, end)` once, though the venue adds one at each end."""
   end = START.replace(second=0) + timedelta(minutes=12_000)
   candles = (await venue.market(market)).candles('1m', START, end)
-  times = [c.time for c in await candles]
+  found = await candles
+  times = [c.time for c in found]
   first = START.replace(second=0) + timedelta(minutes=1)
   assert times == [first + timedelta(minutes=i) for i in range(11_999)]
+  bar = found[0]
+  assert (bar.open, bar.high, bar.low, bar.close) == (1, 4, Decimal('0.5'), 2)
+  assert bar.volume == 10
   asked = [q['market'] for q in fake.asked(f'/v1/{path}/candles')]
   assert asked == [market.partition(':')[2]] * 3
 
@@ -58,6 +63,7 @@ async def test_funding_rates_across_pages(venue: OndoPerpsMarket, fake: Fake):
   market = await venue.perp.market('BTC-USD.P')
   rates = await market.funding_rates()
   assert [r.time for r in rates] == fake.paid
+  assert rates[0].rate == Decimal('0.0000063')
   assert len(fake.asked('/v1/perps/funding_rate_history')) == 3
 
 

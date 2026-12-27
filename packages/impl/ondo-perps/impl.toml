@@ -34,4 +34,4 @@ note = "Perpetuals are quoted in USD and settle in `USDC`. A spot asset is Ondo 
 # Public-only qualification (ADR 0072).
 [qualification.market]
 min_mode = "public"
-note = "Release evidence runs a public account. `candles`, `fees` and `leverage` were checked by hand on the sandbox (2026-12-27)."
+note = "The candle checks need an account with an API key; they fail on a public one. `candles`, `fees` and `leverage` were checked by hand on the sandbox (2026-12-27)."

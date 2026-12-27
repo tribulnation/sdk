@@ -1,7 +1,7 @@
 """Ondo Perps account configuration; release evidence scopes this module to its venue."""
 
 from typing_extensions import Literal
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .base import VenueAccount, resolve_env_var
 
@@ -12,10 +12,10 @@ class OndoPerps(VenueAccount):
   reads and candles; a `public` account needs neither and serves all other market data."""
 
   venue: Literal['ondo-perps', 'ondo-perps-testnet'] = 'ondo-perps'
-  api_key: str | None = None
+  api_key: str | None = field(default=None, repr=False)
   """API key id; defaults to the venue's `API_KEY` variable (`ONDO_PERPS_API_KEY`, or
   `ONDO_PERPS_TESTNET_API_KEY`)."""
-  api_secret: str | None = None
+  api_secret: str | None = field(default=None, repr=False)
   """The key's secret; defaults to the venue's `API_SECRET` variable."""
   validate: bool = True
   """Whether to type-validate incoming responses."""
@@ -45,17 +45,17 @@ class OndoPerps(VenueAccount):
     if not self.public:
       return self.required('api_secret', self.api_secret)
 
-  def required(self, field: Literal['api_key', 'api_secret'], value: str | None) -> str:
+  def required(self, name: Literal['api_key', 'api_secret'], value: str | None) -> str:
     """Resolve a credential, from the venue's variable when none is configured. Left out,
     the client would take one from the environment, which may be another account's.
 
     Raises:
       ValueError: It is blank, or names a variable that is unset or blank.
     """
-    source = f'${self.prefix}_{field.upper()}' if value is None else value
+    source = f'${self.prefix}_{name.upper()}' if value is None else value
     resolved = resolve_env_var(source, require=True)
     if not resolved or not resolved.strip():
-      raise ValueError(f'The Ondo Perps {field} is blank')
+      raise ValueError(f'The Ondo Perps {name} is blank')
     return resolved
 
   def verify_env_vars(self):
