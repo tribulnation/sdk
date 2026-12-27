@@ -1,11 +1,18 @@
-# auth = false means market data works without credentials.
+# auth = false means market data works on a credential-free (`public = true`) account;
+# auth = true means every call needs a real accounts.Bitstamp() entry.
 
 [support.market]
 support = "partial"
 auth = false
 kinds = ["spot", "perp"]
-methods = ["depth", "depth_stream", "tickers", "perp_stats", "candles", "index", "next_funding", "funding_rates"]
-note = "Public data of every spot market (`spot`) and linear perpetual (`perp`), without credentials. `depth` is the whole aggregated book; `depth_stream` pushes full snapshots of at most 100 levels per side, so there `levels=None` or a larger number serves 100. Tickers of all markets come from one request, with base volume only; `perp_stats` has index, mark and base-unit open interest, without the funding fields. Funding is charged every 8 hours, positive when longs pay, as Bitstamp's FAQ says; no charge has been observed on an account yet. Candles serve the six SDK intervals with base volume; Bitstamp fills intervals without trades with zero-volume candles. Not supported yet: `rules` (Bitstamp's API does not say which asset fees are charged in), account reads and trading."
+# `rules` is not listed, as it is on spot only and this list cannot say so.
+methods = [
+  "depth", "depth_stream", "tickers", "perp_stats", "candles", "index", "next_funding",
+  "funding_rates", "balances", "fees", "open_orders", "query_order", "place_order",
+  "place_orders", "cancel_order", "cancel_orders", "replace_order", "replace_orders",
+  "cancel_open_orders", "collateral_ids",
+]
+note = "Run on a real account: the requests behind spot `fees`, `balances` and `query_order`, a `POST_ONLY` order that rested and was cancelled, and small `MARKET` orders, filled and unfilled. `open_orders` was only seen empty. Resting `LIMIT` orders, `replace_order`, `cancel_open_orders`, partial fills and refused orders have not been seen. Perpetuals are public data only. Public data covers every spot market (`spot`) and linear perpetual (`perp`), without credentials. `depth` is the whole aggregated book; `depth_stream` pushes full snapshots of at most 100 levels per side, so there `levels=None` or a larger number serves 100. Tickers of all markets come from one request, with base volume only; `perp_stats` has index, mark and base-unit open interest, without the funding fields. Funding is charged every 8 hours. A positive rate is expected to mean that longs pay shorts: inferred from public data, not confirmed on an account. Candles serve the six SDK intervals with base volume; Bitstamp fills intervals without trades with zero-volume candles. On spot, an API key adds balances, fees and orders: `LIMIT`, `POST_ONLY` and `MARKET`, an immediate-or-cancel limit at `price`. An order always carries a `client_order_id` and is sent at most once; when its outcome is unclear, it is looked up by that ID. Never place or replace an order inside `Context().retried(...)`: that can send a second one. `OrderRejected` is raised only for a refusal with Bitstamp's own code. There are no order settings. `query_order` raises `MissingData` while an order's price is missing: possibly right after it was placed, resting or ended, as the list of open orders can be 10 seconds old and the order events come late, and, once closed, from 24 hours after it was placed. `rules` work on spot only, without credentials: `fee_asset` is the counter currency, which a real account was charged in on buys and sales of markets quoted in USD, not something that Bitstamp documents. Not supported yet: `rules` of perpetuals, and the account's fills (Bitstamp does not say whether a fill was maker or taker)."
 
 [support.report]
 support = "none"
@@ -26,3 +33,14 @@ note = "Not implemented."
 asset = "symbol"
 market = "Bitstamp's market name (`BTC/USD`, `BTC/USD-PERP`)."
 note = "Names rather than the lowercase symbols of Bitstamp's request paths (`btcusd`, `btcusd-perp`). Asset ids are upper case (`BTC`, `USD`)."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+# Public-only qualification (ADR 0072): the tracked `bitstamp` account is public, so its
+# account reads are `public_only` exclusions.
+[qualification.market]
+min_mode = "public"
+note = "No private-data tests for Bitstamp: release evidence runs a public account."
+
+# Perpetuals are public data only.
+[qualification.market.unsupported]
+perp = ["fees", "open_orders", "query_order"]

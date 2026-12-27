@@ -530,7 +530,8 @@ def write_report(
         f'\nKnown upstream limitations: {limitations} quote comparisons did not pass. '
         'See results.json for retained brackets. ADR 0014 permits only Bit2Me '
         "native ticker/depth discrepancies, ADR 0048 Extended RFQ markets' "
-        "indicative tickers, and ADR 0067 RISEx's tickers without a bid or ask; "
+        "indicative tickers, and ADRs 0067 and 0085 RISEx's and Pacifica's tickers "
+        'without a bid or ask; '
         'all other required checks still apply.\n'
       )
     missing_indexes = sum(

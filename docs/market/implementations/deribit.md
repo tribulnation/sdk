@@ -60,6 +60,6 @@ SDK payment rates, and no next-payment time is invented. `funding_rates` and
 
 ---
 
-← [Bitstamp Market](bitstamp.md) · **Next:** [EVEDEX Market](evedex.md) →
+← [Bitstamp Market](bitstamp.md) · **Next:** [edgeX Market](edgex.md) →
 
 <!-- /next -->

@@ -133,6 +133,6 @@ order immediate-or-cancel (or fill-or-kill); a `POST_ONLY` order with it raises
 
 ---
 
-← [margin.trade Market](margin-trade.md) · **Next:** [RISEx Market](risex.md) →
+← [margin.trade Market](margin-trade.md) · **Next:** [OKX Market](okx.md) →
 
 <!-- /next -->

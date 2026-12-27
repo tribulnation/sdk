@@ -11,20 +11,32 @@ from .exchanges import BitstampPerpExchange, BitstampSpotExchange
 
 @dataclass(frozen=True, kw_only=True)
 class BitstampMarket(Public, TradingVenue):
-  """Public data of Bitstamp's spot markets and linear perpetuals.
+  """Bitstamp's spot markets and linear perpetuals: public data and, with an API key, one
+  account's spot balances and orders.
 
   Market IDs are Bitstamp's names (`BTC/USD`, `BTC/USD-PERP`).
   """
 
   @classmethod
-  def new(cls, *, account_id: str | None = None):
-    """Build a venue for public data; no credentials are read.
+  def new(
+    cls,
+    *,
+    api_key: str | None = None,
+    api_secret: str | None = None,
+    account_id: str | None = None,
+  ):
+    """Build a venue for one account, or for public data without a key and its secret.
+    The environment is never read.
 
     Args:
+      api_key: The account's API key.
+      api_secret: The key's secret.
       account_id: Root SDK account key, the first segment of every market ID;
         defaults to the venue ID.
     """
-    return cls(shared=Shared.new(account_id=account_id))
+    return cls(
+      shared=Shared.new(api_key=api_key, api_secret=api_secret, account_id=account_id)
+    )
 
   async def exchanges(self) -> list[TradingVenue.ExchangeDescription]:
     """The spot and perpetual exchanges."""

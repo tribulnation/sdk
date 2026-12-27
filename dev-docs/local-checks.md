@@ -43,18 +43,23 @@ file's own directory, so an accounts file elsewhere silently runs without creden
    `extended_testnet` signs for the testnet wallet's main sub-account
    (`EXTENDED_TESTNET_*`); the same wallet's sub-account 1 has its own key and Stark key
    (`EXTENDED_TESTNET_SUB1_*`), the counterparty and transfer target of testnet trading
-   runs, since testnet order books are usually empty. Nado and RISEx are `public = true`
-   with public third-party addresses (`NADO_ADDRESS`, `RISEX_ADDRESS`) and no keys:
+   runs, since testnet order books are usually empty. Nado, RISEx and Pacifica are
+   `public = true` with public third-party addresses (`NADO_ADDRESS`, `RISEX_ADDRESS`,
+   `PACIFICA_ADDRESS`) and no keys:
    every account read of theirs is public, so they qualify in address mode, and
-   RISEx's logged-in `fees` read is a `credential_mode` exclusion. EVEDEX is
-   `public = true` with no key: it runs no private-data tests by policy
-   ([ADR 0072](adr/0072-public-only-release-qualification.md)).
+   RISEx's logged-in `fees` read is a `credential_mode` exclusion. EVEDEX, edgeX, gTrade and Bitstamp are
+   `public = true` with no key: they run no private-data tests by policy
+   ([ADR 0072](adr/0072-public-only-release-qualification.md)). OKX reads `OKX_API_KEY`,
+   `OKX_API_SECRET` and `OKX_PASSPHRASE`, a key of its `eea` site; its demo account,
+   `okx_testnet`, the same names prefixed `OKX_TESTNET_`. The `okx` account is in futures
+   mode; its waivers cover figures OKX does not give for X-Perps or USDT swaps. BingX reads `BINGX_API_KEY` and `BINGX_API_SECRET`;
+   its demo account, `bingx_testnet`, the same names prefixed `BINGX_TESTNET_`.
 2. Each account must reach its venue's `[qualification.market] min_mode` in
    `impl.toml`: `address`, `token` or `private`. The recorded account mode is derived
    from the credentials actually resolved, so a missing variable lowers it and the
    verifier rejects the report ([ADR 0042](adr/0042-read-only-account-method-qualification.md)).
    A venue may instead opt in to `min_mode = "public"`, with a `note` giving the reason
-   (only EVEDEX does). Its account reads and an authenticated Report are then
+   (EVEDEX, edgeX, gTrade and Bitstamp do). Its account reads and an authenticated Report are then
    `public_only` exclusions on a public account: recorded, never passed, and NOT
    verified by release evidence. The summary and `sdk-dev results verify` say so
    ([ADR 0072](adr/0072-public-only-release-qualification.md)).
@@ -127,7 +132,8 @@ sdk-dev results verify /path/to/new-run \
 ## Quote comparison and scope
 
 For each discovered exchange, selected markets are a deterministic sample plus
-the venue's reference cases. Compare each ticker bid/ask with depth taken just
+the venue's reference cases. gTrade's sample is named, all crypto markets: its stocks and
+forex have no price while their session is closed. Compare each ticker bid/ask with depth taken just
 before and after that ticker, allowing a 0.5% band around the observed depth range.
 Require a bracket no longer than 15 seconds; retry three fresh brackets before
 reporting persistent mismatch. Compare each available side and require all three
@@ -164,10 +170,12 @@ same observation shape become `limitation/native_ticker_quotes`; order-book mark
 such as the `BTC-USD` reference must pass. See
 [ADR 0048](adr/0048-extended-rfq-indicative-tickers.md).
 
-RISEx `perp` tickers publish no best bid or ask at all. Checks of the same observation
-shape whose ticker sides are missing in every bracket become
-`limitation/native_ticker_quotes`; a RISEx ticker that quotes a side must match. See
-[ADR 0067](adr/0067-risex-quoteless-ticker-limitation.md).
+RISEx `perp` tickers, Pacifica's and gTrade's publish no best bid or ask at all. Checks of the same
+observation shape whose ticker sides are missing in every bracket become
+`limitation/native_ticker_quotes`; one that quotes a side must match. See
+[ADR 0067](adr/0067-risex-quoteless-ticker-limitation.md),
+[ADR 0085](adr/0085-pacifica-quoteless-ticker-limitation.md) and
+[ADR 0087](adr/0087-gtrade-quoteless-ticker-limitation.md).
 
 margin.trade `perp` tickers (its CoinGecko feed) can quote a side its `l2Book` omits,
 such as a sub-dollar resting order. Checks of the same observation shape where, in every

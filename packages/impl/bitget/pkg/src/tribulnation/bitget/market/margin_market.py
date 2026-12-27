@@ -13,7 +13,6 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from uuid import uuid4
 
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
@@ -41,7 +40,6 @@ from .impl import (
   interest_pair,
   interest_payments,
   open_orders,
-  parse_book,
   spot_candles,
   trades_history,
   trades_stream,
@@ -100,15 +98,6 @@ class MarginMarket(MarketMixin, _MarginMarket):
     instruments = await self.margin_instruments()
     return instruments[self.symbol]['baseCoin']
 
-  async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
-    """Fetch the pair's spot order book (150 levels a side when `levels` is omitted)."""
-    book = await self.call(
-      lambda: self.client.classic.spot.orderbook(
-        self.symbol, limit=levels, validate=self.validate
-      )
-    )
-    return parse_book(book['bids'], book['asks'])
-
   def depth_stream(
     self,
     *,
@@ -118,7 +107,8 @@ class MarginMarket(MarketMixin, _MarginMarket):
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
     """Subscribe to the pair's spot order book, shared with the spot market: margin
-    has no book of its own."""
+    has no book of its own. It has 200 levels a side when `levels` is omitted, and at
+    most 1000."""
     return depth_stream(self, levels=levels, queue_size=queue_size, overflow=overflow)
 
   async def rules(self, *, refetch: bool = False) -> Rules:
@@ -246,13 +236,9 @@ class MarginMarket(MarketMixin, _MarginMarket):
     return PaginatedResponse(pages())
 
   async def fees(self, *, refetch: bool = False) -> Fees:
-    """Read this account's margin rates for the pair (UTA `fee-rate`, `MARGIN`)."""
+    """Read this account's margin rates for the pair (UTA `all-fee-rate`, `MARGIN`)."""
     await self.require_uta()
     return await super().fees(refetch=refetch)
-
-  def random_client_order_id(self) -> str:
-    """A fresh 32-character client order ID, Bitget's maximum."""
-    return uuid4().hex
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None

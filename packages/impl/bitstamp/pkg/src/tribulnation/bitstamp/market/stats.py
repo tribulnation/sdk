@@ -103,8 +103,9 @@ async def index(shared: Shared, name: str) -> Decimal:
 async def next_funding(
   shared: Shared, name: str, *, ttl: timedelta | None = None
 ) -> NextFunding:
-  """The current rate of one perpetual, positive when longs pay, and when it is next
-  charged. That can be more than one interval away, while the market is closed."""
+  """The current rate of one perpetual, and when it is next charged. That can be more than
+  one interval away, while the market is closed. A positive rate is expected to mean that
+  longs pay, which no account has confirmed."""
   symbol = (await shared.row(name))['market_symbol']
   raw = await shared.reads.read(
     ('next_funding', name),

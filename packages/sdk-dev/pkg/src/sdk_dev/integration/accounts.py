@@ -18,8 +18,10 @@ from tribulnation.sdk.impl.accounts import (
   Lighter,
   MarginTrade,
   Nado,
+  Pacifica,
   Risex,
   Evedex,
+  GTrade,
 )
 from sdk_dev.repo import IMPL_DIR, repo_root
 from sdk_dev.support import AccountMode, ImplSurfaceSupport, load_impl_files, mainnet_of
@@ -146,8 +148,8 @@ def account_mode(account: Account, *, resolve: bool = True) -> AccountMode:
     if not keyed:
       return 'public'
     return 'private' if configured(account, 'private_key', resolve=resolve) else 'token'
-  if isinstance(account, Nado):
-    # Nado's reads are public: an address alone serves every account read (ADR 0042's
+  if isinstance(account, (Nado, Pacifica)):
+    # Their reads are public: an address alone serves every account read (ADR 0042's
     # address mode), and the private key, whose address is the default, adds trading.
     if not account.public and not resolve:
       return 'private' if account.private_key or not account.address else 'address'
@@ -177,6 +179,18 @@ def account_mode(account: Account, *, resolve: bool = True) -> AccountMode:
       return 'private'
     if configured(account, 'api_key', resolve=resolve):
       return 'token'
+    return 'public'
+  if isinstance(account, GTrade):
+    # A read-only API key reads every account method, and the agent key adds trading;
+    # the address alone serves the public fills and the Report.
+    if not account.public and not resolve:
+      return 'token' if account.api_key and not account.agent_private_key else 'private'
+    if configured(account, 'agent_private_key', resolve=resolve):
+      return 'private'
+    if configured(account, 'api_key', resolve=resolve):
+      return 'token'
+    if configured(account, 'address', resolve=resolve):
+      return 'address'
     return 'public'
   if isinstance(account, Aster):
     if not account.public and not resolve:
@@ -239,7 +253,7 @@ def require_report_credentials(account: Account):
     if key is None:
       pytest.skip('Report checks require a configured API key or private key')
     return
-  if isinstance(account, (MarginTrade, Nado)):
+  if isinstance(account, (MarginTrade, Nado, Pacifica)):
     try:
       owner = account.resolved_address or account.resolved_private_key
     except ValueError:
@@ -247,7 +261,7 @@ def require_report_credentials(account: Account):
     if owner is None:
       pytest.skip('Report checks require a configured address or key')
     return
-  if isinstance(account, (Dydx, Hyperliquid)):
+  if isinstance(account, (Dydx, GTrade, Hyperliquid)):
     try:
       address = account.resolved_address
     except ValueError:

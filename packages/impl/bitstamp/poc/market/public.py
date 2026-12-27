@@ -303,7 +303,7 @@ print(
 # %% [markdown]
 # ## `rules`
 #
-# Not mapped: `Rules.fee_asset` is missing. `market.markets` gives the decimals and the order limits, but nothing says in which currency a fee is charged, and `None` may not stand for an unknown asset.
+# Spot only, mapped in the package from the rows of `market.markets`, which give the decimals and the order limits. They do not say in which currency a fee is charged: a real account was charged in the counter currency, on buys and sales, in markets quoted in USD. Perpetuals are not mapped: their fee currency has not been seen, and `None` may not stand for an unknown asset.
 
 # %%
 {name: listed[name] for name in MARKETS}
@@ -311,7 +311,7 @@ print(
 # %% [markdown]
 # ## `next_funding`
 #
-# `market.funding_rate` has the rate and the time of the next charge. Bitstamp's FAQ says that longs pay a positive rate, and that funding is charged every 8 hours from 00:00 UTC. Closed markets skip charges, so the time is Bitstamp's own, never derived from the interval.
+# `market.funding_rate` has the rate and the time of the next charge. A positive rate is expected to mean that longs pay: inferred from public data, where rates rise with the premium over spot, and not confirmed on an account. The history has a charge every 8 hours from 00:00 UTC. Closed markets skip charges, so the time is Bitstamp's own, never derived from the interval.
 
 
 # %%
@@ -385,8 +385,8 @@ await funding_rates(
 # | `candles` | verified | the six intervals on both markets, on the UTC grid (`4h` and `1d` from midnight), without gaps across two requests; candles that do not exist yet are left out |
 # | `index` | verified | read while the index of all three was being published; not seen during closed hours |
 # | `perp_stats` | verified | index, mark and open interest on all 24; the funding fields are not in that reply |
-# | `rules` | not attempted | missing fact: the currency in which fees are charged |
-# | `next_funding` | verified | the 8 hours and the sign are from the FAQ; every charge seen was 8 hours after the last. Gold's next charge skipped 00:00, which had been `0` on 56 of the last 61 days. No charge was seen on an account |
+# | `rules` | not attempted | spot is mapped in the package; on perpetuals the currency of the fees is missing |
+# | `next_funding` | verified | every charge seen was 8 hours after the last. The sign is inferred from public data. Gold's next charge skipped 00:00, which had been `0` on 56 of the last 61 days. No charge was seen on an account |
 # | `funding_rates` | verified | 60 days in several pages; a range without charges is a 400 without a code |
 #
 # Account reads and orders have their own table in `private.py`.

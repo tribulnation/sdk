@@ -13,9 +13,9 @@ from tribulnation.sdk.market import (
   Ticker,
 )
 
-from . import stats
+from . import account, stats
 from .common import Public
-from .markets import PUBLIC_ONLY, BitstampPerpMarket, BitstampSpotMarket
+from .markets import BitstampPerpMarket, BitstampSpotMarket
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -52,13 +52,13 @@ class BitstampSpotExchange(Public, SpotExchange):
     return await stats.tickers(self.shared, markets, kind='spot', ttl=ttl)
 
   async def balance(self, asset: str, /, *, ttl: timedelta | None = None) -> Balance:
-    """Not supported: public data only."""
-    raise NotImplementedError(PUBLIC_ONLY)
+    """The balance of one asset, by its upper case code; zero when not held."""
+    return await account.balance(self.private, asset, ttl=ttl)
 
 
 @dataclass(frozen=True, kw_only=True)
 class BitstampPerpExchange(Public, PerpExchange):
-  """Every linear perpetual."""
+  """Every linear perpetual: public data only."""
 
   @property
   def exchange_id(self) -> str:

@@ -4,14 +4,19 @@ from datetime import timedelta
 from typing_extensions import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
-from tribulnation.sdk.market import Collateral, Exchange, Settings, Ticker
+from tribulnation.sdk.market import (
+  Balance,
+  Settings,
+  SpotExchange as _SpotExchange,
+  Ticker,
+)
 
-from .impl import VenueMixin, parse_spot_ticker, uta_pool
+from .impl import VenueMixin, coin_balance, parse_spot_ticker, spot_balances
 from .spot_market import SpotMarket
 
 
 @dataclass(kw_only=True, frozen=True)
-class SpotExchange(VenueMixin, Exchange):
+class SpotExchange(VenueMixin, _SpotExchange):
   """Bitget spot."""
 
   @property
@@ -53,22 +58,6 @@ class SpotExchange(VenueMixin, Exchange):
       if wanted is None or t['symbol'] in wanted
     }
 
-  async def collateral(
-    self, market_id: str | None = None, /, *, ttl: timedelta | None = None
-  ) -> Collateral:
-    """Fetch collateral.
-
-    Args:
-      market_id: A spot pair, whose quote-asset balance is returned. `None` returns
-        the whole pool, which only a UTA account has: Classic keeps spot balances per
-        coin with no pool-level figure, so it raises `NotImplementedError`.
-    """
-    if market_id is not None:
-      market = await self.market(market_id)
-      return await market.collateral()
-    if await self.is_uta():
-      return await uta_pool(self)
-    raise NotImplementedError(
-      'not supported on a Classic account: the spot wallet is a list of per-coin '
-      'balances with no pool-level equity figure'
-    )
+  async def balance(self, asset: str, /, *, ttl: timedelta | None = None) -> Balance:
+    """One coin's balance, e.g. `USDT`; zero when the account holds none."""
+    return coin_balance(await spot_balances(self, ttl=ttl), asset)

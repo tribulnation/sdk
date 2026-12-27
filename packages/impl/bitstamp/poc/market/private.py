@@ -3,7 +3,7 @@
 #
 # Maps `typed_bitstamp` onto the private half of the SDK `market` surface, for spot and perpetuals. Public data is in `public.py`. The rules, and how a typed-client issue is reported in `typed-client-issues.md`, are in `.agents/skills/sdk-poc/SKILL.md`.
 #
-# **Nothing here has run.** Every cell needs a signed client, so each mapping follows Bitstamp's documentation and waits for a live reply. Coverage says what each one has to settle.
+# **No cell here has run.** Every one needs a signed client. The requests of some spot cells did run on a real account on 2026-12-27; Coverage has what they answered, and what is still to settle.
 #
 # A market's ID is its name (`BTC/USD`, `BTC/USD-PERP`), which replies also carry. Requests and channels take its symbol (`btcusd`), read from the same `market.markets` row. Asset IDs are upper case.
 
@@ -138,7 +138,7 @@ async def newest_first(
 # %% [markdown]
 # ## `fees`
 #
-# `account.fees.trading_fee`: one maker and one taker rate, documented in percent. To confirm: that they are percentages.
+# `account.fees.trading_fee`: one maker and one taker rate, documented in percent. They are percentages: a real account at `0.400` paid 0.4%.
 
 
 # %%
@@ -155,7 +155,7 @@ async def fees(market_id: str) -> Fees:
 # %% [markdown]
 # ## `balances`, `SpotExchange.balance` and spot `delta`
 #
-# `account.balances.account_balances`: `total` is available plus reserved. A currency without a row is zero. `delta` is the base total, the SDK default. To confirm: the case of the codes, whether zeros are listed, and whether `total` includes staked or lent funds.
+# `account.balances.account_balances`: `total` is available plus reserved. A currency without a row is zero. `delta` is the base total, the SDK default. To confirm: whether zeros are listed, and whether `total` includes staked or lent funds.
 
 
 # %%
@@ -353,7 +353,7 @@ async def open_orders(market_id: str) -> list[OrderState]:
 #
 # `orders.order_status` has the state and the executions, but not the order's price or size. Those come from the open orders or, once closed, from the `order_created` event of `orders.account_order_data`, which covers the last 24 hours. Later events do not serve: their price can be that of an execution. When neither has the order, `MissingData`; also when the executions of an order and what remains do not add up to its size. An implementation would first remember the orders it placed.
 #
-# To confirm: how "Order not found" arrives, the names of the amount fields of an execution, how soon a new order is found, whether executions can arrive after the state, and what `amount_remaining` is on a cancelled order: if it is `0`, the check refuses partly filled ones.
+# Seen on a real account: an unknown order is HTTP 200 with code `404.002`, an execution names its amounts after the currencies (`btc`, `usd`), and an order canceled without a fill keeps its whole size in `amount_remaining`. To confirm: whether executions can arrive after the state, and what `amount_remaining` is on a partly filled order that was canceled: if it is `0`, the check refuses it.
 
 
 # %%
@@ -446,7 +446,7 @@ async def query_order(market_id: str, id: str) -> OrderState | None:
 # - Code `400.019` says that the `client_order_id` exists already. It is not `OrderRejected`, because the first order may be open.
 # - `confirm` reads the order until it is final. The fill counts only when executions plus `amount_remaining` equal the amount sent; otherwise `filled_qty` stays `None`.
 #
-# `place_orders` is the SDK default, one request per order. To confirm: whether an order's leverage changes the setting, how a post-only order that would cross is refused, whether a repeated `client_order_id` is, and what `amount_remaining` is on a cancelled order.
+# `place_orders` is the SDK default, one request per order. To confirm: whether an order's leverage changes the setting, how a post-only order that would cross is refused, whether a repeated `client_order_id` is, and what `amount_remaining` is on a partly filled order that was canceled.
 
 
 # %%
@@ -560,7 +560,7 @@ await place_order(SPOT, {'type': 'POST_ONLY', 'qty': '0.001', 'price': '10000'})
 # %% [markdown]
 # ## `cancel_order` and `cancel_orders`
 #
-# `orders.cancel_order`. `Cancel pending` is an answer and not an error, but the order may still fill. `cancel_orders` is the SDK default, one request per order. To confirm: how "Order not found" arrives.
+# `orders.cancel_order`. `Cancel pending` is an answer and not an error, but the order may still fill. `cancel_orders` is the SDK default, one request per order. To confirm: how canceling an unknown order is refused.
 
 
 # %%
@@ -636,7 +636,7 @@ async def cancel_open_orders(market_id: str) -> CanceledOrders:
 # %% [markdown]
 # ## `trades_history`
 #
-# Not mapped to `Trade` yet: no documented field says whether a fill was maker or taker, and `Trade.maker` is required. The cell reads the fills with every other field, to compare them with a real one:
+# Not mapped to `Trade` yet: no documented field, and none in the spot fills of a real account, says whether a fill was maker or taker, and `Trade.maker` is required. The cell reads the fills with every other field, to compare them with a real one:
 #
 # - Spot: `account.transactions.market_user_transactions_paged`, type `2`. Amounts are named after the currencies and signed; the price is named after the market. Time filters only reach 30 days back, so none is sent. The fee's currency is not named. A fill against oneself raises, as below.
 # - Perpetuals: `derivatives.market_trade_history`, oldest first, continued with `after_id`. A fill against oneself has the side `SELF`, which does not say its direction: it raises.
@@ -787,23 +787,23 @@ await funding_payments(PERP), await funding_payments(None)
 #
 # | method | status | note |
 # |---|---|---|
-# | `fees` | not attempted | no signed call yet; are the rates percentages? |
-# | `balances`, `SpotExchange.balance` | not attempted | no signed call yet; case of the codes, and what `total` includes |
+# | `fees` | not attempted | the request ran on spot: percentages |
+# | `balances`, `SpotExchange.balance` | not attempted | the request ran: codes in lower case; still open is what `total` includes |
 # | `delta`, `position`, `collateral` | not attempted | SDK defaults over `balances`, `perp_position` and `perp_collateral` |
-# | `hold`, `SpotMarket.collateral_ids` | not attempted | SDK defaults; on spot they need `rules`, which waits for the fee asset |
+# | `hold`, `SpotMarket.collateral_ids` | not attempted | SDK defaults; on spot they need `rules`, see `public.py` |
 # | `perp_position` | not attempted | needs an open position: unit and sign of `size` |
 # | `perp_collateral` | not attempted | needs an open position: what the margin figures include |
 # | `collateral_id` | not attempted | `<account>:perp`; comes with `perp_collateral` |
 # | `leverage`, `available_notional` | not attempted | no signed call yet; are unset markets listed? |
 # | `set_leverage` | not attempted | changes the account |
 # | `remaining_position_limit` | not attempted | SDK default, unknown: Bitstamp publishes margin tiers, but not that it refuses a larger position |
-# | `open_orders` | not attempted | no signed call yet |
-# | `query_order` | not attempted | no signed call yet; form of "Order not found", names of the amount fields |
-# | `place_order`, `place_orders` | not attempted | changes the account; perpetuals also carry a leverage |
+# | `open_orders` | not attempted | the request ran on spot, with no order resting |
+# | `query_order` | not attempted | the requests ran on spot: an unknown order is code `404.002` with HTTP status 200, and amounts are named after the currencies in lower case. The events of an order were missing in the second it was placed |
+# | `place_order`, `place_orders` | not attempted | changes the account; perpetuals also carry a leverage. Post-only and immediate-or-cancel orders ran on spot |
 # | `cancel_order`, `cancel_orders`, `cancel_open_orders` | not attempted | changes the account |
 # | `replace_order`, `replace_orders` | not attempted | changes the account; cancel then place |
-# | `trades_history` | not attempted | no documented field for `Trade.maker` |
-# | `trades_stream` | not attempted | needs a fill; the same trade ID in both channels |
+# | `trades_history` | not attempted | no field for `Trade.maker`, documented or seen on spot |
+# | `trades_stream` | not attempted | subscribing was accepted, no message seen; needs a fill, and the same trade ID in both channels |
 # | `funding_payments` | not attempted | needs a position held through a settlement: the sign |
 # | `volume_quota` | not attempted | SDK default, `None`: Bitstamp's request limits do not grow with volume |
 # | `Exchange.trades_history` without a market | not supported | `derivatives.trade_history` documents an error without a market or an order |

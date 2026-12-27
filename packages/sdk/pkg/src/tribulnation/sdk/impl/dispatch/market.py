@@ -9,6 +9,7 @@ from tribulnation.sdk.impl.accounts import (
   Account,
   Aster,
   Binance,
+  Bingx,
   Bit2Me,
   Bitget,
   Bitstamp,
@@ -16,9 +17,11 @@ from tribulnation.sdk.impl.accounts import (
   Coinbase,
   Deribit,
   Dydx,
+  Edgex,
   Evedex,
   Extended,
   Grvt,
+  GTrade,
   Hyperliquid,
   Kraken,
   Kucoin,
@@ -26,11 +29,14 @@ from tribulnation.sdk.impl.accounts import (
   MarginTrade,
   Mexc,
   Nado,
+  Okx,
+  Pacifica,
   Risex,
 )
 from tribulnation.sdk.impl.factories import (
   aster,
   binance,
+  bingx,
   bit2me,
   bitget,
   bitstamp,
@@ -38,9 +44,11 @@ from tribulnation.sdk.impl.factories import (
   coinbase,
   deribit,
   dydx,
+  edgex,
   evedex,
   extended,
   grvt,
+  gtrade,
   hyperliquid,
   kraken,
   kucoin,
@@ -48,6 +56,8 @@ from tribulnation.sdk.impl.factories import (
   margin_trade,
   mexc,
   nado,
+  okx,
+  pacifica,
   risex,
 )
 
@@ -127,9 +137,29 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.risex.market`."""
     return risex.market(account, id)
 
+  def edgex(self, account: Edgex, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.edgex.market`."""
+    return edgex.market(account, id)
+
+  def pacifica(self, account: Pacifica, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.pacifica.market`."""
+    return pacifica.market(account, id)
+
   def evedex(self, account: Evedex, id: str) -> TradingVenue:
     """Build this venue's Market surface; see `factories.evedex.market`."""
     return evedex.market(account, id)
+
+  def okx(self, account: Okx, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.okx.market`."""
+    return okx.market(account, id)
+
+  def bingx(self, account: Bingx, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.bingx.market`."""
+    return bingx.market(account, id)
+
+  def gtrade(self, account: GTrade, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.gtrade.market`."""
+    return gtrade.market(account, id)
 
   def bitstamp(self, account: Bitstamp, id: str) -> TradingVenue:
     """Build this venue's Market surface; see `factories.bitstamp.market`."""
@@ -174,8 +204,18 @@ class MarketDispatch:
         return self.nado(account, id)
       case 'risex' | 'risex_testnet':
         return self.risex(account, id)
+      case 'edgex':
+        return self.edgex(account, id)
+      case 'pacifica' | 'pacifica_testnet':
+        return self.pacifica(account, id)
       case 'evedex':
         return self.evedex(account, id)
+      case 'okx' | 'okx_testnet':
+        return self.okx(account, id)
+      case 'bingx' | 'bingx_testnet':
+        return self.bingx(account, id)
+      case 'gtrade':
+        return self.gtrade(account, id)
       case 'bitstamp':
         return self.bitstamp(account, id)
       case _:

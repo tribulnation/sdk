@@ -203,12 +203,15 @@ IDs are opaque strings led by the account key, like market IDs:
 
 - A spot asset is `<account>:<spot exchange>:<asset>`: `margin-trade:spot:USDC`, or
   `hyperliquid:spot:0` where the venue's asset IDs are indices.
-- A margin pool is `<account>:<perp exchange>`: `dydx:perp`, `aster:perp`.
+- A margin pool is `<account>:<perp exchange>`: `dydx:perp`, `aster:perp`. Where one
+  exchange has several, the ID names one: `bingx:perp.USDT`.
 - On a **unified** account, perpetual margin *is* a spot balance, so a perpetual returns that
   asset's spot ID. Every Hyperliquid perpetual returns its dex collateral token's spot ID
   (`hyperliquid:spot:0` for USDC), the same ID USDC-quoted spot pairs return.
   Extended is unified too, but its orders spend the cross pool's `availableForTrade`,
   not a spot balance, so its perpetuals return the pool, `extended:perp`.
+  An OKX swap returns the spot ID of its settlement currency (`okx:spot:USDT`) in futures
+  mode, and its X-Perps raise.
 - An **isolated** position still returns the pool its new margin is drawn from; its own
   bucket only matters for liquidation, through `perp_collateral()`.
 - Venues with separate spot and perpetual wallets (Margin Trade, Aster) return distinct IDs:
@@ -275,6 +278,9 @@ A market's `collateral()` is mode-aware: it returns the pool that actually backs
 market. For a cross-margin market that's the exchange bucket; for an isolated one it's the
 market's own. Some venues let you hold the same instrument both ways at once, which is why
 the distinction matters.
+
+BingX's `perp` exchange has one pool per margin coin in single-asset mode, so its exchange-level
+`perp_collateral()` returns the one in use and raises when both are: ask per market.
 
 > [!NOTE]
 > Risk never aggregates across buckets. Child and isolated buckets liquidate independently,

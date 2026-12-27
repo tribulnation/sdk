@@ -18,10 +18,12 @@ from tribulnation.sdk.impl.accounts import (
   Coinbase,
   Deribit,
   Dydx,
+  Edgex,
   Evedex,
   Evm,
   Extended,
   Grvt,
+  GTrade,
   Hyperliquid,
   Kraken,
   Kucoin,
@@ -29,6 +31,8 @@ from tribulnation.sdk.impl.accounts import (
   MarginTrade,
   Mexc,
   Nado,
+  Okx,
+  Pacifica,
   Risex,
 )
 from tribulnation.sdk.impl.factories import (
@@ -41,9 +45,11 @@ from tribulnation.sdk.impl.factories import (
   deribit,
   dydx,
   ethereum,
+  edgex,
   evedex,
   extended,
   grvt,
+  gtrade,
   hyperliquid,
   kraken,
   kucoin,
@@ -51,6 +57,8 @@ from tribulnation.sdk.impl.factories import (
   margin_trade,
   mexc,
   nado,
+  okx,
+  pacifica,
   risex,
 )
 
@@ -140,9 +148,25 @@ class ReportDispatch:
     """Build this venue's Report surface; see `factories.risex.report`."""
     return risex.report(account, id)
 
+  def edgex(self, account: Edgex, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.edgex.report`."""
+    return edgex.report(account, id)
+
+  def pacifica(self, account: Pacifica, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.pacifica.report`."""
+    return pacifica.report(account, id)
+
   def evedex(self, account: Evedex, id: str) -> Report:
     """Build this venue's Report surface; see `factories.evedex.report`."""
     return evedex.report(account, id)
+
+  def okx(self, account: Okx, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.okx.report`."""
+    return okx.report(account, id)
+
+  def gtrade(self, account: GTrade, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.gtrade.report`."""
+    return gtrade.report(account, id)
 
   def dispatch(self, account: Account, id: str) -> Report:
     """Build the surface of the account's venue."""
@@ -194,7 +218,15 @@ class ReportDispatch:
         return self.nado(account, id)
       case 'risex' | 'risex_testnet':
         return self.risex(account, id)
+      case 'edgex':
+        return self.edgex(account, id)
+      case 'pacifica' | 'pacifica_testnet':
+        return self.pacifica(account, id)
       case 'evedex':
         return self.evedex(account, id)
+      case 'okx' | 'okx_testnet':
+        return self.okx(account, id)
+      case 'gtrade':
+        return self.gtrade(account, id)
       case _:
         raise ValueError(f'Unsupported venue: {account.venue}')

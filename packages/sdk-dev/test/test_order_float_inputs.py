@@ -30,6 +30,19 @@ def aster() -> tuple[Any, Any]:
   return o.quantity, o.price
 
 
+def bingx() -> tuple[Any, Any]:
+  """BingX's limit order, whose sizes and prices must be on their steps."""
+  from tribulnation.bingx.market.spot_trading import order_request
+  from tribulnation.bingx.market.trading import limit_terms
+
+  rules = Rules(
+    fee_asset=None, tick_size=Decimal('0.1'), step_size=Decimal('0.1'), api=True
+  )
+  terms = limit_terms('BTC-USDT', ORDER, rules)
+  o = cast(dict[str, Any], order_request('BTC-USDT', ORDER, terms))
+  return o['quantity'], o['price']
+
+
 def bit2me() -> tuple[Any, Any]:
   """Bit2Me's limit request: decimal strings."""
   from tribulnation.bit2me.market.impl.orders import dump_order
@@ -130,6 +143,26 @@ def nado() -> tuple[Any, Any]:
   return Decimal(o['amount']) / 10**18, Decimal(o['priceX18']) / 10**18
 
 
+def okx() -> tuple[Any, Any]:
+  """OKX's limit request on a spot pair."""
+  from typed_okx.public.instruments import Instrument as Row
+  from tribulnation.okx.market.impl.instruments import Instrument
+  from tribulnation.okx.market.impl.orders import native_order
+
+  row: dict[str, Any] = {
+    'instId': 'BTC-USDT',
+    'instType': 'SPOT',
+    'state': 'live',
+    'tickSz': Decimal('0.1'),
+    'lotSz': Decimal('0.00000001'),
+    'minSz': Decimal('0.00001'),
+    'maxLmtSz': Decimal('9999'),
+  }
+  instrument = Instrument(row=cast(Row, row), size=Decimal(1), base='BTC', quote='USDT')
+  o = native_order(ORDER, instrument).request
+  return o.get('sz'), o.get('px')
+
+
 def risex() -> tuple[Any, Any]:
   """RISEx's request in whole steps of `0.000001` and ticks of `0.1`."""
   from typed_risex.markets.all import MarketInfo
@@ -147,8 +180,17 @@ def risex() -> tuple[Any, Any]:
   return o['size_steps'] * Decimal('0.000001'), o['price_ticks'] * Decimal('0.1')
 
 
+def pacifica() -> tuple[Any, Any]:
+  """Pacifica's limit request: decimals."""
+  from tribulnation.pacifica.market.orders import order_request
+
+  o = order_request('BTC', ORDER)
+  return o['amount'], o['price']
+
+
 BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   aster,
+  bingx,
   bit2me,
   bybit,
   coinbase,
@@ -160,7 +202,9 @@ BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   margin_trade,
   mexc,
   nado,
+  okx,
   risex,
+  pacifica,
 ]
 
 

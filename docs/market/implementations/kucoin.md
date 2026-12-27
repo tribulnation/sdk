@@ -264,6 +264,6 @@ every line.
 
 ---
 
-← [GRVT Market](grvt.md) · **Next:** [Lighter Market](lighter.md) →
+← [gTrade Market](gtrade.md) · **Next:** [Lighter Market](lighter.md) →
 
 <!-- /next -->

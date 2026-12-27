@@ -68,7 +68,8 @@ async def candles(
 async def funding_rates(
   shared: Shared, name: str, start: datetime | None, end: datetime | None
 ) -> AsyncIterator[Sequence[FundingRate]]:
-  """Charged rates with `start <= time <= end`, newest first, positive when longs pay.
+  """Charged rates with `start <= time <= end`, newest first. A positive rate is expected
+  to mean that longs pay, which no account has confirmed.
 
   Bitstamp answers a range without charges with an error, which has no code but always
   the same message: it becomes an empty history. Any other error raises.

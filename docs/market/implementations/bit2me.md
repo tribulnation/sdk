@@ -64,6 +64,6 @@ async with MarketSDK({'bit2me': accounts.Bit2Me()}) as sdk:
 
 ---
 
-← [Aster Market](aster.md) · **Next:** [Bitstamp Market](bitstamp.md) →
+← [BingX Market](bingx.md) · **Next:** [Bitstamp Market](bitstamp.md) →
 
 <!-- /next -->

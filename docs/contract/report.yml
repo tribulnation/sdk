@@ -18,6 +18,7 @@ methods:
       aster: Mainnet perp, spot and Aster Chain staking, signed by the trading agent.
       binance: Spot, Funding and Simple Earn only; no futures compartment.
       kucoin: Classic main/trade and Earn only; futures and legacy margin compartments excluded.
+      okx: "The trading, funding and earn accounts of the key's own account (cash without unrealized PnL), and open positions by instrument id at their entry price. Isolated, inverse, option and spot margin positions raise NotImplementedError."
       deribit: Accessible subaccounts; cash balances and signed base-unit positions, not equity-as-cash.
       ethereum: Requires an address and configured data providers; provider settings can be supplied in Python.
       extended: The API key's sub-account only, labelled by its account id; another sub-account needs its own key.
@@ -26,7 +27,10 @@ methods:
       grvt: The funding wallet and each readable trading sub-account's futures (cash, isolated positions' balances included, without unrealized PnL; positions) and spot wallets, with an API key.
       nado: Every cross subaccount of the wallet (spot balances, negative when borrowed, with unsettled perpetual funding and PnL in USDT0; positions at their entry price), with an address.
       risex: One account, read by address and labelled by it, with the settled USDC balance (without unrealized PnL) and open positions; isolated positions raise NotImplementedError.
+      edgex: The API key's account only, labelled by its edgeX account id (USDC balance without unrealized PnL; positions at their entry price); the Spot account is not read and isolated positions raise NotImplementedError. Verified live on an account without positions only.
+      pacifica: One account, read by address and labelled by it, with the USDC balance (without unrealized PnL), spot balances and open positions; isolated positions raise NotImplementedError.
       evedex: The trading balance (USDT without unrealized PnL; positions) and the smart-account wallet, with an API key.
+      gtrade: One trader on Arbitrum, read by address, with the USDC in the wallet, in open trades (without unrealized PnL) and in resting orders, and open positions.
     example:
       accountVenues: [hyperliquid]
       constants:
@@ -42,12 +46,16 @@ methods:
         hyperliquid: {subaccounts: 1, balances: 2}
         kraken: {subaccounts: 1, balances: 2}
         kucoin: {subaccounts: 1, balances: 2}
+        okx: {subaccounts: 3, balances: 1}
         lighter: {subaccounts: 1, balances: 2}
         margin-trade: {subaccounts: 2, balances: 2}
         grvt: {subaccounts: 3, balances: 2}
         nado: {subaccounts: 1, balances: 1}
         risex: {subaccounts: 1, balances: 1}
+        edgex: {subaccounts: 1, balances: 1}
+        pacifica: {subaccounts: 1, balances: 1}
         evedex: {subaccounts: 2, balances: 2}
+        gtrade: {subaccounts: 1, balances: 1}
         mexc: {subaccounts: 1, balances: 2}
       callTemplate: |
         sdk = report.venue('{{ accounts[0] }}')

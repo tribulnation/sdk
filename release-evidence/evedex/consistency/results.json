@@ -20,6 +20,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"AAPLUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"AAVEUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -27,12 +35,28 @@
         "status": "pass"
       },
       {
-        "code": "coverage_deferred",
-        "id": "[\"catalogue_coverage\",\"perp\",\"ANTHROPICUSD\"]",
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"AMDUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"AMZNUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"ANTUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
       },
       {
         "code": "ok",
@@ -204,6 +228,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"GOOGLUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"GRAMUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -220,6 +252,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"INTCUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"LINKUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -229,6 +269,22 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"LTCUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"METAUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"MSFTUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -268,6 +324,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"NBISUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"NEARUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -277,6 +341,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"NVDAUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"NZDUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -300,6 +372,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"ORCLUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"PENGUUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -309,6 +389,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"PIPPINUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"PLTRUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -340,7 +428,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"SAMSUNGUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"SNDKUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"SOLUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"SP500USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -355,12 +467,12 @@
         "status": "pass"
       },
       {
-        "code": "ok",
+        "code": "coverage_deferred",
         "id": "[\"catalogue_coverage\",\"perp\",\"SPYUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "pass"
+        "status": "deferred"
       },
       {
         "code": "ok",
@@ -404,6 +516,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"TSMUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"US30USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -413,6 +533,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"USDCADUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_coverage\",\"perp\",\"USDCNHUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -508,6 +636,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"AAPLUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"AAVEUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -516,7 +652,23 @@
       },
       {
         "code": "ok",
-        "id": "[\"catalogue_identity\",\"perp\",\"ANTHROPICUSD\"]",
+        "id": "[\"catalogue_identity\",\"perp\",\"AMDUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"AMZNUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"ANTUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -692,6 +844,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"GOOGLUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"GRAMUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -708,6 +868,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"INTCUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"LINKUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -717,6 +885,22 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"LTCUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"METAUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"MSFTUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -756,6 +940,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"NBISUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"NEARUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -765,6 +957,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"NVDAUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"NZDUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -788,6 +988,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"ORCLUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"PENGUUSD\"]",
         "missing_data": null,
         "quotes": [],
@@ -797,6 +1005,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"PIPPINUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"PLTRUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -828,7 +1044,31 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"SAMSUNGUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"SNDKUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"SOLUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"SP500USD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -892,6 +1132,14 @@
       },
       {
         "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"TSMUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"US30USD\"]",
         "missing_data": null,
         "quotes": [],
@@ -901,6 +1149,14 @@
       {
         "code": "ok",
         "id": "[\"catalogue_identity\",\"perp\",\"USDCADUSD\"]",
+        "missing_data": null,
+        "quotes": [],
+        "rfq": null,
+        "status": "pass"
+      },
+      {
+        "code": "ok",
+        "id": "[\"catalogue_identity\",\"perp\",\"USDCNHUSD\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
@@ -1040,14 +1296,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.001955",
-            "after_bid": "0.001953",
-            "ask": "0.001955",
+            "after_ask": "0.001953",
+            "after_bid": "0.001951",
+            "ask": "0.001953",
             "attempt": 1,
-            "before_ask": "0.001955",
-            "before_bid": "0.001953",
-            "bid": "0.001953",
-            "elapsed_seconds": 0.08561886474490166,
+            "before_ask": "0.001953",
+            "before_bid": "0.001951",
+            "bid": "0.001951",
+            "elapsed_seconds": 0.08249055035412312,
             "ticker_ids_match": true
           }
         ],
@@ -1060,14 +1316,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.003961",
-            "after_bid": "0.00396",
-            "ask": "0.003961",
+            "after_ask": "0.003893",
+            "after_bid": "0.003892",
+            "ask": "0.003893",
             "attempt": 1,
-            "before_ask": "0.003961",
-            "before_bid": "0.00396",
-            "bid": "0.00396",
-            "elapsed_seconds": 0.0793190086260438,
+            "before_ask": "0.003893",
+            "before_bid": "0.003892",
+            "bid": "0.003892",
+            "elapsed_seconds": 0.09799500182271004,
             "ticker_ids_match": true
           }
         ],
@@ -1080,14 +1336,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "337.09",
-            "after_bid": "337.07",
-            "ask": "337.09",
+            "after_ask": "344.59",
+            "after_bid": "344.51",
+            "ask": "344.59",
             "attempt": 1,
-            "before_ask": "337.09",
-            "before_bid": "337.07",
-            "bid": "337.07",
-            "elapsed_seconds": 0.07800889760255814,
+            "before_ask": "344.59",
+            "before_bid": "344.51",
+            "bid": "344.51",
+            "elapsed_seconds": 1.2909815357998013,
             "ticker_ids_match": true
           }
         ],
@@ -1100,14 +1356,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "45342.1",
-            "after_bid": "45319.4",
-            "ask": "45342.1",
+            "after_ask": "49716.9",
+            "after_bid": "49695.2",
+            "ask": "49716.9",
             "attempt": 1,
-            "before_ask": "45342.1",
-            "before_bid": "45319.4",
-            "bid": "45319.4",
-            "elapsed_seconds": 0.14608423877507448,
+            "before_ask": "49716.9",
+            "before_bid": "49695.2",
+            "bid": "49695.2",
+            "elapsed_seconds": 0.08471540827304125,
             "ticker_ids_match": true
           }
         ],
@@ -1148,6 +1404,7 @@
           "1000PEPEUSD",
           "AAPLUSD",
           "AAVEUSD",
+          "ADAUSD",
           "AMDUSD",
           "AMZNUSD",
           "ANTUSD",
@@ -1157,6 +1414,7 @@
           "ATOMUSD",
           "AUDUSD",
           "AVAXUSD",
+          "BACUSD",
           "BCHUSD",
           "BNBUSD",
           "BTCUSD",
@@ -1164,6 +1422,7 @@
           "COINUSD",
           "CRCLUSD",
           "DASHUSD",
+          "DAX40USD",
           "DOGEUSD",
           "DOTUSD",
           "DXYUSD",
@@ -1174,8 +1433,11 @@
           "GBPUSD",
           "GOOGLUSD",
           "GRAMUSD",
+          "HSI50USD",
           "HYPEUSD",
           "INTCUSD",
+          "JPMUSD",
+          "JPN225USD",
           "LINKUSD",
           "LTCUSD",
           "METAUSD",
@@ -1200,12 +1462,13 @@
           "SAMSUNGUSD",
           "SNDKUSD",
           "SOLUSD",
+          "SOXLUSD",
           "SP500USD",
           "SPCXUSD",
-          "SPYUSD",
           "STRKUSD",
           "SUIUSD",
           "TAOUSD",
+          "TQQQUSD",
           "TRXUSD",
           "TSLAUSD",
           "TSMUSD",

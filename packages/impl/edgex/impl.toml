@@ -1,0 +1,33 @@
+# auth = false means market data works on a credential-free (`public = true`) account;
+# auth = true means every call needs a real accounts.Edgex() entry.
+
+[support.market]
+support = "partial"
+auth = false
+kinds = ["perp"]
+methods = [
+  "depth", "depth_stream", "rules", "fees", "candles", "tickers", "perp_stats",
+  "query_order", "open_orders", "trades_history", "trades_stream", "position",
+  "collateral", "available_notional", "remaining_position_limit", "collateral_id",
+  "place_order", "place_orders", "cancel_order", "cancel_orders", "replace_order",
+  "replace_orders", "cancel_open_orders", "index", "next_funding", "funding_rates",
+  "funding_payments", "perp_position", "perp_collateral", "leverage", "set_leverage",
+]
+note = "USDC-margined perpetuals (`perp`). Public data needs no credentials and is verified live (2026-12-23). An API key (created on edgeX only after staking 1,000 EDGE from the Spot account) serves account reads, cancels and `set_leverage`; the signer key also places orders. Verified on a live account with a few orders of minimum size (2026-12-24): a `POST_ONLY` order, a `MARKET` buy with `confirm`, `cancel_order`, `query_order`, fills and their stream, a long position's size, and collateral, `leverage` and position limits while the account held no position. `fees` ran on an account without rates of its own. Not yet: a resting `LIMIT` order, `reduce_only`, a buy priced above the band, `replace_order`, several orders at once, `cancel_open_orders`, `set_leverage`, `funding_payments`, `open_orders` with an order resting, a position's entry and liquidation price, a short position, and API keys created on edgeX's API page. Market ids are contract names (`BTCUSDC`); `markets()` lists the contracts edgeX displays, and `market()` also opens the others. `rules()` carries standard fee rates and the price band around the oracle price a limit price must stay in. Books hold at most 200 levels a side and have no timestamp. Tickers come from one snapshot of the ticker stream, for every contract, without best-level sizes; edgeX's 24h window can be up to 30 minutes longer. Candles are closed trade candles with base and USDC volume. Funding settles every `funding_interval` (4 hours on every contract today): `next_funding` and `perp_stats` report edgeX's forecast for the next settlement, positive when longs pay, and `funding_rates` the settled rates. edgeX's documents disagree on whether a rate is charged at the settlement that fixes it or at the next one, which no funding payment has settled yet, so the forecast may be one period late or early. edgeX publishes no rate limits. Orders are signed limit orders: `LIMIT` rests for 22 days, `POST_ONLY`, and `MARKET` immediate-or-cancel at `price`; a price outside the band is refused, not clamped. `settings['edgex']['reduce_only']` only reduces the position. Accepting an order says nothing of its fill, so `filled_qty` is `None` without `confirm`, which waits until the order is final and all it matched has settled. A retry within one call sends the identical request; a caller who retries `place_order`, `Context.retried()` included, must pass a `client_order_id`, or can place twice. `OrderRejected` is raised for known final refusals only, never for a client id this client object already sent and edgeX did not refuse for good. `query_order` and `open_orders` raise `MissingData` rather than report an unsent fill as 0. `cancel_orders` reads every order's result; `cancel_open_orders` cancels the contract's `LIMIT` orders in one request and leaves stops alone; `replace_order` cancels, then places, and both orders can fill for a moment, or rest if edgeX did not know the old one yet. Fills and funding payments are also served exchange-wide, timed by their creation; those that failed to settle are logged and left out. `trades_stream` shares one private stream, returns once it is live, and yields each fill once. Collateral is one cross pool, `<account>:perp`; isolated margin raises NotImplementedError, and unsent margin modes `MissingData`. `remaining_position_limit` covers the risk tiers and the maximum position, not the unpublished open-interest cap. `fees` is the account's own rate, else the standard one, and raises NotImplementedError with a fee discount. There is no cancel-all timer."
+
+[support.report]
+support = "partial"
+auth = true
+methods = ["snapshot"]
+note = "Snapshots of the API key's edgeX account, labelled by its account id: the USDC balance without unrealized PnL, and open positions by contract name at their average entry price. Verified live on an account without positions only (2026-12-24). The Spot account is not read. Isolated positions raise NotImplementedError, and unsent margin modes `MissingData`. History is not supported."
+
+[ids]
+asset = "symbol"
+market = "The contract name (`BTCUSDC`, `1000PEPEUSDC`). The numeric `contractId` edgeX's calls take is resolved internally."
+note = "The one asset id is the coin name `USDC`, the collateral, fee and funding asset."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+# Public-only qualification (ADR 0072).
+[qualification.market]
+min_mode = "public"
+note = "No private-data tests for edgeX: release evidence runs a public account."

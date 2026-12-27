@@ -1,7 +1,7 @@
 """Spot and perpetual Market objects over native Aster symbols."""
 
 from abc import abstractmethod
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import asyncio
@@ -389,7 +389,7 @@ class NativeOrder:
   side: Literal['BUY', 'SELL']
   quantity: Decimal
   price: Decimal
-  """Limit price; for a `MARKET` order the protection bound (see `protective_price`)."""
+  """Limit price; for a `MARKET` order the protection bound."""
   time_in_force: Literal['GTC', 'GTX', 'IOC']
   client_order_id: str | None = None
   """Sent as `newClientOrderId`; the venue generates one when `None`."""
@@ -441,8 +441,7 @@ def parse_position(row: PositionRisk) -> PerpPosition:
 def native_order(order: Order, settings: AsterSettings = {}) -> NativeOrder:
   """Map MARKET (IOC), LIMIT (GTC, or the `time_in_force` setting) and POST_ONLY (GTX) orders.
 
-  Every order is a native `LIMIT` at the SDK price, which is not rounded here: a
-  `MARKET` order's price is rounded by `protective_price` before it is sent.
+  Every order is a native `LIMIT` at the SDK price, which is not rounded.
 
   Raises:
     ValueError: The quantity or price is invalid, or `time_in_force` is set on an
@@ -474,24 +473,6 @@ def native_order(order: Order, settings: AsterSettings = {}) -> NativeOrder:
     time_in_force=tif,
     client_order_id=order.get('client_order_id'),
   )
-
-
-def protective_price(order: NativeOrder, rules: Rules) -> NativeOrder:
-  """`order` with its price on the tick grid, rounded so it never fills worse: a buy's
-  down, a sell's up.
-
-  Raises:
-    ValueError: A buy's price is below one tick, so it rounds to zero.
-  """
-  if order.side == 'BUY':
-    price = rules.trunc_price(order.price)
-  else:
-    price = rules.ceil_price(order.price)
-  if price <= 0:
-    raise ValueError(
-      f'Buy price {order.price} is below the tick size {rules.tick_size}'
-    )
-  return replace(order, price=plain_decimal(price))
 
 
 def aster_settings(settings: Settings) -> AsterSettings:
@@ -723,16 +704,15 @@ class NativeMarket(Public, Market):
     """Place a MARKET (IOC limit), LIMIT (GTC) or POST_ONLY (GTX) order.
 
     A MARKET order is a native `LIMIT` immediate-or-cancel at the SDK `price`, so it
-    never rests and never fills worse than `price`. That price is first rounded to the
-    tick grid away from the market (buys down, sells up; `protective_price`), reading
-    the cached `rules`. It is not moved into the `PERCENT_PRICE` band: a price outside
-    it is refused before matching, as `OrderRejected`.
+    never rests and never fills worse than `price`. Prices are sent as given: callers
+    round to the tick grid (buys down with `Rules.trunc_price`, sells up with
+    `Rules.ceil_price`), and a price outside the `PERCENT_PRICE` band is refused before
+    matching, as `OrderRejected`.
     `settings={'aster': {'time_in_force': 'IOC'}}` sends a LIMIT order
     immediate-or-cancel. `confirm` as in `Market.place_order`.
 
     Raises:
-      ValueError: `time_in_force` is set on a MARKET or POST_ONLY order, or a MARKET
-        buy's price is below one tick.
+      ValueError: `time_in_force` is set on a MARKET or POST_ONLY order.
       OrderRejected: Aster refused the order with a definitive `4XX` code, or answered
         that it ended `EXPIRED`/`REJECTED` with nothing filled (e.g. an IOC that found
         nothing to match).
@@ -740,8 +720,6 @@ class NativeMarket(Public, Market):
         order would take the position past the leverage bracket's notional cap.
     """
     native = native_order(order, aster_settings(settings))
-    if order['type'] == 'MARKET':
-      native = protective_price(native, await self.rules())
     try:
       row = await self.shared.call(lambda: self.submit(native))
     except BadRequest as exc:

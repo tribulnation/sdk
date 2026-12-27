@@ -237,19 +237,19 @@
         "skipped": 0
       },
       {
-        "exclusion": "unsupported",
+        "exclusion": null,
         "failed": 0,
         "id": "market.test_account_read[\"spot:BTCUSDT\", \"balances\"]",
         "network": "mainnet",
-        "passed": 0,
+        "passed": 1,
         "skipped": 0
       },
       {
-        "exclusion": "unsupported",
+        "exclusion": null,
         "failed": 0,
         "id": "market.test_account_read[\"spot:BTCUSDT\", \"collateral_ids\"]",
         "network": "mainnet",
-        "passed": 0,
+        "passed": 1,
         "skipped": 0
       },
       {
@@ -823,6 +823,14 @@
       {
         "exclusion": null,
         "failed": 0,
+        "id": "bitget.test_spot_balances[null, null]",
+        "network": "mainnet",
+        "passed": 1,
+        "skipped": 0
+      },
+      {
+        "exclusion": null,
+        "failed": 0,
         "id": "bitget.test_spot_candles[null, null]",
         "network": "mainnet",
         "passed": 1,
@@ -832,14 +840,6 @@
         "exclusion": null,
         "failed": 0,
         "id": "bitget.test_spot_candles_straddling_two_pages[null, null]",
-        "network": "mainnet",
-        "passed": 1,
-        "skipped": 0
-      },
-      {
-        "exclusion": null,
-        "failed": 0,
-        "id": "bitget.test_spot_collateral_pool[null, null]",
         "network": "mainnet",
         "passed": 1,
         "skipped": 0

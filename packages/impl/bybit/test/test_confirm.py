@@ -119,6 +119,32 @@ def test_market_without_tick_size_refuses():
 
 
 @pytest.mark.parametrize('category', ['spot', 'linear'])
+@pytest.mark.parametrize(
+  ('kind', 'price', 'sent'),
+  [
+    ('LIMIT', '1E-7', '0.0000001'),
+    ('POST_ONLY', '6.5E+4', '65000'),
+    ('MARKET', '6.5E+4', '65000'),
+  ],
+)
+@pytest.mark.parametrize('qty', ['2E+2', '-2E+2'])
+async def test_numbers_are_sent_as_plain_digits(
+  category: Literal['spot', 'linear'],
+  kind: Literal['MARKET', 'LIMIT', 'POST_ONLY'],
+  price: str,
+  sent: str,
+  qty: str,
+):
+  """The SDK's rounding helpers normalize 200 to `2E+2`, and a small price prints as
+  `1E-7`: no order sends an exponent."""
+  trade = FakeTrade()
+  order: Order = {'type': kind, 'qty': Decimal(qty), 'price': Decimal(price)}
+  await market(trade, category).place_order(order)
+  [request] = trade.requests
+  assert (request['qty'], request['price']) == ('200', sent)
+
+
+@pytest.mark.parametrize('category', ['spot', 'linear'])
 async def test_confirm_returns_the_final_fill(category: Literal['spot', 'linear']):
   """Live reads poll past an active state; a finished order read from history ends it."""
   trade = FakeTrade(

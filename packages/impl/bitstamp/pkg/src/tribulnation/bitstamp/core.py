@@ -47,7 +47,7 @@ def market_kind(row: MarketInfo) -> Kind | None:
 class Shared(SDK):
   """Own one client; cache the markets; share reads and stream fan-outs."""
 
-  client: Bitstamp
+  client: Bitstamp = field(repr=False)
   account_id: str | None = None
   """Root SDK account key; `None` when built directly, reporting `venue_id` instead."""
   markets: dict[str, MarketInfo] = field(default_factory=dict[str, MarketInfo])
@@ -61,14 +61,27 @@ class Shared(SDK):
   """Reads shared between concurrent callers (`tickers`)."""
 
   @classmethod
-  def new(cls, *, account_id: str | None = None):
-    """Build a client for public data; no credentials are read.
+  def new(
+    cls,
+    *,
+    api_key: str | None = None,
+    api_secret: str | None = None,
+    account_id: str | None = None,
+  ):
+    """Build a client for one account, or for public data without a key and its secret.
+    The environment is never read.
 
     Args:
+      api_key: The account's API key.
+      api_secret: The key's secret.
       account_id: Root SDK account key, the first segment of every market ID;
         defaults to the venue ID.
     """
-    return cls(client=Bitstamp.new(public=True), account_id=account_id)
+    if api_key and api_secret:
+      client = Bitstamp.new(api_key=api_key, api_secret=api_secret)
+    else:
+      client = Bitstamp.new(public=True)
+    return cls(client=client, account_id=account_id)
 
   @cached_property
   def client_resource(self) -> ManagedResource[object]:
@@ -87,11 +100,12 @@ class Shared(SDK):
     """Translate one request, or one page: the unit SDK retries apply to."""
     return await fn()
 
-  async def load_markets(self) -> Mapping[str, MarketInfo]:
-    """Every market by name, from one request, cached."""
+  async def load_markets(self, *, refetch: bool = False) -> Mapping[str, MarketInfo]:
+    """Every market by name, from one request, cached until `refetch`."""
     async with self.lock:
-      if not self.markets:
+      if refetch or not self.markets:
         rows = await self.call(self.client.market.markets)
+        self.markets.clear()
         self.markets.update((row['name'], row) for row in rows)
     return self.markets
 
@@ -100,14 +114,16 @@ class Shared(SDK):
     markets = await self.load_markets()
     return [name for name, row in markets.items() if market_kind(row) == kind]
 
-  async def row(self, name: str, *, kind: Kind | None = None) -> MarketInfo:
+  async def row(
+    self, name: str, *, kind: Kind | None = None, refetch: bool = False
+  ) -> MarketInfo:
     """One market by name, of `kind` when given. Its `market_symbol` is what requests
     and channels take.
 
     Raises:
       ValueError: Bitstamp lists no market of that name (and kind).
     """
-    row = (await self.load_markets()).get(name)
+    row = (await self.load_markets(refetch=refetch)).get(name)
     if row is None or kind not in (None, market_kind(row)):
       label = 'market' if kind is None else f'{kind} market'
       raise ValueError(f'Unknown Bitstamp {label}: {name!r}')

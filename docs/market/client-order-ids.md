@@ -39,35 +39,43 @@ async with market.trades_stream() as my_trades:
 The SDK sends the string unchanged, so an ID of your own must follow the venue's rules:
 most limit its length and characters and reject an ID already in use.
 `random_client_order_id()` follows them by construction: 128 random bits as 32 hex digits on
-most venues, with `0x` in front on Hyperliquid, a UUID on Coinbase and Kraken, and an integer in
-`[2^63, 2^64)` on GRVT, a decimal integer below `2^63` on Nado, and the venue's own order-id form on EVEDEX. On markets without
-client order IDs it returns `None`, which `place_order` treats like no ID at all, so the code
-above runs unchanged everywhere. Either field is `None` on fills that don't report it:
+most venues, with `0x` in front on Hyperliquid, a UUID on Coinbase, Kraken and Pacifica, and an integer in
+`[2^63, 2^64)` on GRVT, a decimal integer below `2^63` on Nado and edgeX, and the
+venue's own order-id form on EVEDEX. On markets without client order IDs it returns
+`None`, which `place_order` treats like no ID at all, so the code above runs unchanged
+everywhere. Either field is `None` on fills that don't report it:
 
 | Venue | Sent as | `order_id` on fills | `client_order_id` on fills |
 | --- | --- | --- | --- |
 | Aster | `newClientOrderId`; perpetuals take up to 36 of `A-Z a-z 0-9 . : / _ -` | Perpetual history and stream | Stream |
 | Binance | No trading | History and stream | Stream |
+| BingX | `newClientOrderId` (spot), `clientOrderId` (perpetuals, no capitals): 1 to 40 letters, digits or `_`; 32 hex digits generated when none is given | History; spot stream | Spot stream; perpetual history |
 | Bit2Me | `clientOrderId` | History and stream | History and stream |
-| Bitget | `clientOid` (UTA `usdt` and `margin`); 32 hex digits generated | History and stream | UTA history and stream; Classic futures stream |
+| Bitget | `clientOid` (UTA `spot`, `usdt` and `margin`); 32 hex digits generated | History and stream | UTA history and stream; Classic futures stream |
+| Bitstamp | `client_order_id` (spot), up to 180 characters; 32 hex digits generated when none is given | — | — |
 | Bybit | `orderLinkId`, up to 36 characters | History and stream | History and stream |
 | Coinbase | `client_order_id` | History and stream | Stream |
 | dYdX | Ignored | Stream | — |
+| edgeX | `clientOrderId`; a decimal integer below `2^63` generated when none is given | History and stream | Stream |
 | EVEDEX | The order's `id`: `DDDDD:<26 hex>`, days since 2025-07-24 then random hex; generated when none is given | History and stream | History and stream (the order id) |
 | Extended | The order's `id` (`externalId`), not kept unique; 32 hex digits generated | History and stream | History and stream, except on RFQ markets (`None`) |
 | GRVT | `client_order_id`: an integer, also the SDK order id | History and stream | History and stream |
+| gTrade | `clientId` when opening; a close sends none, and the client keeps it in memory; 32 hex digits generated | — | — |
 | Hyperliquid | `cloid`: `0x` and 32 hex digits | History and stream | History and stream |
 | Kraken | `cl_ord_id` (spot), `cliOrdId` (perpetuals) | History and stream | Spot stream; perpetual history and stream |
 | KuCoin | `clientOid`, up to 40 characters; 32 hex digits generated when none is given | History and stream | Stream |
 | Lighter | Ignored | History and stream | — |
 | MEXC | `newClientOrderId` (spot) | History and stream | History and stream |
 | Nado | The order's `id`: a decimal integer below `2^64`, not kept unique | History and stream | Stream |
+| OKX | `clOrdId`, up to 32 letters and digits, unique among open orders; 32 hex digits generated when none is given | History and stream | History and stream |
+| Pacifica | `client_order_id`: a full UUID | History and stream | History and stream |
 
 Where you give none, Aster, Binance and Bybit spot generate an ID, and so does the SDK on
 Coinbase, which requires one: fills report that one. On Coinbase, reusing an ID doesn't
-place a second order; you get back the order already placed under it. On Extended it
-does: the venue accepts a second order under the same ID. Bitstamp and Deribit serve
-public data only.
+place a second order; you get back the order already placed under it. BingX can do the same, and
+raises `BadRequest` if that order has another side, price or size. On Extended it
+does: the venue accepts a second order under the same ID. Deribit serves public data
+only.
 
 <!-- next -->
 

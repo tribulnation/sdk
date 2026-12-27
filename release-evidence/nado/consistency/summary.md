@@ -1,5 +1,5 @@
 # Local SDK evidence: nado
 
-Run completed: 2026-12-21T09:51:52.776473+00:00
+Run completed: 2026-12-26T18:38:57.162102+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.

@@ -13,6 +13,11 @@ venue = "binance"
 api_key = "$BINANCE_API_KEY"
 secret_key = "$BINANCE_SECRET_KEY"
 
+[accounts.bingx]
+venue = "bingx"
+api_key = "$BINGX_API_KEY"
+api_secret = "$BINGX_API_SECRET"
+
 [accounts.bit2me]
 venue = "bit2me"
 api_key = "$BIT2ME_API_KEY"
@@ -25,7 +30,7 @@ secret_key = "$BITGET_UTA_SECRET_KEY"
 passphrase = "$BITGET_UTA_PASSPHRASE"
 uta = true
 
-# Public market data only: Bitstamp takes no credentials.
+# Public, no keys: Bitstamp qualifies public-only, so release evidence holds no private data.
 [accounts.bitstamp]
 venue = "bitstamp"
 public = true
@@ -76,6 +81,11 @@ api_key = "$GRVT_API_KEY_ADMIN_TRADE"
 private_key = "$GRVT_ADMIN_TRADE_SECRET_PRIVATE_KEY"
 trading_account_id = "$GRVT_TRADING_ACCOUNT_ID"
 
+# Public, no keys: gTrade qualifies public-only, so release evidence holds no private data.
+[accounts.gtrade]
+venue = "gtrade"
+public = true
+
 [accounts.hyperliquid]
 venue = "hyperliquid"
 address = "$HYPERLIQUID_ADDRESS"
@@ -124,6 +134,20 @@ venue = "nado"
 address = "$NADO_ADDRESS"
 public = true
 
+[accounts.okx]
+venue = "okx"
+site = "eea"
+api_key = "$OKX_API_KEY"
+api_secret = "$OKX_API_SECRET"
+passphrase = "$OKX_PASSPHRASE"
+
+# Every Pacifica account read is public: an address alone serves them (address mode, ADR
+# 0042). `PACIFICA_ADDRESS` is a public third-party account; no signing key.
+[accounts.pacifica]
+venue = "pacifica"
+address = "$PACIFICA_ADDRESS"
+public = true
+
 # EVM chains share one address.
 
 [accounts.ethereum]
@@ -160,6 +184,12 @@ address = "$EVM_ADDRESS"
 
 # Testnets. Never selected by a mainnet venue slug; name them explicitly.
 
+# Demo trading: perpetuals with virtual money.
+[accounts.bingx_testnet]
+venue = "bingx_testnet"
+api_key = "$BINGX_TESTNET_API_KEY"
+api_secret = "$BINGX_TESTNET_API_SECRET"
+
 [accounts.deribit_testnet]
 venue = "deribit_testnet"
 
@@ -167,6 +197,14 @@ venue = "deribit_testnet"
 venue = "dydx_testnet"
 address = "$DYDX_TESTNET_ADDRESS"
 mnemonic = "$DYDX_TESTNET_MNEMONIC"
+
+# Demo trading, with virtual money and its own key.
+[accounts.okx_testnet]
+venue = "okx_testnet"
+site = "eea"
+api_key = "$OKX_TESTNET_API_KEY"
+api_secret = "$OKX_TESTNET_API_SECRET"
+passphrase = "$OKX_TESTNET_PASSPHRASE"
 
 # Funded; the API key's private key also places orders.
 [accounts.grvt_testnet]
@@ -203,3 +241,13 @@ venue = "risex_testnet"
 address = "$RISEX_TESTNET_ADDRESS"
 account_key = "$RISEX_TESTNET_ACCOUNT_KEY"
 signer_key = "$RISEX_TESTNET_SIGNER_KEY"
+
+[accounts.edgex]
+venue = "edgex"
+public = true
+
+# Pacifica testnet: a funded account, signed by its own key or an agent key.
+[accounts.pacifica_testnet]
+venue = "pacifica_testnet"
+address = "$PACIFICA_TESTNET_ADDRESS"
+private_key = "$PACIFICA_TESTNET_PRIVATE_KEY"

@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 import logging
-from uuid import uuid4
 
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
@@ -36,9 +35,7 @@ from .impl import (
   perp_candles,
   funding_rates,
   open_orders,
-  parse_book,
   parse_perp_rules,
-  perp_depth_limit,
   perp_position,
   trades_history,
   trades_stream,
@@ -75,23 +72,6 @@ class PerpMarket(MarketMixin, _PerpMarket):
   def exchange_id(self) -> str:
     return perp_exchange_id(self.product)
 
-  async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
-    """Fetch the market order book (100 levels a side when `levels` is omitted).
-
-    The futures book takes a fixed depth enum, so `levels` is served by the next
-    member up and trimmed to size.
-    """
-    book = await self.call(
-      lambda: self.client.classic.mix.market.orderbook(
-        self.symbol,
-        product_type=self.product,
-        limit=perp_depth_limit(levels),
-        validate=self.validate,
-      )
-    )
-    parsed = parse_book(book['bids'], book['asks'])
-    return parsed if levels is None else parsed.limit(levels)
-
   def depth_stream(
     self,
     *,
@@ -100,7 +80,8 @@ class PerpMarket(MarketMixin, _PerpMarket):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """Subscribe to the market order book."""
+    """Subscribe to the market order book: 200 levels a side when `levels` is omitted,
+    and at most 1000."""
     return depth_stream(self, levels=levels, queue_size=queue_size, overflow=overflow)
 
   async def rules(self, *, refetch: bool = False) -> Rules:
@@ -223,10 +204,6 @@ class PerpMarket(MarketMixin, _PerpMarket):
       '`futureTaxType`, `uta.account.financial_records` `type`), so there is no '
       'documented funding-fee value to filter on'
     )
-
-  def random_client_order_id(self) -> str:
-    """A fresh 32-character client order ID, Bitget's maximum."""
-    return uuid4().hex
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None

@@ -7,10 +7,14 @@ import pytest
 from typed_aster import AuthError as ClientAuthError, BadRequest as ClientBadRequest
 from typed_aster.core.endpoint.wire import dump_request
 from typed_aster.core.transport.http import encode
+from typed_aster.futures.market.exchange_info import (
+  ExchangeInfoEndpoint as PerpExchangeInfo,
+)
 from typed_aster.futures.trade.place_order import (
   PlaceOrder as PerpOrders,
   Request as PerpOrderRequest,
 )
+from typed_aster.spot.market.exchange_info import ExchangeInfo as SpotExchangeInfo
 from typed_aster.spot.trade.place_order import (
   PlaceOrder as SpotOrders,
   Request as SpotOrderRequest,
@@ -63,45 +67,23 @@ async def test_signed_order_types(
 
 
 @pytest.mark.parametrize('scope', ['spot', 'perp'])
-@pytest.mark.parametrize(
-  ('qty', 'price', 'expected'),
-  [
-    ('2', '0.123456', '0.1234'),
-    ('-2', '0.123456', '0.1235'),
-    ('2', '0.1234', '0.1234'),
-    ('-2', '0.1234', '0.1234'),
-    ('2', '1.2E+2', '120'),
-  ],
-)
-async def test_market_price_rounds_away_from_the_market(
-  scope: str, qty: str, price: str, expected: str, monkeypatch: pytest.MonkeyPatch
-):
-  """A MARKET price is rounded to the tick so it never fills worse: buys down, sells up."""
-  endpoint = AsyncMock(return_value={'orderId': 123})
-  monkeypatch.setattr(
-    PerpOrders if scope == 'perp' else SpotOrders, 'place_order', endpoint
-  )
-  order: Order = {'type': 'MARKET', 'qty': Decimal(qty), 'price': Decimal(price)}
-  await market(scope).place_order(order)
-  assert endpoint.await_args is not None
-  params = sent_params(scope, endpoint.await_args.args[0])
-  assert (params['type'], params['timeInForce']) == ('LIMIT', 'IOC')
-  assert params['price'] == expected
-
-
-@pytest.mark.parametrize('scope', ['spot', 'perp'])
-async def test_market_buy_below_one_tick_raises(
+async def test_market_price_is_sent_as_given(
   scope: str, monkeypatch: pytest.MonkeyPatch
 ):
-  """A buy bound under one tick would round to zero: it raises before anything is sent."""
+  """A MARKET price is not rounded, so placing one reads no rules."""
   endpoint = AsyncMock(return_value={'orderId': 123})
   monkeypatch.setattr(
     PerpOrders if scope == 'perp' else SpotOrders, 'place_order', endpoint
   )
-  order: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('0.00005')}
-  with pytest.raises(ValueError, match='below the tick size'):
-    await market(scope).place_order(order)
-  endpoint.assert_not_awaited()
+  info = AsyncMock()
+  monkeypatch.setattr(
+    PerpExchangeInfo if scope == 'perp' else SpotExchangeInfo, 'exchange_info', info
+  )
+  order: Order = {'type': 'MARKET', 'qty': Decimal(2), 'price': Decimal('0.123456')}
+  await market(scope).place_order(order)
+  assert endpoint.await_args is not None
+  assert endpoint.await_args.args[0]['price'] == Decimal('0.123456')
+  info.assert_not_awaited()
 
 
 def sent_params(

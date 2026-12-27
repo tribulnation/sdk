@@ -18,8 +18,10 @@ from tribulnation.sdk.impl.accounts import (
   Hyperliquid,
   Kucoin,
   Lighter,
+  Pacifica,
   Risex,
   Evedex,
+  GTrade,
 )
 from tribulnation.sdk.market import (
   Balance,
@@ -62,8 +64,14 @@ def clean_env(monkeypatch: pytest.MonkeyPatch):
     'RISEX_ADDRESS',
     'RISEX_ACCOUNT_KEY',
     'RISEX_SIGNER_KEY',
+    'PACIFICA_ADDRESS',
+    'PACIFICA_PRIVATE_KEY',
     'EVEDEX_API_KEY',
     'EVEDEX_PRIVATE_KEY',
+    'GTRADE_ADDRESS',
+    'GTRADE_AGENT_PRIVATE_KEY',
+    'GTRADE_API_KEY',
+    'GTRADE_RPC_URL',
   ):
     monkeypatch.delenv(name, raising=False)
   return monkeypatch
@@ -101,6 +109,20 @@ def test_risex_address_reads_and_keys_trade(clean_env: pytest.MonkeyPatch):
   assert account_mode(Risex()) == 'private'
 
 
+def test_pacifica_address_reads_and_the_key_trades(clean_env: pytest.MonkeyPatch):
+  """A Pacifica address alone serves the public account reads; a private key trades."""
+  assert account_mode(Pacifica(address='$A', public=True), resolve=False) == 'address'
+  assert account_mode(Pacifica(address='A'), resolve=False) == 'address'
+  assert account_mode(Pacifica(), resolve=False) == 'private'
+  keyed = Pacifica(address='$A', private_key='$K')
+  assert account_mode(keyed, resolve=False) == 'private'
+  assert account_mode(Pacifica(public=True)) == 'public'
+  clean_env.setenv('PACIFICA_ADDRESS', 'address')
+  assert account_mode(Pacifica(public=True)) == 'address'
+  clean_env.setenv('PACIFICA_PRIVATE_KEY', 'key')
+  assert account_mode(Pacifica()) == 'private'
+
+
 def test_evedex_api_key_reads_and_the_wallet_trades(clean_env: pytest.MonkeyPatch):
   """An EVEDEX API key alone serves every account read, a read-only token's role; the
   wallet's private key adds trading."""
@@ -113,6 +135,19 @@ def test_evedex_api_key_reads_and_the_wallet_trades(clean_env: pytest.MonkeyPatc
   assert account_mode(Evedex()) == 'token'
   clean_env.setenv('EVEDEX_PRIVATE_KEY', '0x' + '1' * 64)
   assert account_mode(Evedex()) == 'private'
+
+
+def test_gtrade_modes_follow_the_strongest_credential(clean_env: pytest.MonkeyPatch):
+  """An address alone reads public fills, an API key the account, an agent key trades."""
+  assert account_mode(GTrade(public=True)) == 'public'
+  assert account_mode(GTrade(public=True, address='0xT')) == 'address'
+  assert account_mode(GTrade(address='$T', api_key='$K'), resolve=False) == 'token'
+  assert account_mode(GTrade(), resolve=False) == 'private'
+  clean_env.setenv('GTRADE_ADDRESS', '0xT')
+  clean_env.setenv('GTRADE_API_KEY', 'key')
+  assert account_mode(GTrade()) == 'token'
+  clean_env.setenv('GTRADE_AGENT_PRIVATE_KEY', '0x' + '1' * 64)
+  assert account_mode(GTrade()) == 'private'
 
 
 def test_grvt_api_key_reads_as_a_token(clean_env: pytest.MonkeyPatch):

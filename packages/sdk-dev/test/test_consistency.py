@@ -216,6 +216,7 @@ async def test_absent_catalogue_market_is_visible_but_not_a_release_gate(
     ('bitget', 'usdt', '龙虾USDT', '龙虾USDT_UMCBL'),
     ('bitget', 'usdc', 'BTCPERP', 'BTCUSDT'),
     ('coinbase', 'intx', 'BTC-PERP-INTX', 'BTC-PERP'),
+    ('gtrade', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD', 'BTC/USD'),
     ('mexc', 'perp', 'BTC_USDT', 'BTCUSDT'),
     ('dydx', 'perp', 'BTC-USD', 'BTC-USDC'),
   ],
@@ -387,6 +388,8 @@ async def test_product_exclusions_are_explicit_not_inferred_from_missing_discove
   assert not consistency.catalogue_excluded('bitget', 'spot', 'coin')
   assert consistency.catalogue_excluded('coinbase', 'perp', 'intx')
   assert not consistency.catalogue_excluded('coinbase', 'spot', 'intx')
+  assert consistency.catalogue_excluded('gtrade', 'perp', 'base-usdc')
+  assert not consistency.catalogue_excluded('gtrade', 'perp', 'arbitrum-usdc')
   monkeypatch.setattr(
     consistency, 'CATALOGUE_EXCLUSIONS', frozenset({('fixture', 'perp', 'future')})
   )
@@ -1136,33 +1139,43 @@ async def test_only_rfq_venues_record_an_rfq_flag(
     verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
 
 
+@pytest.fixture(params=['risex', 'pacifica'])
+def quoteless(request: pytest.FixtureRequest) -> str:
+  """A venue whose tickers carry no best bid or ask."""
+  return request.param
+
+
 @pytest.fixture
-async def risex_sdk(
-  root: Path, sdk: MarketSDK, catalogue: Catalogue, monkeypatch: pytest.MonkeyPatch
+async def quoteless_sdk(
+  quoteless: str,
+  root: Path,
+  sdk: MarketSDK,
+  catalogue: Catalogue,
+  monkeypatch: pytest.MonkeyPatch,
 ) -> MarketSDK:
-  """Exercise RISEx's approved exchange, whose tickers carry no best bid or ask."""
-  directory = root / 'packages/impl/risex'
+  """Exercise the venue's approved exchange with its tickers without a quote."""
+  directory = root / 'packages/impl' / quoteless
   directory.mkdir()
   (directory / 'impl.toml').write_text(
     (root / 'packages/impl/fixture/impl.toml').read_text()
   )
-  monkeypatch.setitem(consistency.CASES, 'risex', [])
-  monkeypatch.setattr(sdk.accounts['local'], 'venue', 'risex')
+  monkeypatch.setitem(consistency.CASES, quoteless, [])
+  monkeypatch.setattr(sdk.accounts['local'], 'venue', quoteless)
   owner = await sdk.venue('local')
   exchange = await owner.exchange('')
   market = await exchange.market('BTC/USD')
   for obj in (owner, exchange, market):
-    monkeypatch.setattr(obj, 'venue_id', 'risex')
+    monkeypatch.setattr(obj, 'venue_id', quoteless)
   for obj in (exchange, market):
     monkeypatch.setattr(obj, 'exchange_id', 'perp')
   cast(AsyncMock, owner.exchanges).return_value = [
-    {'id': 'perp', 'type': 'spot', 'name': 'RISEx'}
+    {'id': 'perp', 'type': 'spot', 'name': quoteless}
   ]
-  catalogue.spot_instruments['risex'] = catalogue.spot_instruments.pop('fixture')
-  catalogue.spot_instruments['risex']['BTC/USD']['exchange'] = 'perp'
+  catalogue.spot_instruments[quoteless] = catalogue.spot_instruments.pop('fixture')
+  catalogue.spot_instruments[quoteless]['BTC/USD']['exchange'] = 'perp'
 
   async def tickers(markets: list[str] | None = None) -> dict[str, Ticker]:
-    """The last price only, as RISEx's market data publishes."""
+    """No bid or ask, as the venue's market data publishes."""
     keys = ['BTC/USD'] if markets is None else markets
     return {key: Ticker(last=Decimal(100)) for key in keys}
 
@@ -1170,11 +1183,13 @@ async def risex_sdk(
   return sdk
 
 
-async def test_risex_quoteless_ticker_is_a_visible_limitation(
-  root: Path, risex_sdk: MarketSDK, catalogue: Catalogue
+async def test_quoteless_ticker_is_a_visible_limitation(
+  root: Path, quoteless: str, quoteless_sdk: MarketSDK, catalogue: Catalogue
 ):
-  """A ticker without bid and ask against a live book is a limitation (ADR 0067)."""
-  report = Payload.model_validate(await collect(risex_sdk, 'local', 'risex', catalogue))
+  """A ticker without bid and ask against a live book is a limitation (ADRs 0067/0085)."""
+  report = Payload.model_validate(
+    await collect(quoteless_sdk, 'local', quoteless, catalogue)
+  )
   quote = next(check for check in report.checks if check.quotes)
   assert (quote.status, quote.code, quote.rfq) == (
     'limitation',
@@ -1189,17 +1204,17 @@ async def test_risex_quoteless_ticker_is_a_visible_limitation(
     with pytest.raises(ValueError):
       verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
     quote.quotes[1] = original
-  assert not consistency.native_ticker_limitation(
-    'risex',
-    quote.model_copy(update={'id': check_id('ticker_depth', 'spot', 'BTC/USD')}),
+  spot = quote.model_copy(update={'id': check_id('ticker_depth', 'spot', 'BTC/USD')})
+  assert consistency.native_ticker_limitation(quoteless, spot) == (
+    quoteless == 'pacifica'
   )
 
 
-async def test_risex_ticker_prices_must_match(
-  root: Path, risex_sdk: MarketSDK, catalogue: Catalogue
+async def test_quoteless_venue_ticker_prices_must_match(
+  root: Path, quoteless: str, quoteless_sdk: MarketSDK, catalogue: Catalogue
 ):
-  """A RISEx ticker that does quote a side is compared like any other venue's."""
-  exchange = await (await risex_sdk.venue('local')).exchange('perp')
+  """A ticker that does quote a side is compared like any other venue's."""
+  exchange = await (await quoteless_sdk.venue('local')).exchange('perp')
 
   async def tickers(markets: list[str] | None = None) -> dict[str, Ticker]:
     """A quoted ticker far from the book."""
@@ -1207,11 +1222,68 @@ async def test_risex_ticker_prices_must_match(
     return {key: Ticker(bid=Decimal(10), ask=Decimal(20)) for key in keys}
 
   cast(AsyncMock, exchange.tickers).side_effect = tickers
-  report = Payload.model_validate(await collect(risex_sdk, 'local', 'risex', catalogue))
+  report = Payload.model_validate(
+    await collect(quoteless_sdk, 'local', quoteless, catalogue)
+  )
   quote = next(check for check in report.checks if check.quotes)
   assert (quote.status, quote.code) == ('fail', 'mismatch')
   with pytest.raises(ValueError):
     verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
+
+
+def test_gtrade_quoteless_ticker_limitation_is_narrow():
+  """gTrade tickers without a bid and ask qualify on its served exchange only (ADR 0087)."""
+  book = {
+    'before_bid': '99',
+    'before_ask': '101',
+    'after_bid': '99',
+    'after_ask': '101',
+  }
+  check = consistency.Check(
+    id=check_id('ticker_depth', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD'),
+    status='fail',
+    code='mismatch',
+    quotes=[
+      consistency.QuoteObservation(
+        attempt=attempt, elapsed_seconds=1.0, ticker_ids_match=True, **book
+      )
+      for attempt in (1, 2, 3)
+    ],
+  )
+  assert consistency.native_ticker_limitation('gtrade', check)
+  assert not consistency.native_ticker_limitation('kraken', check)
+  quoted = check.quotes[1].model_copy(update={'bid': '50', 'ask': '51'})
+  assert not consistency.native_ticker_limitation(
+    'gtrade',
+    check.model_copy(update={'quotes': [check.quotes[0], quoted, check.quotes[2]]}),
+  )
+  other = check_id('ticker_depth', 'base-usdc', 'base-usdc:BTC/USD')
+  assert not consistency.native_ticker_limitation(
+    'gtrade', check.model_copy(update={'id': other})
+  )
+
+
+def test_market_exclusions_name_each_market():
+  """A new gTrade pair not quoted in USD is not excluded."""
+  excluded = consistency.catalogue_excluded
+  assert excluded('gtrade', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:USD/JPY')
+  assert not excluded('gtrade', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:EUR/CHF')
+  assert not excluded('gtrade', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD')
+  assert not excluded('kraken', 'perp', 'arbitrum-usdc', 'arbitrum-usdc:USD/JPY')
+
+
+def test_gtrade_samples_markets_that_never_close():
+  """The named samples stay required even when discovery lacks them; no other venue has any."""
+  markets = ['arbitrum-usdc:AAPL/USD', 'arbitrum-usdc:BTC/USD', 'x', 'y', 'z']
+  item = consistency.Discovery(exchange='arbitrum-usdc', kind='perp', markets=markets)
+  assert consistency.samples('gtrade', item) == [
+    'arbitrum-usdc:1000BONK/USD',
+    'arbitrum-usdc:AAVE/USD',
+    'arbitrum-usdc:BTC/USD',
+    'arbitrum-usdc:ETH/USD',
+  ]
+  assert consistency.samples('fixture', item) == sorted(markets)[:3]
+  assert {venue for venue, _ in consistency.SAMPLE_MARKETS} == {'gtrade'}
 
 
 @pytest.fixture
