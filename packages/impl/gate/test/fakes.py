@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from typing_extensions import Any, AsyncIterator, Protocol, TypeVar
 from typed_core.util.paging import PaginatedResponse
+from tribulnation.sdk.market import Order
 
 
 @dataclass
@@ -114,6 +115,20 @@ POSITION: dict[str, Any] = {
   'lever': Decimal(20),
 }
 """A short of 5 contracts in cross margin."""
+
+ORDER: Order = {
+  'type': 'LIMIT',
+  'qty': '0.05',
+  'price': '50000',
+  'client_order_id': 't-mine',
+}
+REDUCE: Any = {'gate': {'reduce_only': True}}
+
+
+def sent(orders: Answers) -> dict[str, Any]:
+  """The only order sent."""
+  [call] = orders.calls
+  return call['args'][0]
 
 
 def without(row: dict[str, Any], field: str) -> dict[str, Any]:

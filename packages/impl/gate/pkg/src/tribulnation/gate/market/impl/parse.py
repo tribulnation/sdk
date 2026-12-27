@@ -270,11 +270,9 @@ def spot_fee(row: SpotTrade | SpotEvent) -> Trade.Fee | None:
     (row.get('gt_fee'), 'GT'),
     (row.get('point_fee'), 'POINT'),
   ]
-  for amount, asset in charges:
-    if amount:
-      return Trade.Fee(amount=amount, asset=asset) if asset else None
-  if row.get('fee') is not None and (asset := row.get('fee_currency')):
-    return Trade.Fee(amount=ZERO, asset=asset)
+  amount, asset = next((charge for charge in charges if charge[0]), charges[0])
+  if amount is not None and asset:
+    return Trade.Fee(amount=amount, asset=asset)
 
 
 def spot_fill(row: SpotTrade | SpotEvent) -> Fill:

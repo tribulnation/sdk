@@ -204,5 +204,5 @@ async def test_open_orders(spot: SpotMarket, perp: PerpMarket, api: Api):
   assert (order.id, order.qty) == ('7', Decimal('-0.03'))
   assert pair.calls == [{'args': ('open',), 'currency_pair': 'BTC_USDT', 'limit': 100}]
   assert contract.calls == [
-    {'args': ('open',), 'settle': 'usdt', 'contract': 'BTC_USDT', 'limit': 100}
+    {'args': ('open',), 'settle': 'usdt', 'contract': 'BTC_USDT', 'limit': 1000}
   ]

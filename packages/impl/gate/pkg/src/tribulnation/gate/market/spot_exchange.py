@@ -99,7 +99,7 @@ class GateSpotExchange(VenueMixin, SpotExchange):
       async for page in market.trades_history(start, end):
         yield page
     else:
-      history.check_bounds(start, end)
+      start, end = history.utc(start), history.utc(end)
       pages = history.spot_pages(self, start, end, pair=None)
       async for page in history.within(pages, start, end):
         yield [fill.exchange_trade(UNIT) for fill in page]

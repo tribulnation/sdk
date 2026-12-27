@@ -23,7 +23,7 @@ from tribulnation.gate.core import present
 from . import account
 from .errors import NO_CHANGE, NO_POSITION, error_code
 from .market import GateTradingMarket
-from .mixin import LISTING_TTL, MODES_TTL, POSITIONS
+from .mixin import FUTURES_ACCOUNT, LISTING_TTL, MODES_TTL, POSITIONS, find
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -31,15 +31,15 @@ class GatePerpAccount(GateTradingMarket, PerpMarket):
   """What the futures account has on one contract."""
 
   async def listed(self, *, ttl: timedelta | None) -> Contract:
-    """The contract in Gate's list, which every market shares.
+    """The contract in Gate's lists, which every market shares.
 
     Raises:
-      ValueError: Gate no longer lists it.
+      ValueError: It is in none.
     """
-    contracts = await self.contracts(ttl=ttl)
-    if self.symbol not in contracts:
+    row = await self.find_contract(self.symbol, ttl=ttl)
+    if row is None:
       raise ValueError(f'Unknown Gate contract: {self.symbol}')
-    return contracts[self.symbol]
+    return row
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
     """Fetch the net position: long and short added up, in every account mode.
@@ -53,18 +53,29 @@ class GatePerpAccount(GateTradingMarket, PerpMarket):
     for row in await self.positions(ttl=ttl):
       if row.get('contract') == self.symbol:
         return row
+    # The list can leave it out while flat.
+    return await self.cache.reads.read(
+      (POSITIONS, self.symbol),
+      lambda: find(
+        self,
+        lambda: self.client.futures.position(self.symbol, settle='usdt'),
+        NO_POSITION,
+      ),
+      ttl=ttl,
+    )
 
-    async def fetch() -> Position | None:
-      """The contract alone, which the list can leave out while flat."""
-      try:
-        return await self.call_gate(
-          lambda: self.client.futures.position(self.symbol, settle='usdt')
-        )
-      except Error as exc:
-        if error_code(exc) not in NO_POSITION:
-          raise
+  async def leverage_row(self, *, ttl: timedelta | None) -> Position:
+    """The contract's position and leverage.
 
-    return await self.cache.reads.read((POSITIONS, self.symbol), fetch, ttl=ttl)
+    Raises:
+      LeverageNotSet: Gate has neither.
+    """
+    row = await self.position_row(ttl=ttl)
+    if row is None:
+      raise LeverageNotSet(
+        f'Gate has no leverage for {self.symbol} yet: set one with set_leverage()'
+      )
+    return row
 
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
     """Fetch the margin behind the contract: the pool of the cross positions, or its own
@@ -105,20 +116,7 @@ class GatePerpAccount(GateTradingMarket, PerpMarket):
       MissingData: Gate leaves it out.
     """
     await self.trading_account(ttl=MODES_TTL)
-    return self.lever(await self.position_row(ttl=ttl))
-
-  def lever(self, row: Position | None) -> Decimal:
-    """The leverage in a position's row.
-
-    Raises:
-      LeverageNotSet: There is no row.
-      MissingData: Gate leaves it out, or sends 0.
-    """
-    if row is None:
-      raise LeverageNotSet(
-        f'Gate has no leverage for {self.symbol} yet: set one with set_leverage()'
-      )
-    return present(row.get('lever') or None, self.symbol, 'lever')
+    return account.lever(await self.leverage_row(ttl=ttl), self.symbol)
 
   async def set_leverage(self, leverage: Decimal) -> None:
     """Set the contract's leverage, in whole multiples, keeping its margin mode: cross if
@@ -147,6 +145,7 @@ class GatePerpAccount(GateTradingMarket, PerpMarket):
       if error_code(exc) != NO_CHANGE or await self.leverage() != value:
         raise
     finally:
+      self.cache.reads.forget(FUTURES_ACCOUNT)
       self.cache.reads.forget(POSITIONS)
       self.cache.reads.forget((POSITIONS, self.symbol))
 
@@ -160,11 +159,11 @@ class GatePerpAccount(GateTradingMarket, PerpMarket):
       MissingData: Gate leaves out a figure.
     """
     futures = await self.trading_account(ttl=ttl)
-    row = await self.position_row(ttl=ttl)
+    row = await self.leverage_row(ttl=ttl)
     isolated = account.margin_mode(row, self.symbol) == 'isolated'
     field = 'available' if isolated else 'cross_available'
     free = present(futures.get(field), account.FUTURES, field)
-    return max(free, account.ZERO) * self.lever(row)
+    return max(free, account.ZERO) * account.lever(row, self.symbol)
 
   async def remaining_position_limit(
     self, *, ttl: timedelta | None = POSITION_LIMIT_TTL
@@ -180,21 +179,20 @@ class GatePerpAccount(GateTradingMarket, PerpMarket):
       MissingData: Gate leaves out a figure.
     """
     await self.trading_account(ttl=MODES_TTL)
-    row = await self.position_row(ttl=ttl)
-    leverage = self.lever(row)
+    row = await self.leverage_row(ttl=ttl)
     contract, positions, orders, tiers = await asyncio.gather(
       self.listed(ttl=ttl),
       self.positions(ttl=ttl),
       self.cache.reads.read('open_orders', lambda: self.pending_orders(None), ttl=ttl),
-      self.tiers(None if row is None else row.get('risk_limit_table')),
+      self.tiers(row.get('risk_limit_table')),
     )
     return account.remaining_position_limit(
       tiers,
-      leverage=leverage,
+      leverage=account.lever(row, self.symbol),
       contract=self.symbol,
       positions=positions,
       orders=orders,
-      value=self.size * present(contract.get('mark_price'), self.symbol, 'mark_price'),
+      value=self.size * contract['mark_price'],
     )
 
   async def tiers(

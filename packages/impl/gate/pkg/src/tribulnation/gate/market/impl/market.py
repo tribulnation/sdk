@@ -147,13 +147,14 @@ class GateTradingMarket(VenueMixin, Market):
     """Fetch the account's fills within `[start, end]`, each once.
 
     On a pair, Gate selects them by when their order ended: a fill of an order that is
-    still open, or that ended after `end`, can be missing.
+    still open, or that ended after `end`, can be missing. It serves about 101,000 of them
+    per 30 days, counted back from `end`, and then raises: ask for shorter windows if there
+    are more.
 
     Raises:
       ValueError: A bound has no timezone.
     """
-    history.check_bounds(start, end)
-    return PaginatedResponse(self.trade_pages(start, end))
+    return PaginatedResponse(self.trade_pages(history.utc(start), history.utc(end)))
 
   async def trade_pages(
     self, start: datetime, end: datetime
@@ -234,8 +235,8 @@ class GateTradingMarket(VenueMixin, Market):
       ValueError: The size or the price is off its step or its bounds, the client order ID
         is not in Gate's form, or a setting is unknown. Any setting is on spot. Nothing is
         sent.
-      NotImplementedError: The futures account is unified, or not in one-way mode. Nothing
-        is sent.
+      NotImplementedError: The futures account is unified, or not in one-way mode; or
+        orders on the pair can be paid in several currencies. Nothing is sent.
       OrderRejected: Gate refused it with a label that says that there is no order.
       PositionLimitExceeded: It would take the position past the risk limit.
       ApiError: Any other answer. The order may exist whenever the text says so.
@@ -259,8 +260,8 @@ class GateTradingMarket(VenueMixin, Market):
 
     Raises:
       ValueError: `order` or its settings are invalid; `id` still rests.
-      NotImplementedError: The futures account does not serve such orders; `id` still
-        rests.
+      NotImplementedError: The futures account or the pair does not serve such orders;
+        `id` still rests.
       OrderRejected: Gate refused `order`; `id` is gone.
     """
     ready = await self.ready(order, settings)

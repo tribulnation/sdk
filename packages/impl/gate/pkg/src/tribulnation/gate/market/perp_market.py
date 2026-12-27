@@ -34,7 +34,8 @@ from tribulnation.sdk.market import (
 from tribulnation.gate.core import present, wrap_exceptions
 from .impl import account, history, parse, trading
 from .impl.market import FEES_TTL, check_levels
-from .impl.mixin import LISTING_TTL, MODES_TTL
+from .impl.errors import NO_ORDER
+from .impl.mixin import LISTING_TTL, MODES_TTL, find
 from .impl.perp_account import GatePerpAccount
 from .impl.orders import gate_settings, native_order, perp_request
 from .impl.rules import contract_size, perp_rules
@@ -62,10 +63,11 @@ class GatePerpMarket(GatePerpAccount):
   async def rules(self, *, refetch: bool = False) -> Rules:
     """Fetch the contract's rules, reused for an hour unless `refetch`.
 
-    Gate refuses a price too far from the mark: `rel_min_price` and `rel_max_price`.
+    Gate refuses a price too far from the mark: `rel_min_price` and `rel_max_price`. `api`
+    is false while the contract closes, when Gate takes only orders that reduce, and after.
 
     Raises:
-      ValueError: Gate no longer lists it.
+      ValueError: Gate no longer has it.
     """
     return perp_rules(await self.listed(ttl=None if refetch else LISTING_TTL))
 
@@ -137,35 +139,23 @@ class GatePerpMarket(GatePerpAccount):
     Raises:
       ValueError: A bound has no timezone.
     """
-    history.check_bounds(start, end)
-    return PaginatedResponse(self.funding_pages(start, end))
-
-  async def funding_pages(
-    self, start: datetime | None, end: datetime | None
-  ) -> AsyncIterator[Sequence[FundingRate]]:
-    """The pages back from `end` until `start`, which is not sent: Gate refuses one older
-    than 180 days, and serves the same rates without it. Its own end is exclusive."""
-    to = None if end is None else end + timedelta(seconds=1)
-    pages = self.client.futures.funding_rate_history_paged(
-      self.symbol, settle='usdt', to=to
+    start = None if start is None else history.utc(start)
+    end = None if end is None else history.utc(end)
+    return PaginatedResponse(
+      history.funding_rates(self, start, end, contract=self.symbol)
     )
-    async for page in pages.via(self.call_gate):
-      kept = [row for row in page if start is None or row['t'] >= start]
-      if kept:
-        yield [FundingRate(rate=row['r'], time=row['t']) for row in kept]
-      if len(kept) < len(page):
-        break
 
   def funding_payments(
     self, start: datetime, end: datetime
   ) -> PaginatedResponse[FundingPayment]:
     """Fetch the account's funding payments within `[start, end]`, positive when received.
 
+    Those from before 2023-10-30 are missing: Gate does not name their contract.
+
     Raises:
       ValueError: A bound has no timezone.
     """
-    history.check_bounds(start, end)
-    return PaginatedResponse(self.payment_pages(start, end))
+    return PaginatedResponse(self.payment_pages(history.utc(start), history.utc(end)))
 
   async def payment_pages(
     self, start: datetime, end: datetime
@@ -212,7 +202,9 @@ class GatePerpMarket(GatePerpAccount):
 
     Gate keeps an order that was cancelled without a fill for a short time only.
     """
-    row = await trading.find(self, lambda: self.client.futures.order(id, settle='usdt'))
+    row = await find(
+      self, lambda: self.client.futures.order(id, settle='usdt'), NO_ORDER
+    )
     if row is not None and row.get('contract') == self.symbol:
       return parse.perp_order(row, self.symbol, self.size)
 

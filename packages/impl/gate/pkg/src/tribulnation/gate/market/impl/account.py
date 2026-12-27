@@ -149,6 +149,15 @@ def margin_mode(row: Position | None, contract: str) -> Literal['cross', 'isolat
       raise ApiError(f'Gate has an unknown margin mode for {contract}: {other}')
 
 
+def lever(row: Position, contract: str) -> Decimal:
+  """The leverage of a contract.
+
+  Raises:
+    MissingData: Gate leaves it out, or sends 0.
+  """
+  return present(row.get('lever') or None, contract, 'lever')
+
+
 def ratio(notional: Decimal, equity: Decimal) -> Decimal:
   """Leverage in use: 0 when flat, infinite without equity."""
   if notional == 0:
@@ -195,20 +204,17 @@ def cross_collateral(
 
 
 def isolated_collateral(row: Position, contract: str) -> PerpCollateral:
-  """An isolated position's own bucket, empty when flat.
+  """An isolated position's own bucket.
 
   Raises:
     MissingData: Gate leaves out a figure.
   """
-  if present(row.get('size'), contract, 'size') == 0:
-    equity = initial = maintenance = notional = ZERO
-  else:
-    equity = present(row.get('margin'), contract, 'margin') + present(
-      row.get('unrealised_pnl'), contract, 'unrealised_pnl'
-    )
-    initial = present(row.get('initial_margin'), contract, 'initial_margin')
-    maintenance = present(row.get('maintenance_margin'), contract, 'maintenance_margin')
-    notional = abs(present(row.get('value'), contract, 'value'))
+  equity = present(row.get('margin'), contract, 'margin') + present(
+    row.get('unrealised_pnl'), contract, 'unrealised_pnl'
+  )
+  initial = present(row.get('initial_margin'), contract, 'initial_margin')
+  maintenance = present(row.get('maintenance_margin'), contract, 'maintenance_margin')
+  notional = abs(present(row.get('value'), contract, 'value'))
   return PerpCollateral(
     equity=equity,
     free_collateral=max(equity - initial, ZERO),

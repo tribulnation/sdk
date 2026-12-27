@@ -12,7 +12,7 @@ from tribulnation.sdk.market import (
   RemainingPositionLimit,
 )
 
-from .fakes import POSITION, Answers, Api, Paged, without
+from .fakes import FUTURES, POSITION, Answers, Api, Paged, without
 
 
 async def test_leverage(
@@ -55,6 +55,19 @@ async def test_setting_the_leverage(
   ]
   positions.rows = [{**POSITION, 'lever': Decimal(5)}]
   assert await perp.leverage(ttl=timedelta(hours=1)) == 5
+
+
+async def test_the_notional_after_setting_the_leverage(
+  perp: PerpMarket, api: Api, futures: Answers, positions: Answers
+):
+  """The free margin changes with it, so an old read is not reused either."""
+  hour = timedelta(hours=1)
+  assert await perp.available_notional(ttl=hour) == 700 * 20
+  api('futures.update_contract_position_leverage', Answers({}))
+  await perp.set_leverage(Decimal(5))
+  futures.rows = {**FUTURES, 'cross_available': Decimal(100)}
+  positions.rows = [{**POSITION, 'lever': Decimal(5)}]
+  assert await perp.available_notional(ttl=hour) == 100 * 5
 
 
 @pytest.mark.parametrize('leverage', ['0', '-1', '2.5', '51', 'NaN'])

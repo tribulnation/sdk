@@ -25,6 +25,7 @@ from tribulnation.sdk.market import (
   Trade,
 )
 
+from tribulnation.gate.core import present
 from .impl import account, history, parse
 from .impl.mixin import LISTING_TTL, VenueMixin
 from .impl.rules import contract_size
@@ -41,24 +42,24 @@ class GatePerpExchange(VenueMixin, PerpExchange):
     return 'perp'
 
   async def markets(self) -> Sequence[str]:
-    """List Gate's USDT contracts."""
+    """List Gate's USDT contracts, without those that are closing or delisted."""
     return list(await self.contracts(ttl=LISTING_TTL))
 
   async def market(self, market_id: str, /) -> GatePerpMarket:
-    """Open a contract.
+    """Open a contract, also one that is closing or delisted.
 
     Raises:
-      ValueError: Gate does not list it, or gives no size in the base asset for it.
+      ValueError: Gate has none of that name, or gives no size in the base asset for it.
     """
-    contracts = await self.contracts(ttl=LISTING_TTL)
-    if market_id not in contracts:
+    row = await self.find_contract(market_id, ttl=LISTING_TTL)
+    if row is None:
       raise ValueError(f'Unknown Gate contract: {market_id}')
     return GatePerpMarket(
       client=self.client,
       testnet=self.testnet,
       cache=self.cache,
       symbol=market_id,
-      size=contract_size(contracts[market_id]),
+      size=contract_size(row),
     )
 
   async def tickers(
@@ -129,27 +130,27 @@ class GatePerpExchange(VenueMixin, PerpExchange):
   async def trades_history(
     self, market_id: str | None, /, start: datetime, end: datetime
   ) -> AsyncIterator[Sequence[Trade]]:
-    """Fetch the account's fills on one contract, or on all that `markets` lists.
+    """Fetch the account's fills on one contract, or on all, delisted ones too.
 
-    Fills of delisted contracts are left out, since Gate no longer sends their size.
     See `GatePerpMarket.trades_history`.
+
+    Raises:
+      MissingData: Gate gives no size for the contract of a fill.
     """
     if market_id is not None:
       market = await self.market(market_id)
       async for page in market.trades_history(start, end):
         yield page
     else:
-      history.check_bounds(start, end)
-      contracts = await self.contracts(ttl=LISTING_TTL)
+      start, end = history.utc(start), history.utc(end)
       pages = history.perp_pages(self, start, end, contract=None)
       async for page in history.within(pages, start, end):
-        trades = [
-          fill.exchange_trade(contract_size(contracts[fill.market_id]))
-          for fill in page
-          if fill.market_id in contracts
-        ]
-        if trades:
-          yield trades
+        trades: list[ExchangeTrade] = []
+        for fill in page:
+          id = fill.market_id
+          row = present(await self.find_contract(id, ttl=LISTING_TTL), id, 'contract')
+          trades.append(fill.exchange_trade(contract_size(row)))
+        yield trades
 
   @overload
   def funding_payments(
@@ -168,13 +169,17 @@ class GatePerpExchange(VenueMixin, PerpExchange):
   ) -> AsyncIterator[Sequence[FundingPayment]]:
     """Fetch the account's funding on one contract, or on all, delisted ones too.
 
-    See `GatePerpMarket.funding_payments`.
+    Gate names the contract of a payment only since 2023-10-30. See
+    `GatePerpMarket.funding_payments`.
+
+    Raises:
+      MissingData: Gate does not name the contract of a payment, as on older ones.
     """
     if market_id is not None:
       market = await self.market(market_id)
       async for page in market.funding_payments(start, end):
         yield page
     else:
-      history.check_bounds(start, end)
+      start, end = history.utc(start), history.utc(end)
       async for page in history.funding(self, start, end, contract=None):
         yield page

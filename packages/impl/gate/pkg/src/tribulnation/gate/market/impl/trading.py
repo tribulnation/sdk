@@ -7,7 +7,7 @@ from typing_extensions import Awaitable, Callable, TypeVar
 from tribulnation.sdk.core import Error
 
 from tribulnation.gate.core import Mixin
-from .errors import NO_ORDER, cancel_error, error_code, placement_error
+from .errors import cancel_error, placement_error
 from .parse import Placed
 
 T = TypeVar('T')
@@ -49,12 +49,3 @@ async def cancel(venue: Mixin, call: Callable[[], Awaitable[T]]) -> T:
     return await venue.call_gate(call)
   except Error as exc:
     raise cancel_error(exc)
-
-
-async def find(venue: Mixin, call: Callable[[], Awaitable[T]]) -> T | None:
-  """The answer to a read of one order, `None` when Gate does not have it."""
-  try:
-    return await venue.call_gate(call)
-  except Error as exc:
-    if error_code(exc) != NO_ORDER:
-      raise

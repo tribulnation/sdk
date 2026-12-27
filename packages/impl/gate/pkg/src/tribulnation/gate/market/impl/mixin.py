@@ -4,7 +4,7 @@ reads that serve several markets."""
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from typing_extensions import Mapping, Sequence
+from typing_extensions import Awaitable, Callable, Mapping, Sequence, TypeVar
 from typed_gate import Gate
 from typed_gate.futures.schemas import Contract, FuturesAccount, FuturesOrder, Position
 from typed_gate.spot.accounts import SpotAccount
@@ -17,6 +17,8 @@ from .account import check_perp, check_spot
 from .errors import NO_ACCOUNT, error_code
 from .parse import Fill
 
+T = TypeVar('T')
+
 LISTING_TTL = timedelta(hours=1)
 """How long the lists of markets are reused."""
 MODES_TTL = timedelta(minutes=1)
@@ -26,6 +28,17 @@ FUTURES_ACCOUNT = 'futures_account'
 """`SharedReads` key of the futures account."""
 POSITIONS = 'positions'
 """`SharedReads` key of the positions."""
+
+
+async def find(
+  venue: Mixin, call: Callable[[], Awaitable[T]], missing: frozenset[str]
+) -> T | None:
+  """The answer to a read, `None` when Gate's label is one of `missing`."""
+  try:
+    return await venue.call_gate(call)
+  except Error as exc:
+    if error_code(exc) not in missing:
+      raise
 
 
 @dataclass
@@ -103,7 +116,8 @@ class VenueMixin(Mixin):
     return await self.cache.reads.read('pairs', fetch, ttl=ttl)
 
   async def contracts(self, *, ttl: timedelta | None) -> Mapping[str, Contract]:
-    """Every USDT contract by name, with its prices and funding, in one request."""
+    """The USDT contracts in trading by name, with their prices and funding, in one
+    request."""
 
     async def fetch() -> Mapping[str, Contract]:
       """One request for all."""
@@ -111,6 +125,25 @@ class VenueMixin(Mixin):
       return {row['name']: row for row in rows}
 
     return await self.cache.reads.read('contracts', fetch, ttl=ttl)
+
+  async def find_contract(self, id: str, *, ttl: timedelta | None) -> Contract | None:
+    """One USDT contract, `None` when Gate has never had it.
+
+    `contracts` leaves out those that are closing or delisted, and an old answer the new
+    ones too. For these it reads Gate's list of all, again if they are not in an old one.
+    """
+
+    async def fetch() -> Mapping[str, Contract]:
+      """One request for all: Gate fails when it is asked for the last pages."""
+      rows = await self.call_gate(lambda: self.client.futures.contracts_all('usdt'))
+      return {row['name']: row for row in rows}
+
+    if (row := (await self.contracts(ttl=ttl)).get(id)) is not None:
+      return row
+    for age in (ttl, None):
+      every = await self.cache.reads.read('contracts_all', fetch, ttl=age)
+      if id in every:
+        return every[id]
 
   async def spot_accounts(self, *, ttl: timedelta | None) -> Sequence[SpotAccount]:
     """The spot balance of every currency.
@@ -134,16 +167,11 @@ class VenueMixin(Mixin):
     Raises:
       NotImplementedError: The account is unified, or not in one-way mode.
     """
-
-    async def fetch() -> FuturesAccount | None:
-      """One request."""
-      try:
-        return await self.call_gate(lambda: self.client.futures.accounts('usdt'))
-      except Error as exc:
-        if error_code(exc) != NO_ACCOUNT:
-          raise
-
-    account = await self.cache.reads.read(FUTURES_ACCOUNT, fetch, ttl=ttl)
+    account = await self.cache.reads.read(
+      FUTURES_ACCOUNT,
+      lambda: find(self, lambda: self.client.futures.accounts('usdt'), NO_ACCOUNT),
+      ttl=ttl,
+    )
     if account is not None:
       check_perp(account)
     return account
@@ -163,22 +191,17 @@ class VenueMixin(Mixin):
 
   async def positions(self, *, ttl: timedelta | None) -> Sequence[Position]:
     """The account's positions, flat ones included; none before its first deposit."""
-
-    async def fetch() -> Sequence[Position]:
-      """One request for all."""
-      try:
-        return await self.call_gate(lambda: self.client.futures.positions('usdt'))
-      except Error as exc:
-        if error_code(exc) != NO_ACCOUNT:
-          raise
-        return []
-
-    return await self.cache.reads.read(POSITIONS, fetch, ttl=ttl)
+    rows = await self.cache.reads.read(
+      POSITIONS,
+      lambda: find(self, lambda: self.client.futures.positions('usdt'), NO_ACCOUNT),
+      ttl=ttl,
+    )
+    return rows or []
 
   async def pending_orders(self, contract: str | None) -> Sequence[FuturesOrder]:
     """The open orders on one contract, or on all. Pages move when an order ends."""
     pages = self.client.futures.orders_paged(
-      'open', settle='usdt', contract=contract, limit=100
+      'open', settle='usdt', contract=contract, limit=1000
     )
     rows = {row.get('id'): row for row in await pages.via(self.call_gate)}
     return list(rows.values())

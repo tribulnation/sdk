@@ -1,6 +1,6 @@
 """What must hold for no order to be doubled."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from decimal import Decimal
 
 import pytest
@@ -22,14 +22,8 @@ from tribulnation.sdk.core import (
 )
 from tribulnation.sdk.market import Market, Order, PerpMarket, SpotMarket
 
-from .fakes import Answers, Api
+from .fakes import ORDER, Answers, Api
 
-ORDER: Order = {
-  'type': 'LIMIT',
-  'qty': '0.05',
-  'price': '50000',
-  'client_order_id': 't-mine',
-}
 REFUSED = [
   'INVALID_PARAM_VALUE',
   'INVALID_PARAM',
@@ -238,10 +232,3 @@ async def test_a_replacement_is_sent_once(
     with pytest.raises(NetworkError):
       await inside.__wrapped__(perp, '7', ORDER)
   assert len(cancels.calls) == 2 and len(perp_orders.calls) == 1
-
-
-async def test_the_deadline_is_soon(perp: PerpMarket, perp_orders: Answers):
-  """A caller that waits for it does not wait long."""
-  now = datetime.now(timezone.utc)
-  await failure(perp, perp_orders, typed.NetworkError('lost'))
-  assert perp_orders.calls[0]['x_gate_exptime'] - now < timedelta(seconds=6)

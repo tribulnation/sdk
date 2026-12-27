@@ -1,10 +1,10 @@
 """The account's fills and funding. Each page is one request that a caller's retries repeat
 alone."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from typing_extensions import AsyncIterable, AsyncIterator, Sequence
-from tribulnation.sdk.market import ExchangeFundingPayment
+from tribulnation.sdk.market import ExchangeFundingPayment, FundingRate
 
 from tribulnation.gate.core import Mixin, present
 from . import parse
@@ -18,21 +18,22 @@ PAGE = 1000
 """Rows per request, the most that Gate documents."""
 
 
-def check_bounds(start: datetime | None, end: datetime | None):
-  """Refuse a window without a timezone.
+def utc(bound: datetime) -> datetime:
+  """A bound in UTC: in a zone with summer time, a day more or less can be 23 or 25 hours.
 
   Raises:
-    ValueError: A bound is naive.
+    ValueError: It has no timezone.
   """
-  for bound in (start, end):
-    if bound is not None and bound.utcoffset() is None:
-      raise ValueError('History bounds must be timezone-aware')
+  if bound.utcoffset() is None:
+    raise ValueError('History bounds must be timezone-aware')
+  return bound.astimezone(timezone.utc)
 
 
 async def spot_pages(
   venue: Mixin, start: datetime, end: datetime, *, pair: str | None
 ) -> AsyncIterator[Sequence[parse.Fill]]:
-  """What Gate sends for a window, latest part first. The parts share one second."""
+  """What Gate sends for a window, latest part first. The parts share one second. Gate
+  refuses the pages of one part after 101,000 fills."""
   upper = end + SECOND
   while upper > start:
     lower = max(start, upper - SPOT_WINDOW)
@@ -79,7 +80,7 @@ async def funding(
   """The account's funding within `[start, end]`, on one contract or on all.
 
   Raises:
-    MissingData: Gate leaves out a field.
+    MissingData: Gate leaves out a field, such as the contract before 2023-10-30.
   """
   pages = venue.client.futures.account_book_paged(
     'usdt', contract=contract, type='fund', from_=start, to=end + SECOND, limit=PAGE
@@ -89,7 +90,7 @@ async def funding(
     fresh: list[ExchangeFundingPayment] = []
     for row in page:
       market_id = present(
-        row.get('contract', contract), 'a funding payment', 'contract'
+        row.get('contract') or contract, 'a funding payment', 'contract'
       )
       id = present(row.get('id'), market_id, 'id')
       time = present(row.get('time'), market_id, 'time')
@@ -101,3 +102,20 @@ async def funding(
         )
     if fresh:
       yield fresh
+
+
+async def funding_rates(
+  venue: Mixin, start: datetime | None, end: datetime | None, *, contract: str
+) -> AsyncIterator[Sequence[FundingRate]]:
+  """The rates back from `end` until `start`, which is not sent: Gate refuses one older than
+  180 days, and serves the same rates without it. Its own end is exclusive here."""
+  to = None if end is None else end + SECOND
+  pages = venue.client.futures.funding_rate_history_paged(
+    contract, settle='usdt', to=to
+  )
+  async for page in pages.via(venue.call_gate):
+    kept = [row for row in page if start is None or row['t'] >= start]
+    if kept:
+      yield [FundingRate(rate=row['r'], time=row['t']) for row in kept]
+    if len(kept) < len(page):
+      break

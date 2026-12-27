@@ -3,6 +3,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from typing_extensions import Any
@@ -151,6 +152,44 @@ async def test_spot_windows(spot: SpotMarket, api: Api):
     assert (call['currency_pair'], call['limit']) == ('BTC_USDT', 1000)
 
 
+async def test_windows_in_a_zone_with_summer_time(spot: SpotMarket, api: Api):
+  """30 days across the change of October are not an hour longer."""
+  paged = api('spot.my_trades_paged', Paged([[]]))
+  madrid = ZoneInfo('Europe/Madrid')
+  start, end = (datetime(2026, month, 1, tzinfo=madrid) for month in (9, 12))
+  await history(spot, start, end)
+  for call in paged.calls:
+    from_, to = (call[key].astimezone(timezone.utc) for key in ('from_', 'to'))
+    assert to - from_ <= timedelta(days=30)
+
+
+async def test_an_end_in_the_repeated_hour(
+  venue: GateMarket, spot: SpotMarket, perp: PerpMarket, api: Api
+):
+  """The second 02:30 of the day, not the first, in every history."""
+  end = datetime(2026, 10, 25, 2, 30, tzinfo=ZoneInfo('Europe/Madrid'), fold=1)
+  start = datetime(2026, 10, 24, tzinfo=timezone.utc)
+  names = (
+    'spot.my_trades_paged',
+    'futures.my_trades_timerange_paged',
+    'futures.account_book_paged',
+    'futures.funding_rate_history_paged',
+  )
+  reads = [api(name, Paged([[]])) for name in names]
+  pairs, contracts = await venue.exchange('spot'), await venue.perp_exchange('perp')
+  for market in (spot, perp):
+    await market.trades_history(start, end)
+  for exchange in (pairs, contracts):
+    await exchange.trades_history(None, start, end)
+  await perp.funding_payments(start, end)
+  await contracts.funding_payments(None, start, end)
+  await perp.funding_rates(start, end)
+  assert [len(paged.calls) for paged in reads] == [2, 2, 2, 1]
+  for call in (call for paged in reads for call in paged.calls):
+    to = call['to'].astimezone(timezone.utc)
+    assert to == datetime(2026, 10, 25, 1, 30, 1, tzinfo=timezone.utc)
+
+
 async def test_the_perp_window(perp: PerpMarket, api: Api):
   """One walk, a second longer than asked."""
   paged = api('futures.my_trades_timerange_paged', Paged([[]]))
@@ -196,22 +235,45 @@ async def test_bounds_without_a_timezone(spot: SpotMarket, perp: PerpMarket):
     perp.funding_payments(NOW, naive)
 
 
-async def test_fills_of_every_market(venue: GateMarket, api: Api):
-  """With their market; the size of a contract that is no longer listed is unknown."""
+async def test_fills_of_every_market(
+  venue: GateMarket, api: Api, contract: dict[str, Any], gone: Answers
+):
+  """With their market, each contract in its own size, a delisted one too."""
+  gone.rows = [{**contract, 'name': 'OLD_USDT', 'quanto_multiplier': Decimal(100)}]
   pairs = api('spot.my_trades_paged', Paged([[PAIR_FILL]]))
   rows: list[dict[str, Any]] = [
     CONTRACT_FILL,
     {**CONTRACT_FILL, 'contract': 'OLD_USDT'},
+    {**CONTRACT_FILL, 'contract': 'OLD_USDT', 'trade_id': '2'},
   ]
   contracts = api('futures.my_trades_timerange_paged', Paged([rows]))
   spot, perp = await venue.exchange('spot'), await venue.exchange('perp')
   [pair] = await spot.trades_history(None, NOW, NOW)
-  [contract] = await perp.trades_history(None, NOW, NOW)
-  assert isinstance(pair, ExchangeTrade) and isinstance(contract, ExchangeTrade)
+  fills = [
+    (fill.market_id, fill.qty)
+    for fill in await perp.trades_history(None, NOW, NOW)
+    if isinstance(fill, ExchangeTrade)
+  ]
+  assert isinstance(pair, ExchangeTrade)
   assert (pair.market_id, pair.qty) == ('BTC_USDT', -3)
-  assert (contract.market_id, contract.qty) == ('BTC_USDT', Decimal('-0.03'))
+  assert fills == [('BTC_USDT', Decimal('-0.03')), *[('OLD_USDT', -300)] * 2]
+  assert len(gone.calls) == 1
   assert pairs.calls[0]['currency_pair'] is None
   assert contracts.calls[0]['contract'] is None
+
+
+async def test_a_fill_of_a_new_contract(
+  venue: GateMarket, api: Api, contract: dict[str, Any], gone: Answers
+):
+  """Gate's list is read again for it. A fill that has no contract even then raises."""
+  row: dict[str, Any] = {**CONTRACT_FILL, 'contract': 'NEW_USDT'}
+  api('futures.my_trades_timerange_paged', Paged([[row]]))
+  perp = await venue.exchange('perp')
+  with pytest.raises(MissingData, match='NEW_USDT'):
+    await perp.trades_history(None, NOW, NOW)
+  gone.rows = [{**contract, 'name': 'NEW_USDT'}]
+  [fill] = await perp.trades_history(None, NOW, NOW)
+  assert fill.qty == Decimal('-0.03')
 
 
 async def test_funding(venue: GateMarket, perp: PerpMarket, api: Api):
@@ -244,6 +306,16 @@ async def test_funding(venue: GateMarket, perp: PerpMarket, api: Api):
     {'args': ('usdt',), 'contract': 'BTC_USDT', **window},
     {'args': ('usdt',), 'contract': None, **window},
   ]
+
+
+@pytest.mark.parametrize('name', [{}, {'contract': ''}])
+async def test_funding_without_a_contract(venue: GateMarket, api: Api, name: Any):
+  """As on Gate's older rows: not a payment of nothing, and not left out."""
+  row: dict[str, Any] = {'id': '1', 'time': NOW, 'change': Decimal(1), **name}
+  api('futures.account_book_paged', Paged([[row]]))
+  exchange = await venue.perp_exchange('perp')
+  with pytest.raises(MissingData):
+    await exchange.funding_payments(None, NOW, NOW)
 
 
 async def test_funding_without_an_amount(perp: PerpMarket, api: Api):

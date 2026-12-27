@@ -32,9 +32,9 @@ from tribulnation.sdk.market import (
 
 from tribulnation.gate.core import wrap_exceptions
 from .impl import account, history, parse, trading
-from .impl.errors import GONE, translated
+from .impl.errors import GONE, NO_ORDER, translated
 from .impl.market import FEES_TTL, GateTradingMarket, check_levels
-from .impl.mixin import LISTING_TTL
+from .impl.mixin import LISTING_TTL, find
 from .impl.orders import gate_settings, native_order, spot_request
 from .impl.rules import spot_rules
 from .impl.streams import merged_books, spot_fills
@@ -160,23 +160,37 @@ class GateSpotMarket(GateTradingMarket, SpotMarket):
 
   async def query_order(self, id: str) -> OrderState | None:
     """Read one order of this pair, `None` when Gate does not have it."""
-    row = await trading.find(
+    row = await find(
       self,
       lambda: self.client.spot.order(order_id=id, currency_pair=self.symbol),
+      NO_ORDER,
     )
     if row is not None:
       return parse.spot_order(row, self.symbol)
 
   async def open_orders(self) -> Sequence[OrderState]:
-    """Fetch the open orders of this pair. Trigger orders placed elsewhere are not in it."""
+    """Fetch the open orders of this pair. Trigger orders placed elsewhere are not in it.
+
+    Gate sends 100 at a time. With more, one can be missing when another ends during the
+    read: `query_order` tells.
+    """
     pages = self.client.spot.orders_paged('open', currency_pair=self.symbol, limit=100)
     rows = {row.get('id'): row for row in await pages.via(self.call_gate)}
     return [parse.spot_order(row, self.symbol) for row in rows.values()]
 
   async def ready(self, order: Order, settings: Settings) -> trading.ReadyOrder:
-    """Check an order against the pair's rules."""
+    """Check an order against the pair's rules.
+
+    Raises:
+      NotImplementedError: Orders on the pair can be paid in several currencies.
+    """
     gate_settings(settings, kind='spot')
     pair = await self.pair(ttl=LISTING_TTL)
+    if (quotes := pair.get('trade_quotes')) is not None:
+      raise NotImplementedError(
+        f'Gate orders on {self.symbol} are not supported: they are paid in one of '
+        f'{", ".join(quotes)}, and Gate does not say which without being told'
+      )
     native = native_order(
       order, spot_rules(pair), max_value=pair.get('max_quote_amount')
     )

@@ -41,6 +41,10 @@ or secret that is unset or blank fails when the account loads. A `public` accoun
 
 `gate_testnet` is Gate's testnet. It has fewer perpetuals, and needs its own key.
 
+Give the key the spot and perpetual contract permissions. Spot balances also read the account
+mode, and the perpetual `trades_stream` the user id: if they raise `AuthError`, add read access
+to unified and account. Gate does not say which permission those two need.
+
 ## IDs
 
 | Exchange | Markets | Example |
@@ -54,6 +58,9 @@ or secret that is unset or blank fails when the account loads. A `public` accoun
 - The lists are read again after an hour. `rules(refetch=True)` reads them at once.
 - `markets()` also lists the few pairs that cannot be traded now: `rules().api` is false on
   those.
+- `markets()` leaves out the contracts that are closing or delisted, but `market()` opens them:
+  their position, orders and history stay within reach. `rules().api` is false on those. Gate
+  documents that a closing contract takes only orders that reduce the position.
 
 ## Market data
 
@@ -94,8 +101,8 @@ The package reads the modes and never changes them.
 - The modes are read again after a minute. **After changing one, wait a minute** before you
   trade.
 - Gate opens the futures account with its first deposit. Before that the position is flat and
-  the collateral zero, while orders, `leverage`, `set_leverage`, `available_notional` and
-  `remaining_position_limit` raise `ApiError`.
+  the collateral zero, and every other account or trading method of `perp` can raise
+  `ApiError`.
 
 ## Orders
 
@@ -115,15 +122,22 @@ The package reads the modes and never changes them.
   raised: an immediate one without a match, a `POST_ONLY` that would take, or one that would
   trade against your own. Gate also documents errors for the first two, which raise
   `OrderRejected`. Handle both.
-- Every order **expires 5 seconds after it is sent**. Keep the local clock right: Gate refuses
-  the orders of one that is behind by more. One that is ahead makes them live longer by as
-  much.
+- **Gate refuses an order that reaches it more than 5 seconds after it was sent.** An accepted
+  one rests until it fills or is cancelled. Keep the local clock right: the orders of one that
+  is behind by more are refused. With one that is ahead, Gate accepts a late order for that much
+  longer.
+- **Orders on a pair paid in one of several currencies raise `NotImplementedError`**, before
+  anything is sent. `BTC_USD` is one, paid in RLUSD, USD or USDC: `trade_quotes` in
+  `rules().details` names them. Gate does not say which it takes without being told. The market
+  data and the cancels of these pairs work, and `balances().quote` counts only USD.
 - `replace_order` checks the new order, cancels the old one, then places. If the old one has
   just filled, the new one is placed all the same.
 - `cancel_all_after` takes whole seconds, 5 or more, and covers one market. `timedelta(0)`
   stops it.
 - On a pair, `open_orders` and `cancel_open_orders` include margin orders placed elsewhere.
   `open_orders` leaves trigger orders out.
+- With more than 100 open orders on a pair, `open_orders` takes several requests, and one can be
+  missing when another ends in between. `query_order` settles a doubt.
 - **Cancel a perpetual order on its own market.** Gate finds it by the id alone, so
   `cancel_order` with the id of another contract's order cancels that one.
 
@@ -192,9 +206,13 @@ at the same time, so keep a batch within that.
 - **Spot fills can be missing from `trades_history`.** Gate documents that it selects them by
   when their order ended: a fill of an order that is still open, or that ended after `end`,
   may not be there. Read the window again after the order ends, with a later `end`.
-- For the whole exchange, `trades_history(None, ...)` of `perp` has only the contracts that
-  `markets()` lists: **fills of delisted ones are left out**. The spot one and
-  `funding_payments(None, ...)` have delisted markets too.
+- For the whole exchange, `trades_history(None, ...)` and `funding_payments(None, ...)` have
+  delisted markets too. A fill of a contract whose size Gate does not give raises
+  `MissingData`.
+- Gate serves about 101,000 spot fills per 30 days, counted back from `end`, and refuses the
+  rest, which raises. Ask for shorter windows if you have more.
+- **Gate names the contract of a funding payment only since 2023-10-30.** Older ones are
+  missing for one contract, and raise `MissingData` for the whole exchange.
 - Gate does not say how far back fills and funding payments go.
 - A spot fee that was paid in GT or in points has `GT` or `POINT` as `fee.asset`. The fee of a
   perpetual fill is in USDT; points are only in `details['point_fee']`.
@@ -206,6 +224,7 @@ at the same time, so keep a batch within that.
 - Dated futures: the SDK has no such kind of market.
 - Contracts settled in BTC or in USD1. The BTC ones have no size in the base asset.
 - Unified accounts, apart from what works in every mode, and perpetual orders in hedge mode.
+- Orders on pairs paid in one of several currencies, such as `BTC_USD`.
 - Margin trading.
 - Gate's requests with several orders, its own amend, and orders over WebSocket.
 - Earn, Wallet and Report.

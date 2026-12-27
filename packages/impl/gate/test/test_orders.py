@@ -8,46 +8,9 @@ from typing_extensions import Any
 from typed_gate.core.envelope import error as gate_error
 from tribulnation.sdk.core import ApiError, MissingData
 from tribulnation.sdk.market import Order, PerpMarket, SpotMarket
+from tribulnation.gate import GateMarket
 
-from .fakes import Answers, Api
-
-ORDER: Order = {
-  'type': 'LIMIT',
-  'qty': '0.05',
-  'price': '50000',
-  'client_order_id': 't-mine',
-}
-REDUCE: Any = {'gate': {'reduce_only': True}}
-
-
-@pytest.fixture
-def spot_orders(api: Api) -> Answers:
-  """Orders on pairs, which all rest."""
-  answer: dict[str, Any] = {
-    'id': '7',
-    'status': 'open',
-    'amount': Decimal(1),
-    'left': Decimal(1),
-  }
-  return api('spot.create_order', Answers(answer))
-
-
-@pytest.fixture
-def perp_orders(api: Api) -> Answers:
-  """Orders on contracts, which all rest."""
-  answer: dict[str, Any] = {
-    'id': 7,
-    'status': 'open',
-    'size': Decimal(5),
-    'left': Decimal(5),
-  }
-  return api('futures.create_order', Answers(answer))
-
-
-def sent(orders: Answers) -> dict[str, Any]:
-  """The only order sent."""
-  [call] = orders.calls
-  return call['args'][0]
+from .fakes import ORDER, REDUCE, Answers, Api, sent
 
 
 async def test_a_spot_order(spot: SpotMarket, spot_orders: Answers):
@@ -246,6 +209,37 @@ async def test_spot_takes_no_settings(
   with pytest.raises(ValueError, match='spot order settings'):
     await spot.place_order(ORDER, settings={'gate': {'reduce_only': value}})
   assert spot_orders.calls == []
+
+
+async def test_closing_a_position_in_a_contract_that_closes(
+  venue: GateMarket,
+  contract: dict[str, Any],
+  contracts: Answers,
+  gone: Answers,
+  perp_orders: Answers,
+):
+  """Gate decides, as it still takes orders that reduce."""
+  contracts.rows = []
+  gone.rows = [{**contract, 'status': 'delisting', 'in_delisting': True}]
+  perp = await venue.perp_market('perp:BTC_USDT')
+  await perp.place_order(ORDER, settings=REDUCE)
+  assert sent(perp_orders)['reduce_only'] is True
+
+
+async def test_a_pair_paid_in_several_currencies(
+  spot: SpotMarket, pair: dict[str, Any], spot_orders: Answers, api: Api
+):
+  """Gate does not say which one it takes. A replacement leaves the old order too."""
+  cancels = api('spot.cancel_order', Answers({}))
+  pair['trade_quotes'] = ['USD', 'USDC']
+  with pytest.raises(NotImplementedError, match='USD, USDC'):
+    await spot.place_order(ORDER)
+  with pytest.raises(NotImplementedError):
+    await spot.replace_order('1', ORDER)
+  assert spot_orders.calls == cancels.calls == []
+  pair['trade_quotes'] = None
+  await spot.place_order(ORDER)
+  assert len(spot_orders.calls) == 1
 
 
 async def test_settings_of_other_venues(spot: SpotMarket, spot_orders: Answers):

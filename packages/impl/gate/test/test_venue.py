@@ -102,6 +102,24 @@ async def test_perp_rules(
     await perp.rules(refetch=True)
 
 
+async def test_a_contract_that_is_closing(
+  venue: GateMarket,
+  perp: PerpMarket,
+  contract: dict[str, Any],
+  contracts: Answers,
+  gone: Answers,
+):
+  """Gate moves it to the list of all contracts. It still opens, but is not listed."""
+  contracts.rows = []
+  gone.rows = [{**contract, 'status': 'delisting', 'in_delisting': True}]
+  assert not (await perp.rules(refetch=True)).api
+  exchange = await venue.perp_exchange('perp')
+  assert await exchange.markets() == []
+  market = await exchange.market('BTC_USDT')
+  assert (await market.rules()).step_size == Decimal('0.01')
+  assert gone.calls == [{'args': ('usdt',)}]
+
+
 async def test_a_contract_without_a_size(venue: GateMarket, contract: dict[str, Any]):
   """Its sizes would all be 0."""
   contract['quanto_multiplier'] = Decimal(0)

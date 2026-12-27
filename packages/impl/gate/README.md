@@ -51,13 +51,15 @@ Start on the testnet, or with the smallest order.
    before anything is sent. `settings={'gate': {'reduce_only': True}}` only reduces a
    perpetual position.
 8. A client order id is `t-` and 1 to 28 letters, digits, `_`, `-` or `.`.
-9. Every order expires 5 seconds after it is sent, so keep the local clock right. No order is
-   sent twice: when its outcome is unknown, the error names its client order id and says when
-   to look for it.
+9. Gate refuses an order that reaches it more than 5 seconds after it was sent, so keep the
+   local clock right. An accepted one rests until it fills or is cancelled. No order is sent
+   twice: when its outcome is unknown, the error names its client order id and says when to
+   look for it.
 10. `cancel_all_after` covers one market, from 5 seconds.
 
 Not served: dated futures, contracts settled in BTC or USD1, unified accounts beyond the
-above, orders in hedge mode, margin trading, requests with several orders (`place_orders` sends
+above, orders in hedge mode, orders on pairs paid in one of several currencies (such as
+`BTC_USD`), margin trading, requests with several orders (`place_orders` sends
 each on its own) and orders over WebSocket.
 
 See [Gate Market](https://github.com/tribulnation/sdk/blob/main/docs/market/implementations/gate.md)

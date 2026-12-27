@@ -49,13 +49,13 @@ UNREAD = AUTH_CODES | RATE_LIMIT_CODES
 NOT_SENT = 'Invalid request, not sent'
 """How the client's own errors start, for a request that never left."""
 
-NO_ORDER = 'ORDER_NOT_FOUND'
+NO_ORDER = frozenset({'ORDER_NOT_FOUND'})
 """Gate does not have the order, or no longer."""
-GONE = frozenset({NO_ORDER, 'ORDER_CLOSED', 'ORDER_CANCELLED', 'ORDER_FINISHED'})
+GONE = NO_ORDER | {'ORDER_CLOSED', 'ORDER_CANCELLED', 'ORDER_FINISHED'}
 """What a cancel answers for an order that ended or never existed."""
-NO_ACCOUNT = 'USER_NOT_FOUND'
+NO_ACCOUNT = frozenset({'USER_NOT_FOUND'})
 """The account has never had money for futures."""
-NO_POSITION = frozenset({NO_ACCOUNT, 'POSITION_NOT_FOUND', 'POSITION_EMPTY'})
+NO_POSITION = NO_ACCOUNT | {'POSITION_NOT_FOUND', 'POSITION_EMPTY'}
 """What reading a contract's position answers when there has never been one."""
 NO_CHANGE = 'NO_CHANGE'
 """The account setting already has that value."""

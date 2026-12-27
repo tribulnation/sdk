@@ -9,46 +9,7 @@ from typed_gate.core.envelope import error as gate_error
 from tribulnation.sdk.core import ApiError
 from tribulnation.sdk.market import Market, Order, PerpMarket, SpotMarket
 
-from .fakes import Answers, Api
-
-ORDER: Order = {
-  'type': 'LIMIT',
-  'qty': '0.05',
-  'price': '50000',
-  'client_order_id': 't-mine',
-}
-REDUCE: Any = {'gate': {'reduce_only': True}}
-
-
-@pytest.fixture
-def spot_orders(api: Api) -> Answers:
-  """Orders on pairs, which all rest."""
-  answer: dict[str, Any] = {
-    'id': '7',
-    'status': 'open',
-    'amount': Decimal(1),
-    'left': Decimal(1),
-  }
-  return api('spot.create_order', Answers(answer))
-
-
-@pytest.fixture
-def perp_orders(api: Api) -> Answers:
-  """Orders on contracts, which all rest."""
-  answer: dict[str, Any] = {
-    'id': 7,
-    'status': 'open',
-    'size': Decimal(5),
-    'left': Decimal(5),
-  }
-  return api('futures.create_order', Answers(answer))
-
-
-def sent(orders: Answers) -> dict[str, Any]:
-  """The only order sent."""
-  [call] = orders.calls
-  return call['args'][0]
-
+from .fakes import ORDER, REDUCE, Answers, Api, sent
 
 ENDED = [
   ('3', '0', '0.03'),

@@ -65,11 +65,20 @@ def contracts(contract: dict[str, Any]) -> Answers:
 
 
 @pytest.fixture
-def client(pairs: Answers, contracts: Answers, monkeypatch: pytest.MonkeyPatch) -> Gate:
+def gone() -> Answers:
+  """What Gate's list of all contracts has and the other does not: nothing."""
+  return Answers([])
+
+
+@pytest.fixture
+def client(
+  pairs: Answers, contracts: Answers, gone: Answers, monkeypatch: pytest.MonkeyPatch
+) -> Gate:
   """A public client with those lists; tests replace the other methods they use."""
   client = Gate.new(public=True)
   monkeypatch.setattr(client.spot, 'currency_pairs', pairs)
   monkeypatch.setattr(client.futures, 'contracts', contracts)
+  monkeypatch.setattr(client.futures, 'contracts_all', gone)
   return client
 
 
@@ -120,3 +129,27 @@ def futures(api: Api) -> Answers:
 def positions(api: Api) -> Answers:
   """One short of 5 contracts, in cross margin."""
   return api('futures.positions', Answers([POSITION]))
+
+
+@pytest.fixture
+def spot_orders(api: Api) -> Answers:
+  """Orders on pairs, which all rest."""
+  answer: dict[str, Any] = {
+    'id': '7',
+    'status': 'open',
+    'amount': Decimal(1),
+    'left': Decimal(1),
+  }
+  return api('spot.create_order', Answers(answer))
+
+
+@pytest.fixture
+def perp_orders(api: Api) -> Answers:
+  """Orders on contracts, which all rest."""
+  answer: dict[str, Any] = {
+    'id': 7,
+    'status': 'open',
+    'size': Decimal(5),
+    'left': Decimal(5),
+  }
+  return api('futures.create_order', Answers(answer))
