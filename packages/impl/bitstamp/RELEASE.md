@@ -38,5 +38,6 @@ Requires SDK >=5.0.0,<6, typed-bitstamp >=0.2.0 and typed-core >=0.17.0.
    On perpetuals `rules` raises `NotImplementedError`.
 8. The account's fills raise `NotImplementedError`: Bitstamp does not say whether a fill was
    maker or taker.
-9. `BitstampMarket` works with SDK 5.0.0 and later. The `bitstamp` account of `MarketSDK`
-   and the `bitstamp` extra come with SDK 5.2.0.
+9. `BitstampMarket` works with SDK 5.0.0 and later. Prefer SDK 5.2.0: it brings the `bitstamp`
+   account of `MarketSDK` and the `bitstamp` extra, and fixes streams that failed when they
+   were closed and reopened at the same moment.
