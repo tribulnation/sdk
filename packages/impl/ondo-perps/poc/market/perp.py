@@ -221,11 +221,14 @@ await tickers()
 async def rules(market_id: str, /, *, refetch: bool = False) -> Rules:
   rows = (await client.markets.list())['perps']['tradingPairs']
   row = next(row for row in rows if row['market'] == market_id)
+  # The listing has the account's own fees when signed, so the schedule's lowest tier.
+  tier = (await client.fees.tiers())['tiers'][0]['perpsFees']
+  rates = tier.get(market_id, tier['default'])
   return Rules(
     fee_asset='USDC',
     tick_size=row['quoteIncrement'],
     step_size=row['baseIncrement'],
-    fees=Fees.symmetric(maker=row['makerFee'], taker=row['takerFee']),
+    fees=Fees.symmetric(maker=rates['makerFee'], taker=rates['takerFee']),
     api=row['tradingState'] == 'TRADING',
     details=row,
   )
@@ -268,12 +271,12 @@ async def candles(
     '4h': '240',
     '1d': '1D',
   }
-  for lower, upper in candle_windows(start, end, interval, size=5000):
+  for lower, upper in candle_windows(start, end, interval, size=4999):
     rows = await sandbox.market_data.candles(
       market=market_id,
       resolution=widths[interval],
       from_=lower,
-      to=upper - timedelta(seconds=1),
+      to=upper,
     )
     yield [
       Candle(
@@ -285,6 +288,7 @@ async def candles(
         volume=c['volume'],
       )
       for c in rows
+      if lower <= c['startTime'] < upper
     ]
 
 
@@ -572,7 +576,7 @@ async def position(market_id: str, /, *, ttl: timedelta | None = None) -> Positi
 
 # %%
 async def collateral_id(market_id: str, /) -> str:
-  return 'USDC'
+  return 'ondo-perps:perp'  # `<account>:perp`: a wallet apart from the spot one
 
 
 {market_id: await collateral_id(market_id) for market_id in MARKETS}
@@ -800,9 +804,9 @@ await perp_collateral()
 # | `depth_stream` | verified | a whole book per message, up to 100 levels a side |
 # | `tickers` | verified | no size at the best prices; a market without a quote has `None` |
 # | `volume_quota` | not supported | no volume quota is published |
-# | `rules` | verified |  |
+# | `rules` | verified | fees are the lowest tier's; the sandbox has no tiers |
 # | `fees` | verified | run in the sandbox |
-# | `candles` | verified | needs an API key, so run in the sandbox; 5000 a request, minutes without trades included |
+# | `candles` | verified | needs an API key, so run in the sandbox; 5000 a request, both ends rounded outwards to a whole candle; minutes without trades included |
 # | `query_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
 # | `open_orders` | empty |  |
 # | `trades_history` | empty |  |
@@ -817,7 +821,7 @@ await perp_collateral()
 # | `leverage` | verified |  |
 # | `set_leverage` | not attempted | changes the account |
 # | `position` | empty |  |
-# | `collateral_id` | verified | every perpetual settles in USDC |
+# | `collateral_id` | verified | one USDC margin wallet, apart from the spot wallet |
 # | `available_notional` | empty |  |
 # | `remaining_position_limit` | not attempted | the market gives `maxPositionBaseSize` and leverage brackets; needs a position to check against |
 # | `index` | verified | the oracle price, which funding follows. `indexPrice` of `contracts` did not change in 4 minutes |
@@ -838,5 +842,5 @@ await perp_collateral()
 from sdk_dev.catalogue import Ids, gap, load_catalogue
 
 listed = await markets()
-ids = Ids(perp_markets=set(listed))  # spot_markets= for a spot exchange
+ids = Ids(perp_markets=set(listed))
 gap('ondo-perps', ids, load_catalogue())

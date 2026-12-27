@@ -1,0 +1,37 @@
+# auth = false means market data works without credentials (`public = true`), candles aside.
+
+[support.market]
+support = "partial"
+auth = false
+kinds = ["spot", "perp"]
+methods = [
+  "depth", "depth_stream", "tickers", "perp_stats", "rules", "fees", "candles",
+  "index", "next_funding", "funding_rates", "leverage", "collateral_ids", "collateral_id",
+]
+note = "Market data of the USDC-margined perpetuals (`perp`) and the spot markets against USDC (`spot`), and an account's fees and leverage. Candles need an API key too: Ondo Perps serves them to accounts only. `depth` and `depth_stream` hold at most 100 levels per side; every stream message is a whole book. Tickers of an exchange come from one request, without the sizes at the best prices. `rules().fees` is the lowest tier of the fee schedule, which the sandbox does not publish (`None` there); `fees` is the account's own rates. Candles serve the six SDK intervals with base volume, periods without trades included. The index is the oracle price. Funding settles hourly, positive when longs pay; `next_funding` and `perp_stats` give the estimate for the current hour. Perpetual margin is a wallet of its own, `<account>:perp`, apart from the spot wallet. Not supported yet: orders, fills, positions, margin, balances and funding payments, which have not been checked on an account with funds."
+
+[support.report]
+support = "none"
+auth = true
+note = "Not implemented."
+
+[support.wallet]
+support = "none"
+auth = true
+note = "Not implemented."
+
+[support.earn]
+support = "none"
+auth = true
+note = "Not implemented."
+
+[ids]
+asset = "symbol"
+market = "Ondo Perps' market name: `XAU-USD.P` under `perp`, `SPY-USDC` under `spot`."
+note = "Perpetuals are quoted in USD and margined in `USDC`. A spot asset is its token's symbol (`SPY`, `USDC`)."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+# Public-only qualification (ADR 0072).
+[qualification.market]
+min_mode = "public"
+note = "Release evidence runs a public account. `candles`, `fees` and `leverage` were checked by hand on the sandbox (2026-12-27)."

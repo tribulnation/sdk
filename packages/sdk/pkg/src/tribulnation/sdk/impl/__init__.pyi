@@ -20,6 +20,7 @@ from .accounts import (
   Evedex,
   Okx,
   Bingx,
+  OndoPerps,
   GTrade,
   Evm,
 )
@@ -51,6 +52,7 @@ __all__ = [
   'Evedex',
   'Okx',
   'Bingx',
+  'OndoPerps',
   'GTrade',
   'Evm',
   'MarketSDK',

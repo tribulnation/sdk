@@ -18,7 +18,7 @@ from typing_extensions import (
 
 from dotenv import load_dotenv
 from typed_ondo_perps import OndoPerps
-from typed_ondo_perps.schemas import SpotFill, OrderBook
+from typed_ondo_perps.schemas import SpotFill, SpotOrderBook
 
 from tribulnation.sdk.market import (
   Book,
@@ -45,11 +45,11 @@ sandbox = OndoPerps.new(sandbox=True)
 MARKETS = ['TSLA-USDC', 'USDY-USDC']
 
 
-def parse_book(row: OrderBook) -> Book:
+def parse_book(row: SpotOrderBook) -> Book:
   """A whole book, from REST or one stream update."""
   return Book(
-    bids=[Book.Entry(price, size) for price, size in row['bids']],
-    asks=[Book.Entry(price, size) for price, size in row['asks']],
+    bids=[Book.Entry(price, size) for price, size in row['bids'] or []],
+    asks=[Book.Entry(price, size) for price, size in row['asks'] or []],
     time=row['time'],
   )
 
@@ -210,11 +210,14 @@ await tickers()
 async def rules(market_id: str, /, *, refetch: bool = False) -> Rules:
   rows = (await client.markets.list())['spot']['tradingPairs']
   row = next(row for row in rows or [] if row['market'] == market_id)
+  # The listing has the account's own fees when signed, so the schedule's lowest tier.
+  tier = (await client.fees.tiers())['tiers'][0]['spotFees']
+  rates = tier.get(market_id, tier['default'])
   return Rules(
     fee_asset=None,
     tick_size=row['quoteIncrement'],
     step_size=row['baseIncrement'],
-    fees=Fees.symmetric(maker=row['makerFee'], taker=row['takerFee']),
+    fees=Fees.symmetric(maker=rates['makerFee'], taker=rates['takerFee']),
     api=row['tradingState'] == 'TRADING' and not row.get('disabled', False),
     details=row,
   )
@@ -257,12 +260,12 @@ async def candles(
     '4h': '240',
     '1d': '1D',
   }
-  for lower, upper in candle_windows(start, end, interval, size=5000):
+  for lower, upper in candle_windows(start, end, interval, size=4999):
     rows = await sandbox.spot.market_data.candles(
       market=market_id,
       resolution=widths[interval],
       from_=lower,
-      to=upper - timedelta(seconds=1),
+      to=upper,
     )
     yield [
       Candle(
@@ -274,6 +277,7 @@ async def candles(
         volume=c['volume'],
       )
       for c in rows
+      if lower <= c['startTime'] < upper
     ]
 
 
@@ -507,9 +511,9 @@ async def cancel_open_orders(market_id: str, /, *, settings: Settings = {}) -> A
 # | `depth_stream` | verified | a whole book per message, up to 100 levels a side |
 # | `tickers` | verified | no size at the best prices; a market without a quote has `None` |
 # | `volume_quota` | not supported | no volume quota is published |
-# | `rules` | verified |  |
+# | `rules` | verified | fees are the lowest tier's; the sandbox has no tiers |
 # | `fees` | verified | run in the sandbox |
-# | `candles` | verified | needs an API key, so run in the sandbox; 5000 a request, minutes without trades included |
+# | `candles` | verified | needs an API key, so run in the sandbox; 5000 a request, both ends rounded outwards to a whole candle; minutes without trades included |
 # | `query_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
 # | `open_orders` | empty |  |
 # | `trades_history` | empty |  |
@@ -530,5 +534,5 @@ async def cancel_open_orders(market_id: str, /, *, settings: Settings = {}) -> A
 from sdk_dev.catalogue import Ids, gap, load_catalogue
 
 listed = await markets()
-ids = Ids(perp_markets=set(listed))  # spot_markets= for a spot exchange
+ids = Ids(spot_markets=set(listed))
 gap('ondo-perps', ids, load_catalogue())

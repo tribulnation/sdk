@@ -29,6 +29,7 @@ from tribulnation.sdk.impl.accounts import (
   Mexc,
   Nado,
   Okx,
+  OndoPerps,
   Pacifica,
   Risex,
 )
@@ -55,6 +56,7 @@ from tribulnation.sdk.impl.factories import (
   mexc,
   nado,
   okx,
+  ondo_perps,
   pacifica,
   risex,
 )
@@ -139,6 +141,10 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.edgex.market`."""
     return edgex.market(account, id)
 
+  def ondo_perps(self, account: OndoPerps, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.ondo_perps.market`."""
+    return ondo_perps.market(account, id)
+
   def pacifica(self, account: Pacifica, id: str) -> TradingVenue:
     """Build this venue's Market surface; see `factories.pacifica.market`."""
     return pacifica.market(account, id)
@@ -200,6 +206,8 @@ class MarketDispatch:
         return self.risex(account, id)
       case 'edgex':
         return self.edgex(account, id)
+      case 'ondo-perps' | 'ondo-perps-testnet':
+        return self.ondo_perps(account, id)
       case 'pacifica' | 'pacifica_testnet':
         return self.pacifica(account, id)
       case 'evedex':

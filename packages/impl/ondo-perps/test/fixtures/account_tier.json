@@ -1,0 +1,183 @@
+{
+ "success": true,
+ "result": {
+  "enabled": false,
+  "tiersAccountId": "1111111111111111",
+  "tierIndex": null,
+  "manualOverride": false,
+  "rollingVolume14d": "0",
+  "perpsRollingVolume14d": "0",
+  "spotRollingVolume14d": "0",
+  "ownRollingVolume14d": "0",
+  "ownPerpsRollingVolume14d": "0",
+  "ownSpotRollingVolume14d": "0",
+  "nextTierVolume": null,
+  "volumeToNextTier": null,
+  "nextUpdateAt": null,
+  "perpsFeesByMarket": {
+   "AAPL-USD.P": {
+    "makerFee": "0.00015",
+    "takerFee": "0.00035",
+    "override": false
+   },
+   "AAVE-USD.P": {
+    "makerFee": "0.00015",
+    "takerFee": "0.00035",
+    "override": false
+   },
+   "ADBE-USD.P": {
+    "makerFee": "0.00015",
+    "takerFee": "0.00035",
+    "override": false
+   }
+  },
+  "spotFeesByMarket": {
+   "AAPL-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "AMD-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "ANT-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "AVGO-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "BMNR-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "COIN-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "CRCL-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "DRAM-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "EFV-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "FIGAIPon-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "GLD-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "GOOGL-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "INTC-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "MRVL-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "MSTR-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "MU-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "NVDA-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "OPAIPon-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "QQQ-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "QQQon-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "SKHY-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "SLV-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "SNDK-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "SPCX-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "SPY-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "SPYon-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "TSLA-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "TSM-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   },
+   "USDY-USDC": {
+    "makerFee": "0",
+    "takerFee": "0",
+    "override": false
+   }
+  },
+  "tiers": []
+ }
+}

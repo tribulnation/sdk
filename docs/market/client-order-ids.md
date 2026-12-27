@@ -73,8 +73,8 @@ Where you give none, Aster, Binance and Bybit spot generate an ID, and so does t
 Coinbase, which requires one: fills report that one. On Coinbase, reusing an ID doesn't
 place a second order; you get back the order already placed under it. BingX can do the same, and
 raises `BadRequest` if that order has another side, price or size. On Extended it
-does: the venue accepts a second order under the same ID. Deribit serves public data
-only.
+does: the venue accepts a second order under the same ID. Deribit and Ondo
+Perps serve market data only.
 
 <!-- next -->
 

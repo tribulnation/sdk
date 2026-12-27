@@ -281,6 +281,8 @@ TRADING_ACCOUNTS: list[accounts.Account] = [
   accounts.Pacifica(public=True),
   accounts.Pacifica(venue='pacifica_testnet', public=True),
   accounts.Evedex(public=True),
+  accounts.OndoPerps(public=True),
+  accounts.OndoPerps(venue='ondo-perps-testnet', public=True),
   accounts.Okx(public=True),
   accounts.Okx(venue='okx_testnet', public=True),
   accounts.Bingx(public=True),

@@ -73,6 +73,7 @@ would raise instead.
 | OKX | ✅ | ✅ |
 | BingX | ✅ | ✅ |
 | gTrade | ✅ | ✅ |
+| Ondo Perps | ✅ | — |
 <!-- /streams -->
 
 Per-venue caveats are on the

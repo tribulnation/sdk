@@ -1,0 +1,166 @@
+"""Ondo Perps client ownership, request middleware, shared reads and shared streams."""
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+from decimal import Decimal
+from functools import cached_property
+
+from typing_extensions import (
+  AsyncContextManager,
+  Awaitable,
+  Callable,
+  Iterable,
+  Literal,
+  Mapping,
+  Sequence,
+  TypeVar,
+)
+from typed_ondo_perps import OndoPerps
+from typed_ondo_perps.fees.account_tier import AccountFeeTier
+from typed_ondo_perps.funding_rate.mark_prices import MarkPrice
+from typed_ondo_perps.market_data.contracts import Contract
+from typed_ondo_perps.markets.list import Markets, PerpsMarket, SpotMarket
+from typed_ondo_perps.schemas import FeeTier, FundingRate
+from typed_ondo_perps.spot.market_data.tickers import SpotTicker
+from tribulnation.sdk import SDK
+from tribulnation.sdk.core import (
+  ApiError,
+  ManagedResource,
+  SharedReads,
+  Subscription,
+  exception_wrapper,
+)
+from tribulnation.sdk.market import Book
+
+T = TypeVar('T')
+
+Kind = Literal['perp', 'spot']
+"""The two kinds of market, also the exchange ids."""
+VenueId = Literal['ondo-perps', 'ondo-perps-testnet']
+"""Ondo Perps' venue IDs: production, and the sandbox as a separate venue."""
+
+wrap_exceptions = exception_wrapper()
+
+COLLATERAL = 'USDC'
+"""What perpetuals are margined in, and pay their fees in."""
+FUNDING_INTERVAL = timedelta(hours=1)
+"""Funding is paid every hour, on the hour."""
+CACHED = timedelta.max
+"""The `ttl` of reads that stay cached until refetched."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Shared(SDK):
+  """Own one client for one account; share its reads and streams between markets."""
+
+  client: OndoPerps
+  sandbox: bool = False
+  """Whether the client is connected to the sandbox."""
+  account_id: str | None = None
+  """Root SDK account key; `None` when built directly, reporting `venue_id` instead."""
+  reads: SharedReads = field(default_factory=SharedReads)
+  """Reads shared between markets and concurrent callers."""
+  books: dict[str, Subscription[Book]] = field(
+    default_factory=dict[str, Subscription[Book]]
+  )
+  """One shared upstream book per market."""
+
+  @property
+  def venue_id(self) -> VenueId:
+    """The deployment's venue ID."""
+    return 'ondo-perps-testnet' if self.sandbox else 'ondo-perps'
+
+  @cached_property
+  def client_resource(self) -> ManagedResource[object]:
+    """Own the client with the SDK's exception translation on entry and exit."""
+    return ManagedResource(
+      resource=self.client, wrap_enter=wrap_exceptions, wrap_exit=wrap_exceptions
+    )
+
+  def resources(self) -> Iterable[AsyncContextManager[object]]:
+    """The client owns every connection."""
+    yield self.client_resource
+
+  @SDK.method
+  @wrap_exceptions
+  async def call(self, fn: Callable[[], Awaitable[T]]) -> T:
+    """Translate one request, or one page: the unit SDK retries apply to."""
+    return await fn()
+
+  async def listed(self, *, refetch: bool = False) -> Markets:
+    """Every listed market, cached until `refetch`."""
+    return await self.reads.read(
+      ('markets',),
+      lambda: self.call(self.client.markets.list),
+      ttl=None if refetch else CACHED,
+    )
+
+  async def perp_markets(self, *, refetch: bool = False) -> Mapping[str, PerpsMarket]:
+    """Every listed perpetual, by id."""
+    found = await self.listed(refetch=refetch)
+    return {m['market']: m for m in found['perps']['tradingPairs']}
+
+  async def spot_markets(self, *, refetch: bool = False) -> Mapping[str, SpotMarket]:
+    """Every listed spot market, by id."""
+    found = await self.listed(refetch=refetch)
+    return {m['market']: m for m in found['spot']['tradingPairs'] or []}
+
+  async def standard_fees(self, *, refetch: bool = False) -> FeeTier | None:
+    """The lowest tier of the fee schedule; the sandbox has none."""
+    found = await self.reads.read(
+      ('fee_tiers',),
+      lambda: self.call(self.client.fees.tiers),
+      ttl=None if refetch else CACHED,
+    )
+    return min(found['tiers'], key=lambda tier: tier['index'], default=None)
+
+  async def account_fees(self) -> AccountFeeTier:
+    """The account's rates in every market."""
+    return await self.call(self.client.fees.account_tier)
+
+  async def contracts(self, *, ttl: timedelta | None) -> Mapping[str, Contract]:
+    """Every perpetual's prices, volume, funding and open interest."""
+    found = await self.reads.read(
+      ('contracts',), lambda: self.call(self.client.market_data.contracts), ttl=ttl
+    )
+    return {c['market']: c for c in found}
+
+  async def spot_tickers(self, *, ttl: timedelta | None) -> Sequence[SpotTicker]:
+    """Every spot market's prices and volume."""
+    return await self.reads.read(
+      ('spot_tickers',),
+      lambda: self.call(self.client.spot.market_data.tickers),
+      ttl=ttl,
+    )
+
+  async def mark_prices(self, *, ttl: timedelta | None) -> Mapping[str, MarkPrice]:
+    """Every perpetual's mark and oracle price."""
+    return await self.reads.read(
+      ('mark_prices',),
+      lambda: self.call(self.client.funding_rate.mark_prices),
+      ttl=ttl,
+    )
+
+  async def next_funding(self, market: str, *, ttl: timedelta | None) -> FundingRate:
+    """A perpetual's funding estimate for the current hour."""
+    return await self.reads.read(
+      ('next_funding', market),
+      lambda: self.call(lambda: self.client.funding_rate.current(market)),
+      ttl=ttl,
+    )
+
+  async def leverage(self, market: str, *, ttl: timedelta | None) -> Decimal:
+    """The account's leverage on a perpetual.
+
+    Raises:
+      ApiError: Ondo Perps sent none for the market.
+    """
+    rows = await self.reads.read(
+      ('leverage', market),
+      lambda: self.call(lambda: self.client.positions.leverage(market)),
+      ttl=ttl,
+    )
+    for row in rows:
+      if row['market'] == market:
+        return row['leverage']
+    raise ApiError(f'Ondo Perps sent no leverage for {market}')

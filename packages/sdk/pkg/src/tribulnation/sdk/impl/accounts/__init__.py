@@ -25,7 +25,13 @@ from .bitget import Bitget as Bitget
 from .bybit import Bybit as Bybit
 from .coinbase import Coinbase as Coinbase
 from .deribit import Deribit as Deribit
-from .dydx import DydxUrls as DydxUrls, DydxFillSource as DydxFillSource, DydxFills as DydxFills, DydxCreds as DydxCreds, Dydx as Dydx
+from .dydx import (
+  DydxUrls as DydxUrls,
+  DydxFillSource as DydxFillSource,
+  DydxFills as DydxFills,
+  DydxCreds as DydxCreds,
+  Dydx as Dydx,
+)
 from .edgex import Edgex as Edgex
 from .ethereum import Evm as Evm
 from .evedex import Evedex as Evedex
@@ -40,6 +46,7 @@ from .margin_trade import MarginTrade as MarginTrade
 from .mexc import Mexc as Mexc
 from .nado import Nado as Nado
 from .okx import Okx as Okx
+from .ondo_perps import OndoPerps as OndoPerps
 from .pacifica import Pacifica as Pacifica
 from .risex import Risex as Risex
 
@@ -67,6 +74,7 @@ Account = _Annotated[
   | Evedex
   | Okx
   | Bingx
+  | OndoPerps
   | GTrade
   | Evm,
   _pydantic.Discriminator('venue'),
