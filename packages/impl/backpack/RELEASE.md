@@ -1,6 +1,6 @@
 # tribulnation-backpack 0.1.0
 
-First release. Requires typed-backpack >=0.1.0.
+First release. Requires typed-backpack >=0.2.0.
 
 1. Market: Backpack spot (exchange `spot`) and USDC-margined perpetuals (exchange `perp`).
    Market data needs no credentials; an API secret adds account reads,
