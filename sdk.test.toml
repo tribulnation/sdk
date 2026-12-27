@@ -30,6 +30,11 @@ secret_key = "$BITGET_UTA_SECRET_KEY"
 passphrase = "$BITGET_UTA_PASSPHRASE"
 uta = true
 
+# Public, no keys: Bitstamp qualifies public-only, so release evidence holds no private data.
+[accounts.bitstamp]
+venue = "bitstamp"
+public = true
+
 [accounts.bybit]
 venue = "bybit"
 api_key = "$BYBIT_API_KEY"

@@ -73,6 +73,7 @@ would raise instead.
 | OKX | ✅ | ✅ |
 | BingX | ✅ | ✅ |
 | gTrade | ✅ | ✅ |
+| Bitstamp | ✅ | — |
 | Gate | ✅ | ✅ |
 <!-- /streams -->
 

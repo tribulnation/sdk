@@ -140,6 +140,10 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   'bingx_testnet': [CandleCase(market_id='perp:BTC-USDT', page=1000)],
   # No candles: the case only names the market the other reads use.
   'gtrade': [CandleCase(market_id='arbitrum-usdc:arbitrum-usdc:BTC/USD', page=None)],
+  'bitstamp': [
+    CandleCase(market_id='spot:BTC/USD', page=1000),
+    CandleCase(market_id='perp:BTC/USD-PERP', page=1000),
+  ],
   'gate': [
     CandleCase(market_id='spot:BTC_USDT', page=1000),
     CandleCase(market_id='perp:BTC_USDT', page=2000),

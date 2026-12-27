@@ -88,6 +88,7 @@ methods:
         pacifica: {market_id: 'pacifica:perp:BTC', bid: '60123', ask: '60124'}
         evedex: {market_id: 'evedex:perp:BTCUSD', bid: '60123', ask: '60124'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', bid: '60120.4', ask: '60126.4'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', bid: '60123.00', ask: '60124.10'}
       callTemplate: |
         book = await sdk.depth('{{ constants[accounts[0]].market_id }}', levels=5)
         bid = book.best_bid.price if book.bids else None
@@ -154,6 +155,7 @@ methods:
         pacifica: {market_id: 'pacifica:perp:BTC', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', ticks: [{bid: '60120.4', ask: '60126.4'}, {bid: '60121.5', ask: '60127.5'}, {bid: '60119.3', ask: '60125.3'}, {bid: '60120.4', ask: '60126.4'}]}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}, {bid: '60122.90', ask: '60123.60'}, {bid: '60123.10', ask: '60123.90'}]}
       callTemplate: |
         async with sdk.depth_stream('{{ constants[accounts[0]].market_id }}') as books:
           async for book in books:
@@ -270,6 +272,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD'}
         gate: {market_id: 'gate:perp:BTC_USDT'}
         binance: {market_id: 'binance:spot:BTCUSDT'}
         hyperliquid: {market_id: 'hyperliquid::BTC'}
@@ -337,6 +340,7 @@ methods:
         edgex: {market_id: 'edgex:perp:BTCUSDC', open1: '60124.0', close1: '60151.0', open2: '60151.0', close2: '60099.0'}
         pacifica: {market_id: 'pacifica:perp:BTC', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
         evedex: {market_id: 'evedex:perp:BTCUSD', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', open1: '60124.10', close1: '60151.30', open2: '60151.30', close2: '60099.00'}
       callTemplate: |
         async for page in sdk.candles('{{ constants[accounts[0]].market_id }}', '1h', start, end):
           for candle in page:
@@ -406,6 +410,7 @@ methods:
         pacifica: {exchange_id: 'pacifica:perp', markets: [{key: 'BTC', quote_volume_24h: '312000000'}]}
         evedex: {exchange_id: 'evedex:perp', markets: [{key: 'BTCUSD', last: '60123', bid: '60123', ask: '60124'}]}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', markets: [{key: 'arbitrum-usdc:BTC/USD', last: '60123.4', bid: null, ask: null}]}
+        bitstamp: {exchange_id: 'bitstamp:spot', markets: [{key: 'BTC/USD', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
       callTemplate: |
         snapshot = await sdk.tickers('{{ constants[accounts[0]].exchange_id }}')
       resultTemplate: |
@@ -489,6 +494,7 @@ methods:
         pacifica: {exchange_id: 'pacifica:perp', key: 'BTC', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         evedex: {exchange_id: 'evedex:perp', key: 'BTCUSD', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', key: 'arbitrum-usdc:BTC/USD', index: '60120.1', mark: '60125.5', funding: null, open_interest: '4.9'}
+        bitstamp: {exchange_id: 'bitstamp:perp', key: 'BTC/USD-PERP', index: '60120.00', mark: '60125.50', funding: null, open_interest: '812.4'}
         aster: {exchange_id: 'aster:perp', key: 'BTCUSDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: '812.4'}
         bingx: {exchange_id: 'bingx:perp', key: 'BTC-USDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: null}
       callTemplate: |
@@ -525,6 +531,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001', price: '59500', qty: '0.01'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168', price: '59500', qty: '0.01'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id: '1800000000000000008', price: '59500', qty: '0.01'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', order_id: '1900000000000001', price: '59500', qty: '0.01'}
         gate: {market_id: 'gate:perp:BTC_USDT', order_id: '600000000000000001', price: '59500', qty: '0.01'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937', price: '59500', qty: '0.01'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id: '184920371', price: '59480', qty: '0.02'}
@@ -577,6 +584,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001', price: '59500', qty: '0.01'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168', price: '59500', qty: '0.01'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id: '1800000000000000008', price: '59500', qty: '0.01'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', order_id: '1900000000000001', price: '59500', qty: '0.01'}
         gate: {market_id: 'gate:perp:BTC_USDT', order_id: '600000000000000001', price: '59500', qty: '0.01'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937', price: '59500', qty: '0.01'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id: '184920371', price: '59480', qty: '0.02'}
@@ -929,6 +937,7 @@ methods:
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         bitget: {market_id: 'bitget:spot:BTCUSDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         okx: {market_id: 'okx:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         gate: {market_id: 'gate:spot:BTC_USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         pacifica: {market_id: 'pacifica:spot:SOL-USDC', base_total: '40', base_free: '32', quote_total: '9875.20', quote_free: '7640.00'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base_total: '1200.0', base_free: '1000.0', quote_total: '9875.20', quote_free: '7640.00'}
@@ -955,6 +964,7 @@ methods:
         kucoin: {market_id: 'kucoin:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         bitget: {market_id: 'bitget:spot:BTCUSDT', base: 'BTC', quote: 'USDT'}
         okx: {market_id: 'okx:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', base: 'BTC', quote: 'USD'}
         gate: {market_id: 'gate:spot:BTC_USDT', base: 'BTC', quote: 'USDT'}
         pacifica: {market_id: 'pacifica:spot:SOL-USDC', base: 'SOL', quote: 'USDC'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base: 'GRVT', quote: 'USDT'}
@@ -1013,6 +1023,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id: '1800000000000000008'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', order_id: '1900000000000001'}
         gate: {market_id: 'gate:perp:BTC_USDT', order_id: '600000000000000001'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', order_id: '1376521890123456789'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937'}
@@ -1064,6 +1075,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id1: '1800000000000000008', order_id2: '1800000000000000009'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', order_id1: '1900000000000001', order_id2: '1900000000000002'}
         gate: {market_id: 'gate:perp:BTC_USDT', order_id1: '600000000000000001', order_id2: '600000000000000002'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
         bybit: {market_id: 'bybit:spot:BTCUSDT', order_id1: '00000000-0000-4000-8000-000000000001', order_id2: '00000000-0000-4000-8000-000000000002'}
@@ -1116,6 +1128,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', order_id: '1800000000000000001'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id: '6745c02703aa673ceec2a168'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id: '1800000000000000008'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', order_id: '1900000000000001'}
         gate: {market_id: 'gate:perp:BTC_USDT', order_id: '600000000000000001'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', order_id: '1376521890123456789'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id: '4834937'}
@@ -1167,6 +1180,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id1: '1800000000000000008', order_id2: '1800000000000000009'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', order_id1: '1900000000000001', order_id2: '1900000000000002'}
         gate: {market_id: 'gate:perp:BTC_USDT', order_id1: '600000000000000001', order_id2: '600000000000000002'}
         mexc: {market_id: 'mexc:spot:BTCUSDT', order_id1: '4834937', order_id2: '4834938'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
@@ -1217,6 +1231,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id1: '1800000000000000008', order_id2: '1800000000000000009'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', order_id1: '1900000000000001', order_id2: '1900000000000002'}
         gate: {market_id: 'gate:perp:BTC_USDT', order_id1: '600000000000000001', order_id2: '600000000000000002'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', order_id1: '1376521890123456789', order_id2: '1376521890123456790'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
@@ -1266,6 +1281,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT', order_id1: '1800000000000000001', order_id2: '1800000000000000002'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', order_id1: '6745c02703aa673ceec2a168', order_id2: '6745c02703aa673ceec2a169'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', order_id1: '1800000000000000008', order_id2: '1800000000000000009'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD', order_id1: '1900000000000001', order_id2: '1900000000000002'}
         gate: {market_id: 'gate:perp:BTC_USDT', order_id1: '600000000000000001', order_id2: '600000000000000002'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', order_id1: '184920371', order_id2: '184920372'}
         bybit: {market_id: 'bybit:spot:BTCUSDT', order_id1: '00000000-0000-4000-8000-000000000001', order_id2: '00000000-0000-4000-8000-000000000002'}
@@ -1316,6 +1332,7 @@ methods:
         bingx: {market_id: 'bingx:spot:BTC-USDT'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP'}
+        bitstamp: {market_id: 'bitstamp:spot:BTC/USD'}
         gate: {market_id: 'gate:perp:BTC_USDT'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT'}
         mexc: {market_id: 'mexc:spot:BTCUSDT'}
@@ -1386,6 +1403,7 @@ methods:
         pacifica: {market_id: 'pacifica:perp:BTC', index: '60120'}
         evedex: {market_id: 'evedex:perp:BTCUSD', index: '60120'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', index: '60120.1'}
+        bitstamp: {market_id: 'bitstamp:perp:BTC/USD-PERP', index: '60120.00'}
       callTemplate: |
         price = await sdk.index('{{ constants[accounts[0]].market_id }}')
       resultTemplate: |
@@ -1413,6 +1431,7 @@ methods:
     example:
       accountVenues: [dydx]
       constants:
+        bitstamp: {market_id: 'bitstamp:perp:BTC/USD-PERP', rate: '0.0001', annualized: '0.1095'}
         aster: {market_id: 'aster:perp:BTCUSDT', rate: '0.0001', annualized: '0.1095'}
         bingx: {market_id: 'bingx:perp:BTC-USDT', rate: '0.0001', annualized: '0.1095'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', rate: '0.0001', annualized: '0.1095'}
@@ -1464,6 +1483,7 @@ methods:
     example:
       accountVenues: [dydx]
       constants:
+        bitstamp: {market_id: 'bitstamp:perp:BTC/USD-PERP', rate1: '0.00012', rate2: '0.0001'}
         aster: {market_id: 'aster:perp:BTCUSDT', rate1: '0.0001', rate2: '0.00012'}
         bingx: {market_id: 'bingx:perp:BTC-USDT', rate1: '0.0001', rate2: '0.00012'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', rate1: '0.0001', rate2: '0.00012'}
