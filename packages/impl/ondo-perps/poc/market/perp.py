@@ -869,7 +869,7 @@ await perp_collateral()
 # | `next_funding` | verified | the estimate for the hour in course |
 # | `perp_stats` | verified |  |
 # | `funding_rates` | verified | hourly |
-# | `funding_payments` | empty |  |
+# | `funding_payments` | verified | run in the sandbox: one payment, negative when paid |
 # | `perp_position` | verified | run in the sandbox |
 # | `collateral` | verified | run in the sandbox |
 # | `perp_collateral` | verified | run in the sandbox |
