@@ -160,3 +160,23 @@ async def test_readers_share_one_subscription(
   assert (len(whole.bids), len(top.bids)) == (2, 1)
   assert (whole.bids[0].qty, other.bids[0].qty) == (3, Decimal('0.03'))
   assert (len(pair.subscribed), len(contract.subscribed)) == (1, 1)
+
+
+async def test_joining_while_the_channel_closes(
+  client: Gate, monkeypatch: pytest.MonkeyPatch, spot: SpotMarket
+):
+  """The client refuses a second subscription: an SDK error, and the next one works."""
+  channel = Channel([[snapshot()]])
+  closing = [True]
+
+  async def obu(*args: Any, **params: Any) -> Any:
+    """Refuse the first subscription, as the client does until the old one is closed."""
+    if closing:
+      closing.clear()
+      raise RuntimeError('Already subscribed')
+    return await channel(*args, **params)
+
+  monkeypatch.setattr(client.streams.spot, 'obu', obu)
+  with pytest.raises(NetworkError):
+    await read(spot, 1)
+  assert len(await read(spot, 1)) == 1

@@ -16,7 +16,12 @@ from typing_extensions import (
   NoReturn,
   Sequence,
 )
-from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse, Subscription
+from tribulnation.sdk.core import (
+  NetworkError,
+  OverflowPolicy,
+  PaginatedResponse,
+  Subscription,
+)
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -78,6 +83,21 @@ class GateTradingMarket(VenueMixin, Market):
   ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
     """Open the market's channel of books: the stream, and what closes it."""
 
+  async def subscribe_book(
+    self,
+  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
+    """Open the channel for the readers to share.
+
+    Raises:
+      NetworkError: The channel is still closing after its last reader left.
+    """
+    try:
+      return await self.open_book()
+    except RuntimeError as exc:
+      raise NetworkError(
+        f'The previous subscription to the book of {self.id} is still closing'
+      ) from exc
+
   @abstractmethod
   async def candle_page(
     self, interval: CandleInterval, *, start: datetime, end: datetime
@@ -101,7 +121,7 @@ class GateTradingMarket(VenueMixin, Market):
     """
     check_levels(levels)
     subscription = self.cache.books.setdefault(
-      self.id, Subscription[Book].of(self.open_book)
+      self.id, Subscription[Book].of(self.subscribe_book)
     )
     async with subscription.subscribe(
       queue_size=queue_size, overflow=overflow
