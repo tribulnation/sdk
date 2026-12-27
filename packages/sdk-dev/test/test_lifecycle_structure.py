@@ -30,6 +30,7 @@ OWNERS = [
   ('tribulnation.okx.core', 'Mixin', 'client'),
   ('tribulnation.bingx.core', 'Shared', 'client'),
   ('tribulnation.gtrade.core', 'Shared', 'client'),
+  ('tribulnation.bitstamp.core', 'Shared', 'client'),
   ('tribulnation.binance.core', 'SdkMixin', 'client'),
   ('tribulnation.binance.market.impl.mixin', 'SharedMixin', 'client'),
   ('tribulnation.bit2me.core.mixin', 'Mixin', 'client'),
