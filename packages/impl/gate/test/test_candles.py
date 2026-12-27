@@ -28,10 +28,8 @@ def perp_row(time: datetime) -> dict[str, Any]:
 
 def between(from_: datetime, to: datetime) -> list[datetime]:
   """The minutes that Gate answers with: both bounds, in whole seconds, and the one that
-  `from_` is in. Nothing between equal bounds, as Gate does for contracts."""
+  `from_` is in."""
   from_, to = from_.replace(microsecond=0), to.replace(microsecond=0)
-  if from_ == to:
-    return []
   start = from_.replace(second=0)
   return [start + i * MINUTE for i in range((to - start) // MINUTE + 1)]
 
@@ -42,8 +40,9 @@ def spot_rows(*_: Any, from_: datetime, to: datetime, **__: Any) -> list[Any]:
 
 
 def perp_rows(*_: Any, from_: datetime, to: datetime, **__: Any) -> list[Any]:
-  """Gate's answer for a contract."""
-  return [perp_row(time) for time in between(from_, to)]
+  """Gate's answer for a contract, which can lack the candle that opens at `to`."""
+  to = to.replace(microsecond=0)
+  return [perp_row(time) for time in between(from_, to) if time < to]
 
 
 def sizes(rows: Answers) -> list[int]:
@@ -52,7 +51,7 @@ def sizes(rows: Answers) -> list[int]:
 
 
 async def test_spot(client: Gate, monkeypatch: pytest.MonkeyPatch, spot: SpotMarket):
-  """From `start`, before `end`, oldest first, 1000 per request."""
+  """From `start`, before `end`, oldest first, at most 1000 per request."""
   rows = Answers(spot_rows)
   monkeypatch.setattr(client.spot, 'candlesticks', rows)
   candles = await spot.candles('1m', NOW, NOW + 1500 * MINUTE)
@@ -60,12 +59,12 @@ async def test_spot(client: Gate, monkeypatch: pytest.MonkeyPatch, spot: SpotMar
   candle = candles[0]
   assert (candle.open, candle.high, candle.low, candle.close) == (10, 12, 9, 11)
   assert (candle.volume, candle.quote_volume) == (2, 22)
-  assert sizes(rows) == [1000, 500]
+  assert sizes(rows) == [1000, 502]
   assert (rows.calls[0]['args'], rows.calls[0]['interval']) == (('BTC_USDT',), '1m')
 
 
 async def test_perp(client: Gate, monkeypatch: pytest.MonkeyPatch, perp: PerpMarket):
-  """The volume is in BTC, and a request has 2000."""
+  """The volume is in BTC, and a request has at most 2000."""
   rows = Answers(perp_rows)
   monkeypatch.setattr(client.futures, 'candlesticks', rows)
   candles = await perp.candles('1m', NOW, NOW + 2500 * MINUTE)
@@ -73,7 +72,7 @@ async def test_perp(client: Gate, monkeypatch: pytest.MonkeyPatch, perp: PerpMar
   candle = candles[0]
   assert (candle.open, candle.high, candle.low, candle.close) == (10, 12, 9, 11)
   assert (candle.volume, candle.quote_volume) == (2, 22)
-  assert sizes(rows) == [2000, 500]
+  assert sizes(rows) == [2000, 502]
   call = rows.calls[0]
   assert (call['args'], call['settle'], call['interval']) == (
     ('BTC_USDT',),

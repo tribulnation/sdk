@@ -54,7 +54,7 @@ class GateSpotMarket(GateTradingMarket, SpotMarket):
   documentation.
   """
 
-  CANDLES_PAGE = 1000
+  CANDLES_PAGE = 999
 
   size: Decimal = UNIT
 

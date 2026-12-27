@@ -43,7 +43,7 @@ from .parse import Fill
 from .streams import once, shared
 
 SECOND = timedelta(seconds=1)
-"""The resolution of Gate's candle bounds, which are both inclusive."""
+"""The resolution of Gate's candle bounds."""
 FEES_TTL = timedelta(hours=1)
 """How long the account's fee rates are reused."""
 SHORTEST_TIMER = timedelta(seconds=5)
@@ -66,7 +66,7 @@ class GateTradingMarket(VenueMixin, Market):
 
   CANDLE_INTERVALS = frozenset({'1m', '5m', '15m', '1h', '4h', '1d'})
   CANDLES_PAGE: ClassVar[int]
-  """The most candles that Gate sends per request."""
+  """How many candles to ask for per request: one less than Gate sends."""
 
   symbol: str
   """Gate's name of the pair or the contract."""
@@ -133,9 +133,9 @@ class GateTradingMarket(VenueMixin, Market):
     """One page per request. Gate refuses a range that is all in the future."""
     end = max(start, min(end, datetime.now(timezone.utc)))
     for lower, upper in candle_windows(start, end, interval, size=self.CANDLES_PAGE):
-      # Gate drops the fraction of a second, and has nothing between equal bounds.
-      last = max(upper - datetime.resolution, lower + SECOND)
-      rows = await self.candle_page(interval, start=lower, end=last)
+      # Gate drops the fraction of a second, and only sometimes has the candle that opens
+      # at the end. So ask for a second more, which can bring one candle too many.
+      rows = await self.candle_page(interval, start=lower, end=upper + SECOND)
       if kept := [row for row in rows if lower <= row.time < upper]:
         yield kept
 

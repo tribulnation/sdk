@@ -53,7 +53,7 @@ class GatePerpMarket(GatePerpAccount):
   documentation.
   """
 
-  CANDLES_PAGE = 2000
+  CANDLES_PAGE = 1999
 
   @property
   def exchange_id(self) -> Literal['perp']:
