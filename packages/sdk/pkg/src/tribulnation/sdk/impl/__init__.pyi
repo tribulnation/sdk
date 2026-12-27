@@ -22,6 +22,7 @@ from .accounts import (
   Bingx,
   GTrade,
   Bitstamp,
+  GMX,
   Evm,
 )
 from . import accounts
@@ -54,6 +55,7 @@ __all__ = [
   'Bingx',
   'GTrade',
   'Bitstamp',
+  'GMX',
   'Evm',
   'MarketSDK',
   'EarnSDK',

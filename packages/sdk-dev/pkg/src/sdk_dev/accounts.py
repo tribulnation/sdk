@@ -70,6 +70,7 @@ CREDENTIAL_OVERRIDES = {
     'agent_private_key': '$GTRADE_AGENT_PRIVATE_KEY',
     'rpc_url': '$GTRADE_RPC_URL',
   },
+  'gmx': {'private_key': '$GMX_PRIVATE_KEY'},
   'extended': {
     'api_key': '$EXTENDED_API_KEY',
     'stark_private_key': '$EXTENDED_STARK_PRIVATE_KEY',
@@ -122,6 +123,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Okx,
     GTrade,
     Bitstamp,
+    GMX,
   )
 
   classes: dict[str, type[BaseAccount]] = {
@@ -149,6 +151,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'bingx': Bingx,
     'gtrade': GTrade,
     'bitstamp': Bitstamp,
+    'gmx': GMX,
     'extended': Extended,
     'deribit': Deribit,
   }

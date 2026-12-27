@@ -31,6 +31,7 @@ from .edgex import Edgex as Edgex
 from .ethereum import Evm as Evm
 from .evedex import Evedex as Evedex
 from .extended import Extended as Extended
+from .gmx import GMX as GMX
 from .grvt import Grvt as Grvt
 from .gtrade import GTrade as GTrade
 from .hyperliquid import Hyperliquid as Hyperliquid
@@ -70,6 +71,7 @@ Account = _Annotated[
   | Bingx
   | GTrade
   | Bitstamp
+  | GMX
   | Evm,
   _pydantic.Discriminator('venue'),
 ]

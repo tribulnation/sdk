@@ -74,6 +74,7 @@ would raise instead.
 | BingX | ✅ | ✅ |
 | gTrade | ✅ | ✅ |
 | Bitstamp | ✅ | — |
+| GMX | ✅ | ✅ |
 <!-- /streams -->
 
 Per-venue caveats are on the

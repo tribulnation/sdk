@@ -22,6 +22,7 @@ from tribulnation.sdk.impl.accounts import (
   Evedex,
   Evm,
   Extended,
+  GMX,
   Grvt,
   GTrade,
   Hyperliquid,
@@ -48,6 +49,7 @@ from tribulnation.sdk.impl.factories import (
   edgex,
   evedex,
   extended,
+  gmx,
   grvt,
   gtrade,
   hyperliquid,
@@ -168,6 +170,10 @@ class ReportDispatch:
     """Build this venue's Report surface; see `factories.gtrade.report`."""
     return gtrade.report(account, id)
 
+  def gmx(self, account: GMX, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.gmx.report`."""
+    return gmx.report(account, id)
+
   def dispatch(self, account: Account, id: str) -> Report:
     """Build the surface of the account's venue."""
     match account.venue:
@@ -228,5 +234,7 @@ class ReportDispatch:
         return self.okx(account, id)
       case 'gtrade':
         return self.gtrade(account, id)
+      case 'gmx' | 'gmx_testnet':
+        return self.gmx(account, id)
       case _:
         raise ValueError(f'Unsupported venue: {account.venue}')

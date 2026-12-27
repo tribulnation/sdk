@@ -217,6 +217,13 @@ async def test_absent_catalogue_market_is_visible_but_not_a_release_gate(
     ('bitget', 'usdc', 'BTCPERP', 'BTCUSDT'),
     ('coinbase', 'intx', 'BTC-PERP-INTX', 'BTC-PERP'),
     ('gtrade', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD', 'BTC/USD'),
+    (
+      'gmx',
+      'arbitrum-usdc',
+      'arbitrum-usdc:BTC/USD [BTC-USDC]',
+      'arbitrum-usdc:BTC/USD [BTC-USDG]',
+    ),
+    ('gmx', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD [BTC-USDC]', 'BTC/USD [BTC-USDC]'),
     ('mexc', 'perp', 'BTC_USDT', 'BTCUSDT'),
     ('dydx', 'perp', 'BTC-USD', 'BTC-USDC'),
   ],
@@ -1231,8 +1238,10 @@ async def test_quoteless_venue_ticker_prices_must_match(
     verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
 
 
-def test_gtrade_quoteless_ticker_limitation_is_narrow():
-  """gTrade tickers without a bid and ask qualify on its served exchange only (ADR 0087)."""
+@pytest.mark.parametrize('venue', ['gtrade', 'gmx'])
+def test_quoteless_ticker_limitation_is_narrow(venue: str):
+  """gTrade and GMX tickers without a bid and ask qualify on the served exchange only
+  (ADRs 0087/0093)."""
   book = {
     'before_bid': '99',
     'before_ask': '101',
@@ -1250,16 +1259,16 @@ def test_gtrade_quoteless_ticker_limitation_is_narrow():
       for attempt in (1, 2, 3)
     ],
   )
-  assert consistency.native_ticker_limitation('gtrade', check)
+  assert consistency.native_ticker_limitation(venue, check)
   assert not consistency.native_ticker_limitation('kraken', check)
   quoted = check.quotes[1].model_copy(update={'bid': '50', 'ask': '51'})
   assert not consistency.native_ticker_limitation(
-    'gtrade',
+    venue,
     check.model_copy(update={'quotes': [check.quotes[0], quoted, check.quotes[2]]}),
   )
   other = check_id('ticker_depth', 'base-usdc', 'base-usdc:BTC/USD')
   assert not consistency.native_ticker_limitation(
-    'gtrade', check.model_copy(update={'id': other})
+    venue, check.model_copy(update={'id': other})
   )
 
 

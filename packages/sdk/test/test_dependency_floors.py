@@ -34,9 +34,10 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'bingx': '0.2.0',
   'gtrade': '0.1.0',
   'bitstamp': '0.2.0',
+  'gmx': '0.1.0',
 }
 
-NEW_IN_SDK_5_1 = {'okx', 'bingx', 'pacifica', 'edgex', 'gtrade'}
+NEW_IN_SDK_5_1 = {'okx', 'bingx', 'pacifica', 'edgex', 'gtrade', 'gmx'}
 
 
 def dependencies(path: Path) -> list[str]:

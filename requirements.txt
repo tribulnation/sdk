@@ -33,3 +33,4 @@ pytest-asyncio
 -e packages/impl/bingx/pkg
 -e packages/impl/gtrade/pkg
 -e packages/impl/bitstamp/pkg
+-e packages/impl/gmx/pkg

@@ -1,0 +1,47 @@
+# auth = false means market data works on a credential-free (`public = true`) account;
+# account reads need a wallet's address, and orders its private key.
+
+[support.market]
+support = "partial"
+auth = false
+kinds = ["perp"]
+methods = [
+  "depth", "depth_stream", "rules", "fees", "tickers", "perp_stats", "index", "query_order", "open_orders",
+  "trades_history", "trades_stream", "position", "perp_position", "collateral",
+  "collateral_id", "leverage", "set_leverage", "available_notional",
+  "remaining_position_limit",
+  "place_order", "place_orders", "cancel_order", "cancel_orders", "cancel_open_orders",
+]
+note = "Orders have run on GMX's testnet only, with small sizes; none has been placed on Arbitrum itself. Market data is tested on both. Perpetuals on Arbitrum whose pool has native USDC as its short token; one asset can have several markets, one for each pool. Orders are `MARKET` only. An order against a position closes it and never opens the other side, and none fills worse than its price: GMX cancels it instead, and keeps part of the fee. Before trading, approve GMX's router to spend the wallet's USDC, and set a leverage with `set_leverage`. Keep USDC for fees besides the collateral: every order pays one, closes too, so a wallet without USDC cannot close. GMX quoted about 0.28 USDC to open and 0.42 to close, whatever the size, besides 0.04% or 0.06% of the size on most markets. Part comes back as WETH and ETH. An order that would pay more than `max_order_fee`, 2 USDC by default, is refused, closes included. In an unbalanced pool a close can be refused, with nothing sent: a smaller size or a looser price does not help. Give every order your own `client_order_id`, closes included: only the same order with the same id retries one whose outcome is unknown. A market order cannot be cancelled in its first 300 seconds. `depth` and `depth_stream` are GMX's price impact as levels, not resting orders: indicative, before fees, and for opening only; the testnet has none. `tickers` have no bid or ask. No candles or funding methods: longs and shorts pay different rates, which are in `rules().details`. `perp_position` has no liquidation price, and the margins of `collateral` are always 0, so neither warns of a liquidation. Fills leave out funding, borrowing and the cost of sending, so they do not add up to the P&L."
+
+# Credential modes (ADR 0042). Public (`public = true`, no address): market data only. The
+# wallet's address alone adds every account read and the Report; its private key, orders.
+# `remaining_position_limit` is the pool's, not the wallet's, and needs no credentials.
+
+[support.report]
+support = "partial"
+auth = true
+methods = ["snapshot"]
+note = "Snapshots of one wallet on Arbitrum, from the address alone: its USDC and WETH, the collateral of positions and of resting orders, and positions by market id. The wallet's ETH is not included, although orders leave some there. It raises while a market order is pending, whose USDC is in neither place, for a position on a market not served or with another collateral, and for a market with a long and a short. The USDC and WETH are the wallet's own: leave GMX or the wallet out when adding this to a Report of the same address on Arbitrum. History is not supported."
+
+[ids]
+asset = "symbol"
+market = "`arbitrum-usdc:<index>/USD [<long token>-<short token>]` (`arbitrum-usdc:ETH/USD [WETH-USDC]`): the chain and collateral, then GMX's own symbol, which names the pool."
+note = "`USDC` is the collateral and fee asset (`USDC.SG` on the testnet); a Report also has `WETH`. `kPEPE` and the other `k` names are priced and sized per 1 token, not per 1000."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+# Public-only qualification (ADR 0072): the tracked `gmx` account is public, so its account
+# reads and Report are `public_only` exclusions. `address_methods` still says what the
+# address serves.
+[qualification.market]
+min_mode = "public"
+note = "No private-data tests for GMX: release evidence runs a public account."
+address_methods = [
+  "fees", "open_orders", "query_order", "trades_history", "position", "perp_position",
+  "leverage", "available_notional", "collateral_id", "remaining_position_limit",
+]
+
+# Evidence reads `collateral` on a market, where it is a position's own bucket; the
+# exchange's is covered by `collateral_id`.
+[qualification.market.unsupported]
+arbitrum-usdc = ["collateral"]
