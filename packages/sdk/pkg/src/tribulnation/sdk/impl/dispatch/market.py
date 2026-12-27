@@ -12,6 +12,7 @@ from tribulnation.sdk.impl.accounts import (
   Bingx,
   Bit2Me,
   Bitget,
+  Bitstamp,
   Bybit,
   Coinbase,
   Deribit,
@@ -38,6 +39,7 @@ from tribulnation.sdk.impl.factories import (
   bingx,
   bit2me,
   bitget,
+  bitstamp,
   bybit,
   coinbase,
   deribit,
@@ -159,6 +161,10 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.gtrade.market`."""
     return gtrade.market(account, id)
 
+  def bitstamp(self, account: Bitstamp, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.bitstamp.market`."""
+    return bitstamp.market(account, id)
+
   def dispatch(self, account: Account, id: str) -> TradingVenue:
     """Build the surface of the account's venue."""
     match account.venue:
@@ -210,5 +216,7 @@ class MarketDispatch:
         return self.bingx(account, id)
       case 'gtrade':
         return self.gtrade(account, id)
+      case 'bitstamp':
+        return self.bitstamp(account, id)
       case _:
         raise ValueError(f'Unsupported venue: {account.venue}')

@@ -48,6 +48,10 @@ CREDENTIAL_OVERRIDES = {
     'address': '$PACIFICA_ADDRESS',
     'private_key': '$PACIFICA_PRIVATE_KEY',
   },
+  'bitstamp': {
+    'api_key': '$BITSTAMP_API_KEY',
+    'api_secret': '$BITSTAMP_API_SECRET',
+  },
   'evedex': {
     'api_key': '$EVEDEX_API_KEY',
     'private_key': '$EVEDEX_PRIVATE_KEY',
@@ -117,6 +121,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Evedex,
     Okx,
     GTrade,
+    Bitstamp,
   )
 
   classes: dict[str, type[BaseAccount]] = {
@@ -143,6 +148,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'okx': Okx,
     'bingx': Bingx,
     'gtrade': GTrade,
+    'bitstamp': Bitstamp,
     'extended': Extended,
     'deribit': Deribit,
   }

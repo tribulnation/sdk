@@ -22,6 +22,7 @@ from .binance import BinanceUrls as BinanceUrls, Binance as Binance
 from .bingx import Bingx as Bingx
 from .bit2me import Bit2Me as Bit2Me
 from .bitget import Bitget as Bitget
+from .bitstamp import Bitstamp as Bitstamp
 from .bybit import Bybit as Bybit
 from .coinbase import Coinbase as Coinbase
 from .deribit import Deribit as Deribit
@@ -68,6 +69,7 @@ Account = _Annotated[
   | Okx
   | Bingx
   | GTrade
+  | Bitstamp
   | Evm,
   _pydantic.Discriminator('venue'),
 ]
