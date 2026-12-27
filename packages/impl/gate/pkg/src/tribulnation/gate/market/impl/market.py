@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from typing_extensions import (
-  Any,
   AsyncContextManager,
   AsyncGenerator,
   AsyncIterable,
@@ -14,7 +13,6 @@ from typing_extensions import (
   Awaitable,
   Callable,
   ClassVar,
-  Literal,
   NoReturn,
   Sequence,
 )
@@ -35,7 +33,7 @@ from tribulnation.sdk.market import (
 
 from .mixin import VenueMixin
 
-RESOLUTION = timedelta(seconds=1)
+SECOND = timedelta(seconds=1)
 """The resolution of Gate's candle bounds, which are both inclusive."""
 
 
@@ -70,11 +68,6 @@ class GateTradingMarket(VenueMixin, Market):
   """Gate's name of the pair or the contract."""
 
   @property
-  @abstractmethod
-  def exchange_id(self) -> Literal['spot', 'perp']:
-    """`spot` or `perp`."""
-
-  @property
   def market_id(self) -> str:
     """Gate's name of the pair or the contract, such as `BTC_USDT`."""
     return self.symbol
@@ -82,7 +75,7 @@ class GateTradingMarket(VenueMixin, Market):
   @abstractmethod
   async def open_book(
     self,
-  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[Any]]]:
+  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
     """Open the market's channel of books: the stream, and what closes it."""
 
   @abstractmethod
@@ -108,7 +101,7 @@ class GateTradingMarket(VenueMixin, Market):
     """
     check_levels(levels)
     subscription = self.cache.books.setdefault(
-      (self.exchange_id, self.symbol), Subscription[Book].of(self.open_book)
+      self.id, Subscription[Book].of(self.open_book)
     )
     async with subscription.subscribe(
       queue_size=queue_size, overflow=overflow
@@ -134,7 +127,9 @@ class GateTradingMarket(VenueMixin, Market):
     """One page per request. Gate refuses a range that is all in the future."""
     end = max(start, min(end, datetime.now(timezone.utc)))
     for lower, upper in candle_windows(start, end, interval, size=self.CANDLES_PAGE):
-      rows = await self.candle_page(interval, start=lower, end=upper - RESOLUTION)
+      # Gate drops the fraction of a second, and has nothing between equal bounds.
+      last = max(upper - datetime.resolution, lower + SECOND)
+      rows = await self.candle_page(interval, start=lower, end=last)
       if kept := [row for row in rows if lower <= row.time < upper]:
         yield kept
 

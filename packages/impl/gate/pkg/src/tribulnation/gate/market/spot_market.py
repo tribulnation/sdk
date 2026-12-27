@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from typing_extensions import Any, AsyncIterable, Awaitable, Callable, Literal, Sequence
+from typing_extensions import AsyncIterable, Awaitable, Callable, Literal, Sequence
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -20,7 +20,7 @@ from .impl import parse
 from .impl.market import GateTradingMarket, check_levels, needs_account
 from .impl.mixin import LISTING_TTL
 from .impl.rules import spot_rules
-from .impl.streams import merged_books, translated
+from .impl.streams import merged_books
 
 BOOK_LEVELS = 100
 """The most levels per side of `depth`. Gate sends up to 5000, but above 100 from a copy that
@@ -68,10 +68,10 @@ class GateSpotMarket(GateTradingMarket, SpotMarket):
   @wrap_exceptions
   async def open_book(
     self,
-  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[Any]]]:
+  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
     """Open the pair's channel of books."""
     stream = await self.client.streams.spot.obu(self.symbol, level=400)
-    return translated(merged_books(stream, UNIT)), stream.unsubscribe
+    return merged_books(stream, UNIT), stream.unsubscribe
 
   async def candle_page(
     self, interval: CandleInterval, *, start: datetime, end: datetime

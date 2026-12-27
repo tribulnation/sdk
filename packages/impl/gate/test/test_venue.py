@@ -56,6 +56,12 @@ async def test_markets(
   assert len(pairs.calls) + len(contracts.calls) == 1
 
 
+async def test_only_usdt_contracts(venue: GateMarket, contracts: Answers):
+  """Those settled in BTC are not asked for: their size is not an amount of coins."""
+  await (await venue.exchange('perp')).markets()
+  assert contracts.calls == [{'args': ('usdt',)}]
+
+
 async def test_spot_rules(spot: SpotMarket, pair: dict[str, Any], pairs: Answers):
   """Steps come from Gate's numbers of decimals."""
   rules = await spot.rules()

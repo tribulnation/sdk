@@ -74,6 +74,7 @@ async def test_a_fetched_spot_book(
   await spot.depth(levels=5)
   await spot.depth(levels=1000)
   assert [call['limit'] for call in books.calls] == [100, 5, 100]
+  assert books.calls[0]['currency_pair'] == 'BTC_USDT'
 
 
 async def test_a_fetched_perp_book(
@@ -86,7 +87,7 @@ async def test_a_fetched_perp_book(
   assert sides(await perp.depth()) == ([(100, '0.03')], [])
   await perp.depth(levels=1000)
   assert [call['limit'] for call in books.calls] == [300, 300]
-  assert books.calls[0]['settle'] == 'usdt'
+  assert (books.calls[0]['contract'], books.calls[0]['settle']) == ('BTC_USDT', 'usdt')
 
 
 async def test_levels_are_positive(spot: SpotMarket):
@@ -123,7 +124,6 @@ async def test_updates_change_the_book(
   ('messages', 'error'),
   [
     ([snapshot(), push(7, 7)], NetworkError),
-    ([push(6, 6)], NetworkError),
     ([snapshot(), typed.ValidationError('unreadable')], ValidationError),
     ([snapshot(), typed.NetworkError('dropped')], NetworkError),
   ],
@@ -135,14 +135,15 @@ async def test_a_broken_stream_ends_and_can_start_again(
   messages: list[Any],
   error: type[Exception],
 ):
-  """A lost or unreadable message never leaves a wrong book. A new subscription works."""
-  channel = Channel([messages, [snapshot()]])
+  """A lost or unreadable message never leaves a wrong book. A new subscription works,
+  even if it first gets what was left of the old one."""
+  channel = Channel([messages, [push(6, 6), snapshot()]])
   monkeypatch.setattr(client.streams.spot, 'obu', channel)
   with pytest.raises(error):
     await read(spot, 9)
   [book] = await read(spot, 1)
   assert len(book.bids) == 2
-  assert len(channel.subscribed) == 2
+  assert channel.subscribed == 2 * [{'args': ('BTC_USDT',), 'level': 400}]
 
 
 async def test_readers_share_one_subscription(

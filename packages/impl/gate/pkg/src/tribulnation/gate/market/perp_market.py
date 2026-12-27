@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from typing_extensions import (
-  Any,
   AsyncIterable,
   AsyncIterator,
   Awaitable,
@@ -34,7 +33,7 @@ from .impl import parse
 from .impl.market import GateTradingMarket, check_levels, needs_account
 from .impl.mixin import LISTING_TTL
 from .impl.rules import perp_rules
-from .impl.streams import merged_books, translated
+from .impl.streams import merged_books
 
 BOOK_LEVELS = 300
 """The most levels per side of `depth`."""
@@ -89,12 +88,12 @@ class GatePerpMarket(GateTradingMarket, PerpMarket):
   @wrap_exceptions
   async def open_book(
     self,
-  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[Any]]]:
+  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
     """Open the contract's channel of books."""
     stream = await self.client.streams.futures.obu(
       self.symbol, level=400, settle='usdt'
     )
-    return translated(merged_books(stream, self.size)), stream.unsubscribe
+    return merged_books(stream, self.size), stream.unsubscribe
 
   async def candle_page(
     self, interval: CandleInterval, *, start: datetime, end: datetime
@@ -144,9 +143,10 @@ class GatePerpMarket(GateTradingMarket, PerpMarket):
     self, start: datetime | None, end: datetime | None
   ) -> AsyncIterator[Sequence[FundingRate]]:
     """The pages back from `end` until `start`, which is not sent: Gate refuses one older
-    than 180 days, and serves the same rates without it."""
+    than 180 days, and serves the same rates without it. Its own end is exclusive."""
+    to = None if end is None else end + timedelta(seconds=1)
     pages = self.client.futures.funding_rate_history_paged(
-      self.symbol, settle='usdt', to=end
+      self.symbol, settle='usdt', to=to
     )
     async for page in pages.via(self.call_gate):
       kept = [row for row in page if start is None or row['t'] >= start]

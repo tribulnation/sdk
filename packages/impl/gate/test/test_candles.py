@@ -27,8 +27,12 @@ def perp_row(time: datetime) -> dict[str, Any]:
 
 
 def between(from_: datetime, to: datetime) -> list[datetime]:
-  """The minutes that Gate answers with: both bounds, and the one `from_` is in."""
-  start = from_.replace(second=0, microsecond=0)
+  """The minutes that Gate answers with: both bounds, in whole seconds, and the one that
+  `from_` is in. Nothing between equal bounds, as Gate does for contracts."""
+  from_, to = from_.replace(microsecond=0), to.replace(microsecond=0)
+  if from_ == to:
+    return []
+  start = from_.replace(second=0)
   return [start + i * MINUTE for i in range((to - start) // MINUTE + 1)]
 
 
@@ -57,6 +61,7 @@ async def test_spot(client: Gate, monkeypatch: pytest.MonkeyPatch, spot: SpotMar
   assert (candle.open, candle.high, candle.low, candle.close) == (10, 12, 9, 11)
   assert (candle.volume, candle.quote_volume) == (2, 22)
   assert sizes(rows) == [1000, 500]
+  assert (rows.calls[0]['args'], rows.calls[0]['interval']) == (('BTC_USDT',), '1m')
 
 
 async def test_perp(client: Gate, monkeypatch: pytest.MonkeyPatch, perp: PerpMarket):
@@ -69,6 +74,12 @@ async def test_perp(client: Gate, monkeypatch: pytest.MonkeyPatch, perp: PerpMar
   assert (candle.open, candle.high, candle.low, candle.close) == (10, 12, 9, 11)
   assert (candle.volume, candle.quote_volume) == (2, 22)
   assert sizes(rows) == [2000, 500]
+  call = rows.calls[0]
+  assert (call['args'], call['settle'], call['interval']) == (
+    ('BTC_USDT',),
+    'usdt',
+    '1m',
+  )
 
 
 async def test_a_start_inside_a_candle(
@@ -79,6 +90,17 @@ async def test_a_start_inside_a_candle(
   monkeypatch.setattr(client.spot, 'candlesticks', rows)
   candles = await spot.candles('1m', NOW + MINUTE / 2, NOW + 3 * MINUTE)
   assert [c.time for c in candles] == [NOW + MINUTE, NOW + 2 * MINUTE]
+
+
+@pytest.mark.parametrize('before', [timedelta(0), MINUTE])
+async def test_an_end_just_after_an_opening(
+  client: Gate, monkeypatch: pytest.MonkeyPatch, perp: PerpMarket, before: timedelta
+):
+  """The candle that has just opened is there, even alone."""
+  monkeypatch.setattr(client.futures, 'candlesticks', Answers(perp_rows))
+  candles = await perp.candles('1m', NOW - before, NOW + timedelta(milliseconds=500))
+  assert candles[-1].time == NOW
+  assert len(candles) == 1 + before // MINUTE
 
 
 async def test_the_future_is_not_asked(

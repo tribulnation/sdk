@@ -56,12 +56,15 @@ async def test_perp_tickers(
     'volume_24h': Decimal(500),
     'volume_24h_quote': Decimal(50),
   }
-  monkeypatch.setattr(client.futures, 'tickers', Answers([row]))
+  rows = Answers([row])
+  monkeypatch.setattr(client.futures, 'tickers', rows)
   exchange = await venue.perp_exchange('perp')
   ticker = (await exchange.tickers())['BTC_USDT']
   assert (ticker.last, ticker.bid, ticker.bid_qty) == (10, 9, 2)
   assert (ticker.ask, ticker.ask_qty) == (None, None)
   assert (ticker.base_volume_24h, ticker.quote_volume_24h) == (5, 50)
+  assert await exchange.tickers(['NOPE']) == {}
+  assert rows.calls[0] == {'args': ('usdt',)}
 
 
 async def test_statistics(venue: GateMarket, contracts: Answers):
@@ -100,13 +103,14 @@ async def test_past_rates(
   client: Gate, monkeypatch: pytest.MonkeyPatch, perp: PerpMarket
 ):
   """Both bounds are inclusive, and nothing older than `start` is asked for."""
-  pages = [[NOW, NOW - 8 * HOUR], [NOW - 16 * HOUR, NOW - 24 * HOUR], [NOW - 32 * HOUR]]
+  times = [NOW - 8 * i * HOUR for i in range(5)]
   asked: list[int] = []
-  bounds: list[Any] = []
 
-  def paged(*_: Any, settle: str, to: datetime | None) -> Any:
-    """Three pages, recording which are asked for."""
-    bounds.append(to)
+  def paged(contract: str, *, settle: str, to: datetime | None) -> Any:
+    """Pages of two rates before `to`, recording which are asked for."""
+    assert (contract, settle) == ('BTC_USDT', 'usdt')
+    before = [time for time in times if to is None or time < to]
+    pages = [before[i : i + 2] for i in range(0, len(before), 2)]
 
     async def fetch(page: int) -> Any:
       """One page and the next one's number."""
@@ -118,9 +122,8 @@ async def test_past_rates(
 
   monkeypatch.setattr(client.futures, 'funding_rate_history_paged', paged)
   rates = await perp.funding_rates(NOW - 16 * HOUR, NOW)
-  times = [NOW, NOW - 8 * HOUR, NOW - 16 * HOUR]
-  assert [(r.time, r.rate) for r in rates] == [(time, time.hour) for time in times]
-  assert (asked, bounds) == ([0, 1], [NOW])
+  assert [(r.time, r.rate) for r in rates] == [(time, time.hour) for time in times[:3]]
+  assert asked == [0, 1]
   assert len(await perp.funding_rates()) == 5
   with pytest.raises(ValueError):
     perp.funding_rates(datetime(2026, 1, 1))

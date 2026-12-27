@@ -547,7 +547,7 @@ async def collateral_id(market_id: str, /) -> str:
 # %% [markdown]
 # ## `available_notional`
 #
-# Fetch the maximum notional position you can open right now: the free
+# Fetch the maximum notional position you can open right now: the free collateral times the leverage.
 
 
 # %%
@@ -563,7 +563,7 @@ async def available_notional(
 # %% [markdown]
 # ## `remaining_position_limit`
 #
-# Fetch how much more position the venue lets the account open on a market, per
+# Fetch how much more position the venue lets the account open on a market, per side.
 
 
 # %%

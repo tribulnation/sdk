@@ -4,7 +4,7 @@ and the live books."""
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from typing_extensions import Literal, Mapping
+from typing_extensions import Mapping
 from typed_gate import Gate
 from typed_gate.futures.schemas import Contract
 from typed_gate.spot.schemas import CurrencyPair
@@ -15,8 +15,6 @@ from tribulnation.gate.core import Mixin, wrap_exceptions
 
 LISTING_TTL = timedelta(hours=1)
 """How long the lists of markets are reused."""
-CONTRACTS = 'contracts'
-"""`SharedReads` key of the list of contracts, which also has their prices and funding."""
 
 
 @dataclass
@@ -27,10 +25,10 @@ class Cache:
   """Root SDK account key; `None` when built directly, reporting the venue ID instead."""
   reads: SharedReads = field(default_factory=SharedReads)
   """Reads shared between markets and concurrent callers."""
-  books: dict[tuple[Literal['spot', 'perp'], str], Subscription[Book]] = field(
-    default_factory=dict[tuple[Literal['spot', 'perp'], str], Subscription[Book]]
+  books: dict[str, Subscription[Book]] = field(
+    default_factory=dict[str, Subscription[Book]]
   )
-  """One upstream book per market, by exchange and ID."""
+  """One upstream book per market, by full market ID."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -97,4 +95,4 @@ class VenueMixin(Mixin):
       rows = await self.call_gate(lambda: self.client.futures.contracts('usdt'))
       return {row['name']: row for row in rows}
 
-    return await self.cache.reads.read(CONTRACTS, fetch, ttl=ttl)
+    return await self.cache.reads.read('contracts', fetch, ttl=ttl)

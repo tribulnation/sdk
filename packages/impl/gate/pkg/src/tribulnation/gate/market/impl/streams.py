@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from typing_extensions import AsyncIterable, AsyncIterator, TypeVar
+from typing_extensions import AsyncIterable, AsyncIterator
 from typed_gate.streams.futures.obu import ObuMessage as PerpBookMessage
 from typed_gate.streams.spot.obu import ObuMessage as SpotBookMessage
 from tribulnation.sdk.core import NetworkError
@@ -11,13 +11,14 @@ from tribulnation.sdk.market import Book
 from tribulnation.gate.core import wrap_exceptions
 from . import parse
 
-T = TypeVar('T')
 
-
+@wrap_exceptions
 async def merged_books(
   messages: AsyncIterable[SpotBookMessage | PerpBookMessage], size: Decimal
 ) -> AsyncIterator[Book]:
   """The whole book after each message: a full one replaces it, another changes it.
+
+  Updates before the first full one are left over from a subscription that just ended.
 
   Args:
     size: Base units per unit of Gate's sizes.
@@ -34,7 +35,9 @@ async def merged_books(
     )
     if row.get('full'):
       current = levels
-    elif last is not None and row.get('U') == last + 1:
+    elif last is None:
+      continue
+    elif row.get('U') == last + 1:
       current.update(levels)
     else:
       raise NetworkError(
@@ -43,10 +46,3 @@ async def merged_books(
       )
     last = row['u']
     yield current.frozen()
-
-
-@wrap_exceptions
-async def translated(stream: AsyncIterable[T]) -> AsyncIterator[T]:
-  """The same stream, raising the SDK's errors."""
-  async for item in stream:
-    yield item

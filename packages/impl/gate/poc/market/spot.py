@@ -111,27 +111,6 @@ print({m: len((await depth(m)).bids) for m in MARKETS})
 
 
 # %%
-def merge(
-  book: Book,
-  *,
-  bids: Iterable[tuple[Decimal, Decimal]],
-  asks: Iterable[tuple[Decimal, Decimal]],
-  time: datetime,
-  size: Decimal,
-  full: bool,
-) -> Book:
-  """The book after a message of the `obu` channel: levels of size 0 go."""
-  levels = Book(
-    bids=[Book.Entry(price, qty * size) for price, qty in bids],
-    asks=[Book.Entry(price, qty * size) for price, qty in asks],
-    time=time,
-  )
-  if full:
-    return levels
-  book.update(levels)
-  return book
-
-
 @asynccontextmanager
 async def depth_stream(
   market_id: str,
@@ -148,14 +127,15 @@ async def depth_stream(
       row = message['result']
       full = row.get('full', False)
       assert full or row.get('U') == last + 1, 'skipped updates'
-      book = merge(
-        book,
-        bids=row.get('b', []),
-        asks=row.get('a', []),
+      levels = Book(
+        bids=[Book.Entry(price, qty) for price, qty in row.get('b', [])],
+        asks=[Book.Entry(price, qty) for price, qty in row.get('a', [])],
         time=row['t'],
-        size=Decimal(1),
-        full=full,
       )
+      if full:
+        book = levels
+      else:
+        book.update(levels)
       last = row['u']
       yield book.frozen()
 
