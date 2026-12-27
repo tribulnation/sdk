@@ -298,6 +298,8 @@ def order_params(
       'validFromTime': 0,
     },
     'orderType': change.type,
+    # A close turns a long's profit into USDC. Its price has no limit of its own: the only
+    # one GMX takes is on the whole payout, and would cancel the close.
     'decreasePositionSwapType': 0 if opens else 1,
     'isLong': change.is_long,
     'shouldUnwrapNativeToken': False,

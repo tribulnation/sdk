@@ -59,7 +59,8 @@ What it covers:
 3. Account: fees, positions, open orders, order queries, fills (history and stream), and the USDC
    the wallet can spend.
 4. Trading: `MARKET` orders. An order against a position closes it, and none fills worse than its
-   price. In an unbalanced pool a close can be refused, at any size and price, until other traders
+   price. That price does not cover the swap of a long's profit into USDC, which has no limit. In
+   an unbalanced pool a close can be refused, at any size and price, until other traders
    even it out.
 
 `Report` snapshots one wallet by address:

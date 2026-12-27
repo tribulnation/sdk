@@ -126,6 +126,8 @@ response = await market.place_order(order, confirm=timedelta(seconds=30))
 - **An order never fills worse than `price`.** One that would now raises `OrderRejected`, with
   nothing sent, closes too. It fills 2 to 5 seconds after it is placed, at the oracle's price of
   then, and GMX cancels it if that is worse. So leave some room.
+- **`price` does not cover the swap of a long's profit**: see
+  [Closing a long in profit](#closing-a-long-in-profit).
 - `place_order` waits until the order is on the chain, about 2 seconds, not until it fills. Pass
   `confirm` to wait for the fill; without it, `filled_qty` is `None`.
 - **An order against a position closes it**, and never opens the other side. What exceeds the
@@ -159,10 +161,10 @@ response = await market.place_order(order, confirm=timedelta(seconds=30))
 - A market order cannot be cancelled for its first 300 seconds, and normally ends within seconds.
   `cancel_order` raises `BadRequest` for it. Limit and stop orders placed elsewhere show in
   `open_orders` and can be cancelled. That takes seconds, costs a fee in USDC too, and raises
-  `NetworkError` when the order is not cancelled after 30 seconds: it can still execute. In the
+  `NetworkError` when its end was not seen in 30 seconds: it may still execute. In the
   first 8 seconds or so of an order GMX does not know it yet: the cancel raises `ApiError`, and the
-  order is still open, so try again.
-  `cancel_open_orders` leaves market orders alone.
+  order may still be open, so try again. `cancel_orders` raises the first error while the other
+  cancels go on. `cancel_open_orders` leaves market orders alone.
 
 `place_order` reads `settings['gmx']`:
 
@@ -192,6 +194,26 @@ Only that id can retry an order whose outcome is unknown.
 - `ApiError`, `RateLimited` and `AuthError` mean that nothing was sent: place the order again, with
   the same id.
 - An order without an id gets a random one. Placed again without it, it is a new order.
+
+### Closing a long in profit
+
+GMX pays a long's profit in the pool's long token (WETH, BTC and so on), and the close swaps it
+to USDC in the same pool, at the oracle's price less a fee of 0.05% or 0.07% and a price impact.
+**That swap has no limit, neither from your `price` nor from GMX.**
+
+- **It can cost up to the whole profit**, counted before fees and funding. Those are then paid from
+  what is left, and from the collateral if that is not enough.
+- **What it costs.** With GMX's figures of 2026-12-27, a profit of 10,000 USD would lose about 0.1%
+  of it on `BTC/USD [BTC-USDC]`, 0.2% on `ETH/USD [WETH-USDC]`, 0.4% on the median market and 2% on
+  the worst. The closes of the 45 days before paid 0.05% in the median, and 6.1% at most.
+- Others can move the pool before your order executes. Small markets that share WETH or BTC with
+  the big ones cost the most.
+- **If GMX cannot make the swap, the close still goes through and the profit arrives in the long
+  token.** The SDK does not sell it, and the Report counts only USDC and WETH.
+- Shorts have no such swap: their profit is already in USDC.
+
+The SDK sets no limit because the only one GMX takes is on the whole payout: below it GMX would
+cancel the close, and you would keep the position.
 
 ### When a close is refused
 
@@ -307,7 +329,7 @@ One read after a fill failed, because the testnet's public node answered an erro
 **Not tested:**
 
 - Any order on Arbitrum itself, and what one really costs there: the figures above are quotes.
-- Larger sizes, and a busy network.
+- Larger sizes, the swap of a large profit into USDC, and a busy network.
 - An order whose outcome stays unknown: only against a copy of GMX's answers.
 - A liquidation.
 

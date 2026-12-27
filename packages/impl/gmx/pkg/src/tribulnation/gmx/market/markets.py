@@ -261,9 +261,9 @@ class GMXPerpMarket(Public, PerpMarket):
       BadRequest: It is a market order: GMX does not cancel one for 300 seconds, and
         executes or cancels it by itself.
       ApiError: The cancel was not sent, or GMX refused it, as it can for an order made
-        seconds ago. The order is still open: try again.
-      NetworkError: GMX was not reached, or the cancel was requested and the order is not
-        cancelled yet.
+        seconds ago. The order may still be open: try again.
+      NetworkError: GMX was not reached, or the order's end was not seen in 30 seconds: it
+        may be cancelled, and may still execute.
     """
     return await cancels.cancel_order(self.shared, self.symbol, id=id)
 

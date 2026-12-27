@@ -183,6 +183,20 @@ async def end_of(shared: Shared, key: str) -> TradeAction | None:
   return next((row for row in await events_of(shared, key) if is_end(row)), None)
 
 
+async def just_created(shared: Shared, listing: Listing, key: str) -> bool:
+  """Whether GMX's indexer has an order of the wallet on this market as open, and so new
+  that a node may not show it yet."""
+  events = await events_of(shared, key)
+  if not events or any(is_end(row) for row in events):
+    return False
+  first = events[-1]
+  return (
+    first['account'].lower() == shared.require_address().lower()
+    and first['marketAddress'] == listing.address
+    and datetime.now(timezone.utc) - first['timestamp'] <= LAG
+  )
+
+
 def rejection_of(sent: Sent, end: TradeAction) -> OrderRejected | None:
   """The error for an order that was cancelled; `None` when it was executed."""
   if end['eventName'] == 'OrderCancelled':

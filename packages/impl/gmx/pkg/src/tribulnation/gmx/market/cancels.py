@@ -18,7 +18,7 @@ from tribulnation.sdk.core import (
   RateLimited,
 )
 
-from ..core import Shared
+from ..core import Shared, wrap_exceptions
 from ..sent import LIFETIME
 from . import lookup, prepare
 from .fee import check_fee, fee_of
@@ -51,16 +51,31 @@ async def cancel_order(shared: Shared, symbol: str, *, id: str) -> object:
       'executes or cancels it by itself, normally in seconds'
     )
   if not kinds:
+    if await lookup.just_created(shared, listing, id):
+      raise ApiError(
+        f'GMX order {id} is seconds old and not among the open ones: the node may not '
+        'show it yet, or it just ended. Nothing was sent, try again'
+      )
     raise OrderNotFound(f'GMX has no open order {id} on {shared.market_id(symbol)}')
   try:
     await send_cancel(shared, id)
-  except (
-    BadRequest
-  ) as error:  # Its API can know a new order seconds after the chain does.
-    raise ApiError(f'GMX refused to cancel {id}, still open: {error}') from error
+  except BadRequest as error:
+    # It ended, or is so new that GMX's API does not know it yet.
+    try:
+      end = await lookup.end_of(shared, id)
+    except Error as unread:
+      log.warning('GMX order %s was not looked up: %s', id, unread)
+      end = None
+    if end is not None:
+      shared.forget_account()
+      raise OrderNotFound(f'GMX order {id} was over before the cancel') from error
+    raise ApiError(
+      f'GMX refused to cancel {id}, which may still be open: {error}'
+    ) from error
   return await wait_cancelled(shared, id)
 
 
+@wrap_exceptions
 async def send_cancel(shared: Shared, id: str):
   """Sign the cancel of an order and send it once."""
   client, owner = shared.client, shared.require_key()
@@ -113,8 +128,8 @@ async def wait_cancelled(shared: Shared, id: str) -> object:
       return end
     if loop.time() > limit:
       raise NetworkError(
-        f'The cancel of GMX order {id} was requested, and it is not cancelled yet: it '
-        'can still execute'
+        f'Whether GMX order {id} was cancelled is unknown: its end was not seen in '
+        f'{CANCEL_WAIT:.0f} seconds. It may still execute'
       )
     await asyncio.sleep(lookup.POLL)
 

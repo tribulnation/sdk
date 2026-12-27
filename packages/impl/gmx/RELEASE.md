@@ -18,7 +18,8 @@ First release. Requires SDK >=5.1.0,<6 and typed-gmx >=0.1.0.
    itself. **Not checked**: any order or its real cost on Arbitrum, larger sizes, a liquidation, and
    an order whose outcome stays unknown, which is only tested against a copy of GMX's answers.
 3. Orders are `MARKET` only. An order against a position closes it, and none fills worse than its
-   price. They take `settings['gmx']['reduce_only']`. Give every order your own
+   price. That price does not cover the swap of a long's profit into USDC, which has no limit. They
+   take `settings['gmx']['reduce_only']`. Give every order your own
    `client_order_id`: only that id retries one whose outcome is unknown.
 4. The wallet needs USDC approved to GMX's router, and USDC for fees besides the collateral, also
    to close. An order that would pay more than `max_order_fee`, 2 USDC by default, is refused.

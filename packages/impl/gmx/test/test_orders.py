@@ -2,6 +2,7 @@
 sent turns out to be."""
 
 import asyncio
+import time
 from datetime import timedelta
 from decimal import Decimal
 
@@ -825,7 +826,7 @@ async def test_a_cancel(trader: GMXPerpMarket, wallet: Wallet):
 async def test_a_cancel_that_was_not_seen(trader: GMXPerpMarket, wallet: Wallet):
   """The order can still execute."""
   wallet.orders, wallet.keeper = [resting(5)], 'waits'
-  with pytest.raises(NetworkError, match='not cancelled yet'):
+  with pytest.raises(NetworkError, match='is unknown'):
     await trader.cancel_order(key_of(5))
 
 
@@ -850,7 +851,7 @@ async def test_a_cancel_over_the_cap_is_not_sent(trader: GMXPerpMarket, wallet: 
 async def test_a_cancel_of_an_order_just_made(trader: GMXPerpMarket, wallet: Wallet):
   """GMX does not know it yet. A `BadRequest` would say that it is a market order."""
   wallet.orders, wallet.keeper, wallet.indexed = [resting(5)], 'cancels', False
-  with pytest.raises(ApiError, match='still open') as caught:
+  with pytest.raises(ApiError, match='still be open') as caught:
     await trader.cancel_order(key_of(5))
   assert not isinstance(caught.value, BadRequest) and wallet.submissions == []
   wallet.indexed = True
@@ -892,6 +893,82 @@ async def test_cancel_open_orders_tries_all(
 ):
   """And then raises."""
   wallet.keeper, wallet.orders = 'waits', [resting(5), resting(6)]
-  with pytest.raises(NetworkError, match='not cancelled yet'):
+  with pytest.raises(NetworkError, match='is unknown'):
     await trader.cancel_open_orders()
   assert len(wallet.submissions) == 2
+
+
+@pytest.mark.parametrize('ended', ['OrderExecuted', 'OrderCancelled'])
+@pytest.mark.parametrize('at_submit', [False, True])
+async def test_a_cancel_refused_because_the_order_ended(
+  trader: GMXPerpMarket, wallet: Wallet, ended: str, at_submit: bool
+):
+  """The chain still showed it when the cancel began."""
+  wallet.orders = [resting(5)]
+  wallet.event(wallet.orders[0], ended)
+  if at_submit:
+    wallet.submit_status, wallet.arrives = 400, False
+  else:
+    wallet.indexed = False
+  with pytest.raises(OrderNotFound, match='over before'):
+    await trader.cancel_order(key_of(5))
+  with pytest.raises(OrderNotFound, match='over before'):
+    await trader.cancel_open_orders()
+
+
+async def test_a_refused_cancel_without_the_indexer(
+  venue: Venue, trader: GMXPerpMarket, wallet: Wallet
+):
+  """The refusal is what the caller has to know."""
+  wallet.orders, wallet.indexed = [resting(5)], False
+  venue.failing['POST /graphql'] = 500
+  with pytest.raises(ApiError, match='refused to cancel.*may still be open'):
+    await trader.cancel_order(key_of(5))
+
+
+async def test_a_cancel_refused_on_submit(trader: GMXPerpMarket, wallet: Wallet):
+  """The order is still there."""
+  wallet.orders, wallet.submit_status, wallet.arrives = [resting(5)], 400, False
+  with pytest.raises(ApiError, match='may still be open') as caught:
+    await trader.cancel_order(key_of(5))
+  assert not isinstance(caught.value, (BadRequest, OrderNotFound))
+  assert len(wallet.submissions) == 1
+
+
+async def test_a_cancel_whose_answer_was_lost(trader: GMXPerpMarket, wallet: Wallet):
+  """It is followed, not sent again."""
+  wallet.orders, wallet.keeper, wallet.submit_status = [resting(5)], 'cancels', 500
+  await trader.cancel_order(key_of(5))
+  assert len(wallet.submissions) == 1
+
+
+@pytest.mark.parametrize(
+  ('market', 'age', 'error'),
+  [
+    (ETH_MARKET, 0, 'seconds old'),
+    (ETH_MARKET, 60, 'no open order'),
+    (WETH, 0, 'no open order'),
+  ],
+)
+async def test_a_cancel_of_an_order_the_node_does_not_show(
+  trader: GMXPerpMarket, wallet: Wallet, market: str, age: int, error: str
+):
+  """The node can be behind for a new order of this market. An older one is gone."""
+  wallet.event(resting(5, market=market), 'OrderCreated')
+  wallet.events[0]['timestamp'] = int(time.time()) - age
+  with pytest.raises(ApiError, match=error) as caught:
+    await trader.cancel_order(key_of(5))
+  assert isinstance(caught.value, OrderNotFound) == (error == 'no open order')
+  assert wallet.submissions == []
+
+
+async def test_a_cancel_with_a_malformed_request_id(
+  trader: GMXPerpMarket, wallet: Wallet, monkeypatch: pytest.MonkeyPatch
+):
+  """An error of the SDK, and nothing sent."""
+  wallet.orders = [resting(5)]
+  quote: dict[str, object] = {**wallet.quote(), 'requestId': '0x' + 'ab' * 16}
+  monkeypatch.setattr(wallet, 'quote', lambda: quote)
+  with pytest.raises(ApiError, match='not 32 hex digits'):
+    await trader.cancel_order(key_of(5))
+  assert wallet.submissions == []
