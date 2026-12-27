@@ -44,9 +44,18 @@ accounts and API keys.
   `collateral_id()` is `<account>:perp`. That wallet also takes some tokenized stocks as
   collateral. Funds move between it and the spot wallet only by a transfer.
 - Spot assets are Ondo Perps' own symbols, such as `<account>:spot:SPY` and
-  `<account>:spot:USDC`. `SPY` is not the token itself: prices and sizes count shares, held
-  as the token `SPYon`, and one token is `sharesMultiplier` shares (1.0118 on 2026-12-26).
-  The multiplier is in Ondo Perps' market list, and grows as dividends are reinvested.
+  `<account>:spot:USDC`.
+- **Spot stocks and funds count shares, not tokens.** `SPY` is held as the token `SPYon`, and
+  one token is `sharesMultiplier` shares: 1.0118 for `SPY` and 8 for `SNDK` on 2026-12-27.
+  Prices, sizes and balances here are all in shares. The price of a token is the share price
+  times the multiplier, and tokens are shares divided by it. The multiplier is in Ondo Perps'
+  market list, and grows as dividends are reinvested.
+- **13 spot markets are not in the catalogue in this first release,** because one token is more
+  than one share: `SPY`, `QQQ`, `SNDK`, `NVDA`, `GOOGL`, `MU`, `EFV`, `MRVL`, `BMNR`,
+  `AAPL`, `AVGO`, `TSM` and `SKHY`, each against USDC. The SDK still serves them under Ondo
+  Perps' own ids, in shares, but the
+  [Tribulnation Catalogue](https://catalogue.tribulnation.com) does not say which token they
+  stand for.
 - Order ids are Ondo Perps' strings.
 
 ## Semantics

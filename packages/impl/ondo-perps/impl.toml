@@ -24,7 +24,7 @@ note = "Not implemented."
 [ids]
 asset = "symbol"
 market = "Ondo Perps' market name: `XAU-USD.P` under `perp`, `SPY-USDC` under `spot`."
-note = "Perpetuals are quoted in USD and settle in `USDC`. A spot asset is Ondo Perps' own symbol: `SPY` counts share equivalents of the token `SPYon`, by the `sharesMultiplier` in the market list."
+note = "Perpetuals are quoted in USD and settle in `USDC`. A spot asset is Ondo Perps' own symbol. Stocks and funds count shares, not tokens: `SPY` is held as the token `SPYon`, and one token is `sharesMultiplier` shares, from the market list. The 13 spot markets where that is more than one are not in the catalogue yet."
 
 # Release qualification of account reads (ADR 0042); not shown in the support matrix.
 # Public-only qualification (ADR 0072).
