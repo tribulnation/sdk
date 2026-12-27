@@ -312,3 +312,15 @@ async def test_an_invalid_order_among_several(spot: SpotMarket, spot_orders: Ans
   good, bad = await spot.place_orders([ORDER, {**ORDER, 'qty': 0}])
   assert not isinstance(good, Exception) and isinstance(bad, ValueError)
   assert len(spot_orders.calls) == 1
+
+
+async def test_a_contract_that_changed_its_size(
+  perp: PerpMarket, perp_orders: Answers, contract: dict[str, Any]
+):
+  """The open market would read its position in the old size: it must be opened again."""
+  contract['quanto_multiplier'] = Decimal('0.1')
+  with pytest.raises(ValueError, match='open the market again'):
+    await perp.rules(refetch=True)
+  with pytest.raises(ValueError, match='open the market again'):
+    await perp.place_order(ORDER)
+  assert not perp_orders.calls

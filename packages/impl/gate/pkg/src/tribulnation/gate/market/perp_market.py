@@ -38,7 +38,7 @@ from .impl.errors import NO_ORDER
 from .impl.mixin import LISTING_TTL, MODES_TTL, find
 from .impl.perp_account import GatePerpAccount
 from .impl.orders import gate_settings, native_order, perp_request
-from .impl.rules import contract_size, perp_rules
+from .impl.rules import perp_rules
 from .impl.streams import merged_books, perp_fills
 
 BOOK_LEVELS = 300
@@ -220,15 +220,14 @@ class GatePerpMarket(GatePerpAccount):
     contract = await self.listed(ttl=LISTING_TTL)
     native = native_order(order, perp_rules(contract))
     await self.trading_account(ttl=MODES_TTL)
-    size = contract_size(contract)
-    request = perp_request(native, self.symbol, size=size, settings=venue)
+    request = perp_request(native, self.symbol, size=self.size, settings=venue)
 
     async def send(deadline: datetime) -> parse.Placed:
       """Send it."""
       row = await self.client.futures.create_order(
         request, settle='usdt', x_gate_exptime=deadline
       )
-      return parse.perp_placed(row, size)
+      return parse.perp_placed(row, self.size)
 
     return trading.ReadyOrder(client_order_id=native.client_order_id, send=send)
 

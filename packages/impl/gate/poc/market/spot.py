@@ -14,7 +14,6 @@ from typing_extensions import (
   AsyncGenerator,
   AsyncIterable,
   Collection,
-  Iterable,
   Mapping,
   Sequence,
 )

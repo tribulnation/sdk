@@ -135,7 +135,7 @@ class GatePerpExchange(VenueMixin, PerpExchange):
     See `GatePerpMarket.trades_history`.
 
     Raises:
-      MissingData: Gate gives no size for the contract of a fill.
+      MissingData: Gate does not list the contract of a fill.
     """
     if market_id is not None:
       market = await self.market(market_id)

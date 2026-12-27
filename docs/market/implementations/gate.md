@@ -207,7 +207,7 @@ at the same time, so keep a batch within that.
   when their order ended: a fill of an order that is still open, or that ended after `end`,
   may not be there. Read the window again after the order ends, with a later `end`.
 - For the whole exchange, `trades_history(None, ...)` and `funding_payments(None, ...)` have
-  delisted markets too. A fill of a contract whose size Gate does not give raises
+  delisted markets too. A fill of a contract that Gate does not list raises
   `MissingData`.
 - Gate serves about 101,000 spot fills per 30 days, counted back from `end`, and refuses the
   rest, which raises. Ask for shorter windows if you have more.

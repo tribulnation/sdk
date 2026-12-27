@@ -24,6 +24,7 @@ from . import account
 from .errors import NO_CHANGE, NO_POSITION, error_code
 from .market import GateTradingMarket
 from .mixin import FUTURES_ACCOUNT, LISTING_TTL, MODES_TTL, POSITIONS, find
+from .rules import contract_size
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -34,11 +35,16 @@ class GatePerpAccount(GateTradingMarket, PerpMarket):
     """The contract in Gate's lists, which every market shares.
 
     Raises:
-      ValueError: It is in none.
+      ValueError: It is in none, or its size is no longer the one that this market was
+        opened with.
     """
     row = await self.find_contract(self.symbol, ttl=ttl)
     if row is None:
       raise ValueError(f'Unknown Gate contract: {self.symbol}')
+    if contract_size(row) != self.size:
+      raise ValueError(
+        f'The size of Gate contract {self.symbol} changed: open the market again'
+      )
     return row
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:

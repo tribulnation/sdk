@@ -65,7 +65,7 @@ REFUSED = [
   'REDUCE_EXCEEDED',
   'EXPIRED_ORDER',
 ]
-"""Written out again: a label added to the package must be added here on purpose."""
+"""Written out again, so that a label dropped from the package fails here."""
 IN_DOUBT = [
   'INTERNAL',
   'SERVER_ERROR',
