@@ -115,7 +115,7 @@ asyncio.run(main())
 - One exchange, `perp`. Market ids are Phoenix's symbols, unchanged and case-sensitive:
   `SOL`, `TSLA`, `kBONK`.
 - The quote, funding and fee asset is `USDC`. Collateral can also be other assets, by symbol
-  (`SOL`, `cbBTC`).
+  (such as `SOL`, `cbBTC` and `JitoSOL`).
 - An order that rests or rested has its price and sequence number as its id, such as
   `100.5:2804`. One that never rested has the signature of its transaction.
 - `query_order` and the cancels take both, and find the resting order of a signature, which

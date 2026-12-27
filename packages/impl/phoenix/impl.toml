@@ -26,7 +26,7 @@ note = "Snapshots of a wallet's first trader account, from its address: cross ma
 [ids]
 asset = "symbol"
 market = "Phoenix's symbol, case-sensitive (`SOL`, `TSLA`, `kBONK`)."
-note = "`USDC` is the quote, funding and fee asset. Collateral can also be other assets, by symbol (`SOL`, `cbBTC`)."
+note = "`USDC` is the quote, funding and fee asset. Collateral can also be other assets, by symbol (such as `SOL`, `cbBTC` and `JitoSOL`)."
 
 # Release qualification of account reads (ADR 0042); not shown in the support matrix.
 [qualification.market]
