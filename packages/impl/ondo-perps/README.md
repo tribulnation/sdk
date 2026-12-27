@@ -50,7 +50,8 @@ sandbox from `ONDO_PERPS_SANDBOX_API_KEY` and `ONDO_PERPS_SANDBOX_API_SECRET`.
    filled on arrival.
 8. Perpetual margin is one cross-margin wallet, apart from the spot wallet.
 
-Orders and account reads were checked on the sandbox only.
+Orders and account reads were checked on the sandbox only. Not seen yet: a funding payment,
+a spot fee other than zero and a maker fill.
 
 See [Ondo Perps Market](../../../docs/market/implementations/ondo-perps.md) for account
 configuration through `MarketSDK` and venue-specific semantics.

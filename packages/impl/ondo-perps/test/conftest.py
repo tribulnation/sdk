@@ -44,6 +44,11 @@ def iso(time: datetime) -> str:
   return time.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
 
 
+def milliseconds(time: str) -> int:
+  """A time as Ondo Perps writes it, in milliseconds."""
+  return int(datetime.fromisoformat(time).timestamp() * 1000)
+
+
 class Fake:
   """What the venue answers, which a test can change, and what it was asked."""
 
@@ -127,7 +132,11 @@ class Fake:
     return self.page(rows, query)
 
   def page(self, rows: list[dict[str, Any]], query: dict[str, str]) -> Any:
-    """One page of `rows`; the cursor is a position in the list."""
+    """One page of the `rows` from `startTime` until before `endTime`, whole milliseconds;
+    the cursor is a position in the list."""
+    first, last = query.get('startTime'), query.get('endTime')
+    if first is not None and last is not None:
+      rows = [r for r in rows if int(first) <= milliseconds(r['time']) < int(last)]
     at, size = int(query.get('cursor') or 0), int(query['limit'])
     after = str(at + size) if at + size < len(rows) else ''
     info = {'prevCursor': '', 'nextCursor': after}
@@ -145,12 +154,12 @@ class Fake:
         channel = {'channel': frame['channel']} if 'channel' in frame else {}
         await ws.send(json.dumps({'type': ACKNOWLEDGED[frame['op']], **channel}))
 
-  async def push(self, channel: str, *rows: dict[str, Any]):
-    """Push `rows` on `channel` of the last connection."""
+  async def push(self, channel: str, *rows: dict[str, Any], sequence: int = 1):
+    """Push `rows` on `channel` of the last connection, numbered `sequence`."""
     update: dict[str, Any] = {
       'type': 'update',
       'channel': channel,
-      'sequence': 1,
+      'sequence': sequence,
       'data': rows,
     }
     await self.sockets[-1].send(json.dumps(update))

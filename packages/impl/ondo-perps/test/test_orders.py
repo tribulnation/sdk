@@ -96,6 +96,20 @@ async def test_settings_that_cannot_be_honoured(
   assert fake.writes == []
 
 
+async def test_replace_keeps_the_settings(venue: OndoPerpsMarket, fake: Fake):
+  """The cancel, then the new order, reduce-only when asked."""
+  fake.replies[f'DELETE {PERP_ORDERS}/A1'] = result(order_row(status='canceled'))
+  fake.replies[f'POST {PERP_ORDERS}'] = result(order_row('A2'))
+  market = await venue.market(PERP)
+  response = await market.replace_order('A1', LIMIT, settings=REDUCE_ONLY)
+  assert response.id == 'A2'
+  assert [path for path, _ in fake.writes] == [
+    f'DELETE {PERP_ORDERS}/A1',
+    f'POST {PERP_ORDERS}',
+  ]
+  assert fake.writes[1][1]['reduceOnly'] is True
+
+
 @pytest.mark.parametrize('market', [PERP, SPOT])
 @pytest.mark.parametrize(
   'status,code,raised',

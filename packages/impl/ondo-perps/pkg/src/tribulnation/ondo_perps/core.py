@@ -36,6 +36,7 @@ from typed_ondo_perps.streams.private.fills import FillsUpdate
 from typed_ondo_perps.streams.spot_private.fills import SpotFillsUpdate
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
+  NetworkError,
   MissingData,
   ManagedResource,
   SharedReads,
@@ -75,20 +76,36 @@ def missing(market: str, field: str) -> MissingData:
   )
 
 
-def upstream(manager: Callable[[], StreamManager[T, Any, Any]]) -> Subscription[T]:
+Fills = TypeVar('Fills', FillsUpdate, SpotFillsUpdate)
+"""A stream message of new fills, which are all of one market."""
+
+
+def fills_upstream(
+  manager: Callable[[], StreamManager[Fills, Any, Any]],
+) -> Subscription[Fills]:
   """Share one client subscription, opened with its first subscriber and closed with its
-  last, translating its exceptions."""
+  last, translating its exceptions.
+
+  Its stream raises `NetworkError` when Ondo Perps skipped a message, which it numbers by
+  market: a fill is missing. A lower number is a restart of the count.
+  """
 
   @wrap_exceptions
-  async def connect() -> Subscription.Context[T]:
+  async def connect() -> Subscription.Context[Fills]:
     """Subscribe on the client's one WebSocket connection."""
     stream = await manager()
 
     @wrap_exceptions
-    async def items() -> AsyncIterator[T]:
-      """Every message."""
-      async for item in stream:
-        yield item
+    async def items() -> AsyncIterator[Fills]:
+      """Every message, as long as none is missing."""
+      seen: dict[str, int] = {}
+      async for update in stream:
+        if update['data']:
+          market, number = update['data'][0]['market'], update['sequence']
+          if number > seen.get(market, number) + 1:
+            raise NetworkError(f'Ondo Perps skipped fills of {market}')
+          seen[market] = number
+        yield update
 
     return Subscription.Context(items(), wrap_exceptions(stream.unsubscribe))
 
@@ -126,12 +143,12 @@ class Shared(SDK):
   @cached_property
   def perp_fills(self) -> Subscription[FillsUpdate]:
     """The account's one upstream of perpetual fills, every market."""
-    return upstream(self.client.streams.private.fills)
+    return fills_upstream(self.client.streams.private.fills)
 
   @cached_property
   def spot_fills(self) -> Subscription[SpotFillsUpdate]:
     """The account's one upstream of spot fills, every market."""
-    return upstream(self.client.streams.spot_private.fills)
+    return fills_upstream(self.client.streams.spot_private.fills)
 
   def resources(self) -> Iterable[AsyncContextManager[object]]:
     """The client owns every connection."""

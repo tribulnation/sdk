@@ -5,7 +5,7 @@ from typed_ondo_perps import BadRequest as ClientBadRequest
 from typed_ondo_perps.schemas import LimitOrder, Order as PerpRow, SpotLimitOrder
 from typed_ondo_perps.schemas import SpotOrder as SpotRow
 from tribulnation.sdk.core import OrderNotFound, OrderRejected, PositionLimitExceeded
-from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
+from tribulnation.sdk.market import Order, OrderState, Settings
 from tribulnation.sdk.util import to_decimal
 
 from ..core import Kind, Shared
@@ -101,11 +101,6 @@ async def place_order(
 def is_active(row: Row) -> bool:
   """Whether an order still rests."""
   return row['status'] not in ('fullyfilled', 'canceled')
-
-
-def order_response(row: Row) -> OrderResponse:
-  """What a placement answers: the id, and what filled on arrival."""
-  return OrderResponse(id=row['orderId'], filled_qty=row['filledSize'], details=row)
 
 
 async def cancel_order(shared: Shared, kind: Kind, id: str) -> Row:

@@ -71,7 +71,9 @@ async def set_leverage(shared: Shared, market: str, leverage: Decimal):
   maximum = max(bracket['maxLeverage'] for bracket in brackets)
   if value > maximum:
     raise ValueError(f'{market} allows leverage up to {maximum}, got {leverage}')
-  await shared.call(
-    lambda: shared.client.positions.set_leverage(market, leverage=str(value))
-  )
-  shared.reads.forget(('leverage', market))
+  try:
+    await shared.call(
+      lambda: shared.client.positions.set_leverage(market, leverage=str(value))
+    )
+  finally:  # a failed request may have changed it too
+    shared.reads.forget(('leverage', market))

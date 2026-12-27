@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
+import logging
 
 from typing_extensions import (
   Any,
@@ -43,6 +44,8 @@ from tribulnation.sdk.util import inactive_fill, wait_final
 from ..core import COLLATERAL, FUNDING_INTERVAL, Kind, missing
 from . import account, books, history, orders
 from .common import Public
+
+log = logging.getLogger(__name__)
 
 
 def parse_fees(rate: FeeRate) -> Fees:
@@ -180,7 +183,9 @@ class NativeMarket(Public, Market):
       order,
       reduce_only=self.reduce_only(settings),
     )
-    response = orders.order_response(row)
+    response = OrderResponse(
+      id=row['orderId'], filled_qty=row['filledSize'], details=row
+    )
     if orders.is_active(row):
       return await wait_final(
         response, lambda: inactive_fill(self, response.id), confirm
@@ -192,7 +197,10 @@ class NativeMarket(Public, Market):
     self, id: str, order: Order, *, settings: Settings = {}
   ) -> OrderResponse:
     """Cancel, then place. Settings the market does not take raise `ValueError` before
-    the cancel, so the resting order stays."""
+    the cancel, so the resting order stays.
+
+    Give `order` a new client order id or none: with the resting order's own, the cancel
+    goes through, the placement raises `BadRequest` and nothing rests."""
     self.reduce_only(settings)
     return await super().replace_order(id, order, settings=settings)
 
@@ -313,6 +321,7 @@ class OndoPerpMarket(NativeMarket, PerpMarket):
       BadRequest: Ondo Perps refused it, as when the margin does not cover it.
     """
     await account.set_leverage(self.shared, self.symbol, leverage)
+    log.info('%s: leverage set to %s', self.id, leverage)
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
     """The signed position, its entry price and Ondo Perps' liquidation estimate."""

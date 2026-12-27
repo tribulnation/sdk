@@ -8,7 +8,7 @@ import pytest
 from typing_extensions import Any
 
 from tribulnation.ondo_perps import OndoPerpsMarket
-from tribulnation.sdk.core import BadRequest
+from tribulnation.sdk.core import ApiError, BadRequest, NetworkError
 from tribulnation.sdk.market import Balance, PerpPosition, Trade
 
 from .conftest import Fake, fill_row, iso, result
@@ -116,7 +116,8 @@ async def test_collateral(venue: OndoPerpsMarket, fake: Fake):
   )
   held = await (await venue.perp.market(BTC)).perp_collateral()
   assert held.equity == Decimal('9.822985')
-  assert held.free_collateral + held.initial_margin == held.equity
+  assert held.free_collateral == Decimal('9.373231')
+  assert held.initial_margin == Decimal('0.449754')
   assert held.maintenance_margin == Decimal('0.224877')
   assert held.leverage == Decimal('4.185676') / held.equity
   assert held.margin_mode == 'cross'
@@ -144,6 +145,17 @@ async def test_set_leverage(venue: OndoPerpsMarket, fake: Fake):
   await market.set_leverage(Decimal(7))
   await market.leverage(ttl=HOUR)
   assert fake.writes == [('POST /v1/perps/leverage', {'market': BTC, 'leverage': '7'})]
+  assert len(fake.asked('/v1/perps/leverage')) == 2
+
+
+async def test_leverage_after_an_unknown_outcome(venue: OndoPerpsMarket, fake: Fake):
+  """It may have changed, so the next read is a new one."""
+  market = await venue.perp.market(BTC)
+  await market.leverage(ttl=HOUR)
+  fake.fail(502)
+  with pytest.raises(ApiError):
+    await market.set_leverage(Decimal(7))
+  await market.leverage(ttl=HOUR)
   assert len(fake.asked('/v1/perps/leverage')) == 2
 
 
@@ -236,11 +248,24 @@ async def test_trades_stream(
   symbol = market.partition(':')[2]
   found = await venue.market(market)
   async with found.trades_stream() as first, found.trades_stream() as second:
-    await fake.push(
-      channel, fill_row('1', START, market='OTHER'), fill_row('2', START, market=symbol)
-    )
+    await fake.push(channel, fill_row('1', START, market='OTHER'))
+    await fake.push(channel, fill_row('2', START, market=symbol))
     for stream in (first, second):
       trade = await asyncio.wait_for(anext(aiter(stream)), 5)
       assert trade.id == '2'
   subscribed = [f['channel'] for f in fake.frames if f['op'] == 'subscribe']
   assert subscribed == [channel]
+
+
+async def test_a_skipped_fill_ends_the_stream(venue: OndoPerpsMarket, fake: Fake):
+  """Numbers count by market. One that repeats or starts again is no gap."""
+  market = await venue.perp.market(BTC)
+  async with market.trades_stream() as stream:
+    trades = aiter(stream)
+    await fake.push('fillsPerps', fill_row('x', START, market='OTHER'), sequence=9)
+    for sequence in (4, 5, 5, 1, 2):
+      await fake.push('fillsPerps', fill_row(str(sequence), START), sequence=sequence)
+      assert (await asyncio.wait_for(anext(trades), 5)).id == str(sequence)
+    await fake.push('fillsPerps', fill_row('late', START), sequence=4)
+    with pytest.raises(NetworkError, match='skipped'):
+      await asyncio.wait_for(anext(trades), 5)

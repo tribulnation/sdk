@@ -44,9 +44,10 @@ accounts and API keys.
   `collateral_id()` is `<account>:perp`. That wallet also takes some tokenized stocks as
   collateral. Funds move between it and the spot wallet only by a transfer.
 - Spot assets are Ondo Perps' own symbols, such as `<account>:spot:SPY` and
-  `<account>:spot:USDC`. Order ids are Ondo Perps' strings. `SPY` is not the token itself: prices and sizes count shares, held
+  `<account>:spot:USDC`. `SPY` is not the token itself: prices and sizes count shares, held
   as the token `SPYon`, and one token is `sharesMultiplier` shares (1.0118 on 2026-12-26).
   The multiplier is in Ondo Perps' market list, and grows as dividends are reinvested.
+- Order ids are Ondo Perps' strings.
 
 ## Semantics
 
@@ -80,11 +81,18 @@ accounts and API keys.
   plus initial margin is the equity. The maintenance margin is that of the open positions,
   the one Ondo Perps liquidates on; resting orders are left out. Its `leverage` is computed from
   the positions at the mark price, because Ondo Perps rounds its own figure to one decimal.
+  Tokenized stocks held as collateral count at Ondo Perps' value after its haircut, so
+  `equity` is then below what the wallet is worth.
 - A position's `liquidation_price` is `None` where Ondo Perps gives none: the margin covers any
   move.
 - `leverage()` is the account's setting on the market. `set_leverage` takes whole multiples
   up to the market's maximum and applies to an open position too.
 - What resting spot orders hold is in a balance's `total`, not in its `free`.
+
+- `trades_stream` raises `NetworkError` when Ondo Perps skipped a message, which its numbers
+  show: read what is missing from `trades_history`.
+- A fill's fee is before any rebate, such as a referral discount, which Ondo Perps credits
+  apart. The rebate is in `details`.
 
 ## Orders
 
@@ -94,7 +102,9 @@ accounts and API keys.
   `confirm`.
 - `settings={'ondo-perps': {'reduce_only': True}}` makes a perpetual order reduce-only, on the
   sandbox too (the key is always `ondo-perps`). One that is larger than the position is
-  refused, not cut. On spot, and for any other `ondo-perps` setting, `ValueError` is raised
+  refused, not cut. So is one that does not fit next to your other closing orders. While it
+  rests, Ondo Perps shrinks or cancels it when the position shrinks, or when a better
+  priced closing order takes its room. On spot, and for any other `ondo-perps` setting, `ValueError` is raised
   before anything is sent.
 - A refused placement raises `OrderRejected`, nothing resting. One that would take the
   position past the market's largest raises `PositionLimitExceeded`. A reused
@@ -103,12 +113,22 @@ accounts and API keys.
   this order may rest.
 - Ondo Perps never takes a `client_order_id` twice, not even that of a closed order. It has at
   most 64 letters, digits, dashes and underscores.
-- `replace_order` cancels, then places. Ondo Perps documents a native amend, but refused it on
+- Ondo Perps refuses a buy priced too far above its reference price, or a sell too far below:
+  the oracle price on spot, the mark price on perpetuals. A `MARKET` order with a price
+  outside that band can be refused whole rather than fill up to the band.
+- A new order never matches your own: Ondo Perps cancels your resting orders it would cross,
+  those of your other subaccounts included.
+- `replace_order` cancels, then places. Give the new order a new `client_order_id` or none:
+  with the old one, the cancel goes through, the placement raises `BadRequest` and nothing
+  rests. Ondo Perps documents a native amend, but refused it on
   the account it was tried on.
 - `open_orders` and `query_order` leave a position's take profit and stop loss out, and
   `cancel_open_orders` does not cancel them, nor a running TWAP.
-- `cancel_all_after` raises `NotSupported`. Ondo Perps cancels orders when a connection that
-  asked for it drops, which is not a timer that can be set. Resting orders survive a
+- An account that Ondo Perps limits to its delayed spot orders cannot place any here: they are
+  refused with `OrderRejected`.
+- `cancel_all_after` raises `NotSupported`. Ondo Perps has a switch of its own, on the
+  WebSocket only: it cancels the account's open orders when the connection that armed it
+  sends nothing for a set time. The package does not use it, so resting orders survive a
   disconnect.
 
 ## Checked
@@ -116,7 +136,9 @@ accounts and API keys.
 Market data is checked on live and on the sandbox. Everything that needs an account is checked
 on the sandbox only (2026-12-27): orders, cancels, `reduce_only`, `set_leverage`, fills and
 their stream, positions, margin and balances, with small cycles on `ETH-USD.P` and
-`SLV-USDC`. Not seen: a funding payment, a spot fee other than zero, and a maker fill.
+`SLV-USDC`. Not seen: a funding payment, a spot fee other than zero, a maker fill and a fee rebate.
+The price band, the cancelling of your own crossing orders, the shrinking of reduce-only
+orders and the delayed spot orders are from Ondo Perps' documentation, not tested.
 
 <!-- next -->
 

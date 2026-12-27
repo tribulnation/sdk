@@ -39,7 +39,8 @@ def signed(size: Decimal, side: Literal['buy', 'sell']) -> Decimal:
 
 def parse_trade(f: Fill | SpotFill, kind: Kind) -> Trade:
   """A fill of the account. A perpetual's fee is in USDC, a spot one in the asset
-  received: the base of a buy, USDC of a sell."""
+  received: the base of a buy, USDC of a sell. A rebate Ondo Perps credits apart is left
+  out, and stays in `details`."""
   if kind == 'perp':
     fee_asset = COLLATERAL
   else:

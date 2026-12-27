@@ -12,7 +12,6 @@ from tribulnation.sdk.market import (
   CandleInterval,
   ExchangeFundingPayment,
   ExchangeTrade,
-  FundingPayment,
   FundingRate,
   Trade,
   candle_windows,
@@ -141,6 +140,10 @@ async def trades_stream(
   """Fan out the account's new fills of one kind, filtered to one market.
 
   The bounded queue holds every market's fills, since they share one upstream.
+
+  Raises:
+    NetworkError: While iterating: the connection dropped, or Ondo Perps skipped a
+      message. Read what is missing from the history.
   """
 
   async def trades(
