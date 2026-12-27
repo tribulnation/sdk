@@ -321,44 +321,6 @@ fill's time, and the adapter walks `matches` by hand with `idx` instead.
 
 ## typed-phoenix
 
-### `orderSequenceNumber` is two different numbers under one name
-
-`trader.state`, `OrderPlaced.sequence`, `OrderReduced.sequence` and `contract.orders.cancel`
-use the book's own sequence number, which for a bid counts down from 2**64. `trader.trades_v2`,
-`trader.orders_v2` and `trader.order_history` give `2**64 - 1 - sequence` for a bid. The
-fields' docs do not say so, and a cancel sent with the histories' number succeeds and cancels
-nothing.
-
-`schemas.py` (`PlacedOrder`):
-
-```python
-  orderSequenceNumber: int
-  """What identifies the order, with its price and market."""
-```
-
-- Kind: wrong-doc
-- Condition: bids only; both agree for asks
-- Observed (2026-12-27): a resting BTC bid is `18446744073632944704` in `trader.state`, that is
-  `76606911` once turned round, while `order_history` lists the same wallet's previous bids as
-  `76606910` and `76606909`. A fill that is `194168` in `trades_v2` is `18446744073709357447`
-  in the events of its transaction
-- Blocks: nothing. `pkg/src/tribulnation/phoenix/market/common.py` (`book_sequence`) converts
-- Suggestion (unverified): say it in the docs of the three endpoints, or decode them to the
-  book's number
-
-### Fill prices carry binary rounding noise
-
-`trades_v2` and the `tradeHistory` of `streams.trader_state` send prices such as
-`676.1500000000001` for an order at 676.15. The client passes the digits on and does not
-mention it. As the price is half of what identifies an order, a maker fill then names an order
-that does not exist.
-
-- Kind: wrong-doc
-- Observed (2026-12-27): 52 of the 88 maker fills compared with their order differ from its
-  price, all in the last digits; none do after rounding to 12 digits
-- Blocks: nothing. `pkg/src/tribulnation/phoenix/market/history.py` (`clean`) rounds
-- Suggestion (unverified): document it on `price`
-
 ### No public way to tell a program's error from Solana's
 
 `ApiError.code` and `Receipt.error.code` hold either the name of a Phoenix program error
