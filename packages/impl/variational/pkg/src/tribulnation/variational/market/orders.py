@@ -9,7 +9,7 @@ from uuid import uuid4
 import asyncio
 import logging
 
-from typing_extensions import TypeVar
+from typing_extensions import Any, TypeVar
 from typed_variational import BadRequest as ClientBadRequest
 from typed_variational.orders.cancel_batch import CanceledOrders
 from typed_variational.orders.place import LimitOrder
@@ -37,13 +37,15 @@ FINAL = ('filled', 'rejected', 'canceled')
 OVER = ('order_filled', 'order_rejected')
 """Codes of a cancel that came too late."""
 PAUSE = 1.0
-"""Seconds between two requests about a `MARKET` order: the venue allows few a minute."""
+"""Seconds before the second request of a kind about a `MARKET` order; then it doubles."""
 FILL_READS = 2
 """Reads a `MARKET` order gets to fill, one per `PAUSE`, before it is cancelled."""
 CANCEL_TRIES = 3
 """Cancels sent until one is answered."""
-FINAL_READS = 10
+FINAL_READS = 4
 """Reads after the cancel until the order is over: it may be executing."""
+WINDOW = 60.0
+"""Seconds in which the venue gives back all the request weight an account spent."""
 
 
 def reduce_only(settings: Settings) -> bool:
@@ -132,18 +134,36 @@ def response(row: OrderRow) -> OrderResponse:
   )
 
 
+async def back_off(failure: Error, *, pause: float = 0) -> None:
+  """Wait `pause` seconds, or longer if the venue asked for it: it bans clients that go
+  on over its limit. A 429 that names no time waits a whole `WINDOW`.
+
+  Raises:
+    Error: `failure`, when the venue asks for more than a `WINDOW`, as in a ban.
+  """
+  reply: Any = failure.args[1] if len(failure.args) > 1 else None
+  asked = reply.get('retry_after_ms') if isinstance(reply, dict) else None
+  if isinstance(asked, (int, float, Decimal)):
+    pause = max(pause, float(asked) / 1000)
+  elif isinstance(failure, RateLimited):
+    pause = WINDOW
+  if pause > WINDOW:
+    raise failure
+  await asyncio.sleep(pause)
+
+
 async def attempt(
   request: Callable[[], Awaitable[T]], *, until: Callable[[T], bool], times: int
 ) -> T:
-  """Send `request` up to `times`, one per `PAUSE`, until an answer passes `until`.
+  """Send `request` up to `times`, until an answer passes `until`.
 
   Raises:
-    Error: The last failure, when no answer did.
+    Error: The last answer was a failure, or did not pass.
   """
-  failure: Error = ApiError('the order is still not over')
+  failure: Error = ApiError('no request was sent')
   for n in range(times):
     if n > 0:
-      await asyncio.sleep(PAUSE)
+      await back_off(failure, pause=PAUSE * 2 ** (n - 1))
     try:
       answer = await request()
     except Error as exc:
@@ -151,6 +171,7 @@ async def attempt(
     else:
       if until(answer):
         return answer
+      failure = ApiError('the order is not over')
   raise failure
 
 
@@ -163,33 +184,32 @@ async def withdraw(shared: Shared, client_id: str) -> OrderRow:
   """Cancel an order and read it until it is over. It may have filled first.
 
   Raises:
-    OrderNotFound: Variational does not know the order.
     Error: No cancel was answered, or the order was not over in time: it may still rest
       or fill.
   """
+
+  async def cancel() -> OrderRow | None:
+    """Cancel it; `None` when it is executing or over, and has to be read."""
+    try:
+      return await shared.client.orders.cancel({'client_order_id': client_id})
+    except ClientBadRequest as exc:
+      if exc.code in (*OVER, 'order_queued'):
+        return None
+      raise
 
   async def read() -> OrderRow:
     """The order now."""
     page = await shared.call(
       lambda: shared.client.orders.list(client_order_id=client_id)
     )
+    if not page['results']:
+      raise ApiError('Variational does not list the order')
     return page['results'][0]
-
-  async def cancel() -> OrderRow:
-    """Cancel it, or read it when it is executing or over."""
-    try:
-      return await shared.client.orders.cancel({'client_order_id': client_id})
-    except ClientBadRequest as exc:
-      if exc.code in (*OVER, 'order_queued'):
-        return await read()
-      elif exc.code == 'order_not_found':
-        raise OrderNotFound(*exc.args) from exc
-      raise
 
   row = await attempt(
     lambda: shared.call(cancel), until=lambda _: True, times=CANCEL_TRIES
   )
-  if is_over(row):
+  if row is not None and is_over(row):
     return row
   await asyncio.sleep(PAUSE)
   return await attempt(read, until=is_over, times=FINAL_READS)
@@ -204,31 +224,34 @@ async def execute(shared: Shared, request: LimitOrder, client_id: str) -> OrderR
     ApiError: The order may still rest or fill. The message has its ids.
   """
   name = f'Variational order with client id {client_id}'
-  unknown: Error | None = None
   try:
     row = await send(shared, request)
   except (AuthError, OrderRejected, BadRequest, RateLimited):
     raise
   except Error as exc:
-    unknown = exc
+    row, failure = None, exc
   else:
     if is_over(row):
       return row
-    id = row['order_id']
-    name = f'Variational order {id} (client id {client_id})'
-    await asyncio.sleep(PAUSE)
-    try:
-      return await attempt(
-        lambda: shared.call(lambda: shared.client.orders.get(id)),
-        until=is_over,
-        times=FILL_READS,
-      )
-    except Exception:
-      pass  # It waits, or its state is unknown: either way it goes.
+    name = f'Variational order {row["order_id"]} (client id {client_id})'
+    failure = None
   try:
+    if row is not None:
+      id = row['order_id']
+      await asyncio.sleep(PAUSE)
+      try:
+        return await attempt(
+          lambda: shared.call(lambda: shared.client.orders.get(id)),
+          until=is_over,
+          times=FILL_READS,
+        )
+      except Error as exc:
+        failure = exc  # It waits, or its state is unknown: either way it goes.
+    if failure is not None:
+      await back_off(failure)
     return await withdraw(shared, client_id)
-  except Error as exc:
-    raise ApiError(f'{name} may still rest or fill', *exc.args) from (unknown or exc)
+  except Exception as exc:
+    raise ApiError(f'{name} may still rest or fill', *exc.args) from exc
 
 
 async def place_market(shared: Shared, request: LimitOrder) -> OrderResponse:

@@ -9,7 +9,7 @@ import json
 
 import pytest
 from typing_extensions import Any
-from tribulnation.sdk.core import AuthError, MissingData
+from tribulnation.sdk.core import ApiError, AuthError, MissingData
 from tribulnation.sdk.market import Book
 from tribulnation.variational import VariationalMarket
 from tribulnation.variational.market.markets import tick_size
@@ -336,3 +336,115 @@ async def test_without_an_api_key(venue: Venue):
 def test_tick_size(price: str, tick: str):
   """The steps of the examples in Variational's docs."""
   assert tick_size(PRECISION, price=Decimal(price)) == Decimal(tick)
+
+
+POSITION: Any = {
+  'symbol': 'BTC-PERP',
+  'size': '-2',
+  'entry_price': '110',
+  'mark_price': '100',
+  'liquidation_price': '150',
+  'leverage': '10',
+  'margin_mode': 'cross',
+  'initial_margin': '20',
+  'maintenance_margin': '10',
+  'unrealized_pnl': '20',
+  'realized_pnl': '0',
+  'cum_funding': '0',
+}
+MARGINS = {'initial_margin': '20', 'maintenance_margin': '10'}
+
+
+def account(venue: Venue, *, isolated: Any = (), **position: Any):
+  """Set the account: one position in BTC-PERP, another market's isolated one, and what is
+  set aside per market."""
+  row: Any = {**POSITION, **position}
+  other: Any = {**POSITION, 'symbol': 'XAU-SWAP', 'margin_mode': 'isolated'}
+  venue.answers['/v1/positions/BTC-PERP'] = row
+  venue.answers['/v1/positions'] = {'results': [row, other]}
+  venue.answers['/v1/account'] = {
+    'equity': '500',
+    'unrealized_pnl': '0',
+    **MARGINS,
+    'cross': {'balance': '400', 'available': '300', **MARGINS},
+    'isolated': isolated,
+  }
+
+
+@pytest.mark.asyncio
+async def test_position_and_cross_margin(venue: Venue):
+  """The pool leaves isolated markets out, and backs the whole exchange."""
+  account(venue)
+  async with venue.market(private_key='33' * 32) as sdk:
+    position = await sdk.perp.perp_position('BTC-PERP')
+    assert (position.size, position.entry_price) == (-2, 110)
+    assert position.liquidation_price == 150
+    pool = await sdk.perp.perp_collateral('BTC-PERP')
+    assert (pool.equity, pool.free_collateral, pool.margin_mode) == (400, 300, 'cross')
+    assert pool.leverage == Decimal('0.5')
+    assert await sdk.perp.perp_collateral() == pool
+    assert await sdk.perp.leverage('BTC-PERP') == 10
+
+
+@pytest.mark.asyncio
+async def test_isolated_margin(venue: Venue):
+  """The market's own bucket; before it has one, the pool it would draw on."""
+  bucket = {
+    'symbol': 'BTC-PERP',
+    'allocated': '40',
+    'balance': '50',
+    'available': '310',
+  }
+  account(venue, margin_mode='isolated', isolated=[{**bucket, **MARGINS}])
+  async with venue.market(private_key='33' * 32) as sdk:
+    margin = await sdk.perp.perp_collateral('BTC-PERP')
+    assert (margin.equity, margin.free_collateral, margin.leverage) == (50, 310, 4)
+    assert margin.margin_mode == 'isolated'
+    account(venue, margin_mode='isolated', size='0')
+    margin = await sdk.perp.perp_collateral('BTC-PERP')
+    assert (margin.equity, margin.free_collateral) == (0, 300)
+
+
+@pytest.mark.asyncio
+async def test_no_leverage_or_unknown_mode(venue: Venue):
+  """They raise instead of guessing."""
+  account(venue, leverage=None, margin_mode='portfolio')
+  async with venue.market(private_key='33' * 32) as sdk:
+    with pytest.raises(MissingData):
+      await sdk.perp.leverage('BTC-PERP')
+    with pytest.raises(ApiError):
+      await sdk.perp.perp_collateral('BTC-PERP')
+
+
+@pytest.mark.asyncio
+async def test_trades_history(venue: Venue):
+  """Every page, signed by side, liquidations included."""
+  start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+  path = '/v1/fills?symbol=BTC-PERP&start=1767225600000&end=1767229200000&limit=500'
+  fill: Any = {
+    'trade_id': 'a',
+    'order_id': 'uuid',
+    'client_order_id': 'bot:1',
+    'symbol': 'BTC-PERP',
+    'type': 'trade',
+    'side': 'sell',
+    'price': '100',
+    'size': '2',
+    'created_at': 1767226000000,
+  }
+  forced: Any = {**fill, 'trade_id': 'b', 'type': 'liquidation', 'side': 'buy'}
+  forced |= {'order_id': None, 'client_order_id': None}
+  venue.answers[path] = {'results': [fill], 'next': 'older'}
+  venue.answers[f'{path}&cursor=older'] = {'results': [forced]}
+  async with venue.market(private_key='33' * 32) as sdk:
+    market = await sdk.perp.market('BTC-PERP')
+    trades = await market.trades_history(start, start + timedelta(hours=1))
+  assert [(t.id, t.order_id, t.qty) for t in trades] == [
+    ('a', 'uuid', -2),
+    ('b', None, 2),
+  ]
+  assert (trades[0].client_order_id, trades[0].maker, trades[0].fee) == (
+    'bot:1',
+    False,
+    None,
+  )

@@ -38,7 +38,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [OKX](okx.md) — spot, linear swaps and X-Perps on one of four sites; spot or futures account mode to trade
 - [Pacifica](pacifica.md): spot and perpetuals; symbol market ids, an address for account reads, books of 10 levels a side
 - [RISEx](risex.md) — perpetuals; numeric market ids, address-only account reads, signer-key trading
-- [Variational](variational.md) — perpetuals and swaps, market data only; indicative books made from its quotes
+- [Variational](variational.md) — perpetuals and swaps; indicative books made from its quotes, orders that fill whole or not at all
 
 <!-- next -->
 

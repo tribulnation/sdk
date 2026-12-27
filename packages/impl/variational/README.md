@@ -12,8 +12,9 @@
   <em>Tribulnation SDK implementation for Variational perpetuals and swaps.</em>
 </p>
 
-Market data for [Variational](https://variational.io/)'s USDC perpetuals and swaps, built on
-`typed-variational`. Accounts and orders are not implemented yet.
+Trade [Variational](https://variational.io/)'s USDC perpetuals and swaps, built on
+`typed-variational`. What needs an API key follows the venue's published specification and
+has not run with a real key yet.
 
 ```python
 from tribulnation.variational import VariationalMarket
@@ -26,8 +27,8 @@ async with VariationalMarket.new(public=True) as venue:
 
 1. One exchange, `perp`, with the venue's symbols as market ids: `BTC-PERP`, `XAU-SWAP`.
 2. Without an API key: the market list, `depth`, `tickers` and `next_funding`.
-3. With one (`VariationalMarket.new('your_private_key')`), also `rules`, `index` and
-   `perp_stats`.
+3. With one (`VariationalMarket.new('your_private_key')`), also `rules`, `index`,
+   `perp_stats`, orders, positions, margin and fills.
 4. Variational has no order book. `depth` is made from its quotes for orders of 1,000,
    100,000 and sometimes 1,000,000 USDC. It is **indicative, not executable**, and usually
    up to 100 seconds old: check `Book.time`. A market without quotes, or with quotes more
@@ -38,3 +39,9 @@ async with VariationalMarket.new(public=True) as venue:
 7. The venue allows 10 public requests in 10 seconds per IP address, and each reads every
    market. `depth` shares one for 2 seconds; to read `next_funding` of many markets, pass it a
    `ttl`.
+8. An order fills whole or not at all, never worse than its price. `MARKET` is a limit order
+   at `price`, cancelled if it has not filled in about two seconds. **Until then it can wait
+   on the venue, and it keeps waiting if your process dies.**
+9. `settings={'variational': {'reduce_only': True}}` makes an order reduce-only.
+10. `cancel_open_orders` also removes the market's take-profit, stop-loss and stop-limit
+    orders, which `open_orders` leaves out.
