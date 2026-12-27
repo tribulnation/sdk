@@ -239,6 +239,6 @@ funding payments. They follow BingX's documentation.
 
 ---
 
-← [Aster Market](aster.md) · **Next:** [Bit2Me Market](bit2me.md) →
+← [Backpack Market](backpack.md) · **Next:** [Bit2Me Market](bit2me.md) →
 
 <!-- /next -->

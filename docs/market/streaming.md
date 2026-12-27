@@ -69,6 +69,7 @@ would raise instead.
 | RISEx | ✅ | ✅ |
 | edgeX | ✅ | ✅ |
 | Pacifica | ✅ | ✅ |
+| Backpack | ✅ | ✅ |
 | EVEDEX | ✅ | ✅ |
 | OKX | ✅ | ✅ |
 | BingX | ✅ | ✅ |

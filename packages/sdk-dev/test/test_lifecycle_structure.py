@@ -25,6 +25,7 @@ OWNERS = [
   ('tribulnation.risex.core', 'Shared', 'client'),
   ('tribulnation.edgex.core', 'Shared', 'client'),
   ('tribulnation.pacifica.core', 'Shared', 'client'),
+  ('tribulnation.backpack.core', 'Shared', 'client'),
   ('tribulnation.evedex.core', 'Shared', 'client'),
   ('tribulnation.okx.core', 'Mixin', 'client'),
   ('tribulnation.bingx.core', 'Shared', 'client'),

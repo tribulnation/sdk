@@ -39,8 +39,8 @@ async with market.trades_stream() as my_trades:
 The SDK sends the string unchanged, so an ID of your own must follow the venue's rules:
 most limit its length and characters and reject an ID already in use.
 `random_client_order_id()` follows them by construction: 128 random bits as 32 hex digits on
-most venues, with `0x` in front on Hyperliquid, a UUID on Coinbase, Kraken and Pacifica, and an integer in
-`[2^63, 2^64)` on GRVT, a decimal integer below `2^63` on Nado and edgeX, and the
+most venues, with `0x` in front on Hyperliquid, a UUID on Coinbase, Kraken and Pacifica, an integer in
+`[2^63, 2^64)` on GRVT, one below `2^32` on Backpack, a decimal integer below `2^63` on Nado and edgeX, and the
 venue's own order-id form on EVEDEX. On markets without client order IDs it returns
 `None`, which `place_order` treats like no ID at all, so the code above runs unchanged
 everywhere. Either field is `None` on fills that don't report it:
@@ -48,6 +48,7 @@ everywhere. Either field is `None` on fills that don't report it:
 | Venue | Sent as | `order_id` on fills | `client_order_id` on fills |
 | --- | --- | --- | --- |
 | Aster | `newClientOrderId`; perpetuals take up to 36 of `A-Z a-z 0-9 . : / _ -` | Perpetual history and stream | Stream |
+| Backpack | `clientId`: a whole number below `2^32`; not checked on a real account | History and stream | History and stream |
 | Binance | No trading | History and stream | Stream |
 | BingX | `newClientOrderId` (spot), `clientOrderId` (perpetuals, no capitals): 1 to 40 letters, digits or `_`; 32 hex digits generated when none is given | History; spot stream | Spot stream; perpetual history |
 | Bit2Me | `clientOrderId` | History and stream | History and stream |
