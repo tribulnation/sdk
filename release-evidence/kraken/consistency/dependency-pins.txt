@@ -35,7 +35,7 @@ pydantic-core==2.50.5
 pygments==2.21.1
 pytest==9.1.1
 python-dateutil==2.9.0.post0
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 pyyaml==6.0.5
 pyzmq==27.3.0
 referencing==0.37.0
@@ -48,7 +48,7 @@ traitlets==5.16.1
 tribulnation-catalogue==0.6.0
 typed-core==0.17.0
 typed-kraken==0.6.3
-typer==0.29.5
+typer==0.30.1
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 websockets==17.4

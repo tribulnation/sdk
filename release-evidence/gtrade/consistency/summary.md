@@ -1,6 +1,6 @@
 # Local SDK evidence: gtrade
 
-Run completed: 2026-12-26T18:37:53.465087+00:00
+Run completed: 2026-12-27T14:43:37.222908+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
 
