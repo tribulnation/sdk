@@ -136,11 +136,8 @@ class NativeMarket(Public, Market):
     self, interval: CandleInterval, start: datetime, end: datetime
   ) -> PaginatedResponse[Candle]:
     """Trade candles opening in `[start, end)`, oldest first, with base volume only.
-    Minutes without trades are included.
-
-    Raises:
-      AuthError: The client has no API key: Ondo Perps serves candles to accounts only.
-    """
+    Periods without trades are included, from the market's first trade on. A disabled
+    market has none."""
     self.check_candles(interval, start, end)
     return PaginatedResponse(
       history.candles(self.shared, self.symbol, self.KIND, interval, start, end)

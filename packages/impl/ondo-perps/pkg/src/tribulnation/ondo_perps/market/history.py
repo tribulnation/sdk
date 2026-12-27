@@ -1,7 +1,7 @@
 """Candles, funding rates and payments, the account's fills and their stream."""
 
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from typing_extensions import AsyncIterable, AsyncIterator, Sequence
@@ -31,7 +31,8 @@ RESOLUTIONS: dict[CandleInterval, str] = {
 }
 """What Ondo Perps calls each candle interval it serves."""
 CANDLES = 4999
-"""Candles per request: Ondo Perps refuses more than 5000, and adds the one at the end."""
+"""Candles per request: Ondo Perps refuses more than 5000, and on spot adds the one at the
+end."""
 PAGE = 1000
 """Rows per page of the other histories."""
 MILLISECOND = timedelta(milliseconds=1)
@@ -46,7 +47,11 @@ async def candles(
   start: datetime,
   end: datetime,
 ) -> AsyncIterable[Sequence[Candle]]:
-  """Trade candles opening in `[start, end)`, oldest first."""
+  """Trade candles opening in `[start, end)`, oldest first.
+
+  From Ondo Perps' TradingView call, which needs no API key. It names markets without the
+  dash, answers an unknown one with no candles, and adds candles that have not opened yet.
+  """
   api = shared.client.market_data if kind == 'perp' else shared.client.spot.market_data
   for lower, upper in candle_windows(start, end, interval, size=CANDLES):
     found = await shared.call(
@@ -57,6 +62,7 @@ async def candles(
         to=upper,
       )
     )
+    opened = min(upper, datetime.now(timezone.utc))
     rows = [
       Candle(
         time=time,
@@ -75,7 +81,7 @@ async def candles(
         found.get('v', []),
         strict=True,
       )
-      if lower <= time < upper
+      if lower <= time < opened
     ]
     if rows:
       yield rows

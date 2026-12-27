@@ -6,8 +6,7 @@ supported. Requires SDK >=5.0.0,<6 and typed-ondo-perps >=0.1.0.
 1. Market: Ondo Perps' perpetuals settled in USDC (exchange `perp`) and spot markets against
    USDC (exchange `spot`), support `full`. Not supported: `cancel_all_after`, and
    `volume_quota`, which Ondo Perps does not publish.
-2. Market data works without credentials, except `candles`: Ondo Perps serves those to
-   accounts only. Market data was checked live, candles on the sandbox only.
+2. Market data, candles included, works without credentials and was checked live.
 3. Orders, cancels, `reduce_only`, `set_leverage`, fills and their stream, a funding payment, positions, margin
    and balances were checked on the sandbox only (2026-12-27). Not seen yet: a
    spot fee other than zero and a maker fill.

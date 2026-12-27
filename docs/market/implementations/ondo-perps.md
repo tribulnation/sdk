@@ -30,8 +30,7 @@ venue = "ondo-perps"
 public = true
 ```
 
-A `public` account serves market data only, without `candles`: Ondo Perps gives those to
-accounts only. Everything else raises `AuthError`. With the fields omitted,
+A `public` account serves market data only, candles included. Everything else raises `AuthError`. With the fields omitted,
 `ondo-perps` reads `ONDO_PERPS_API_KEY` and `ONDO_PERPS_API_SECRET`, and
 `ondo-perps-testnet` the same names prefixed `ONDO_PERPS_TESTNET_`. The sandbox has its own
 accounts and API keys.
@@ -75,7 +74,8 @@ accounts and API keys.
 - `rules().api` is false for a market Ondo Perps has disabled or halted. Such a market is
   still listed, its book is empty, and its stream can be refused with `BadRequest`.
 - Candles serve `1m`, `5m`, `15m`, `1h`, `4h` and `1d`, with base volume only. Periods
-  without trades are included, with a volume of zero.
+  without trades are included, with a volume of zero, from the market's first trade on. A
+  disabled market has no candles. Spot stocks and funds count shares here too.
 - `index` and the index in `perp_stats` are the oracle price.
 - Funding is paid every hour, positive when longs pay. `next_funding` and the funding in
   `perp_stats` are the estimate for the current hour. `funding_rates` holds the paid rates.

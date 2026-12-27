@@ -14,22 +14,47 @@ PERP = 'perp:BTC-USD.P'
 START = datetime(2026, 12, 1, 0, 0, 25, tzinfo=timezone.utc)
 
 
-@pytest.mark.parametrize('market,path', [(PERP, 'perps'), ('spot:SPY-USDC', 'spot')])
+@pytest.mark.parametrize(
+  'market,path,symbol',
+  [(PERP, 'perps', 'BTCUSD.P'), ('spot:SPY-USDC', 'spot', 'SPYUSDC')],
+)
 async def test_candles_across_requests(
-  venue: OndoPerpsMarket, fake: Fake, market: str, path: str
+  public: OndoPerpsMarket, fake: Fake, market: str, path: str, symbol: str
 ):
-  """Every open in `[start, end)` once, though the venue adds one at each end."""
+  """Every open in `[start, end)` once, without an API key, though the venue adds one at
+  each end."""
   end = START.replace(second=0) + timedelta(minutes=12_000)
-  candles = (await venue.market(market)).candles('1m', START, end)
+  candles = (await public.market(market)).candles('1m', START, end)
   found = await candles
   times = [c.time for c in found]
   first = START.replace(second=0) + timedelta(minutes=1)
   assert times == [first + timedelta(minutes=i) for i in range(11_999)]
   bar = found[0]
-  assert (bar.open, bar.high, bar.low, bar.close) == (1, 4, Decimal('0.5'), 2)
+  assert (bar.open, bar.high, bar.low, bar.close) == (
+    1,
+    Decimal('4.1'),
+    Decimal('0.5'),
+    2,
+  )
   assert bar.volume == 10
-  asked = [q['market'] for q in fake.asked(f'/v1/{path}/candles')]
-  assert asked == [market.partition(':')[2]] * 3
+  asked = [q['symbol'] for q in fake.asked(f'/v1/{path}/history')]
+  assert asked == [symbol] * 3
+
+
+async def test_candles_that_have_not_opened_are_left_out(public: OndoPerpsMarket):
+  """The venue sends them when `end` is ahead. The one still forming stays."""
+  now = datetime.now(timezone.utc)
+  market = await public.market('spot:SPY-USDC')
+  day = timedelta(days=1)
+  found = await market.candles('1d', now - 2 * day, now + 3 * day)
+  assert [c.time.date() for c in found] == [(now - day).date(), now.date()]
+  assert await market.candles('1d', now + day, now + 3 * day) == []
+
+
+async def test_a_disabled_market_has_no_candles(public: OndoPerpsMarket):
+  """The venue answers with empty lists."""
+  market = await public.market('perp:BNB-USD.P')
+  assert await market.candles('1h', START, START + timedelta(hours=5)) == []
 
 
 @pytest.mark.parametrize(
@@ -54,7 +79,7 @@ async def test_candle_intervals(
   market = await venue.market(PERP)
   candles = await market.candles(interval, START, START + 3 * width)
   assert candles[1].time - candles[0].time == width
-  assert [q['resolution'] for q in fake.asked('/v1/perps/candles')] == [resolution]
+  assert [q['resolution'] for q in fake.asked('/v1/perps/history')] == [resolution]
 
 
 async def test_funding_rates_across_pages(venue: OndoPerpsMarket, fake: Fake):

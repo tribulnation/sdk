@@ -202,11 +202,8 @@ async def test_a_listed_market_without_data(venue: OndoPerpsMarket, fake: Fake):
 
 
 async def test_account_reads_need_a_key(public: OndoPerpsMarket, fake: Fake):
-  """Candles too. Nothing is sent."""
+  """Nothing is sent."""
   market = await public.perp.market('BTC-USD.P')
-  start = datetime(2026, 12, 1, tzinfo=timezone.utc)
-  with pytest.raises(AuthError):
-    await market.candles('1h', start, start + HOUR)
   with pytest.raises(AuthError):
     await market.fees()
   with pytest.raises(AuthError):

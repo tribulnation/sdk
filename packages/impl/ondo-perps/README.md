@@ -24,7 +24,7 @@ async with OndoPerpsMarket.new(public=True) as venue:
   book = await market.depth(levels=5)
 ```
 
-Candles, account reads and orders need an API key. The sandbox has its own accounts and keys:
+Account reads and orders need an API key. The sandbox has its own accounts and keys:
 
 ```python
 async with OndoPerpsMarket.new(api_key='...', api_secret='...', sandbox=True) as venue:
@@ -51,7 +51,7 @@ sandbox from `ONDO_PERPS_SANDBOX_API_KEY` and `ONDO_PERPS_SANDBOX_API_SECRET`.
    filled on arrival.
 8. Perpetual margin is one cross-margin wallet, apart from the spot wallet.
 
-Candles, account reads and orders were checked on the sandbox only. Not seen yet:
+Account reads and orders were checked on the sandbox only. Not seen yet:
 a spot fee other than zero and a maker fill.
 
 See [Ondo Perps Market](../../../docs/market/implementations/ondo-perps.md) for account

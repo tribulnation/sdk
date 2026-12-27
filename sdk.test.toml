@@ -141,7 +141,7 @@ api_key = "$OKX_API_KEY"
 api_secret = "$OKX_API_SECRET"
 passphrase = "$OKX_PASSPHRASE"
 
-# Public market data without candles, which need an API key.
+# Public market data; account reads are not part of release evidence.
 [accounts.ondo-perps]
 venue = "ondo-perps"
 public = true

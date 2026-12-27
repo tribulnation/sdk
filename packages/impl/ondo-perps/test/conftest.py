@@ -95,8 +95,8 @@ class Fake:
     """The status and body of one read."""
     if self.failures:
       return self.failures.popleft()
-    elif path.endswith('/candles'):
-      return self.candles(query)
+    elif path.endswith('/history'):
+      return self.candles(path, query)
     elif path == '/v1/perps/funding_rate_history':
       return 200, self.funding(query)
     elif path in self.rows:
@@ -104,26 +104,25 @@ class Fake:
     else:
       return 200, self.replies[path]
 
-  def candles(self, query: dict[str, str]) -> tuple[int, Any]:
-    """Every bar from the one containing `from` to the first at or after `to`, at most
-    5000, as the venue counts them."""
+  def candles(self, path: str, query: dict[str, str]) -> tuple[int, Any]:
+    """Every bar from the one containing `from` to the last before `to`, opened or not,
+    and on spot one more: at most 5000, and none for a market the venue does not know."""
     width = 86400 if query['resolution'] == '1D' else 60 * int(query['resolution'])
     first = int(query['from']) // width
-    last = -(-int(query['to']) // width)
-    if last - first + 1 > 5000:
-      return 400, {'success': False, 'error': 'maximal number of bars exceeded (5000)'}
-    bars = [
-      {
-        'startTime': iso(datetime.fromtimestamp(i * width, timezone.utc)),
-        'open': '1',
-        'high': '4',
-        'low': '0.5',
-        'close': '2',
-        'volume': '10',
-      }
-      for i in range(first, last + 1)
-    ]
-    return 200, {'success': True, 'result': bars}
+    count = -(-int(query['to']) // width) - first + ('spot' in path)
+    if count > 5000:
+      return 400, {'s': 'error', 'errmsg': 'maximal number of bars exceeded (5000)'}
+    if query['symbol'] not in ('BTCUSD.P', 'SPYUSDC'):
+      count = 0
+    return 200, {
+      's': 'ok',
+      't': [(first + i) * width for i in range(count)],
+      'o': [1] * count,
+      'h': [4.1] * count,
+      'l': [0.5] * count,
+      'c': [2] * count,
+      'v': [10] * count,
+    }
 
   def funding(self, query: dict[str, str]) -> Any:
     """One page of paid rates, newest first."""

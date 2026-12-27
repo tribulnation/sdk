@@ -131,9 +131,10 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
     CandleCase(market_id='spot:BTC-USDT', page=300),
     CandleCase(market_id='perp:BTC-USDT-SWAP', page=300),
   ],
-  # Candles need an API key. Markets are the same on the sandbox.
+  # Markets are the same on the sandbox. The spot market was listed on 2026-09-18, so fewer
+  # opens exist than one page plus the straddle extra.
   'ondo-perps': [
-    CandleCase(market_id='perp:XAU-USD.P', page=None),
+    CandleCase(market_id='perp:XAU-USD.P', page=4999),
     CandleCase(market_id='spot:SPY-USDC', page=None),
   ],
   'bingx': [

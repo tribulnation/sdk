@@ -254,7 +254,6 @@ async def fees(market_id: str, /, *, refetch: bool = False) -> Fees:
 async def candles(
   market_id: str, /, interval: CandleInterval, start: datetime, end: datetime
 ):
-  # Candles need an API key, so this runs in the sandbox.
   widths: dict[CandleInterval, str] = {
     '1m': '1',
     '5m': '5',
@@ -264,23 +263,25 @@ async def candles(
     '1d': '1D',
   }
   for lower, upper in candle_windows(start, end, interval, size=4999):
-    rows = await sandbox.spot.market_data.candles(
-      market=market_id,
+    found = await client.spot.market_data.history(
+      symbol=market_id.replace('-', ''),
       resolution=widths[interval],
       from_=lower,
       to=upper,
     )
+    opened = min(upper, datetime.now(timezone.utc))
+    columns = [found.get(key, []) for key in ('t', 'o', 'h', 'l', 'c', 'v')]
     yield [
       Candle(
-        time=c['startTime'],
-        open=c['open'],
-        high=c['high'],
-        low=c['low'],
-        close=c['close'],
-        volume=c['volume'],
+        time=time,
+        open=Decimal(str(o)),
+        high=Decimal(str(h)),
+        low=Decimal(str(l)),
+        close=Decimal(str(c)),
+        volume=Decimal(str(v)),
       )
-      for c in rows
-      if lower <= c['startTime'] < upper
+      for time, o, h, l, c, v in zip(*columns, strict=True)
+      if lower <= time < opened
     ]
 
 
@@ -552,7 +553,7 @@ async def cancel_open_orders(market_id: str, /, *, settings: Settings = {}) -> A
 # | `volume_quota` | not supported | no volume quota is published |
 # | `rules` | verified | fees are the lowest tier's; the sandbox has no tiers |
 # | `fees` | verified | run in the sandbox |
-# | `candles` | verified | needs an API key, so run in the sandbox; 5000 a request, both ends rounded outwards to a whole candle; minutes without trades included |
+# | `candles` | verified | the TradingView call, which needs no API key; 5000 a request, both ends rounded outwards to a whole candle; periods without trades included, and candles not opened yet, which are left out |
 # | `query_order` | verified | run through the package on the sandbox (2026-12-27) |
 # | `open_orders` | empty | a resting order; seen through the package on the sandbox (2026-12-27) |
 # | `trades_history` | verified | run in the sandbox |
