@@ -237,6 +237,7 @@ class Clock:
     self.real_sleep = asyncio.sleep
     monkeypatch.setattr(orders, 'PAUSE', 1.0)
     monkeypatch.setattr(core, 'monotonic', lambda: self.now)
+    monkeypatch.setattr(orders, 'monotonic', lambda: self.now)
     monkeypatch.setattr(asyncio, 'sleep', self.sleep)
 
   async def sleep(self, seconds: float):
@@ -345,34 +346,73 @@ async def test_market_cancelled_twice(
   assert 'ended filled, filled 2' in caplog.text
 
 
-def test_market_when_the_loop_shuts_down(monkeypatch: pytest.MonkeyPatch):
+@pytest.mark.parametrize(
+  ('read', 'cancel', 'calls'),
+  [
+    ('open', ['canceled'], ['place', 'cancel']),
+    (limited(100), ['canceled'], ['place', 'read', 'cancel']),
+    (
+      limited(0),
+      [ClientApiError(504, 'timeout'), 'canceled'],
+      ['place', 'read', 'cancel', 'cancel'],
+    ),
+  ],
+  ids=['before a read', 'waiting out a 429', 'between two cancels'],
+)
+def test_market_when_the_loop_shuts_down(
+  monkeypatch: pytest.MonkeyPatch, read: Any, cancel: Any, calls: list[str]
+):
   """The order is cancelled on the venue before the program ends."""
   monkeypatch.setattr(orders, 'PAUSE', 0.05)
-  script = Orders(place='open')
+  script = Orders(place='open', read=[read], cancel=cancel)
 
   async def main():
-    """End with an order under way."""
+    """End with an order under way, one call before the last."""
     task = asyncio.create_task(market(script).place_order(BUY))
-    while not script.calls:
+    while len(script.calls) < len(calls) - 1:
       await asyncio.sleep(0.001)
     assert not task.done()
 
   asyncio.run(main())
-  assert script.calls == ['place', 'cancel']
+  assert script.calls == calls
 
 
+@pytest.mark.parametrize(
+  'bad', [limited(0), limited(5000), ClientApiError(500, 'down')]
+)
 @pytest.mark.asyncio
-async def test_limit_confirm(clock: Clock):
-  """It is read ever less often until it is over, sitting out a 429."""
-  reads: list[Any] = ['open', 'open', limited(5000), 'filled']
-  script = Orders(place='open', read=reads)
+async def test_limit_confirm(clock: Clock, bad: Exception):
+  """It is read ever less often, also when reads fail, until it is over."""
+  script = Orders(place='open', read=['open', bad, bad, bad, 'filled'])
   limit: Order = {**BUY, 'type': 'LIMIT'}
   placed = await market(script).place_order(limit, confirm=timedelta(minutes=1))
   assert placed.filled_qty == 2
-  assert clock.waits[1:] == [1, 2, 5]
+  assert script.calls == ['place', *['read'] * 5]
+  assert clock.now >= 1 + 2 + 4 + 8
+
+
+@pytest.mark.asyncio
+async def test_limit_confirm_with_nothing_to_wait_for(caplog: pytest.LogCaptureFixture):
+  """An order already over is not read; one that just waits is not logged as a failure."""
+  limit: Order = {**BUY, 'type': 'LIMIT'}
   script = Orders(place='filled')
   placed = await market(script).place_order(limit, confirm=timedelta(minutes=1))
   assert (placed.filled_qty, script.calls) == (2, ['place'])
+  placed = await market(Orders(place='open')).place_order(
+    limit, confirm=timedelta(milliseconds=20)
+  )
+  assert placed.filled_qty is None
+  assert not caplog.records
+
+
+@pytest.mark.asyncio
+async def test_a_refusal_about_one_market_closes_nothing():
+  """Its wait is not the account's."""
+  busy = ClientApiError(503, {'retry_after_ms': 120_000}, code='quote_unavailable')
+  sdk = market(Orders(place=busy))
+  with pytest.raises(OrderRejected):
+    await sdk.place_order(BUY)
+  assert await sdk.query_order('uuid') is not None
 
 
 @pytest.mark.asyncio

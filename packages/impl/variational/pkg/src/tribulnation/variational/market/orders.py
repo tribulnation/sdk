@@ -6,6 +6,7 @@ Placement only accepts an order; the venue executes it afterwards, whole or not 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import timedelta
 from decimal import Decimal
+from time import monotonic
 import asyncio
 import logging
 
@@ -125,7 +126,6 @@ async def send(shared: Shared, request: LimitOrder, client_id: str) -> OrderRow:
       raise OrderRejected(*exc.args) from exc
     except ClientApiError as exc:
       if exc.code in NOT_PLACED:
-        shared.limit.note(exc)
         raise OrderRejected(*exc.args) from exc
       raise
     if not reply['placed']:
@@ -176,24 +176,25 @@ async def read_order(shared: Shared, client_id: str) -> OrderRow:
   return page['results'][0]
 
 
-async def final_fill(shared: Shared, client_id: str) -> Decimal:
-  """What an order filled, unsigned, reading it until it is over: right away, then ever
-  less often, down to once in `SLOWEST`. Lasts until the caller stops it.
-
-  Raises:
-    Error: A read failed, other than by the rate limit.
-  """
+def paced_fill(
+  shared: Shared, client_id: str
+) -> Callable[[], Awaitable[Decimal | None]]:
+  """The `read` that `wait_final` polls an order with. It only asks the venue when a read
+  is due, ever less often down to once in `SLOWEST`, and the rate limit allows it."""
   pause = PAUSE
-  while True:
-    await shared.limit.opened()
-    try:
+  due = monotonic()
+
+  async def read() -> Decimal | None:
+    """What the order filled, unsigned; `None` when it is not over or no read is due."""
+    nonlocal pause, due
+    if monotonic() >= due and shared.limit.left() <= 0:
+      due = monotonic() + pause
+      pause = min(pause * 2, SLOWEST)
       row = await read_order(shared, client_id)
-    except RateLimited:
-      continue
-    if is_over(row):
-      return filled(row)
-    await asyncio.sleep(pause)
-    pause = min(pause * 2, SLOWEST)
+      if is_over(row):
+        return filled(row)
+
+  return read
 
 
 async def place_limit(
@@ -207,7 +208,7 @@ async def place_limit(
   placed = response(await send(shared, request, client_id))
   if placed.filled_qty is not None:
     return placed
-  return await wait_final(placed, lambda: final_fill(shared, client_id), confirm)
+  return await wait_final(placed, paced_fill(shared, client_id), confirm)
 
 
 async def attempt(
@@ -288,10 +289,13 @@ async def execute(shared: Shared, request: LimitOrder, client_id: str) -> OrderR
           return row
     except (Exception, asyncio.CancelledError):
       pass  # Its state is unknown.
-  try:
-    return await withdraw(shared, client_id)
-  except (Exception, asyncio.CancelledError) as exc:
-    raise ApiError(f'{name} may still rest or fill', *exc.args) from exc
+  while True:
+    try:
+      return await withdraw(shared, client_id)
+    except asyncio.CancelledError:
+      pass  # The order still comes first, and a cancel can be repeated.
+    except Exception as exc:
+      raise ApiError(f'{name} may still rest or fill', *exc.args) from exc
 
 
 async def place_market(

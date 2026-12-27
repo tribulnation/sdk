@@ -81,18 +81,7 @@ take some seconds, or minutes when the venue limits your requests.
 
 **Do not place orders inside `Context.retried()`:** a retry places another order.
 
-`confirm` reads a `LIMIT` order after 0.1, 1, 3 and 7 seconds, then every 8.
-
-## Rate limit
-
-The venue allows 60 request weight a minute per account, and bans clients that go on over
-it. A `MARKET` order sends two to four requests, ten in the worst case.
-
-After a 429, the SDK sends nothing signed until the wait the venue asked for is over, or a
-minute when it asked for none: calls raise `RateLimited` at once, while a `MARKET` order
-under way sits it out. When the venue asks for more than 90 seconds, as in a ban, that order
-is left where it is, and `place_order` raises the `ApiError` above. The limit is kept per
-client: other programs using the same account are not seen.
+`confirm` reads a `LIMIT` order at once, then ever less often, down to about every 8 seconds.
 
 ```python
 await market.place_order(order, settings={'variational': {'reduce_only': True}})
@@ -107,6 +96,18 @@ await market.place_order(order, settings={'variational': {'reduce_only': True}})
 orders, and with them the protection of an open position.** `open_orders` leaves those out,
 so an empty `open_orders` does not mean there are none. An order being executed may still
 fill, but the take-profit and stop-loss attached to it are cancelled.
+
+## Rate limit
+
+The venue allows 60 request weight a minute per account, and bans clients that go on over
+it. A `MARKET` order sends two to four requests, ten in the worst case.
+
+After a 429, or when the venue says it is overloaded, the SDK sends nothing signed until the
+wait the venue asked for is over, or a minute when it asked for none: calls raise
+`RateLimited` at once, while a `MARKET` order under way sits it out. When the venue asks for
+more than 90 seconds, as in a ban, that order is left where it is, and `place_order` raises
+the `ApiError` above. The limit is kept per client: other programs using the same account
+are not seen.
 
 ## Margin and fills
 

@@ -62,14 +62,14 @@ class RateLimit:
     return self.opens_at - monotonic()
 
   def note(self, failure: ApiError):
-    """Close for as long as a reply asks, or a whole `WINDOW` after a 429 that names no
-    time."""
-    reply = body(failure)
-    asked = reply.get('retry_after_ms')
-    if asked is not None:
-      self.opens_at = max(self.opens_at, monotonic() + float(asked) / 1000)
-    elif isinstance(failure, RateLimited):
-      self.opens_at = max(self.opens_at, monotonic() + WINDOW)
+    """After a 429, or when the whole API is overloaded, close for as long as the reply
+    asks, or a whole `WINDOW` when it names no time. Other refusals can ask for a wait
+    too, but only about their own market."""
+    if not isinstance(failure, RateLimited) and failure.code != 'overloaded':
+      return
+    asked = body(failure).get('retry_after_ms')
+    wait = WINDOW if asked is None else float(asked) / 1000
+    self.opens_at = max(self.opens_at, monotonic() + wait)
 
   @wrap_exceptions
   async def opened(self):

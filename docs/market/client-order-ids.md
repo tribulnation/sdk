@@ -68,7 +68,7 @@ everywhere. Either field is `None` on fills that don't report it:
 | Nado | The order's `id`: a decimal integer below `2^64`, not kept unique | History and stream | Stream |
 | OKX | `clOrdId`, up to 32 letters and digits, unique among open orders; 32 hex digits generated when none is given | History and stream | History and stream |
 | Pacifica | `client_order_id`: a full UUID | History and stream | History and stream |
-| Variational | `client_order_id`, up to 36 letters, digits, `_`, `:` or `-`, never used before; a UUID generated for `MARKET` when none is given | History | History |
+| Variational | `client_order_id`, up to 36 letters, digits, `_`, `:` or `-`, never used before; a UUID generated when none is given | History | History |
 
 Where you give none, Aster, Binance and Bybit spot generate an ID, and so does the SDK on
 Coinbase, which requires one: fills report that one. On Coinbase, reusing an ID doesn't

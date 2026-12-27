@@ -245,7 +245,8 @@ class VariationalPerpMarket(Public, PerpMarket):
     if this process dies.** If the calling task is cancelled, the order is still followed
     to its end first, and that end logged.
 
-    Without a `client_order_id`, a random one is sent. **Do not call this inside
+    Without a `client_order_id`, a random one is sent. Never reuse one: if the reply to a
+    `MARKET` order is lost, the earlier order is what gets cancelled or reported. **Do not call this inside
     `Context.retried()`**: a retry places another order.
 
     `settings={'variational': {'reduce_only': True}}` makes it reduce-only.

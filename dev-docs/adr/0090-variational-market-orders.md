@@ -34,19 +34,21 @@ just accepted may be waiting for its price or not have been looked at yet.
    only once the order is over, or could not be followed, and that end is logged.
 4. After the cancel, the order is read until it is over, up to four times in about eight
    seconds. A fill that won the race is a fill.
-5. When the cancel is not answered in three tries, or the order is not over after those
+5. When the cancel does not succeed in three tries, or the order is not over after those
    reads, or is not listed, `place_order` raises `ApiError` with the order's ids. It never
    says `OrderRejected` or "no fill" there.
-6. A 429, or any refusal that names a wait, closes the client's account for that long, or for
-   a whole minute when a 429 names none: the limit is the account's, and the venue bans
-   clients that go on over it. Other calls raise `RateLimited` unsent. The cancel waits, then
-   goes. The one exception to decision 3: when the wait is over 90 seconds the client is
-   banned, a cancel would be refused, and `place_order` raises the error of decision 5.
+6. A 429, or a reply that the whole API is overloaded, closes the client for as long as it
+   asks, or for a whole minute when it names no time: the limit is the account's, and the
+   venue bans clients that go on over it. Other calls raise `RateLimited` unsent. The cancel
+   waits, then goes. The one exception to decision 3: when the wait is over 90 seconds the
+   client is banned, a cancel would be refused, and `place_order` raises the error of
+   decision 5. A refusal about one market can name a wait too, but closes nothing.
 7. Placing and following an order is outside SDK retries, which would place it twice and
    ignore the venue's wait.
 8. The answer is always final, so `confirm` changes nothing
    ([ADR 0083](0083-confirm-is-a-place-order-parameter.md)). On `LIMIT`, `confirm` uses
-   `wait_final` with one `read` that paces itself: 1 s, doubling to 8 s.
+   `wait_final` with a `read` that only asks the venue when one is due: after 1 s, doubling
+   to 8 s.
 
 ## Alternatives considered
 
@@ -67,7 +69,7 @@ just accepted may be waiting for its price or not have been looked at yet.
    | Fills by the first read | 1 placement, 1 read | 10 |
    | Waits, then is cancelled | 1 placement, 2 reads, 1 cancel | 20 |
    | Worst case | 1 placement, 2 reads, 3 cancels, 4 reads | 50 |
-   | `LIMIT` with `confirm`, each minute | about 8 reads | 40 |
+   | `LIMIT` with `confirm`, each minute | up to 10 reads | 50 |
 
    The venue publishes no weight per request, only that most cost 1 to 5, so 5 is an
    assumption until testnet's `X-RateLimit-Remaining` shows them. One order fits in a
