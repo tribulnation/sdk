@@ -1,24 +1,39 @@
-"""The perpetual and spot exchanges: discovery and bulk snapshots."""
+"""The perpetual and spot exchanges: discovery, bulk snapshots and exchange-wide history."""
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 import asyncio
 
-from typing_extensions import Collection, Mapping, Sequence
+from typing_extensions import (
+  AsyncIterable,
+  ClassVar,
+  Collection,
+  Mapping,
+  Sequence,
+  overload,
+)
 from typed_ondo_perps.market_data.contracts import Contract
 from typed_ondo_perps.spot.market_data.tickers import SpotTicker
+from tribulnation.sdk.core import PaginatedResponse
 from tribulnation.sdk.market import (
   Balance,
+  Exchange,
+  ExchangeFundingPayment,
+  ExchangeTrade,
+  FundingPayment,
+  PerpCollateral,
   PerpExchange,
   PerpStats,
   Settings,
   SpotExchange,
   Ticker,
+  Trade,
 )
 
-from ..core import FUNDING_INTERVAL
+from ..core import FUNDING_INTERVAL, Kind
+from . import account, history
 from .common import Public
-from .markets import OndoPerpMarket, OndoSpotMarket, unsupported
+from .markets import OndoPerpMarket, OndoSpotMarket
 
 
 def parse_ticker(row: Contract | SpotTicker) -> Ticker:
@@ -33,13 +48,41 @@ def parse_ticker(row: Contract | SpotTicker) -> Ticker:
 
 
 @dataclass(frozen=True, kw_only=True)
-class OndoPerpExchange(Public, PerpExchange):
-  """Every perpetual market."""
+class NativeExchange(Public, Exchange):
+  """What both exchanges answer for their own kind of market."""
+
+  KIND: ClassVar[Kind]
 
   @property
   def exchange_id(self) -> str:
-    """`perp`."""
-    return 'perp'
+    """The markets' kind: `perp` or `spot`."""
+    return self.KIND
+
+  @overload
+  def trades_history(
+    self, market_id: None, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[ExchangeTrade]: ...
+  @overload
+  def trades_history(
+    self, market_id: str, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[Trade]: ...
+  @PaginatedResponse.lift
+  async def trades_history(
+    self, market_id: str | None, /, start: datetime, end: datetime
+  ) -> AsyncIterable[Sequence[Trade]]:
+    """The account's fills, newest first, of one market or every market, delisted ones
+    included."""
+    async for page in history.trades_history(
+      self.shared, market_id, self.KIND, start, end
+    ):
+      yield page
+
+
+@dataclass(frozen=True, kw_only=True)
+class OndoPerpExchange(NativeExchange, PerpExchange):
+  """Every perpetual market, backed by the account's one cross-margin wallet."""
+
+  KIND = 'perp'
 
   async def markets(self) -> Sequence[str]:
     """Every listed perpetual."""
@@ -96,15 +139,41 @@ class OndoPerpExchange(Public, PerpExchange):
       if market in prices and (markets is None or market in markets)
     }
 
+  @overload
+  def funding_payments(
+    self, market_id: None, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[ExchangeFundingPayment]: ...
+  @overload
+  def funding_payments(
+    self, market_id: str, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[FundingPayment]: ...
+  @PaginatedResponse.lift
+  async def funding_payments(
+    self, market_id: str | None, /, start: datetime, end: datetime
+  ) -> AsyncIterable[Sequence[FundingPayment]]:
+    """The account's hourly funding, positive when received, of one market or every
+    market."""
+    async for page in history.funding_payments(self.shared, market_id, start, end):
+      yield page
+
+  async def perp_collateral(
+    self, market_id: str | None = None, /, *, ttl: timedelta | None = None
+  ) -> PerpCollateral:
+    """The account's one cross-margin wallet, whatever the market.
+
+    Raises:
+      ValueError: Ondo Perps lists no such perpetual.
+    """
+    if market_id is not None:
+      await self.market(market_id)
+    return await account.collateral(self.shared, ttl=ttl)
+
 
 @dataclass(frozen=True, kw_only=True)
-class OndoSpotExchange(Public, SpotExchange):
+class OndoSpotExchange(NativeExchange, SpotExchange):
   """Every spot market."""
 
-  @property
-  def exchange_id(self) -> str:
-    """`spot`."""
-    return 'spot'
+  KIND = 'spot'
 
   async def markets(self) -> Sequence[str]:
     """Every listed spot market."""
@@ -137,5 +206,5 @@ class OndoSpotExchange(Public, SpotExchange):
     }
 
   async def balance(self, asset: str, /, *, ttl: timedelta | None = None) -> Balance:
-    """Not supported yet."""
-    unsupported('balances are')
+    """One asset's balance in the spot wallet, zero when it holds none."""
+    return account.balance(await self.shared.spot_balances(ttl=ttl), asset)

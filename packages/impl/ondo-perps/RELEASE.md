@@ -1,15 +1,15 @@
 # tribulnation-ondo-perps 0.1.0
 
-First release: market data, and an account's fees and leverage. Trading, positions,
-balances, fills, Report, Wallet and Earn are not supported yet. Requires SDK >=5.0.0,<6 and
-typed-ondo-perps >=0.1.0.
+First release: market data, account reads and trading. Report, Wallet and Earn are not
+supported. Requires SDK >=5.0.0,<6 and typed-ondo-perps >=0.1.0.
 
 1. Market: Ondo Perps' perpetuals settled in USDC (exchange `perp`) and spot markets against
-   USDC (exchange `spot`), support `partial`: discovery, `depth`, `depth_stream`,
-   `tickers`, `perp_stats`, `rules`, `candles`, `index`, `next_funding`, `funding_rates`,
-   `fees`, `leverage` and the collateral ids. Live and on the sandbox.
-2. Everything but `candles`, `fees` and `leverage` works without credentials. Those three
-   were checked on the sandbox only.
-3. Books hold at most 100 levels a side.
-4. `OndoPerpsMarket` works with SDK 5.0.0. The `ondo-perps` account of `MarketSDK` and the
-   `ondo-perps` extra need a later SDK release.
+   USDC (exchange `spot`), support `full`. Not supported: `cancel_all_after` and
+   `volume_quota`, which Ondo Perps has no equivalent of.
+2. Market data works without credentials, except `candles`: Ondo Perps serves those to
+   accounts only. It was checked live and on the sandbox.
+3. Orders, cancels, `reduce_only`, `set_leverage`, fills and their stream, positions, margin
+   and balances were checked on the sandbox only (2026-12-27).
+4. Books hold at most 100 levels a side.
+5. `OndoPerpsMarket` works with SDK 5.0.0. The `ondo-perps` account of `MarketSDK`, the typed
+   `ondo-perps` settings and the `ondo-perps` extra need a later SDK release.

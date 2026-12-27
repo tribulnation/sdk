@@ -1,0 +1,262 @@
+"""Order requests, refusals, confirmation, cancellation and lookup."""
+
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from typing_extensions import Any
+
+from tribulnation.ondo_perps import OndoPerpsMarket
+from tribulnation.sdk.core import (
+  ApiError,
+  BadRequest,
+  OrderNotFound,
+  OrderRejected,
+  PositionLimitExceeded,
+)
+from tribulnation.sdk.market import Order, Settings
+
+from .conftest import PERP_ORDERS, SPOT_ORDERS, Fake, order_row, result
+
+PERP = 'perp:BTC-USD.P'
+SPOT = 'spot:SPY-USDC'
+KINDS = [(PERP, PERP_ORDERS), (SPOT, SPOT_ORDERS)]
+"""A market of each kind, and the path of its orders."""
+LIMIT: Order = {'type': 'LIMIT', 'price': '1400', 'qty': '0.002'}
+REDUCE_ONLY: Settings = {'ondo-perps': {'reduce_only': True}}
+
+
+@pytest.mark.parametrize(
+  'order,sent',
+  [
+    (LIMIT, {'side': 'buy', 'timeInForce': 'GTC'}),
+    ({**LIMIT, 'qty': '-0.002'}, {'side': 'sell', 'timeInForce': 'GTC'}),
+    ({**LIMIT, 'type': 'MARKET'}, {'side': 'buy', 'timeInForce': 'IOC'}),
+    (
+      {**LIMIT, 'type': 'POST_ONLY', 'client_order_id': 'mine'},
+      {
+        'side': 'buy',
+        'timeInForce': 'GTC',
+        'postOnly': True,
+        'clientOrderId': 'mine',
+      },
+    ),
+  ],
+)
+@pytest.mark.parametrize('market,path', KINDS)
+async def test_order_requests(
+  venue: OndoPerpsMarket,
+  fake: Fake,
+  market: str,
+  path: str,
+  order: Order,
+  sent: dict[str, Any],
+):
+  """Every order is a limit order at its price, for an unsigned size."""
+  fake.replies[f'POST {path}'] = result(order_row())
+  response = await (await venue.market(market)).place_order(order)
+  assert (response.id, response.filled_qty) == ('A1', 0)
+  kind = {'reduceOnly': False} if market == PERP else {}
+  body: dict[str, Any] = {
+    'type': 'limit',
+    'market': market.partition(':')[2],
+    'price': '1400',
+    'size': '0.002',
+    **sent,
+    **kind,
+  }
+  assert fake.writes == [(f'POST {path}', body)]
+
+
+async def test_reduce_only(venue: OndoPerpsMarket, fake: Fake):
+  """It is sent on a perpetual."""
+  fake.replies[f'POST {PERP_ORDERS}'] = result(order_row())
+  await (await venue.market(PERP)).place_order(LIMIT, settings=REDUCE_ONLY)
+  assert fake.writes[0][1]['reduceOnly'] is True
+
+
+@pytest.mark.parametrize(
+  'market,settings',
+  [
+    (SPOT, REDUCE_ONLY),
+    (PERP, {'ondo-perps': {'reduce_onyl': True}}),
+    (PERP, {'ondo-perps': {'reduce_only': 'yes'}}),
+    (PERP, {'ondo-perps': True}),
+  ],
+)
+async def test_settings_that_cannot_be_honoured(
+  venue: OndoPerpsMarket, fake: Fake, market: str, settings: Any
+):
+  """They raise before anything is sent, so a replaced order keeps resting."""
+  found = await venue.market(market)
+  with pytest.raises(ValueError):
+    await found.place_order(LIMIT, settings=settings)
+  with pytest.raises(ValueError):
+    await found.replace_order('A1', LIMIT, settings=settings)
+  assert fake.writes == []
+
+
+@pytest.mark.parametrize('market', [PERP, SPOT])
+@pytest.mark.parametrize(
+  'status,code,raised',
+  [
+    (400, 'post_only_has_match', OrderRejected),
+    (400, 'reduce_only_flipping_position', OrderRejected),
+    (400, 'net_position_too_large', PositionLimitExceeded),
+    (400, 'clientOrderID_collision', BadRequest),
+    (500, 'unknown_outcome', ApiError),
+    (502, None, ApiError),
+  ],
+)
+async def test_refusals(
+  venue: OndoPerpsMarket,
+  fake: Fake,
+  market: str,
+  status: int,
+  code: str | None,
+  raised: type[Exception],
+):
+  """Only an answer that proves nothing rests is an `OrderRejected`. After a client id
+  used twice the earlier order may rest."""
+  found = await venue.market(market)
+  fake.fail(status, code)
+  with pytest.raises(ApiError) as caught:
+    await found.place_order(LIMIT)
+  assert type(caught.value) is raised
+
+
+async def test_an_invalid_order_is_not_sent(venue: OndoPerpsMarket, fake: Fake):
+  """A number that is not one raises `BadRequest`, not a refusal by the venue."""
+  market = await venue.market(PERP)
+  with pytest.raises(BadRequest) as caught:
+    await market.place_order({'type': 'LIMIT', 'price': 'NaN', 'qty': '1'})
+  assert type(caught.value) is BadRequest
+  assert fake.writes == []
+
+
+async def test_a_final_reply_is_not_confirmed(venue: OndoPerpsMarket, fake: Fake):
+  """An order that closed on arrival is answered with its fill, without another read."""
+  fake.replies[f'POST {PERP_ORDERS}'] = result(
+    order_row(status='canceled', filledSize='0.001', timeInForce='IOC')
+  )
+  market = await venue.market(PERP)
+  response = await market.place_order(
+    {**LIMIT, 'type': 'MARKET'}, confirm=timedelta(seconds=5)
+  )
+  assert response.filled_qty == Decimal('0.001')
+  assert fake.asked(f'{PERP_ORDERS}/A1') == []
+
+
+async def test_confirm_waits_for_the_end(venue: OndoPerpsMarket, fake: Fake):
+  """An order that rests is read until it closes."""
+  fake.replies[f'POST {PERP_ORDERS}'] = result(order_row())
+  fake.replies[f'{PERP_ORDERS}/A1'] = result(
+    order_row(status='fullyfilled', filledSize='0.002')
+  )
+  market = await venue.market(PERP)
+  response = await market.place_order(LIMIT, confirm=timedelta(seconds=5))
+  assert response.filled_qty == Decimal('0.002')
+
+
+@pytest.mark.parametrize('market,path', KINDS)
+async def test_cancel(venue: OndoPerpsMarket, fake: Fake, market: str, path: str):
+  """One order by id, or every order of the market in one request."""
+  fake.replies[f'DELETE {path}/A1'] = result(order_row(status='canceled'))
+  fake.replies[f'DELETE {path}'] = {'success': True}
+  found = await venue.market(market)
+  await found.cancel_order('A1')
+  await found.cancel_open_orders()
+  symbol = market.partition(':')[2]
+  assert fake.writes == [
+    (f'DELETE {path}/A1', {}),
+    (f'DELETE {path}', {'market': symbol}),
+  ]
+
+
+@pytest.mark.parametrize('market', [PERP, SPOT])
+@pytest.mark.parametrize(
+  'status,code',
+  [
+    (404, 'order_not_found'),
+    (409, 'order_already_canceled'),
+    (409, 'order_already_fully_filled'),
+  ],
+)
+async def test_cancel_an_order_that_is_not_open(
+  venue: OndoPerpsMarket, fake: Fake, market: str, status: int, code: str
+):
+  """Closed or unknown, it is `OrderNotFound`."""
+  found = await venue.market(market)
+  fake.fail(status, code)
+  with pytest.raises(OrderNotFound):
+    await found.cancel_order('A1')
+
+
+async def test_an_unclear_cancel_is_not_order_not_found(
+  venue: OndoPerpsMarket, fake: Fake
+):
+  """The order may still rest."""
+  market = await venue.market(PERP)
+  fake.fail(409, 'order_not_in_cancelable_state')
+  with pytest.raises(BadRequest):
+    await market.cancel_order('A1')
+
+
+@pytest.mark.parametrize('market,path', KINDS)
+async def test_query_order(venue: OndoPerpsMarket, fake: Fake, market: str, path: str):
+  """Open or closed, with amounts signed by the side."""
+  symbol = market.partition(':')[2]
+  fake.replies[f'{path}/A1'] = result(
+    order_row(market=symbol, side='sell', filledSize='0.001')
+  )
+  found = await venue.market(market)
+  order = await found.query_order('A1')
+  assert order is not None and order.active
+  assert (order.qty, order.filled_qty) == (Decimal('-0.002'), Decimal('-0.001'))
+  fake.replies[f'{path}/A1'] = result(order_row(market=symbol, status='canceled'))
+  order = await found.query_order('A1')
+  assert order is not None and not order.active
+
+
+async def test_query_order_finds_none(venue: OndoPerpsMarket, fake: Fake):
+  """An unknown id, another market's order or a stop loss is `None`; another failure
+  raises."""
+  market = await venue.market(PERP)
+  fake.fail(404, 'order_not_found')
+  assert await market.query_order('A1') is None
+  fake.replies[f'{PERP_ORDERS}/A1'] = result(order_row(market='ETH-USD.P'))
+  assert await market.query_order('A1') is None
+  fake.replies[f'{PERP_ORDERS}/A1'] = result(
+    order_row(type='stopMarket', status='untriggered')
+  )
+  assert await market.query_order('A1') is None
+  fake.fail(400, 'bad_request')
+  with pytest.raises(BadRequest):
+    await market.query_order('A1')
+
+
+@pytest.mark.parametrize('market,path', KINDS)
+async def test_open_orders(venue: OndoPerpsMarket, fake: Fake, market: str, path: str):
+  """Every page of the market's open orders."""
+  fake.rows[path] = [order_row(str(i)) for i in range(1001)]
+  orders = await (await venue.market(market)).open_orders()
+  assert [order.id for order in orders] == [str(i) for i in range(1001)]
+  symbol = market.partition(':')[2]
+  asked = [(q['market'], q['status']) for q in fake.asked(path)]
+  assert asked == [(symbol, 'open')] * 2
+
+
+async def test_open_orders_leave_stops_out(venue: OndoPerpsMarket, fake: Fake):
+  """A take profit or stop loss of a whole position has no size."""
+  stop = order_row('stop', type='stopMarket', price='0', closePosition=True)
+  del stop['size']
+  fake.rows[PERP_ORDERS] = [stop, order_row()]
+  orders = await (await venue.market(PERP)).open_orders()
+  assert [order.id for order in orders] == ['A1']
+
+
+async def test_client_order_ids_differ(venue: OndoPerpsMarket):
+  """At most the venue's 64 characters."""
+  market = await venue.market(PERP)
+  ids = {market.random_client_order_id() for _ in range(2)}
+  assert len(ids) == 2 and all(id is not None and len(id) <= 64 for id in ids)

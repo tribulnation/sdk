@@ -4,6 +4,7 @@
 # Maps `typed_ondo_perps` onto the SDK `market` surface, one method per cell, each executed live. The rules, and how a typed-client issue is reported in `typed-client-issues.md`, are in `.agents/skills/sdk-poc/SKILL.md`.
 
 # %%
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -17,8 +18,8 @@ from typing_extensions import (
 )
 
 from dotenv import load_dotenv
-from typed_ondo_perps import OndoPerps
-from typed_ondo_perps.schemas import SpotFill, SpotOrderBook
+from typed_ondo_perps import BadRequest, OndoPerps
+from typed_ondo_perps.schemas import SpotFill, SpotLimitOrder, SpotOrderBook
 
 from tribulnation.sdk.market import (
   Book,
@@ -35,6 +36,7 @@ from tribulnation.sdk.market import (
   candle_windows,
 )
 from tribulnation.sdk.core import OverflowPolicy
+from tribulnation.sdk.util import to_decimal
 
 load_dotenv()
 
@@ -42,6 +44,8 @@ client = OndoPerps.new(public=True)
 sandbox = OndoPerps.new(sandbox=True)
 
 MARKETS = ['TSLA-USDC', 'USDY-USDC']
+TRADED = ['SLV-USDC']
+"""Markets the sandbox account has traded."""
 
 
 def parse_book(row: SpotOrderBook) -> Book:
@@ -294,10 +298,25 @@ async def candles(
 
 # %%
 async def query_order(market_id: str, /, id: str) -> OrderState | None:
-  raise NotImplementedError
+  try:
+    o = await sandbox.spot.trading.order(id)
+  except BadRequest as exc:
+    if exc.code == 'order_not_found':
+      return None
+    raise
+  size = o.get('size')
+  if o['market'] == market_id and size is not None:
+    return OrderState(
+      id=o['orderId'],
+      price=o['price'],
+      qty=signed(size, o['side']),
+      filled_qty=signed(o['filledSize'], o['side']),
+      active=o['status'] not in ('fullyfilled', 'canceled'),
+      details=o,
+    )
 
 
-# not executed: not attempted yet
+# not executed: needs an order id; run through the package
 {market_id: await query_order(market_id, '<order id>') for market_id in MARKETS}
 
 
@@ -325,7 +344,7 @@ async def open_orders(market_id: str, /) -> Sequence[OrderState]:
   ]
 
 
-{market_id: await open_orders(market_id) for market_id in MARKETS}
+{market_id: await open_orders(market_id) for market_id in TRADED}
 
 
 # %% [markdown]
@@ -347,7 +366,7 @@ async def trades_history(
 
 {
   market_id: [record async for record in trades_history(market_id, start, end)]
-  for market_id in MARKETS
+  for market_id in TRADED
 }
 
 
@@ -377,7 +396,7 @@ async def trades_stream(
     yield trades()
 
 
-# not executed: not attempted yet
+# not executed: needs a new fill; run through the package
 async with trades_stream(MARKETS[0]) as stream:
   async for update in stream:
     print(update)
@@ -399,10 +418,24 @@ async def place_order(
   settings: Settings = {},
   confirm: timedelta | None = None,
 ) -> OrderResponse:
-  raise NotImplementedError
+  qty = to_decimal(order['qty'])
+  request = SpotLimitOrder(
+    type='limit',
+    market=market_id,
+    side='buy' if qty > 0 else 'sell',
+    price=to_decimal(order['price']),
+    size=abs(qty),
+    timeInForce='IOC' if order['type'] == 'MARKET' else 'GTC',
+    postOnly=order['type'] == 'POST_ONLY',
+  )
+  client_order_id = order.get('client_order_id')
+  if client_order_id is not None:
+    request['clientOrderId'] = client_order_id
+  row = await sandbox.spot.trading.place(request)
+  return OrderResponse(id=row['orderId'], filled_qty=row['filledSize'], details=row)
 
 
-# not executed: changes the account
+# not executed: changes the account; run through the package
 {
   market_id: await place_order(
     market_id, {'type': 'LIMIT', 'qty': Decimal('0'), 'price': Decimal('0')}
@@ -419,10 +452,10 @@ async def place_order(
 
 # %%
 async def cancel_order(market_id: str, /, id: str, *, settings: Settings = {}) -> Any:
-  raise NotImplementedError
+  return await sandbox.spot.trading.cancel(id)
 
 
-# not executed: changes the account
+# not executed: changes the account; run through the package
 {market_id: await cancel_order(market_id, '<order id>') for market_id in MARKETS}
 
 
@@ -436,10 +469,10 @@ async def cancel_order(market_id: str, /, id: str, *, settings: Settings = {}) -
 async def cancel_orders(
   market_id: str, /, ids: Sequence[str], *, settings: Settings = {}
 ) -> Any:
-  raise NotImplementedError
+  return await asyncio.gather(*[cancel_order(market_id, id) for id in ids])
 
 
-# not executed: changes the account
+# not executed: changes the account; run through the package
 {market_id: await cancel_orders(market_id, ['<order id>']) for market_id in MARKETS}
 
 
@@ -453,10 +486,11 @@ async def cancel_orders(
 async def replace_order(
   market_id: str, /, id: str, order: Order, *, settings: Settings = {}
 ) -> OrderResponse:
-  raise NotImplementedError
+  await cancel_order(market_id, id)
+  return await place_order(market_id, order, settings=settings)
 
 
-# not executed: not attempted yet
+# not executed: changes the account; run through the package
 {
   market_id: await replace_order(
     market_id,
@@ -477,10 +511,16 @@ async def replace_order(
 async def replace_orders(
   market_id: str, /, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}
 ) -> Sequence[OrderResponse | Exception]:
-  raise NotImplementedError
+  async def one(id: str, order: Order) -> OrderResponse | Exception:
+    try:
+      return await replace_order(market_id, id, order, settings=settings)
+    except Exception as exc:
+      return exc
+
+  return await asyncio.gather(*[one(id, order) for id, order in orders])
 
 
-# not executed: not attempted yet
+# not executed: changes the account; run through the package
 {market_id: await replace_orders(market_id, []) for market_id in MARKETS}
 
 
@@ -492,10 +532,10 @@ async def replace_orders(
 
 # %%
 async def cancel_open_orders(market_id: str, /, *, settings: Settings = {}) -> Any:
-  raise NotImplementedError
+  await sandbox.spot.trading.cancel_all(market_id)
 
 
-# not executed: changes the account
+# not executed: changes the account; run through the package
 {market_id: await cancel_open_orders(market_id) for market_id in MARKETS}
 
 # %% [markdown]
@@ -513,16 +553,16 @@ async def cancel_open_orders(market_id: str, /, *, settings: Settings = {}) -> A
 # | `rules` | verified | fees are the lowest tier's; the sandbox has no tiers |
 # | `fees` | verified | run in the sandbox |
 # | `candles` | verified | needs an API key, so run in the sandbox; 5000 a request, both ends rounded outwards to a whole candle; minutes without trades included |
-# | `query_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `open_orders` | empty |  |
-# | `trades_history` | empty |  |
-# | `trades_stream` | not attempted | mapped; needs a fill |
-# | `place_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `cancel_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `cancel_orders` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `replace_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `replace_orders` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `cancel_open_orders` | not attempted | needs test funds: the sandbox deposit answers 503 |
+# | `query_order` | verified | run through the package on the sandbox (2026-12-27) |
+# | `open_orders` | empty | a resting order; seen through the package on the sandbox (2026-12-27) |
+# | `trades_history` | verified | run in the sandbox |
+# | `trades_stream` | verified | run through the package on the sandbox (2026-12-27) |
+# | `place_order` | verified | always a limit order, `IOC` for `MARKET`; run through the package on the sandbox (2026-12-27) |
+# | `cancel_order` | verified | run through the package on the sandbox (2026-12-27) |
+# | `cancel_orders` | verified | run through the package on the sandbox (2026-12-27) |
+# | `replace_order` | verified | cancel, then place: the account may not amend (`feature_disabled`); run through the package on the sandbox (2026-12-27) |
+# | `replace_orders` | verified | run through the package on the sandbox (2026-12-27) |
+# | `cancel_open_orders` | verified | one request; run through the package on the sandbox (2026-12-27) |
 
 # %% [markdown]
 # ## Catalogue

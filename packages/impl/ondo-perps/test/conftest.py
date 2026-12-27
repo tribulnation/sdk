@@ -52,10 +52,14 @@ class Fake:
       path: json.loads((FIXTURES / f'{name}.json').read_text())
       for path, name in RECORDED.items()
     }
-    self.failures: deque[int] = deque()
-    """HTTP statuses the next requests fail with."""
+    self.rows: dict[str, list[dict[str, Any]]] = {}
+    """The rows of each paged history, newest first."""
+    self.failures: deque[tuple[int, Any]] = deque()
+    """The status and body the next requests fail with."""
     self.requests: list[tuple[str, dict[str, str]]] = []
     """Every request: its path and its query."""
+    self.writes: list[tuple[str, dict[str, Any]]] = []
+    """Every write: its method and path, and its body."""
     self.paid: list[datetime] = []
     """When funding was paid, newest first."""
     self.frames: list[dict[str, Any]] = []
@@ -67,14 +71,29 @@ class Fake:
     """The query of every request to `path`."""
     return [query for asked, query in self.requests if asked == path]
 
-  def answer(self, path: str, query: dict[str, str]) -> tuple[int, Any]:
-    """The status and body of one request."""
+  def fail(self, status: int, code: str | None = None):
+    """Refuse one more request with `status`, and the venue's error `code` if any."""
+    coded = {} if code is None else {'error_code': code}
+    self.failures.append((status, {'success': False, 'error': 'refused', **coded}))
+
+  def write(self, path: str, body: dict[str, Any]) -> tuple[int, Any]:
+    """The status and body of one write, from `replies` under its method and path."""
+    self.writes.append((path, body))
     if self.failures:
-      return self.failures.popleft(), {'success': False, 'error': 'down'}
+      return self.failures.popleft()
+    else:
+      return 200, self.replies[path]
+
+  def answer(self, path: str, query: dict[str, str]) -> tuple[int, Any]:
+    """The status and body of one read."""
+    if self.failures:
+      return self.failures.popleft()
     elif path.endswith('/candles'):
       return self.candles(query)
     elif path == '/v1/perps/funding_rate_history':
       return 200, self.funding(query)
+    elif path in self.rows:
+      return 200, self.page(self.rows[path], query)
     else:
       return 200, self.replies[path]
 
@@ -100,15 +119,19 @@ class Fake:
     return 200, {'success': True, 'result': bars}
 
   def funding(self, query: dict[str, str]) -> Any:
-    """One page of paid rates, newest first; the cursor is a position in the list."""
-    at, size = int(query.get('cursor') or 0), int(query['limit'])
+    """One page of paid rates, newest first."""
     rows = [
       {'market': query['market'], 'time': iso(time), 'fundingRate': '0.0000063'}
-      for time in self.paid[at : at + size]
+      for time in self.paid
     ]
-    after = str(at + size) if at + size < len(self.paid) else ''
-    page = {'prevCursor': '', 'nextCursor': after}
-    return {'success': True, 'result': rows, 'pageInfo': page}
+    return self.page(rows, query)
+
+  def page(self, rows: list[dict[str, Any]], query: dict[str, str]) -> Any:
+    """One page of `rows`; the cursor is a position in the list."""
+    at, size = int(query.get('cursor') or 0), int(query['limit'])
+    after = str(at + size) if at + size < len(rows) else ''
+    info = {'prevCursor': '', 'nextCursor': after}
+    return {'success': True, 'result': rows[at : at + size], 'pageInfo': info}
 
   async def handle(self, ws: ServerConnection):
     """Serve one WebSocket connection: acknowledge everything."""
@@ -122,13 +145,13 @@ class Fake:
         channel = {'channel': frame['channel']} if 'channel' in frame else {}
         await ws.send(json.dumps({'type': ACKNOWLEDGED[frame['op']], **channel}))
 
-  async def push(self, channel: str, *books: dict[str, Any]):
-    """Push `books` on `channel` of the last connection."""
+  async def push(self, channel: str, *rows: dict[str, Any]):
+    """Push `rows` on `channel` of the last connection."""
     update: dict[str, Any] = {
       'type': 'update',
       'channel': channel,
       'sequence': 1,
-      'data': books,
+      'data': rows,
     }
     await self.sockets[-1].send(json.dumps(update))
 
@@ -146,7 +169,19 @@ async def served() -> AsyncIterator[tuple[Fake, str, str]]:
       url = urlsplit(self.path)
       query = dict(parse_qsl(url.query))
       fake.requests.append((url.path, query))
-      status, body = fake.answer(url.path, query)
+      self.reply(*fake.answer(url.path, query))
+
+    def do_POST(self):
+      """Answer one write."""
+      url = urlsplit(self.path)
+      sent = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+      body = json.loads(sent) if sent else dict(parse_qsl(url.query))
+      self.reply(*fake.write(f'{self.command} {url.path}', body))
+
+    do_DELETE = do_POST
+
+    def reply(self, status: int, body: Any):
+      """Send one answer."""
       payload = json.dumps(body).encode()
       self.send_response(status)
       self.send_header('Content-Length', str(len(payload)))
@@ -192,6 +227,55 @@ async def public(served: tuple[Fake, str, str]) -> AsyncIterator[OndoPerpsMarket
   """The venue without credentials."""
   async with connect(OndoPerpsMarket.new(public=True), served) as venue:
     yield venue
+
+
+PERP_ORDERS = '/v1/perps/orders'
+SPOT_ORDERS = '/v1/spot/orders'
+
+
+def order_row(id: str = 'A1', **changes: Any) -> dict[str, Any]:
+  """A resting perpetual buy, as recorded on the sandbox on 2026-12-27."""
+  row: dict[str, Any] = {
+    'orderId': id,
+    'side': 'buy',
+    'price': '1400',
+    'size': '0.002',
+    'market': 'BTC-USD.P',
+    'filledSize': '0',
+    'lastFillSize': '0',
+    'filledCost': '0',
+    'fee': '0',
+    'status': 'open',
+    'createdAt': '2026-12-27T10:20:28.501121116Z',
+    'updatedAt': '2026-12-27T10:20:28.501121116Z',
+    'type': 'limit',
+    'timeInForce': 'GTC',
+  }
+  return row | changes
+
+
+def fill_row(id: str, time: datetime, **changes: Any) -> dict[str, Any]:
+  """A perpetual buy's fill, as recorded on the sandbox on 2026-12-27."""
+  row: dict[str, Any] = {
+    'id': id,
+    'orderId': 'A1',
+    'market': 'BTC-USD.P',
+    'price': '1596.3',
+    'size': '0.002',
+    'side': 'buy',
+    'direction': 'openLong',
+    'filledCost': '3.1926',
+    'fee': '0.001117',
+    'pnl': '0',
+    'time': iso(time),
+    'isMaker': False,
+  }
+  return row | changes
+
+
+def result(value: Any) -> dict[str, Any]:
+  """A successful reply holding `value`."""
+  return {'success': True, 'result': value}
 
 
 def hours(count: int, *, last: datetime) -> list[datetime]:

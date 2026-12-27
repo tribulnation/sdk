@@ -12,13 +12,10 @@
 
 # Ondo Perps Market
 
-> Market data of perpetuals and spot. `tribulnation-ondo-perps`, venue names `ondo-perps` and `ondo-perps-testnet`.
+> Perpetuals and spot. `tribulnation-ondo-perps`, venue names `ondo-perps` and `ondo-perps-testnet`.
 
 See the [generic market interface](../index.md) for the shared method surface. This page
 covers only what is Ondo Perps-specific.
-
-For now this venue gives market data, and an account's fees and leverage. Trading and the
-other account reads raise `NotImplementedError`.
 
 ## Account
 
@@ -33,8 +30,8 @@ venue = "ondo-perps"
 public = true
 ```
 
-A `public` account serves everything but `candles`, `fees` and `leverage`, which raise
-`AuthError`: Ondo Perps gives candles to accounts only. With the fields omitted,
+A `public` account serves market data only, without `candles`: Ondo Perps gives those to
+accounts only. Everything else raises `AuthError`. With the fields omitted,
 `ondo-perps` reads `ONDO_PERPS_API_KEY` and `ONDO_PERPS_API_SECRET`, and
 `ondo-perps-testnet` the same names prefixed `ONDO_PERPS_TESTNET_`. The sandbox has its own
 accounts and API keys.
@@ -47,7 +44,7 @@ accounts and API keys.
   `collateral_id()` is `<account>:perp`. That wallet also takes some tokenized stocks as
   collateral. Funds move between it and the spot wallet only by a transfer.
 - Spot assets are Ondo Perps' own symbols, such as `<account>:spot:SPY` and
-  `<account>:spot:USDC`. `SPY` is not the token itself: prices and sizes count shares, held
+  `<account>:spot:USDC`. Order ids are Ondo Perps' strings. `SPY` is not the token itself: prices and sizes count shares, held
   as the token `SPYon`, and one token is `sharesMultiplier` shares (1.0118 on 2026-12-26).
   The multiplier is in Ondo Perps' market list, and grows as dividends are reinvested.
 
@@ -60,8 +57,9 @@ accounts and API keys.
 - `rules().fees` is the lowest tier of the fee schedule, `None` while Ondo Perps
   does not apply it, as on the sandbox. `fees()` is the account's own rates. A perpetual's fees are in USDC. On
   spot `rules().fee_asset` is `None`: a buy pays in the asset bought, a sell in USDC.
-- The smallest order is one `step_size`. The largest position and the leverage brackets stay
-  in `rules().details`.
+- The smallest order is one `step_size`. The leverage brackets stay in `rules().details`, and
+  so does the largest position: `remaining_position_limit` reads no limits and returns
+  `None` both ways (the SDK default).
 - The market list and the fee schedule are read again after an hour. `rules(refetch=True)`
   reads them at once.
 - `rules().api` is false for a market Ondo Perps has disabled or halted. Such a market is
@@ -73,17 +71,52 @@ accounts and API keys.
   `perp_stats` are the estimate for the current hour. `funding_rates` holds the paid rates.
   They are stamped just after their hour, usually by seconds but at times by many minutes:
   round the time down to find the hour.
-- `leverage()` is the account's setting on the market.
+  `funding_payments` are positive when received.
+- `trades_history` and `funding_payments` also answer for a whole exchange.
 
-Market data is checked on live and on the sandbox (2026-12-27); `candles`, `fees` and
-`leverage` on the sandbox only.
+## Account reads
 
-## Not supported yet
+- Collateral is the account's one cross-margin wallet, whatever the perpetual. Free collateral
+  plus initial margin is the equity. The maintenance margin is that of the open positions,
+  the one Ondo Perps liquidates on; resting orders are left out. Its `leverage` is computed from
+  the positions at the mark price, because Ondo Perps rounds its own figure to one decimal.
+- A position's `liquidation_price` is `None` where Ondo Perps gives none: the margin covers any
+  move.
+- `leverage()` is the account's setting on the market. `set_leverage` takes whole multiples
+  up to the market's maximum and applies to an open position too.
+- What resting spot orders hold is in a balance's `total`, not in its `free`.
 
-Orders, fills, positions, margin, balances and funding payments raise
-`NotImplementedError`: they have not been checked on an account with funds. `set_leverage`
-is not supported either. `remaining_position_limit` reads no limits and returns `None` both
-ways (the SDK default); the largest position is in `rules().details`.
+## Orders
+
+- `LIMIT` rests until cancelled, `POST_ONLY` never takes, and `MARKET` is an
+  immediate-or-cancel limit at `price` (Ondo Perps' own market order has no price limit).
+- Placement answers what filled on arrival, so `filled_qty` is final for `MARKET` without
+  `confirm`.
+- `settings={'ondo-perps': {'reduce_only': True}}` makes a perpetual order reduce-only, on the
+  sandbox too (the key is always `ondo-perps`). One that is larger than the position is
+  refused, not cut. On spot, and for any other `ondo-perps` setting, `ValueError` is raised
+  before anything is sent.
+- A refused placement raises `OrderRejected`, nothing resting. One that would take the
+  position past the market's largest raises `PositionLimitExceeded`. A reused
+  `client_order_id` raises `BadRequest` instead, because the earlier order may still rest; so
+  does an order that is invalid and was not sent. After a plain `ApiError` or a `NetworkError`
+  this order may rest.
+- Ondo Perps never takes a `client_order_id` twice, not even that of a closed order. It has at
+  most 64 letters, digits, dashes and underscores.
+- `replace_order` cancels, then places. Ondo Perps documents a native amend, but refused it on
+  the account it was tried on.
+- `open_orders` and `query_order` leave a position's take profit and stop loss out, and
+  `cancel_open_orders` does not cancel them, nor a running TWAP.
+- `cancel_all_after` raises `NotSupported`. Ondo Perps cancels orders when a connection that
+  asked for it drops, which is not a timer that can be set. Resting orders survive a
+  disconnect.
+
+## Checked
+
+Market data is checked on live and on the sandbox. Everything that needs an account is checked
+on the sandbox only (2026-12-27): orders, cancels, `reduce_only`, `set_leverage`, fills and
+their stream, positions, margin and balances, with small cycles on `ETH-USD.P` and
+`SLV-USDC`. Not seen: a funding payment, a spot fee other than zero, and a maker fill.
 
 <!-- next -->
 

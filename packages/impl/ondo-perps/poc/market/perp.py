@@ -18,8 +18,8 @@ from typing_extensions import (
 )
 
 from dotenv import load_dotenv
-from typed_ondo_perps import OndoPerps
-from typed_ondo_perps.schemas import Fill, OrderBook
+from typed_ondo_perps import BadRequest, OndoPerps
+from typed_ondo_perps.schemas import Fill, LimitOrder, OrderBook
 
 from tribulnation.sdk.market import (
   Book,
@@ -44,6 +44,7 @@ from tribulnation.sdk.market import (
   candle_windows,
 )
 from tribulnation.sdk.core import OverflowPolicy
+from tribulnation.sdk.util import to_decimal
 
 load_dotenv()
 
@@ -51,6 +52,8 @@ client = OndoPerps.new(public=True)
 sandbox = OndoPerps.new(sandbox=True)
 
 MARKETS = ['BTC-USD.P', 'XAU-USD.P']
+TRADED = ['ETH-USD.P', 'XRP-USD.P']
+"""Markets the sandbox account has traded."""
 
 
 def parse_book(row: OrderBook) -> Book:
@@ -304,10 +307,25 @@ async def candles(
 
 # %%
 async def query_order(market_id: str, /, id: str) -> OrderState | None:
-  raise NotImplementedError
+  try:
+    o = await sandbox.orders.get(id)
+  except BadRequest as exc:
+    if exc.code == 'order_not_found':
+      return None
+    raise
+  size = o.get('size')
+  if o['market'] == market_id and size is not None:
+    return OrderState(
+      id=o['orderId'],
+      price=o['price'],
+      qty=signed(size, o['side']),
+      filled_qty=signed(o['filledSize'], o['side']),
+      active=o['status'] not in ('fullyfilled', 'canceled'),
+      details=o,
+    )
 
 
-# not executed: not attempted yet
+# not executed: needs an order id; run through the package
 {market_id: await query_order(market_id, '<order id>') for market_id in MARKETS}
 
 
@@ -334,7 +352,7 @@ async def open_orders(market_id: str, /) -> Sequence[OrderState]:
   ]
 
 
-{market_id: await open_orders(market_id) for market_id in MARKETS}
+{market_id: await open_orders(market_id) for market_id in TRADED}
 
 
 # %% [markdown]
@@ -356,7 +374,7 @@ async def trades_history(
 
 {
   market_id: [record async for record in trades_history(market_id, start, end)]
-  for market_id in MARKETS
+  for market_id in TRADED
 }
 
 
@@ -386,7 +404,7 @@ async def trades_stream(
     yield trades()
 
 
-# not executed: not attempted yet
+# not executed: needs a new fill; run through the package
 async with trades_stream(MARKETS[0]) as stream:
   async for update in stream:
     print(update)
@@ -408,10 +426,26 @@ async def place_order(
   settings: Settings = {},
   confirm: timedelta | None = None,
 ) -> OrderResponse:
-  raise NotImplementedError
+  qty = to_decimal(order['qty'])
+  request = LimitOrder(
+    type='limit',
+    market=market_id,
+    side='buy' if qty > 0 else 'sell',
+    price=to_decimal(order['price']),
+    size=abs(qty),
+    timeInForce='IOC' if order['type'] == 'MARKET' else 'GTC',
+    postOnly=order['type'] == 'POST_ONLY',
+  )
+  client_order_id = order.get('client_order_id')
+  if client_order_id is not None:
+    request['clientOrderId'] = client_order_id
+  if 'ondo-perps' in settings and settings['ondo-perps'].get('reduce_only'):
+    request['reduceOnly'] = True
+  row = await sandbox.orders.create(request)
+  return OrderResponse(id=row['orderId'], filled_qty=row['filledSize'], details=row)
 
 
-# not executed: changes the account
+# not executed: changes the account; run through the package
 {
   market_id: await place_order(
     market_id, {'type': 'LIMIT', 'qty': Decimal('0'), 'price': Decimal('0')}
@@ -428,10 +462,10 @@ async def place_order(
 
 # %%
 async def cancel_order(market_id: str, /, id: str, *, settings: Settings = {}) -> Any:
-  raise NotImplementedError
+  return await sandbox.orders.cancel(id)
 
 
-# not executed: changes the account
+# not executed: changes the account; run through the package
 {market_id: await cancel_order(market_id, '<order id>') for market_id in MARKETS}
 
 
@@ -445,10 +479,10 @@ async def cancel_order(market_id: str, /, id: str, *, settings: Settings = {}) -
 async def cancel_orders(
   market_id: str, /, ids: Sequence[str], *, settings: Settings = {}
 ) -> Any:
-  raise NotImplementedError
+  return await asyncio.gather(*[cancel_order(market_id, id) for id in ids])
 
 
-# not executed: changes the account
+# not executed: changes the account; run through the package
 {market_id: await cancel_orders(market_id, ['<order id>']) for market_id in MARKETS}
 
 
@@ -462,10 +496,11 @@ async def cancel_orders(
 async def replace_order(
   market_id: str, /, id: str, order: Order, *, settings: Settings = {}
 ) -> OrderResponse:
-  raise NotImplementedError
+  await cancel_order(market_id, id)
+  return await place_order(market_id, order, settings=settings)
 
 
-# not executed: not attempted yet
+# not executed: changes the account; run through the package
 {
   market_id: await replace_order(
     market_id,
@@ -486,10 +521,16 @@ async def replace_order(
 async def replace_orders(
   market_id: str, /, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}
 ) -> Sequence[OrderResponse | Exception]:
-  raise NotImplementedError
+  async def one(id: str, order: Order) -> OrderResponse | Exception:
+    try:
+      return await replace_order(market_id, id, order, settings=settings)
+    except Exception as exc:
+      return exc
+
+  return await asyncio.gather(*[one(id, order) for id, order in orders])
 
 
-# not executed: not attempted yet
+# not executed: changes the account; run through the package
 {market_id: await replace_orders(market_id, []) for market_id in MARKETS}
 
 
@@ -501,10 +542,10 @@ async def replace_orders(
 
 # %%
 async def cancel_open_orders(market_id: str, /, *, settings: Settings = {}) -> Any:
-  raise NotImplementedError
+  await sandbox.orders.cancel_all(market_id)
 
 
-# not executed: changes the account
+# not executed: changes the account; run through the package
 {market_id: await cancel_open_orders(market_id) for market_id in MARKETS}
 
 
@@ -541,10 +582,10 @@ async def leverage(market_id: str, /, *, ttl: timedelta | None = None) -> Decima
 
 # %%
 async def set_leverage(market_id: str, /, leverage: Decimal):
-  raise NotImplementedError
+  await sandbox.positions.set_leverage(market_id, leverage=str(leverage))
 
 
-# not executed: not attempted yet
+# not executed: changes the account; run through the package
 {market_id: await set_leverage(market_id, Decimal('5')) for market_id in MARKETS}
 
 
@@ -563,7 +604,7 @@ async def position(market_id: str, /, *, ttl: timedelta | None = None) -> Positi
   return Position()
 
 
-{market_id: await position(market_id) for market_id in MARKETS}
+{market_id: await position(market_id) for market_id in TRADED}
 
 
 # %% [markdown]
@@ -594,7 +635,7 @@ async def available_notional(
   return free * await leverage(market_id)
 
 
-{market_id: await available_notional(market_id) for market_id in MARKETS}
+{market_id: await available_notional(market_id) for market_id in TRADED}
 
 
 # %% [markdown]
@@ -610,7 +651,7 @@ async def remaining_position_limit(
   raise NotImplementedError
 
 
-# not executed: not attempted yet
+# not executed: not mapped, no position came near a limit
 {market_id: await remaining_position_limit(market_id) for market_id in MARKETS}
 
 
@@ -723,7 +764,7 @@ async def funding_payments(
 
 {
   market_id: [record async for record in funding_payments(market_id, start, end)]
-  for market_id in MARKETS
+  for market_id in TRADED
 }
 
 
@@ -748,7 +789,7 @@ async def perp_position(
   return PerpPosition()
 
 
-{market_id: await perp_position(market_id) for market_id in MARKETS}
+{market_id: await perp_position(market_id) for market_id in TRADED}
 
 
 # %% [markdown]
@@ -762,12 +803,14 @@ async def collateral(
   market_id: str | None = None, /, *, ttl: timedelta | None = None
 ) -> PerpCollateral:
   row = await sandbox.margin_account.balance()
+  notional = sum(p['notionalValue'] for p in await sandbox.positions.list())
+  equity = row['marginBalance']
   return PerpCollateral(
-    equity=row['marginBalance'],
+    equity=equity,
     free_collateral=row['availableMargin'],
     initial_margin=row['usedMargin'],
     maintenance_margin=row['maintenanceMarginRequirement'],
-    leverage=row['leverage'],
+    leverage=Decimal(notional) / equity,  # the venue's `leverage` has one decimal
     margin_mode='cross',
   )
 
@@ -805,31 +848,31 @@ await perp_collateral()
 # | `rules` | verified | fees are the lowest tier's; the sandbox has no tiers |
 # | `fees` | verified | run in the sandbox |
 # | `candles` | verified | needs an API key, so run in the sandbox; 5000 a request, both ends rounded outwards to a whole candle; minutes without trades included |
-# | `query_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `open_orders` | empty |  |
-# | `trades_history` | empty |  |
-# | `trades_stream` | not attempted | mapped; needs a fill |
-# | `place_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `cancel_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `cancel_orders` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `replace_order` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `replace_orders` | not attempted | needs test funds: the sandbox deposit answers 503 |
-# | `cancel_open_orders` | not attempted | needs test funds: the sandbox deposit answers 503 |
+# | `query_order` | verified | run through the package on the sandbox (2026-12-27) |
+# | `open_orders` | empty | a resting order; seen through the package on the sandbox (2026-12-27) |
+# | `trades_history` | verified | run in the sandbox |
+# | `trades_stream` | verified | run through the package on the sandbox (2026-12-27) |
+# | `place_order` | verified | always a limit order, `IOC` for `MARKET`; run through the package on the sandbox (2026-12-27) |
+# | `cancel_order` | verified | run through the package on the sandbox (2026-12-27) |
+# | `cancel_orders` | verified | run through the package on the sandbox (2026-12-27) |
+# | `replace_order` | verified | cancel, then place: the account may not amend (`feature_disabled`); run through the package on the sandbox (2026-12-27) |
+# | `replace_orders` | verified | run through the package on the sandbox (2026-12-27) |
+# | `cancel_open_orders` | verified | one request; run through the package on the sandbox (2026-12-27) |
 # | `interest_payments` | not supported | nothing is borrowed: cross margin in USDC |
 # | `leverage` | verified |  |
-# | `set_leverage` | not attempted | changes the account |
-# | `position` | empty |  |
+# | `set_leverage` | verified | run through the package on the sandbox (2026-12-27) |
+# | `position` | verified | run in the sandbox |
 # | `collateral_id` | verified | one USDC margin wallet, apart from the spot wallet |
-# | `available_notional` | empty |  |
-# | `remaining_position_limit` | not attempted | the market gives `maxPositionBaseSize` and leverage brackets; needs a position to check against |
+# | `available_notional` | verified | run in the sandbox |
+# | `remaining_position_limit` | not attempted | the market gives `maxPositionBaseSize` and leverage brackets; no position came near it |
 # | `index` | verified | the oracle price, which funding follows. `indexPrice` of `contracts` did not change in 4 minutes |
 # | `next_funding` | verified | the estimate for the hour in course |
 # | `perp_stats` | verified |  |
 # | `funding_rates` | verified | hourly |
 # | `funding_payments` | empty |  |
-# | `perp_position` | empty |  |
-# | `collateral` | empty |  |
-# | `perp_collateral` | empty |  |
+# | `perp_position` | verified | run in the sandbox |
+# | `collateral` | verified | run in the sandbox |
+# | `perp_collateral` | verified | run in the sandbox |
 
 # %% [markdown]
 # ## Catalogue

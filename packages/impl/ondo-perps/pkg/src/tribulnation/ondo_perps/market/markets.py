@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 from typing_extensions import (
   Any,
@@ -10,7 +11,6 @@ from typing_extensions import (
   AsyncIterable,
   ClassVar,
   Mapping,
-  NoReturn,
   Sequence,
 )
 from typed_ondo_perps.markets.list import PerpsMarket, SpotMarket as SpotRow
@@ -38,9 +38,10 @@ from tribulnation.sdk.market import (
   SpotRules,
   Trade,
 )
+from tribulnation.sdk.util import inactive_fill, wait_final
 
 from ..core import COLLATERAL, FUNDING_INTERVAL, Kind, missing
-from . import books, history
+from . import account, books, history, orders
 from .common import Public
 
 
@@ -63,15 +64,6 @@ def account_fees(rates: Mapping[str, FeeRate], market: str) -> Fees:
 def standard_fees(rates: Mapping[str, FeeRate], market: str) -> Fees:
   """A market's rates in a tier, which lists only those that differ from `default`."""
   return parse_fees(rates.get(market, rates['default']))
-
-
-def unsupported(what: str) -> NoReturn:
-  """Refuse a call that has not been checked with a funded account.
-
-  Raises:
-    NotImplementedError: Always.
-  """
-  raise NotImplementedError(f'Ondo Perps {what} not supported yet')
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -142,23 +134,87 @@ class NativeMarket(Public, Market):
       history.candles(self.shared, self.symbol, self.KIND, interval, start, end)
     )
 
+  def reduce_only(self, settings: Settings) -> bool:
+    """Whether `settings` ask for a reduce-only order.
+
+    Raises:
+      ValueError: They are not Ondo Perps', or the market does not take them.
+    """
+    return orders.reduce_only(settings)
+
+  async def query_order(self, id: str) -> OrderState | None:
+    """Look one of the account's orders up by id, open or closed."""
+    return await orders.query_order(self.shared, self.symbol, self.KIND, id)
+
   async def open_orders(self) -> Sequence[OrderState]:
-    """Not supported yet."""
-    unsupported('orders are')
+    """The account's resting orders in the market, take profits and stop losses left
+    out."""
+    return await orders.open_orders(self.shared, self.symbol, self.KIND)
+
+  def random_client_order_id(self) -> str:
+    """A random id. Ondo Perps never takes one twice, not even of a closed order."""
+    return uuid4().hex
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Not supported yet."""
-    unsupported('orders are')
+    """Send an order: `LIMIT` rests until cancelled, `POST_ONLY` never takes, `MARKET` is
+    an immediate-or-cancel limit at `price`. The answer says what filled on arrival,
+    final for `MARKET`.
+
+    `settings={'ondo-perps': {'reduce_only': True}}` makes it reduce-only, on
+    perpetuals.
+
+    Raises:
+      AuthError: The client has no API key, or it may not trade.
+      OrderRejected: Ondo Perps refused the order: nothing rests.
+      BadRequest: The client order id was already used, so the earlier order may rest;
+        or the order is invalid and was not sent.
+      ApiError: The outcome is unknown: this order may rest.
+      ValueError: The settings are not Ondo Perps', or the market does not take them.
+    """
+    row = await orders.place_order(
+      self.shared,
+      self.symbol,
+      self.KIND,
+      order,
+      reduce_only=self.reduce_only(settings),
+    )
+    response = orders.order_response(row)
+    if orders.is_active(row):
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
+    else:
+      return response
+
+  async def replace_order(
+    self, id: str, order: Order, *, settings: Settings = {}
+  ) -> OrderResponse:
+    """Cancel, then place. Settings the market does not take raise `ValueError` before
+    the cancel, so the resting order stays."""
+    self.reduce_only(settings)
+    return await super().replace_order(id, order, settings=settings)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
-    """Not supported yet."""
-    unsupported('orders are')
+    """Cancel by id.
+
+    Raises:
+      OrderNotFound: The order is not open.
+    """
+    return await orders.cancel_order(self.shared, self.KIND, id)
+
+  async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
+    """Cancel every resting order of the account in the market, in one request. The take
+    profit and stop loss of a position stay, and so does a running TWAP."""
+    await orders.cancel_open_orders(self.shared, self.symbol, self.KIND)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
-    """Not supported yet."""
-    unsupported('fills are')
+    """The account's fills, newest first, with inclusive bounds. Fees are in USDC, a spot
+    buy's in the asset bought."""
+    return PaginatedResponse(
+      history.trades_history(self.shared, self.symbol, self.KIND, start, end)
+    )
 
   def trades_stream(
     self,
@@ -167,8 +223,11 @@ class NativeMarket(Public, Market):
     overflow: OverflowPolicy = 'fail',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Trade]]:
-    """Not supported yet."""
-    unsupported('fills are')
+    """The account's new fills on this market, from the one stream every market of its
+    kind shares."""
+    return history.trades_stream(
+      self.shared, self.symbol, self.KIND, queue_size=queue_size, overflow=overflow
+    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -244,19 +303,33 @@ class OndoPerpMarket(NativeMarket, PerpMarket):
     """The margin wallet, `<account_id>:perp`: separate from the spot wallet."""
     return f'{self.account_id}:perp'
 
+  async def set_leverage(self, leverage: Decimal):
+    """Set the account's leverage on the market. It applies to an open position too.
+
+    Raises:
+      ValueError: `leverage` is not a positive whole number, or is above the market's
+        maximum.
+      AuthError: The client has no API key.
+      BadRequest: Ondo Perps refused it, as when the margin does not cover it.
+    """
+    await account.set_leverage(self.shared, self.symbol, leverage)
+
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
-    """Not supported yet."""
-    unsupported('positions are')
+    """The signed position, its entry price and Ondo Perps' liquidation estimate."""
+    return await account.perp_position(self.shared, self.symbol, ttl=ttl)
 
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
-    """Not supported yet."""
-    unsupported('margin is')
+    """The account's one cross-margin wallet, whatever the market."""
+    return await account.collateral(self.shared, ttl=ttl)
 
   def funding_payments(
     self, start: datetime, end: datetime
   ) -> PaginatedResponse[FundingPayment]:
-    """Not supported yet."""
-    unsupported('funding payments are')
+    """The account's hourly funding on the market, newest first, with inclusive bounds,
+    positive when received, in USDC."""
+    return PaginatedResponse(
+      history.funding_payments(self.shared, self.symbol, start, end)
+    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -297,6 +370,21 @@ class OndoSpotMarket(NativeMarket, SpotMarket):
     found = await self.shared.account_fees()
     return account_fees(found['spotFeesByMarket'], self.symbol)
 
+  def reduce_only(self, settings: Settings) -> bool:
+    """Always false.
+
+    Raises:
+      ValueError: The settings are not Ondo Perps', or ask for a reduce-only order.
+    """
+    if super().reduce_only(settings):
+      raise ValueError('Ondo Perps spot orders cannot be reduce-only')
+    return False
+
   async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
-    """Not supported yet."""
-    unsupported('balances are')
+    """The spot wallet's balances of both assets, from one read."""
+    pair = (await self.row())['pair']
+    held = await self.shared.spot_balances(ttl=ttl)
+    return SpotBalances(
+      base=account.balance(held, pair['base']),
+      quote=account.balance(held, pair['quote']),
+    )

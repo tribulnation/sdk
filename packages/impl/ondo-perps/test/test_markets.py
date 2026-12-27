@@ -211,46 +211,22 @@ async def test_account_reads_need_a_key(public: OndoPerpsMarket, fake: Fake):
     await market.fees()
   with pytest.raises(AuthError):
     await market.leverage()
+  with pytest.raises(AuthError):
+    await market.perp_collateral()
+  with pytest.raises(AuthError):
+    await market.open_orders()
+  with pytest.raises(AuthError):
+    await market.place_order({'type': 'LIMIT', 'price': '1', 'qty': '1'})
   assert [path for path, _ in fake.requests] == ['/v1/markets']
+  assert fake.writes == []
 
 
 async def test_a_failed_read_raises_the_sdk_error(public: OndoPerpsMarket, fake: Fake):
   """Client errors become the SDK's."""
   market = await public.perp.market('BTC-USD.P')
-  fake.failures.append(502)
+  fake.fail(502)
   with pytest.raises(ApiError):
     await market.index()
-
-
-async def test_trading_is_not_supported(venue: OndoPerpsMarket, fake: Fake):
-  """An order raises before anything is sent."""
-  market = await venue.market(BTC)
-  with pytest.raises(NotImplementedError, match='orders are not supported yet'):
-    await market.place_order({'type': 'LIMIT', 'price': '1', 'qty': '1'})
-  with pytest.raises(NotImplementedError, match='orders are not supported yet'):
-    await market.cancel_order('1')
-  assert [path for path, _ in fake.requests] == ['/v1/markets']
-
-
-async def test_account_reads_are_not_supported(venue: OndoPerpsMarket, fake: Fake):
-  """They raise instead of reporting an empty account."""
-  perp = await venue.perp.market('BTC-USD.P')
-  spot = await venue.spot.market('SPY-USDC')
-  start = datetime(2026, 12, 1, tzinfo=timezone.utc)
-  with pytest.raises(NotImplementedError):
-    await venue.spot.balance('USDC')
-  for read in (
-    perp.open_orders,
-    spot.open_orders,
-    perp.perp_position,
-    perp.perp_collateral,
-    spot.balances,
-    lambda: perp.funding_payments(start, start + HOUR),
-    lambda: perp.trades_history(start, start + HOUR),
-  ):
-    with pytest.raises(NotImplementedError):
-      await read()
-  assert [path for path, _ in fake.requests] == ['/v1/markets']
 
 
 @pytest.mark.parametrize(
