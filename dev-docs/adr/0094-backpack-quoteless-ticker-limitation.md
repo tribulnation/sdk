@@ -1,4 +1,4 @@
-# ADR 0089: Backpack tickers without a top of book, as a visible limitation
+# ADR 0094: Backpack tickers without a top of book, as a visible limitation
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 

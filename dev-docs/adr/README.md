@@ -110,4 +110,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0086](0086-okx-xperps-and-futures-mode-collateral.md) | OKX X-Perps are perpetuals, and its swaps margin on the spot collateral id | Proposed; applies 0051; implemented, not release-verified |
 | [0087](0087-gtrade-quoteless-ticker-limitation.md) | gTrade tickers without a top of book, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
 | [0088](0088-bitget-trades-spot.md) | Bitget trades spot on a Unified Trading Account | Proposed; amends 0064; applies 0051; implemented, not release-verified |
-| [0089](0089-backpack-quoteless-ticker-limitation.md) | Backpack tickers without a top of book, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
+| [0094](0094-backpack-quoteless-ticker-limitation.md) | Backpack tickers without a top of book, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |

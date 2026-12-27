@@ -31,7 +31,7 @@ Status = Literal['pass', 'fail', 'unavailable', 'excluded', 'deferred', 'limitat
 # Reviewed native ticker quote limitations, by venue and exchange: Bit2Me spot's stale
 # or zero tickers (ADRs 0014/0022), Extended's indicative RFQ tickers (ADR 0048),
 # RISEx's, Pacifica's, gTrade's and Backpack's tickers without a top of book (ADRs
-# 0067/0085/0087/0089) and
+# 0067/0085/0087/0094) and
 # margin.trade's ticker sides its `l2Book` omits (ADR 0077).
 NATIVE_TICKER_SCOPES = frozenset(
   {
@@ -51,7 +51,7 @@ RFQ_VENUES = frozenset({'extended'})
 `rules().details['is_rfq']` (ADR 0048)."""
 QUOTELESS_TICKER_VENUES = frozenset({'risex', 'pacifica', 'backpack', 'gtrade'})
 """Venues whose native ticker limitation covers missing ticker sides only: their
-tickers publish no best bid or ask (ADRs 0067/0085/0087/0089)."""
+tickers publish no best bid or ask (ADRs 0067/0085/0087/0094)."""
 HIDDEN_LEVEL_VENUES = frozenset({'margin-trade'})
 """Venues whose native ticker limitation covers only ticker sides the book omits: every
 side the book shows must match the ticker (ADR 0077)."""
@@ -486,7 +486,7 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
 
   ADRs 0014/0022 permit Bit2Me spot's stale, zero or missing native ticker sides,
   ADR 0048 Extended's indicative tickers on RFQ markets (whose book is the RFQ
-  quotes), ADRs 0067/0085/0087/0089 RISEx's, Pacifica's, gTrade's and Backpack's missing ticker
+  quotes), ADRs 0067/0085/0087/0094 RISEx's, Pacifica's, gTrade's and Backpack's missing ticker
   sides and ADR
   0077 margin.trade perpetual ticker sides its book omits, against stable nonempty book
   sides: not wrong IDs, failed requests, slow brackets, malformed/negative prices,
