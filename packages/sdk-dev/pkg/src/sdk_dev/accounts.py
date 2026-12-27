@@ -66,6 +66,10 @@ CREDENTIAL_OVERRIDES = {
     'agent_private_key': '$GTRADE_AGENT_PRIVATE_KEY',
     'rpc_url': '$GTRADE_RPC_URL',
   },
+  'gate': {
+    'api_key': '$GATE_API_KEY',
+    'api_secret': '$GATE_API_SECRET',
+  },
   'extended': {
     'api_key': '$EXTENDED_API_KEY',
     'stark_private_key': '$EXTENDED_STARK_PRIVATE_KEY',
@@ -116,6 +120,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Pacifica,
     Evedex,
     Okx,
+    Gate,
     GTrade,
   )
 
@@ -141,6 +146,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'pacifica': Pacifica,
     'evedex': Evedex,
     'okx': Okx,
+    'gate': Gate,
     'bingx': Bingx,
     'gtrade': GTrade,
     'extended': Extended,

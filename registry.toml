@@ -235,3 +235,12 @@ repo = "https://github.com/tribulnation/sdk"
 path = "packages/impl/gtrade"
 pypi = "https://pypi.org/project/tribulnation-gtrade/"
 icon = "https://catalogue.tribulnation.com/icons/platform/gtrade.svg"
+
+[[venues]]
+slug = "gate"
+name = "Gate"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/gate"
+pypi = "https://pypi.org/project/tribulnation-gate/"
+icon = "https://catalogue.tribulnation.com/icons/platform/gate.svg"

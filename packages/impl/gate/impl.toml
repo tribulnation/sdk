@@ -1,0 +1,14 @@
+[support.market]
+support = "partial"
+auth = false
+kinds = ["spot", "perp"]
+methods = [
+  "depth", "depth_stream", "rules", "candles", "tickers", "perp_stats", "index",
+  "next_funding", "funding_rates",
+]
+note = "Market data only, of spot pairs (`spot`) and perpetuals settled in USDT (`perp`)."
+
+[ids]
+asset = "symbol"
+market = "Gate's name of the pair or contract (`BTC_USDT`)."
+note = "A pair and a contract can have the same name, and are told apart by the exchange."
