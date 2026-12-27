@@ -22,7 +22,8 @@ covers only what is Gate-specific.
 > never run on a real or test account, only against a simulated Gate. They follow Gate's
 > documentation. See [What is checked](#what-is-checked).
 >
-> Gate's EU site (gate.com/en-eu) offers no perpetuals, and its API keys cannot trade them.
+> Gate's EU site (gate.com/en-eu) offers no perpetuals. On 2026-12-27, its form for API keys
+> had no futures permission and showed no testnet keys.
 
 ## Account
 

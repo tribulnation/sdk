@@ -34,7 +34,8 @@ testnet, which has fewer perpetuals and needs its own key.
 never run on a real or test account, only against a simulated Gate. They follow Gate's
 documentation: start on the testnet, or with the smallest order.
 
-Gate's EU site (gate.com/en-eu) offers no perpetuals, and its API keys cannot trade them.
+Gate's EU site (gate.com/en-eu) offers no perpetuals. On 2026-12-27, its form for API keys had
+no futures permission and showed no testnet keys.
 
 1. Two exchanges: `spot`, and `perp` with the perpetuals settled in USDT. Market ids are
    Gate's own, and a pair and a contract can have the same one (`BTC_USDT`). Sizes are always

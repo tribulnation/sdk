@@ -6,9 +6,9 @@ typed-gate >=0.2.0.
 1. Market: Gate's spot pairs, exchange `spot`, and its perpetuals settled in USDT, exchange
    `perp` (support `partial`). Market data needs no credentials; an API key and its secret
    serve account reads and trading.
-2. **The account and trading methods have never run against Gate.** They follow Gate's
-   documentation, and only tests without a network cover them. Only public market data was
-   checked, on the live exchange and the testnet.
+2. **Beta: only public market data has run against Gate**, on the live exchange and the
+   testnet. Account reads and orders have never run on a real or test account, only against a
+   simulated Gate. They follow Gate's documentation. Gate's EU site offers no perpetuals.
 3. `gate_testnet` is Gate's testnet, with its own key.
 4. Perpetual orders, collateral, leverage and position limits need a classic account in one-way
    mode, and spot balances a classic account. Perpetual orders take
