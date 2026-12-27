@@ -28,3 +28,7 @@ note = "Snapshots of one account: every asset it holds, lent ones included and d
 asset = "symbol"
 market = "Backpack's symbol (`SOL_USDC`, `SOL_USDC_PERP`)."
 note = "`USDC` is the quote, collateral and funding asset, and the fee asset of perpetuals; other assets are Backpack's symbols (`SOL`)."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+[qualification.market]
+min_mode = "private"
