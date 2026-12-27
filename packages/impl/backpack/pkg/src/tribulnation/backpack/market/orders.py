@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from typing_extensions import Any, Mapping, Sequence
+from typing_extensions import Mapping, Sequence
 from typed_backpack import ApiError as ClientApiError
 from typed_backpack.order.history import HistoricalOrder
 from typed_backpack.schemas import LimitOrderRequest
@@ -128,6 +128,9 @@ async def place_order(
         raise
 
   placed = await shared.call(send)
+  expired = placed['status'] == 'Expired' and not placed['executedQuantity']
+  if expired and request.get('timeInForce') == 'GTC':
+    raise OrderRejected('Backpack expired the order on arrival', placed)
   return OrderResponse(
     id=placed['id'], filled_qty=placed['executedQuantity'], details=placed
   )
@@ -153,7 +156,7 @@ async def cancel_order(shared: Shared, symbol: str, id: str) -> OrderRow | None:
   return await shared.call(send)
 
 
-async def cancel_open_orders(shared: Shared, symbol: str) -> Any:
+async def cancel_open_orders(shared: Shared, symbol: str) -> list[OrderRow] | None:
   """Cancel every open order of the account in the market, in one request, trigger orders
   included."""
   return await shared.call(lambda: shared.client.order.cancel_open_orders(symbol))
@@ -163,21 +166,22 @@ def order_state(row: OrderRow | HistoricalOrder) -> OrderState:
   """An order's amounts, signed by its side.
 
   Raises:
-    MissingData: It has no price or base quantity: a market order, which the SDK never
-      places.
+    MissingData: It has no price or base quantity, like a market order, which the SDK
+      never places, or Backpack sent no fill for it.
   """
   price, quantity = row.get('price'), row.get('quantity')
-  if price is None or quantity is None:
+  filled = row.get('executedQuantity')
+  if price is None or quantity is None or filled is None:
     raise MissingData(
-      'Backpack orders without a price or a base quantity cannot be read',
+      'Backpack sent an order without its price, base quantity or fill',
       market_id=row['symbol'],
-      field='price/quantity',
+      field='price/quantity/executedQuantity',
     )
   return OrderState(
     id=row['id'],
     price=price,
     qty=signed(quantity, row['side']),
-    filled_qty=signed(row.get('executedQuantity') or Decimal(0), row['side']),
+    filled_qty=signed(filled, row['side']),
     active=row['status'] in ACTIVE,
     details=row,
   )

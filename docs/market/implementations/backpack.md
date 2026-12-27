@@ -45,13 +45,16 @@ and serves market data only.
 
 ## Semantics
 
-- `depth` is the whole book, or its best `levels`. `depth_stream` starts from a snapshot
+- `depth` is the book, up to 5,000 levels per side, or its best `levels`. `depth_stream` starts from a snapshot
   and applies every change; consumers of one market share one subscription. A missed change
   ends the stream with `NetworkError`: open it again.
 - Tickers carry the last price and the 24h volumes: Backpack publishes no bid or ask in
   bulk. Use `depth` for the top of the book.
-- `rules()` has the price bounds relative to the last price. The narrower bands around the
-  mark and index prices stay in `rules().details`.
+- `rules()` has the narrower of the price bounds relative to the last price and, on
+  perpetuals, to the mean mark price. Backpack also limits how far an order may reach past
+  the best price (`maxImpactMultiplier`) and its distance to the index price: both are in
+  `rules().details`.
+- The list of markets is reused for five minutes; `rules(refetch=True)` reads it again.
 - `rules().fees` is `None`: Backpack publishes no fee schedule in its API. `fees()` reads
   the account's rates, one pair for spot and one for perpetuals.
 - A spot market's `rules().fee_asset` is `None`; each fill names its own.
@@ -69,21 +72,28 @@ and serves market data only.
   sent.
 - `client_order_id` must be a whole number below 2^32.
 - A documented refusal, such as `INSUFFICIENT_FUNDS`, raises `OrderRejected`, nothing
-  resting. After a timeout, a server error or an answer Backpack does not document, the
+  resting; so does an order meant to rest that Backpack expires on arrival. After a timeout, a server error or an answer Backpack does not document, the
   order may exist: check `open_orders` before sending it again.
 - `query_order` looks in the book, then in the history. `None` right after placing does not
   prove there is no order. An order without a price, which only other clients place, raises
   `MissingData`.
 - `cancel_order` may return before the cancel runs. `open_orders` lists the orders in the
   book, while `cancel_open_orders` also cancels the market's trigger orders.
-  `replace_order` cancels, then places.
+  `replace_order` cancels, then places. When Backpack accepts the cancel without running it
+  yet, it raises `ApiError` and places nothing.
 - `cancel_all_after` raises `NotSupported`: Backpack has no dead man's switch.
+- Only cross margin is supported. When Backpack reports positions of more than one
+  subaccount, as with isolated ones, `position()`, `perp_collateral()` and the report raise
+  `NotImplementedError`, and `trades_stream` leaves their fills out. A single isolated
+  position may look like a cross one, so don't use isolated margin on the account.
 - Collateral is the account's one cross bucket, whatever the perpetual, and every
   perpetual's `collateral_id()` is `<account>:spot:USDC`.
 - `leverage()` is the account's limit, or the market's highest leverage where lower. The
   limit is one setting for the whole account, so `set_leverage` raises
   `NotImplementedError`.
-- Spot `balances` count what orders lock and what is staked, not what is lent.
+- Spot `balances` count what orders lock, what is staked and what is lent in `total`, and
+  only what is available in `free`. What the account owes is not subtracted; the report
+  shows it as a negative balance.
 - Market data is verified live (2026-12-27). Account reads, orders, cancels, the fills
   stream and the report have not been tried on a real account yet.
 

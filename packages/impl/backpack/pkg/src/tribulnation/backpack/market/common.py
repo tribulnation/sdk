@@ -100,6 +100,12 @@ def parse_position(p: FuturesPosition) -> PerpPosition:
   )
 
 
+def funding_interval(market: Market) -> timedelta | None:
+  """The time between funding payments."""
+  if (interval := market.get('fundingInterval')) is not None:
+    return timedelta(milliseconds=interval)
+
+
 def parse_next_funding(price: MarkPrice, market: Market) -> NextFunding:
   """The estimate for the running interval, paid at its end.
 
@@ -107,11 +113,11 @@ def parse_next_funding(price: MarkPrice, market: Market) -> NextFunding:
     MissingData: Backpack sent no rate, time or interval.
   """
   rate, time = price.get('fundingRate'), price.get('nextFundingTimestamp')
-  interval = market.get('fundingInterval')
+  interval = funding_interval(market)
   if rate is None or time is None or interval is None:
     raise MissingData(
       'Backpack sent no funding for the market',
       market_id=price['symbol'],
       field='fundingRate/nextFundingTimestamp/fundingInterval',
     )
-  return NextFunding(rate=rate, time=time, interval=timedelta(milliseconds=interval))
+  return NextFunding(rate=rate, time=time, interval=interval)

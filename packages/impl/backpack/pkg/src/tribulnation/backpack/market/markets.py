@@ -14,7 +14,13 @@ from typing_extensions import (
   Sequence,
 )
 from typed_backpack.futures.mark_prices import MarkPrice
-from tribulnation.sdk.core import MissingData, OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.core import (
+  ApiError,
+  MissingData,
+  OrderNotFound,
+  OverflowPolicy,
+  PaginatedResponse,
+)
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -84,7 +90,7 @@ class NativeMarket(Public, Market):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """The whole book, first as it is and then after every change. Consumers of one market
+    """The book, up to 5000 levels per side at first, then after every change. Consumers of one market
     share a single upstream. A missed change ends the stream with `NetworkError`.
 
     Args:
@@ -100,12 +106,17 @@ class NativeMarket(Public, Market):
   async def rules(self, *, refetch: bool = False) -> Rules:
     """Price and quantity steps and limits.
 
-    The bounds relative to the price are those from the last traded price; the narrower
-    bands around the mark and index prices stay in `details`. Backpack publishes no fee
-    schedule in its API: `fees()` reads the account's.
+    The bounds relative to the price are the narrower of those from the last traded price
+    and, on perpetuals, from the mean mark price. Backpack also bounds how far an order may
+    reach past the best price, and the distance to the index price: see `details`. It
+    publishes no fee schedule in its API: `fees()` reads the account's.
     """
     m = await self.shared.market(self.symbol, self.KIND, refetch=refetch)
     price, quantity = m['filters']['price'], m['filters']['quantity']
+    lowest, highest = price.get('minMultiplier'), price.get('maxMultiplier')
+    if (band := price.get('meanMarkPriceBand')) is not None:
+      lowest = max(lowest or band['minMultiplier'], band['minMultiplier'])
+      highest = min(highest or band['maxMultiplier'], band['maxMultiplier'])
     return Rules(
       fee_asset=COLLATERAL,
       tick_size=price['tickSize'],
@@ -114,8 +125,8 @@ class NativeMarket(Public, Market):
       max_qty=quantity.get('maxQuantity'),
       fixed_min_price=price['minPrice'],
       fixed_max_price=price.get('maxPrice'),
-      rel_min_price=price.get('minMultiplier'),
-      rel_max_price=price.get('maxMultiplier'),
+      rel_min_price=lowest,
+      rel_max_price=highest,
       api=m['orderBookState'] not in ('Closed', 'CancelOnly'),
       details=m,
     )
@@ -170,9 +181,19 @@ class NativeMarket(Public, Market):
     self, id: str, order: Order, *, settings: Settings = {}
   ) -> OrderResponse:
     """Cancel, then place. An order the market would not take raises before the cancel, so
-    the resting order stays."""
+    the resting order stays.
+
+    Raises:
+      ApiError: As in `place_order`, or Backpack accepted the cancel without running it
+        yet: `id` may still rest, and `order` was not sent.
+    """
     orders.order_request(self.symbol, order, reduce_only=self.reduce_only(settings))
-    return await super().replace_order(id, order, settings=settings)
+    try:
+      if await orders.cancel_order(self.shared, self.symbol, id) is None:
+        raise ApiError(f'Backpack has not cancelled {id} yet: no order was placed')
+    except OrderNotFound:
+      pass
+    return await self.place_order(order, settings=settings)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by id. Backpack may accept a cancel before it runs it: the answer is then
@@ -237,7 +258,7 @@ class BackpackSpotMarket(NativeMarket, SpotMarket):
     return SpotRules(**vars(rules), base=m['baseSymbol'], quote=m['quoteSymbol'])
 
   async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
-    """The account's balances of both assets, without what it lends."""
+    """The account's balances of both assets; what it lends is not free."""
     m = await self.shared.market(self.symbol, self.KIND)
     base, quote = await account.balances(
       self.shared, m['baseSymbol'], m['quoteSymbol'], ttl=ttl

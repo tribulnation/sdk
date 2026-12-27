@@ -21,6 +21,7 @@ MINUTE = timedelta(minutes=1)
 def listing(symbol: str, **overrides: Any) -> dict[str, Any]:
   """A `markets.list` row; a perpetual when the symbol says so."""
   perp = symbol.endswith('_PERP')
+  band = {'minMultiplier': Decimal('0.9'), 'maxMultiplier': Decimal('1.1')}
   row: dict[str, Any] = {
     'symbol': symbol,
     'baseSymbol': symbol.split('_')[0],
@@ -37,6 +38,7 @@ def listing(symbol: str, **overrides: Any) -> dict[str, Any]:
         'maxPrice': None,
         'minMultiplier': Decimal('0.25'),
         'maxMultiplier': Decimal(2),
+        'meanMarkPriceBand': band if perp else None,
       },
       'quantity': {
         'stepSize': Decimal('0.1'),
@@ -125,10 +127,13 @@ def venue() -> tuple[BackpackMarket, Any]:
           'netEquityAvailable': Decimal(900),
           'netEquityLocked': Decimal(100),
           'netExposureFutures': Decimal(400),
+          'borrowLiability': Decimal(0),
+          'marginFraction': Decimal('0.5'),
           'mmf': Decimal('0.0125'),
         }
       ),
     ),
+    borrow_lend=SimpleNamespace(positions=AsyncMock(return_value=[])),
     position=SimpleNamespace(
       list=AsyncMock(
         return_value=[
@@ -157,7 +162,8 @@ async def test_each_exchange_serves_its_own_open_markets():
 
 
 async def test_rules():
-  """The market's filters; only a spot market's fee asset is unknown."""
+  """The market's filters, a perpetual's narrower price band included; only a spot market's
+  fee asset is unknown."""
   v, _ = venue()
   spot = await (await v.spot.market('SOL_USDC')).rules()
   assert (spot.tick_size, spot.step_size, spot.fixed_min_qty) == (
@@ -166,6 +172,8 @@ async def test_rules():
     Decimal('0.2'),
   )
   assert (spot.rel_min_price, spot.rel_max_price) == (Decimal('0.25'), 2)
+  sol = await (await v.perp.market('SOL_USDC_PERP')).rules()
+  assert (sol.rel_min_price, sol.rel_max_price) == (Decimal('0.9'), Decimal('1.1'))
   assert (spot.base, spot.quote, spot.fee_asset, spot.api) == (
     'SOL',
     'USDC',
@@ -207,6 +215,18 @@ async def test_perp_stats_and_funding():
     await (await v.perp.market('SOON_USDC_PERP')).next_funding()
 
 
+async def test_stats_without_funding():
+  """A market without funding keeps its prices, and every other market its stats."""
+  v, client = venue()
+  client.futures.mark_prices.return_value = [
+    price('SOL_USDC_PERP', fundingRate=None),
+    price('BTC_USDC_PERP'),
+  ]
+  stats = await v.perp.perp_stats()
+  assert stats['SOL_USDC_PERP'].funding is None
+  assert stats['BTC_USDC_PERP'].funding is not None
+
+
 async def test_fees_are_basis_points():
   """Each kind of market has its own rates; a negative one is a rebate."""
   v, _ = venue()
@@ -237,11 +257,46 @@ async def test_positions_and_collateral():
   assert flat.size == 0
   bucket = await sol.perp_collateral()
   assert (bucket.equity, bucket.free_collateral) == (1000, 900)
-  assert (bucket.initial_margin, bucket.maintenance_margin) == (100, 5)
+  assert (bucket.initial_margin, bucket.maintenance_margin) == (100, 25)
   assert (bucket.leverage, bucket.margin_mode) == (Decimal('0.4'), 'cross')
   assert await v.perp.perp_collateral() == bucket
   assert await sol.collateral_id() == 'backpack:spot:USDC'
   client.position.list.assert_awaited_with(market_type='PERP')
+
+
+async def test_lent_assets_are_held_but_not_free():
+  """Lending moves an asset out of the wallet; a debt is not subtracted."""
+  v, client = venue()
+  client.borrow_lend.positions.return_value = [
+    {'symbol': 'SOL', 'netQuantity': Decimal(4)},
+    {'symbol': 'USDC', 'netQuantity': Decimal(-9)},
+  ]
+  held = await (await v.spot.market('SOL_USDC')).balances()
+  assert (held.base.total, held.base.free) == (10, 3)
+  assert held.quote.total == 0
+
+
+async def test_maintenance_margin_without_a_margin_fraction():
+  """Zero without exposure; with a borrow it raises rather than look safe."""
+  v, client = venue()
+  info = client.capital.collateral.return_value
+  info |= {'marginFraction': None, 'netExposureFutures': Decimal(0)}
+  assert (await v.perp.perp_collateral()).maintenance_margin == 0
+  info['borrowLiability'] = Decimal(50)
+  with pytest.raises(MissingData):
+    await v.perp.perp_collateral()
+
+
+@pytest.mark.parametrize('symbol', ['SOL_USDC_PERP', 'BTC_USDC_PERP'])
+async def test_isolated_positions_are_refused(symbol: str):
+  """Another subaccount's position is neither merged nor taken for the account's."""
+  v, client = venue()
+  client.position.list.return_value = [
+    position('SOL_USDC_PERP'),
+    position(symbol, subaccountId=7),
+  ]
+  with pytest.raises(NotImplementedError):
+    await (await v.perp.market('SOL_USDC_PERP')).perp_position()
 
 
 async def test_leverage_is_the_lower_limit():

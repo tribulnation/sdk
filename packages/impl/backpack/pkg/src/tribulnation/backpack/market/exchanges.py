@@ -31,7 +31,7 @@ from tribulnation.sdk.market import (
 )
 
 from . import account, history
-from .common import Public, parse_next_funding
+from .common import Public, funding_interval
 from .markets import BackpackPerpMarket, BackpackSpotMarket
 
 
@@ -119,7 +119,7 @@ class BackpackSpotExchange(NativeExchange, SpotExchange):
     return BackpackSpotMarket(shared=self.shared, symbol=row['symbol'])
 
   async def balance(self, asset: str, /, *, ttl: timedelta | None = None) -> Balance:
-    """The account's balance of an asset, without what it lends."""
+    """The account's balance of an asset; what it lends is not free."""
     [balance] = await account.balances(self.shared, asset, ttl=ttl)
     return balance
 
@@ -166,13 +166,12 @@ class BackpackPerpExchange(NativeExchange, PerpExchange):
     stats: dict[str, PerpStats] = {}
     for symbol, price in prices.items():
       if symbol in wanted and (index := price.get('indexPrice')) is not None:
-        funding = parse_next_funding(price, listed[symbol])
         stats[symbol] = PerpStats(
           index=index,
           mark=price['markPrice'],
-          funding=funding.rate,
-          next_funding_time=funding.time,
-          funding_interval=funding.interval,
+          funding=price.get('fundingRate'),
+          next_funding_time=price.get('nextFundingTimestamp'),
+          funding_interval=funding_interval(listed[symbol]),
           open_interest=open_interest.get(symbol),
         )
     return stats

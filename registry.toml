@@ -207,7 +207,7 @@ tier = "development"
 repo = "https://github.com/tribulnation/sdk"
 path = "packages/impl/backpack"
 pypi = "https://pypi.org/project/tribulnation-backpack/"
-icon = "https://catalogue.tribulnation.com/icons/platform/backpack.svg"
+icon = "https://catalogue.tribulnation.com/icons/asset/backpack.svg"
 
 [[venues]]
 slug = "evedex"

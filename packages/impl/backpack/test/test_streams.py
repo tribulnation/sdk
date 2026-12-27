@@ -177,6 +177,7 @@ async def test_fills_are_shared_and_filtered():
   btc = BackpackPerpMarket(shared=sol.shared, symbol=BTC)
   async with sol.trades_stream() as s, btc.trades_stream() as b:
     feed.queue.put_nowait({'e': 'orderAccepted', 's': SOL})
+    feed.queue.put_nowait(fill(SOL, A='Isolated', t=8))
     feed.queue.put_nowait(fill(SOL))
     feed.queue.put_nowait(fill(BTC, S='Bid', m=False))
     sell, buy = await anext(aiter(s)), await anext(aiter(b))

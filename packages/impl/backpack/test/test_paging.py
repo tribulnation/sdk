@@ -122,7 +122,7 @@ async def test_funding_rates():
     {'fundingRate': Decimal(i), 'intervalEndTimestamp': now + (1 - i) * HOUR}
     for i in range(6)
   ]
-  history = Paged(rates[:3], rates[3:5], rates[5:])
+  history = Paged(rates[:3], rates[2:5], rates[5:])
   market = BackpackPerpMarket(
     shared=shared(futures={'funding_interval_rates_paged': history}), symbol=SYMBOL
   )

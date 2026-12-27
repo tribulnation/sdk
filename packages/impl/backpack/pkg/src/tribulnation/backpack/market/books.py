@@ -27,7 +27,7 @@ def parse_book(
 
 
 async def depth(shared: Shared, symbol: str, *, levels: int | None) -> Book:
-  """The REST book, whole when `levels` is `None` or above 1000."""
+  """The REST book, up to 5000 levels per side when `levels` is `None` or above 1000."""
   covering: list[Limit] = [x for x in LIMITS if levels is not None and int(x) >= levels]
   limit = covering[0] if covering else None
   row = await shared.call(lambda: shared.client.markets.depth(symbol, limit=limit))

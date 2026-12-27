@@ -19,6 +19,7 @@ from tribulnation.sdk.reporting import (
 )
 
 from .core import Shared
+from .market import account
 from .market.common import Public
 
 
@@ -50,25 +51,21 @@ class Report(Public, SDKReport):
     )
 
   async def snapshot(self, assets: Collection[str] | None = None) -> SnapshotRecord:
-    """The account's assets, lent ones included, and its open perpetual positions by
-    symbol.
+    """The account's assets, lent ones included and debts negative, and its open
+    perpetual positions by symbol.
 
     Args:
-      assets: Ignored: one request returns every asset.
+      assets: Ignored: every asset is read at once.
     """
-    info, positions = await asyncio.gather(
-      self.shared.call(self.shared.client.capital.collateral),
+    balances, positions = await asyncio.gather(
+      account.net_balances(self.shared),
       self.shared.positions(ttl=None),
     )
     snapshot = Snapshot(
       subaccounts=[
         SubaccountSnapshot(
           subaccount=self.account_id,
-          balances={
-            c['symbol']: c['totalQuantity']
-            for c in info['collateral']
-            if c['totalQuantity']
-          },
+          balances=balances,
           positions={
             symbol: Position(size=p['netQuantity'], avg_price=p['entryPrice'])
             for symbol, p in positions.items()

@@ -204,6 +204,27 @@ async def test_confirm_reads_the_final_fill():
   orders.history.assert_awaited_once_with(order_id='5', symbol=SYMBOL)
 
 
+async def test_an_unknown_fill_is_not_zero():
+  """An ended order without its fill leaves `confirm` without an answer."""
+  market, _ = perp(
+    history=AsyncMock(return_value=[row('Filled', executedQuantity=None)])
+  )
+  with pytest.raises(MissingData):
+    await market.query_order('5')
+  response = await market.place_order(ORDER, confirm=timedelta(milliseconds=1))
+  assert response.filled_qty is None
+
+
+async def test_an_order_expired_on_arrival():
+  """Refused when it should rest; an immediate order may simply not fill."""
+  expired = row('Expired', executedQuantity=Decimal(0))
+  market, _ = perp(execute=AsyncMock(return_value=expired))
+  with pytest.raises(OrderRejected):
+    await market.place_order({**ORDER, 'type': 'POST_ONLY'})
+  response = await market.place_order({**ORDER, 'type': 'MARKET'})
+  assert response.filled_qty == 0
+
+
 async def test_cancel_order():
   """Backpack may answer before the cancel runs; an order not open is `OrderNotFound`."""
   market, orders = perp()
@@ -234,7 +255,14 @@ async def test_replace_order():
   await market.replace_order('4', ORDER, settings=settings)
   orders.cancel.assert_awaited_once_with({'symbol': SYMBOL, 'orderId': '4'})
   assert orders.execute.await_args.args[0]['reduceOnly'] is True
+  orders.cancel.side_effect = refusal(404, 'RESOURCE_NOT_FOUND')
+  await market.replace_order('4', ORDER)
+  assert orders.execute.await_count == 2
   orders.execute.reset_mock()
+  orders.cancel.side_effect = None
+  orders.cancel.return_value = None
+  with pytest.raises(ApiError, match='not cancelled'):
+    await market.replace_order('4', ORDER)
   orders.cancel.side_effect = refusal(503, 'TIMEOUT')
   with pytest.raises(ApiError):
     await market.replace_order('4', ORDER)

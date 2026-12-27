@@ -23,7 +23,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [Coinbase](coinbase.md) — spot only; authenticated access recommended, explicit public fallback
 - [Kraken](kraken.md) — spot and USD linear perpetuals, trading on both; separate Spot and Futures API keys, altname spot market ids
 
-- [Backpack](backpack.md): spot and perpetuals; symbol market ids, one API secret, whole order books
+- [Backpack](backpack.md): spot and perpetuals; symbol market ids, one API secret
 - [BingX](bingx.md) — spot and USDT-M perpetuals (USDT and USDC); one pool per settlement coin, one-way mode to trade
 - [Bit2Me](bit2me.md) — Trading Spot only; `<base>/<quote>` market ids, `MARKET` as a price-protected IOC limit
 - [Deribit](deribit.md) — public spot and linear perpetuals; four intraday candle intervals

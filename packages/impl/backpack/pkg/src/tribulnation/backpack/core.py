@@ -43,8 +43,8 @@ wrap_exceptions = exception_wrapper()
 
 COLLATERAL = 'USDC'
 """The quote asset of every market, which PnL and funding settle in."""
-CACHED = timedelta.max
-"""The `ttl` of reads that stay cached until refetched."""
+CACHED = timedelta(minutes=5)
+"""How long the list of markets is reused."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -107,7 +107,7 @@ class Shared(SDK):
     return await fn()
 
   async def markets(self, *, refetch: bool = False) -> Mapping[str, Market]:
-    """Every market by symbol, closed ones included, cached until `refetch`."""
+    """Every market by symbol, closed ones included; `refetch` skips the cache."""
 
     async def fetch() -> Mapping[str, Market]:
       """One request for every market."""
@@ -139,12 +139,20 @@ class Shared(SDK):
     return await self.reads.read(('mark_prices',), fetch, ttl=ttl)
 
   async def positions(self, *, ttl: timedelta | None) -> Mapping[str, FuturesPosition]:
-    """The account's open perpetual positions, by symbol."""
+    """The account's open perpetual positions, by symbol.
+
+    Raises:
+      NotImplementedError: Some are on isolated margin, which Backpack keeps in a
+        subaccount per market.
+    """
 
     async def fetch() -> Mapping[str, FuturesPosition]:
       """One request for every position."""
       rows = await self.call(lambda: self.client.position.list(market_type='PERP'))
-      return {p['symbol']: p for p in rows}
+      positions = {p['symbol']: p for p in rows}
+      if len(positions) < len(rows) or len({p.get('subaccountId') for p in rows}) > 1:
+        raise NotImplementedError('Backpack isolated positions are not supported')
+      return positions
 
     return await self.reads.read(('positions',), fetch, ttl=ttl)
 

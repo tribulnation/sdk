@@ -87,7 +87,8 @@ async def funding_rates(
   shared: Shared, symbol: str, start: datetime | None, end: datetime | None
 ) -> AsyncIterable[Sequence[FundingRate]]:
   """Paid rates with `start <= time <= end`, newest first. Backpack lists the running
-  interval first, its rate still an estimate: it is left out."""
+  interval first, its rate still an estimate: it is left out. A new interval shifts the
+  rows between pages, so those already seen are skipped."""
   now = datetime.now(timezone.utc)
   last = now if end is None else min(end, now)
   pages = shared.client.futures.funding_interval_rates_paged(symbol, limit=RATES_PAGE)
@@ -100,6 +101,7 @@ async def funding_rates(
     ]
     if rows:
       yield rows
+      last = rows[-1].time - timedelta(microseconds=1)
     if start is not None and page and page[-1]['intervalEndTimestamp'] < start:
       break
 
@@ -170,7 +172,8 @@ async def trades_history(
 async def trades_stream(
   shared: Shared, symbol: str, *, queue_size: int, overflow: OverflowPolicy
 ):
-  """Fan out the account's new fills, filtered to one market.
+  """Fan out the account's new fills, filtered to one market, without those of an isolated
+  position.
 
   The bounded queue holds every market's order events, since they share one upstream.
   """
@@ -178,7 +181,8 @@ async def trades_stream(
   async def fills(stream: AsyncIterable[OrderUpdate]) -> AsyncIterator[Trade]:
     """The market's fills."""
     async for event in stream:
-      if event['s'] == symbol and event['e'] == 'orderFill':
+      isolated = event.get('A') == 'Isolated'
+      if event['s'] == symbol and event['e'] == 'orderFill' and not isolated:
         yield parse_fill_event(event)
 
   async with shared.orders.subscribe(

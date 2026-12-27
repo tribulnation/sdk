@@ -44,13 +44,15 @@ Pass the secret explicitly: no variable is read here.
 4. Only Backpack's documented refusals raise `OrderRejected`. After any other error the
    order may exist: check before sending it again.
 5. `cancel_open_orders` also cancels the market's trigger orders.
-6. Leverage is one setting for the whole account: `leverage()` reads it, and `set_leverage`
+6. Only cross margin is supported, not isolated positions.
+7. Leverage is one setting for the whole account: `leverage()` reads it, and `set_leverage`
    is not supported.
 
 Market data is verified live. Account reads, orders, the fills stream and the report have
 not been tried on a real account yet.
 
-`Report` snapshots one account: every asset it holds and its open positions.
+`Report` snapshots one account: every asset it holds, lends or owes, and its open
+positions.
 
 ```python
 from tribulnation.backpack import Report
