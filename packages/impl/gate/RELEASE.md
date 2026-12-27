@@ -1,6 +1,7 @@
-# tribulnation-gate 0.1.0
+# tribulnation-gate 0.2.0
 
-First release. Requires SDK >=5.0.0,<6 and typed-gate >=0.2.0.
+First release: 0.1.0 on PyPI is a placeholder of the same name. Requires SDK >=5.0.0,<6 and
+typed-gate >=0.2.0.
 
 1. Market: Gate's spot pairs, exchange `spot`, and its perpetuals settled in USDT, exchange
    `perp` (support `partial`). Market data needs no credentials; an API key and its secret
@@ -12,8 +13,10 @@ First release. Requires SDK >=5.0.0,<6 and typed-gate >=0.2.0.
 4. Perpetual orders, collateral, leverage and position limits need a classic account in one-way
    mode, and spot balances a classic account. Perpetual orders take
    `settings['gate']['reduce_only']`.
-5. Every order expires 5 seconds after it is sent, and none is sent twice.
-6. Not included: dated futures, contracts settled in BTC or USD1, margin trading, Gate's
-   requests with several orders and orders over WebSocket.
+5. Gate refuses an order that reaches it more than 5 seconds after it was sent; an accepted
+   one rests until it fills or is cancelled. None is sent twice.
+6. Not included: dated futures, contracts settled in BTC or USD1, orders on pairs paid in one
+   of several currencies (such as `BTC_USD`), margin trading, Gate's requests with several
+   orders and orders over WebSocket.
 7. `GateMarket` works with SDK 5.0.0. The `gate` account of `MarketSDK`, the `gate` key of
    `Settings` and the `gate` extra need an SDK release later than 5.1.0.
