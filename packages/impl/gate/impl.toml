@@ -3,12 +3,23 @@ support = "partial"
 auth = false
 kinds = ["spot", "perp"]
 methods = [
-  "depth", "depth_stream", "rules", "candles", "tickers", "perp_stats", "index",
-  "next_funding", "funding_rates",
+  "depth", "depth_stream", "rules", "fees", "candles", "tickers", "perp_stats",
+  "query_order", "open_orders", "trades_history", "trades_stream", "position",
+  "collateral", "available_notional", "balances", "collateral_ids", "collateral_id",
+  "place_order", "place_orders", "cancel_order", "cancel_orders", "replace_order",
+  "replace_orders", "cancel_open_orders", "index", "next_funding", "funding_rates",
+  "funding_payments", "perp_position", "perp_collateral", "leverage", "set_leverage",
+  "remaining_position_limit",
 ]
-note = "Market data only, of spot pairs (`spot`) and perpetuals settled in USDT (`perp`)."
+note = "Spot pairs (`spot`) and perpetuals settled in USDT (`perp`). Checked live: market data only. The account and trading methods have never run against Gate: they follow its documentation. Perpetual orders, collateral and leverage need a classic account in one-way mode, and spot balances a classic account: otherwise they raise `NotImplementedError`. `MARKET` is an immediate-or-cancel limit at `price`; sizes and prices off their step raise before sending; `settings['gate']['reduce_only']` is for perpetuals. Client order ids are `t-` and up to 28 characters. Every order expires 5 seconds after it is sent, so a local clock that is behind has its orders refused. `cancel_all_after` covers one market, from 5 seconds. Not served: dated futures, contracts settled in BTC or USD1, other account modes, margin trading, batch requests and orders over WebSocket."
 
 [ids]
 asset = "symbol"
 market = "Gate's name of the pair or contract (`BTC_USDT`)."
 note = "A pair and a contract can have the same name, and are told apart by the exchange."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+# Public-only qualification (ADR 0072).
+[qualification.market]
+min_mode = "public"
+note = "No private-data tests for Gate: no account read has run against it. Release evidence runs a public account."

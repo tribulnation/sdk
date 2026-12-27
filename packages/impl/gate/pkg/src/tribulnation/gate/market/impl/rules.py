@@ -23,13 +23,27 @@ def spot_rules(row: CurrencyPair) -> SpotRules:
   )
 
 
+def contract_size(row: Contract) -> Decimal:
+  """Base units per contract.
+
+  Raises:
+    ValueError: Gate gives none, so its sizes are not an amount of the base asset.
+  """
+  if (size := row['quanto_multiplier']) <= 0:
+    raise ValueError(f'Gate contract {row["name"]} has no size in the base asset')
+  return size
+
+
 def perp_rules(row: Contract) -> Rules:
   """A contract's rules, in base units.
 
   The fee rates in Gate's row, a rebate for every maker, are left out: Gate does not say
   which accounts have them.
+
+  Raises:
+    ValueError: Its sizes are not an amount of the base asset.
   """
-  size, deviation = row['quanto_multiplier'], row['order_price_deviate']
+  size, deviation = contract_size(row), row['order_price_deviate']
   step = row['order_size_min'] if row['enable_decimal'] else Decimal(1)
   return Rules(
     fee_asset='USDT',

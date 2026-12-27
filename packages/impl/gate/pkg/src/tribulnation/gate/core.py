@@ -9,17 +9,36 @@ from typing_extensions import (
   Callable,
   Iterable,
   Literal,
+  TypedDict,
   TypeVar,
 )
 from typed_gate import Gate
 from tribulnation.sdk import SDK
-from tribulnation.sdk.core import ManagedResource, exception_wrapper
+from tribulnation.sdk.core import ManagedResource, MissingData, exception_wrapper
 
 T = TypeVar('T')
 VenueId = Literal['gate', 'gate_testnet']
 """Gate's venue IDs: live, and its testnet as a separate venue."""
 
 wrap_exceptions = exception_wrapper()
+
+
+class GateSettings(TypedDict, total=False):
+  """Gate settings, under `settings['gate']`. Spot takes none."""
+
+  reduce_only: bool
+  """Only reduce the position on a perpetual, never open or grow one."""
+
+
+def present(value: T | None, id: str, field: str) -> T:
+  """A value that the SDK cannot do without. Gate documents most fields as optional.
+
+  Raises:
+    MissingData: Gate left it out.
+  """
+  if value is None:
+    raise MissingData(f'Gate sends no {field} for {id}', market_id=id, field=field)
+  return value
 
 
 @dataclass(frozen=True, kw_only=True)

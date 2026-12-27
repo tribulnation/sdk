@@ -1,13 +1,33 @@
 """The perpetual exchange."""
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
+import asyncio
 
-from typing_extensions import Collection, Literal, Mapping, Sequence
-from tribulnation.sdk.market import PerpExchange, PerpStats, Settings, Ticker
+from typing_extensions import (
+  AsyncIterator,
+  Collection,
+  Literal,
+  Mapping,
+  Sequence,
+  overload,
+)
+from tribulnation.sdk.core import SDK, PaginatedResponse
+from tribulnation.sdk.market import (
+  ExchangeFundingPayment,
+  ExchangeTrade,
+  FundingPayment,
+  PerpCollateral,
+  PerpExchange,
+  PerpStats,
+  Settings,
+  Ticker,
+  Trade,
+)
 
-from .impl import parse
+from .impl import account, history, parse
 from .impl.mixin import LISTING_TTL, VenueMixin
+from .impl.rules import contract_size
 from .perp_market import GatePerpMarket
 
 
@@ -28,7 +48,7 @@ class GatePerpExchange(VenueMixin, PerpExchange):
     """Open a contract.
 
     Raises:
-      ValueError: Gate does not list it.
+      ValueError: Gate does not list it, or gives no size in the base asset for it.
     """
     contracts = await self.contracts(ttl=LISTING_TTL)
     if market_id not in contracts:
@@ -38,7 +58,7 @@ class GatePerpExchange(VenueMixin, PerpExchange):
       testnet=self.testnet,
       cache=self.cache,
       symbol=market_id,
-      size=contracts[market_id]['quanto_multiplier'],
+      size=contract_size(contracts[market_id]),
     )
 
   async def tickers(
@@ -77,3 +97,84 @@ class GatePerpExchange(VenueMixin, PerpExchange):
       for id, row in (await self.contracts(ttl=ttl)).items()
       if markets is None or id in markets
     }
+
+  async def perp_collateral(
+    self, market_id: str | None = None, /, *, ttl: timedelta | None = None
+  ) -> PerpCollateral:
+    """Fetch the pool of the cross positions, or the margin behind one contract.
+
+    See `GatePerpMarket.perp_collateral`.
+    """
+    if market_id is not None:
+      market = await self.market(market_id)
+      return await market.perp_collateral(ttl=ttl)
+    else:
+      futures, rows = await asyncio.gather(
+        self.futures_account(ttl=ttl), self.positions(ttl=ttl)
+      )
+      return account.cross_collateral(futures, rows)
+
+  @overload
+  def trades_history(
+    self, market_id: None, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[ExchangeTrade]: ...
+
+  @overload
+  def trades_history(
+    self, market_id: str, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[Trade]: ...
+
+  @SDK.method
+  @PaginatedResponse.lift
+  async def trades_history(
+    self, market_id: str | None, /, start: datetime, end: datetime
+  ) -> AsyncIterator[Sequence[Trade]]:
+    """Fetch the account's fills on one contract, or on all that `markets` lists.
+
+    Fills of delisted contracts are left out, since Gate no longer sends their size.
+    See `GatePerpMarket.trades_history`.
+    """
+    if market_id is not None:
+      market = await self.market(market_id)
+      async for page in market.trades_history(start, end):
+        yield page
+    else:
+      history.check_bounds(start, end)
+      contracts = await self.contracts(ttl=LISTING_TTL)
+      pages = history.perp_pages(self, start, end, contract=None)
+      async for page in history.within(pages, start, end):
+        trades = [
+          fill.exchange_trade(contract_size(contracts[fill.market_id]))
+          for fill in page
+          if fill.market_id in contracts
+        ]
+        if trades:
+          yield trades
+
+  @overload
+  def funding_payments(
+    self, market_id: None, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[ExchangeFundingPayment]: ...
+
+  @overload
+  def funding_payments(
+    self, market_id: str, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[FundingPayment]: ...
+
+  @SDK.method
+  @PaginatedResponse.lift
+  async def funding_payments(
+    self, market_id: str | None, /, start: datetime, end: datetime
+  ) -> AsyncIterator[Sequence[FundingPayment]]:
+    """Fetch the account's funding on one contract, or on all, delisted ones too.
+
+    See `GatePerpMarket.funding_payments`.
+    """
+    if market_id is not None:
+      market = await self.market(market_id)
+      async for page in market.funding_payments(start, end):
+        yield page
+    else:
+      history.check_bounds(start, end)
+      async for page in history.funding(self, start, end, contract=None):
+        yield page

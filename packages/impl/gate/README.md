@@ -12,8 +12,7 @@
   <em>Tribulnation SDK implementation for Gate spot and perpetual markets.</em>
 </p>
 
-Market data of the spot pairs and the USDT perpetuals on [Gate](https://www.gate.com/), built
-on `typed-gate`. Install with `pip install tribulnation-gate`.
+The spot pairs and the USDT perpetuals on [Gate](https://www.gate.com/), built on `typed-gate`. Install with `pip install tribulnation-gate`.
 
 ```python
 from tribulnation.gate import GateMarket
@@ -25,11 +24,13 @@ async with GateMarket.new(public=True) as venue:
   funding = await market.next_funding()
 ```
 
-`public=True` serves market data and reads no key. `testnet=True` uses Gate's testnet, which
-has fewer markets.
+`public=True` serves market data and reads no key. Account reads and trading need an API key
+and its secret, passed or in `GATE_API_KEY` and `GATE_API_SECRET`. `testnet=True` uses Gate's
+testnet, which has fewer markets and its own keys.
 
-**Only market data is built.** Balances, positions, orders and fills raise
-`NotImplementedError`.
+**The account and trading methods have never run against Gate.** They follow Gate's
+documentation, and only tests without a network cover them. Only market data was checked live.
+Start on the testnet, or with the smallest order.
 
 1. Two exchanges: `spot`, and `perp` with the perpetuals settled in USDT. Market ids are
    Gate's own, and a pair and a contract can have the same one (`BTC_USDT`). Sizes are always
@@ -38,5 +39,21 @@ has fewer markets.
    minute late, and 300 for a contract. `depth_stream` has 400 for both, every 100 ms.
 3. Candles go back 10,000 intervals: about 7 days of `1m`. Funding rates go back years.
 4. `rules().fees` is `None`: Gate does not publish which accounts pay the rates it lists.
+   `fees()` reads the account's own.
 5. A perpetual's price must be near the mark: see `rel_min_price` and `rel_max_price` of
    `rules()`.
+6. Perpetual orders, collateral and leverage need a classic account in one-way mode. On a
+   unified account, or in hedge mode, they raise `NotImplementedError`, and so do the spot
+   balances of a unified account. The package never changes a mode.
+7. `MARKET` is an immediate-or-cancel limit at your price. A price or size off its step raises
+   before anything is sent. `settings={'gate': {'reduce_only': True}}` only reduces a
+   perpetual position.
+8. A client order id is `t-` and 1 to 28 letters, digits, `_`, `-` or `.`.
+9. Every order expires 5 seconds after it is sent, so keep the local clock right. No order is
+   sent twice: when its outcome is unknown, the error names its client order id and says when
+   to look for it.
+10. `cancel_all_after` covers one market, from 5 seconds.
+
+Not served: dated futures, contracts settled in BTC or USD1, unified accounts beyond the
+above, orders in hedge mode, margin trading, requests with several orders (`place_orders` sends
+each on its own) and orders over WebSocket.

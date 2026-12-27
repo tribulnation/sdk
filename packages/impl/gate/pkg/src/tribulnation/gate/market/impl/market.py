@@ -1,45 +1,53 @@
-"""What a pair and a contract do alike: the live book, candles, and what needs an account."""
+"""What a pair and a contract do alike: the live book, candles, fills and orders."""
 
 from abc import abstractmethod
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 from typing_extensions import (
-  AsyncContextManager,
   AsyncGenerator,
   AsyncIterable,
   AsyncIterator,
   Awaitable,
   Callable,
   ClassVar,
-  NoReturn,
   Sequence,
 )
 from tribulnation.sdk.core import (
-  NetworkError,
+  BadRequest,
+  OrderNotFound,
   OverflowPolicy,
   PaginatedResponse,
-  Subscription,
 )
 from tribulnation.sdk.market import (
   Book,
+  CancelAfter,
   Candle,
   CandleInterval,
   Market,
   Order,
   OrderResponse,
-  OrderState,
   Settings,
   Trade,
   candle_windows,
   detached_books,
 )
+from tribulnation.sdk.util import inactive_fill, wait_final
 
+from . import history, trading
 from .mixin import VenueMixin
+from .orders import random_client_order_id
+from .parse import Fill
+from .streams import once, shared
 
 SECOND = timedelta(seconds=1)
 """The resolution of Gate's candle bounds, which are both inclusive."""
+FEES_TTL = timedelta(hours=1)
+"""How long the account's fee rates are reused."""
+SHORTEST_TIMER = timedelta(seconds=5)
+"""The shortest cancel-all timer. Gate documents no longest one."""
 
 
 def check_levels(levels: int | None):
@@ -52,15 +60,6 @@ def check_levels(levels: int | None):
     raise ValueError(f'Book levels must be positive, not {levels}')
 
 
-def needs_account(method: str) -> NoReturn:
-  """Refuse a method that is not built yet.
-
-  Raises:
-    NotImplementedError: Always.
-  """
-  raise NotImplementedError(f'Gate: {method} is not implemented, only market data is')
-
-
 @dataclass(frozen=True, kw_only=True)
 class GateTradingMarket(VenueMixin, Market):
   """One market of either exchange."""
@@ -71,6 +70,8 @@ class GateTradingMarket(VenueMixin, Market):
 
   symbol: str
   """Gate's name of the pair or the contract."""
+  size: Decimal
+  """Base units per unit of Gate's sizes."""
 
   @property
   def market_id(self) -> str:
@@ -82,21 +83,6 @@ class GateTradingMarket(VenueMixin, Market):
     self,
   ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
     """Open the market's channel of books: the stream, and what closes it."""
-
-  async def subscribe_book(
-    self,
-  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
-    """Open the channel for the readers to share.
-
-    Raises:
-      NetworkError: The channel is still closing after its last reader left.
-    """
-    try:
-      return await self.open_book()
-    except RuntimeError as exc:
-      raise NetworkError(
-        f'The previous subscription to the book of {self.id} is still closing'
-      ) from exc
 
   @abstractmethod
   async def candle_page(
@@ -121,7 +107,7 @@ class GateTradingMarket(VenueMixin, Market):
     """
     check_levels(levels)
     subscription = self.cache.books.setdefault(
-      self.id, Subscription[Book].of(self.subscribe_book)
+      self.id, shared(self.open_book, f'the book of {self.id}')
     )
     async with subscription.subscribe(
       queue_size=queue_size, overflow=overflow
@@ -153,30 +139,152 @@ class GateTradingMarket(VenueMixin, Market):
       if kept := [row for row in rows if lower <= row.time < upper]:
         yield kept
 
-  async def open_orders(self) -> Sequence[OrderState]:
-    """Not implemented yet."""
-    return needs_account('open_orders')
+  @abstractmethod
+  def fill_pages(self, start: datetime, end: datetime) -> AsyncIterator[Sequence[Fill]]:
+    """What Gate sends of the market's fills for a window, which can be more."""
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
-    """Not implemented yet."""
-    return needs_account('trades_history')
+    """Fetch the account's fills within `[start, end]`, each once.
 
-  def trades_stream(
+    On a pair, Gate selects them by when their order ended: a fill of an order that is
+    still open, or that ended after `end`, can be missing.
+
+    Raises:
+      ValueError: A bound has no timezone.
+    """
+    history.check_bounds(start, end)
+    return PaginatedResponse(self.trade_pages(start, end))
+
+  async def trade_pages(
+    self, start: datetime, end: datetime
+  ) -> AsyncIterator[Sequence[Trade]]:
+    """The fills in base units."""
+    async for page in history.within(self.fill_pages(start, end), start, end):
+      yield [fill.scaled(self.size) for fill in page]
+
+  @abstractmethod
+  async def open_fills(
+    self,
+  ) -> tuple[AsyncIterable[Fill], Callable[[], Awaitable[object]]]:
+    """Open the channel of the account's fills on every market of the exchange: the stream,
+    and what closes it."""
+
+  @asynccontextmanager
+  async def trades_stream(
     self,
     *,
     queue_size: int = 1000,
     overflow: OverflowPolicy = 'fail',
     settings: Settings = {},
-  ) -> AsyncContextManager[AsyncIterable[Trade]]:
-    """Not implemented yet."""
-    return needs_account('trades_stream')
+  ) -> AsyncGenerator[AsyncIterable[Trade]]:
+    """Subscribe to the account's fills on this market.
+
+    Every market of the exchange shares one subscription, so `queue_size` counts the fills
+    of all of them, and a message that cannot be read ends the stream for all. It ends with
+    any SDK `Error`. Gate does not say that it sends the fills made while disconnected:
+    read `trades_history` after subscribing again.
+    """
+
+    async def open() -> tuple[AsyncIterable[Fill], Callable[[], Awaitable[object]]]:
+      """Open the channel, and drop what it repeats once for every reader."""
+      fills, close = await self.open_fills()
+      return once(fills), close
+
+    subscription = self.cache.fills.setdefault(
+      self.exchange_id, shared(open, f'the fills of {self.exchange_id}')
+    )
+    async with subscription.subscribe(
+      queue_size=queue_size, overflow=overflow
+    ) as stream:
+
+      async def own() -> AsyncIterator[Trade]:
+        """This market's part of the account's fills."""
+        async for fill in stream:
+          if fill.market_id == self.symbol:
+            yield fill.scaled(self.size)
+
+      yield own()
+
+  def random_client_order_id(self) -> str:
+    """`t-` and 28 random hexadecimal digits, the longest ID that Gate takes."""
+    return random_client_order_id()
+
+  @abstractmethod
+  async def ready(self, order: Order, settings: Settings) -> trading.ReadyOrder:
+    """Check an order and what the account allows, sending nothing of it."""
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Not implemented yet."""
-    return needs_account('place_order')
+    """Place an order, which Gate refuses if it arrives more than 5 seconds late.
 
-  async def cancel_order(self, id: str, *, settings: Settings = {}) -> object:
-    """Not implemented yet."""
-    return needs_account('cancel_order')
+    `MARKET` is an immediate-or-cancel limit at `price`, moved to the tick on the safe
+    side. No other price and no size is rounded. A client order ID is `t-` and 1 to 28
+    letters, digits, `_`, `-` or `.`; without one, a random one is sent. On a perpetual,
+    `settings={'gate': {'reduce_only': True}}` only reduces the position.
+
+    An order that Gate accepts and ends at once is returned with its ID and what it filled,
+    not raised: an immediate one that finds no match, a post-only one that would take, or
+    one that would match the account's own. `filled_qty` is `None` when Gate does not say.
+
+    The order is sent once. If its outcome is unknown, the error has its client order ID
+    and says when to look for it: do that instead of retrying.
+
+    Raises:
+      ValueError: The size or the price is off its step or its bounds, the client order ID
+        is not in Gate's form, or a setting is unknown. Any setting is on spot. Nothing is
+        sent.
+      NotImplementedError: The futures account is unified, or not in one-way mode. Nothing
+        is sent.
+      OrderRejected: Gate refused it with a label that says that there is no order.
+      PositionLimitExceeded: It would take the position past the risk limit.
+      ApiError: Any other answer. The order may exist whenever the text says so.
+      NetworkError: Gate could not be reached, or did not answer. The order may exist
+        whenever the text says so.
+      ValidationError: Gate's answer could not be read. The order may exist.
+    """
+    placed = await trading.place(await self.ready(order, settings))
+    response = placed.response
+    if placed.ended and response.filled_qty is not None:
+      return response
+    else:
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
+
+  async def replace_order(
+    self, id: str, order: Order, *, settings: Settings = {}
+  ) -> OrderResponse:
+    """Cancel `id`, then place `order`, once `order` passes the checks of `place_order`.
+
+    Raises:
+      ValueError: `order` or its settings are invalid; `id` still rests.
+      NotImplementedError: The futures account does not serve such orders; `id` still
+        rests.
+      OrderRejected: Gate refused `order`; `id` is gone.
+    """
+    ready = await self.ready(order, settings)
+    try:
+      await self.cancel_order(id)
+    except OrderNotFound:
+      pass
+    return (await trading.place(ready)).response
+
+  @abstractmethod
+  async def start_timer(self, seconds: int) -> object:
+    """Set the timer that cancels the orders of this market; 0 stops it."""
+
+  async def cancel_all_after(self, after: timedelta) -> CancelAfter:
+    """Set this market's timer, 5 whole seconds or more, which cancels its orders.
+    `timedelta(0)` stops it.
+
+    Raises:
+      BadRequest: `after` is too short, or not in whole seconds.
+    """
+    if after.microseconds:
+      raise BadRequest(
+        f'Gate takes whole seconds for its cancel-all timer, not {after}'
+      )
+    timer = CancelAfter.checked(after, scope='market', min_after=SHORTEST_TIMER)
+    await self.call_gate(lambda: self.start_timer(int(after.total_seconds())))
+    return timer

@@ -1,15 +1,29 @@
 """The spot exchange."""
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from typing_extensions import Collection, Literal, Mapping, Sequence
-from tribulnation.sdk.market import Balance, Settings, SpotExchange, Ticker
+from typing_extensions import (
+  AsyncIterator,
+  Collection,
+  Literal,
+  Mapping,
+  Sequence,
+  overload,
+)
+from tribulnation.sdk.core import SDK, PaginatedResponse
+from tribulnation.sdk.market import (
+  Balance,
+  ExchangeTrade,
+  Settings,
+  SpotExchange,
+  Ticker,
+  Trade,
+)
 
-from .impl import parse
-from .impl.market import needs_account
+from .impl import account, history, parse
 from .impl.mixin import LISTING_TTL, VenueMixin
-from .spot_market import GateSpotMarket
+from .spot_market import UNIT, GateSpotMarket
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,8 +52,8 @@ class GateSpotExchange(VenueMixin, SpotExchange):
     )
 
   async def balance(self, asset: str, /, *, ttl: timedelta | None = None) -> Balance:
-    """Not implemented yet."""
-    return needs_account('balance')
+    """Fetch the spot balance of one currency; see `GateSpotMarket.balances`."""
+    return account.balance(await self.spot_accounts(ttl=ttl), asset)
 
   async def tickers(
     self,
@@ -60,3 +74,32 @@ class GateSpotExchange(VenueMixin, SpotExchange):
       for row in rows
       if markets is None or row['currency_pair'] in markets
     }
+
+  @overload
+  def trades_history(
+    self, market_id: None, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[ExchangeTrade]: ...
+
+  @overload
+  def trades_history(
+    self, market_id: str, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[Trade]: ...
+
+  @SDK.method
+  @PaginatedResponse.lift
+  async def trades_history(
+    self, market_id: str | None, /, start: datetime, end: datetime
+  ) -> AsyncIterator[Sequence[Trade]]:
+    """Fetch the account's fills on one pair, or on every pair.
+
+    See `GateSpotMarket.trades_history`.
+    """
+    if market_id is not None:
+      market = await self.market(market_id)
+      async for page in market.trades_history(start, end):
+        yield page
+    else:
+      history.check_bounds(start, end)
+      pages = history.spot_pages(self, start, end, pair=None)
+      async for page in history.within(pages, start, end):
+        yield [fill.exchange_trade(UNIT) for fill in page]

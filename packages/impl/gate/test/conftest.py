@@ -9,7 +9,7 @@ from typed_gate import Gate
 from tribulnation.sdk.market import PerpMarket, SpotMarket
 from tribulnation.gate import GateMarket
 
-from .fakes import Answers
+from .fakes import FUTURES, POSITION, Answers, Api, Fake
 
 
 @pytest.fixture
@@ -23,6 +23,7 @@ def pair() -> dict[str, Any]:
     'amount_precision': 6,
     'min_base_amount': Decimal('0.00001'),
     'min_quote_amount': Decimal(3),
+    'max_quote_amount': Decimal(5000000),
     'trade_status': 'tradable',
   }
 
@@ -37,6 +38,8 @@ def contract() -> dict[str, Any]:
     'order_size_min': Decimal(1),
     'order_size_max': Decimal(1000),
     'enable_decimal': False,
+    'leverage_min': Decimal(1),
+    'leverage_max': Decimal(50),
     'order_price_deviate': Decimal('0.03'),
     'status': 'trading',
     'in_delisting': False,
@@ -71,6 +74,25 @@ def client(pairs: Answers, contracts: Answers, monkeypatch: pytest.MonkeyPatch) 
 
 
 @pytest.fixture
+def api(client: Gate, monkeypatch: pytest.MonkeyPatch) -> Api:
+  """Replaces methods of the client by name. The futures account is a classic one in
+  one-way mode, without positions."""
+
+  def replace(name: str, fake: Fake) -> Fake:
+    """Replace `name`, such as `spot.create_order`."""
+    *path, method = name.split('.')
+    target: Any = client
+    for part in path:
+      target = getattr(target, part)
+    monkeypatch.setattr(target, method, fake)
+    return fake
+
+  replace('futures.accounts', Answers({'margin_mode': 0, 'position_mode': 'single'}))
+  replace('futures.positions', Answers([]))
+  return replace
+
+
+@pytest.fixture
 def venue(client: Gate) -> GateMarket:
   """The venue over the fake client."""
   return GateMarket(client=client)
@@ -86,3 +108,15 @@ async def spot(venue: GateMarket) -> SpotMarket:
 async def perp(venue: GateMarket) -> PerpMarket:
   """The contract."""
   return await venue.perp_market('perp:BTC_USDT')
+
+
+@pytest.fixture
+def futures(api: Api) -> Answers:
+  """The futures account."""
+  return api('futures.accounts', Answers(FUTURES))
+
+
+@pytest.fixture
+def positions(api: Api) -> Answers:
+  """One short of 5 contracts, in cross margin."""
+  return api('futures.positions', Answers([POSITION]))

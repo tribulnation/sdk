@@ -102,13 +102,8 @@ async def test_perp_rules(
     await perp.rules(refetch=True)
 
 
-async def test_trading_is_not_built(spot: SpotMarket, perp: PerpMarket):
-  """It says so, instead of answering as if the account were empty."""
-  for call in (
-    spot.open_orders,
-    spot.balances,
-    perp.perp_position,
-    perp.perp_collateral,
-  ):
-    with pytest.raises(NotImplementedError):
-      await call()
+async def test_a_contract_without_a_size(venue: GateMarket, contract: dict[str, Any]):
+  """Its sizes would all be 0."""
+  contract['quanto_multiplier'] = Decimal(0)
+  with pytest.raises(ValueError, match='no size in the base asset'):
+    await venue.perp_market('perp:BTC_USDT')
