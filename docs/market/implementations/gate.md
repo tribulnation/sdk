@@ -56,6 +56,10 @@ to unified and account. Gate does not say which permission those two need.
   the same name**: only the exchange tells them apart.
 - Sizes are always in the base asset, never in contracts.
 - The lists are read again after an hour. `rules(refetch=True)` reads them at once.
+- **If Gate changes the size of a contract, orders can go out in the old size until the lists
+  are read again**, also from a market opened in between. Then `rules()`, orders and
+  `set_leverage` raise `ValueError`: open the market again. Until you do, its position, open
+  orders, fills and books are in the old size. Cancels still work.
 - `markets()` also lists the few pairs that cannot be traded now: `rules().api` is false on
   those.
 - `markets()` leaves out the contracts that are closing or delisted, but `market()` opens them:

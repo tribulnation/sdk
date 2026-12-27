@@ -88,7 +88,7 @@ class GateTradingMarket(VenueMixin, Market):
   async def candle_page(
     self, interval: CandleInterval, *, start: datetime, end: datetime
   ) -> Sequence[Candle]:
-    """The candles between two times, both inclusive, oldest first, in one request."""
+    """The candles between two times, oldest first, in one request."""
 
   @asynccontextmanager
   async def depth_stream(
@@ -233,8 +233,8 @@ class GateTradingMarket(VenueMixin, Market):
 
     Raises:
       ValueError: The size or the price is off its step or its bounds, the client order ID
-        is not in Gate's form, or a setting is unknown. Any setting is on spot. Nothing is
-        sent.
+        is not in Gate's form, a setting is unknown, or the contract's size changed. Any
+        setting is on spot. Nothing is sent.
       NotImplementedError: The futures account is unified, or not in one-way mode; or
         orders on the pair can be paid in several currencies. Nothing is sent.
       OrderRejected: Gate refused it with a label that says that there is no order.

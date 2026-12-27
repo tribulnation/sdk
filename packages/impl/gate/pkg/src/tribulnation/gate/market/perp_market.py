@@ -67,7 +67,7 @@ class GatePerpMarket(GatePerpAccount):
     is false while the contract closes, when Gate takes only orders that reduce, and after.
 
     Raises:
-      ValueError: Gate no longer has it.
+      ValueError: Gate no longer has it, or its size changed: open the market again.
     """
     return perp_rules(await self.listed(ttl=None if refetch else LISTING_TTL))
 
