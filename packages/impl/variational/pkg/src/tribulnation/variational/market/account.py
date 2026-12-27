@@ -1,7 +1,7 @@
 """Positions, margin, leverage and fills."""
 
 from collections.abc import AsyncIterable, Sequence
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import asyncio
 
@@ -189,6 +189,7 @@ async def trades_history(
   shared: Shared, symbol: str, *, start: datetime, end: datetime
 ) -> AsyncIterable[Sequence[Trade]]:
   """The account's fills with `start <= time <= end`, newest first."""
+  end = min(end, datetime.now(timezone.utc))
   while start <= end:
     lower = max(start, end - FILLS_WINDOW)
     pages = shared.client.fills.list_paged(

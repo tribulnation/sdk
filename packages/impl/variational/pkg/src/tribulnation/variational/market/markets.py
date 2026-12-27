@@ -214,8 +214,11 @@ class VariationalPerpMarket(Public, PerpMarket):
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
     """The account's fills, newest first, liquidations included. They carry no fee: the
-    venue charges none. A fill can appear a few seconds late, and its time can be up to a
-    second before its order's. Reads one week per request."""
+    venue charges none. A fill can appear a few seconds late, and its time can be a
+    second or two before its order's.
+
+    Each week is at least one request, of the 60 a minute that orders need too: a year
+    is 53."""
     return PaginatedResponse(
       account.trades_history(self.shared, self.symbol, start=start, end=end)
     )

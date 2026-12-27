@@ -36,7 +36,7 @@ private_key = "$VARIATIONAL_PRIVATE_KEY"
 testnet, use `venue = "variational_testnet"`, whose default is
 `$VARIATIONAL_TESTNET_PRIVATE_KEY`. To trade, create the key with **Allow Trading**.
 
-What needs a key follows the venue's published specification and has not run with a real key
+What needs a key has run on testnet only: the venue has not opened its trading API on mainnet
 yet.
 
 ## Markets
@@ -99,8 +99,9 @@ fill, but the take-profit and stop-loss attached to it are cancelled.
 
 ## Rate limit
 
-The venue allows 60 request weight a minute per account, and bans clients that go on over
-it. A `MARKET` order sends two to four requests, ten in the worst case.
+The venue allows 60 request weight a minute per account, and per IP address, and bans clients
+that go on over it. Most requests weigh 1. A `MARKET` order sends two to four requests, ten in
+the worst case. `trades_history` sends at least one for each week: a year is 53.
 
 After a 429, or when the venue says it is overloaded or down, the SDK sends nothing signed
 until the wait the venue asked for is over, or a minute when it asked for none: calls raise

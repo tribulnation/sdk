@@ -1,5 +1,6 @@
 """Market data, on a real client of a local server that answers like Variational."""
 
+from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -488,6 +489,17 @@ async def test_trades_history_by_week(venue: Venue):
     market = await sdk.perp.market('BTC-PERP')
     trades = await market.trades_history(end - timedelta(days=15), end)
   assert [t.id for t in trades] == ['0', '1', '2']
+
+
+@pytest.mark.asyncio
+async def test_trades_history_stops_at_now(venue: Venue):
+  """No request is spent on weeks to come."""
+  venue.answers = defaultdict(lambda: {'results': []}, venue.answers)
+  now = datetime.now(timezone.utc)
+  async with venue.market(private_key='33' * 32) as sdk:
+    market = await sdk.perp.market('BTC-PERP')
+    await market.trades_history(now - timedelta(hours=1), now + timedelta(days=3650))
+  assert len([path for path in venue.asked if path.startswith('/v1/fills')]) == 1
 
 
 @pytest.mark.asyncio
