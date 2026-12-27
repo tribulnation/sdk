@@ -169,6 +169,13 @@ venue = "pacifica"
 address = "$PACIFICA_ADDRESS"
 public = true
 
+# Every Phoenix account read is public: an address alone serves them (address mode, ADR
+# 0042). `PHOENIX_ADDRESS` is a public third-party account; no signing key.
+[accounts.phoenix]
+venue = "phoenix"
+address = "$PHOENIX_ADDRESS"
+public = true
+
 # EVM chains share one address.
 
 [accounts.ethereum]

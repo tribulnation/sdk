@@ -78,6 +78,7 @@ would raise instead.
 | Gate | ✅ | ✅ |
 | GMX | ✅ | ✅ |
 | Ondo Perps | ✅ | ✅ |
+| Phoenix | ✅ | ✅ |
 <!-- /streams -->
 
 Per-venue caveats are on the

@@ -1,0 +1,38 @@
+# auth = false means market data works on a credential-free (`public = true`) account;
+# auth = true means every call needs a real accounts.Phoenix() entry.
+
+[support.market]
+support = "partial"
+auth = false
+kinds = ["perp"]
+methods = [
+  "depth", "depth_stream", "rules", "fees", "candles", "tickers", "perp_stats", "index",
+  "query_order", "open_orders", "trades_history", "trades_stream", "position", "perp_position",
+  "collateral", "perp_collateral", "collateral_id", "leverage", "available_notional",
+  "remaining_position_limit", "next_funding", "funding_rates", "funding_payments",
+  "place_order", "place_orders", "cancel_order", "cancel_orders", "cancel_open_orders",
+  "replace_order", "replace_orders",
+]
+note = "Perpetuals on Solana margined in USDC (`perp`). Market ids are Phoenix's symbols, case-sensitive (`SOL`, `TSLA`, `kBONK`). Orders are Solana transactions, which the package builds, signs with your key and sends through your own Solana node: they need a `private_key` and an `rpc_url`, and a little SOL for fees. **They have never been sent to Solana**: they are tested against a copy of Phoenix's programs on a local virtual machine. There is no priority fee. `place_order` returns once the transaction has landed, or raises after up to two minutes. Pass your own `client_order_id`: placing the same order again with it finds out what became of one whose outcome is unknown, and never sends a second one, for as long as the same client is running and for a day after the outcome is known. Every account read is public, so the wallet's `address` alone serves them, the fills stream included. Everything is about the wallet's cross-margin account: isolated positions are other accounts, which only the Report reads. Only the wallet's first trader account is read and traded, when it has opened more. `markets()` lists the markets that take orders; `rules().api` is false for one that takes isolated positions only, or post-only orders only. Tickers carry only the 24h volumes: no last price, bid or ask is published in bulk. `depth` has no time; every `depth_stream` message is a whole book, with its time to the second. Candles serve `1m` to `1d`. `funding_rates` and `next_funding` are hourly, positive when longs pay. Fills and funding payments cannot be filtered by time, so a read pages back from now to `start`. The id of an order that rests or rested is its price and sequence number (`100.5:2804`), and that of an order that never rested the signature of its transaction. `trades_stream` names the order of the taker fills of this client's own orders only: maker fills have no order id. `trades_history` does, except for what an order that still rests filled on arrival. A resting order's size and fill leave out what it filled on arrival, unless this client sent it; once it has ended they are whole. `replace_order` cancels and then places, in two transactions. `open_orders` leaves out take profits and stop losses. Phoenix has no leverage setting: `leverage` is the most the market gives a position of the size held, and `set_leverage` is not supported. `perp_collateral` discounts collateral that is not USDC, as Phoenix does to liquidate. `remaining_position_limit` is the room under the market's open-interest cap, the same for everyone. Reads wait out Phoenix's rate limit, for up to a minute."
+# Credential modes (ADR 0042). Public (`public = true`, no address): market data only. An
+# address alone serves every account read and the fills stream.
+
+[support.report]
+support = "partial"
+auth = true
+methods = ["snapshot"]
+note = "Snapshots of a wallet's first trader account, from its address: cross margin (`<address>:0`) and each isolated position (`<address>:<index>`) that holds something, with the USDC before unrealized PnL and unsettled funding, other collateral, and positions by symbol at their average entry price. What is in the wallet itself, or in further trader accounts that it opened, is left out. History is not supported."
+
+[ids]
+asset = "symbol"
+market = "Phoenix's symbol, case-sensitive (`SOL`, `TSLA`, `kBONK`)."
+note = "`USDC` is the quote, funding and fee asset. Collateral can also be other assets, by symbol (`SOL`, `cbBTC`)."
+
+# Release qualification of account reads (ADR 0042); not shown in the support matrix.
+[qualification.market]
+min_mode = "address"
+address_methods = [
+  "fees", "open_orders", "query_order", "trades_history", "funding_payments", "position",
+  "perp_position", "collateral", "perp_collateral", "leverage", "available_notional", "remaining_position_limit",
+  "collateral_id",
+]

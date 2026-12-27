@@ -1146,7 +1146,7 @@ async def test_only_rfq_venues_record_an_rfq_flag(
     verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
 
 
-@pytest.fixture(params=['risex', 'pacifica', 'backpack'])
+@pytest.fixture(params=['risex', 'pacifica', 'backpack', 'phoenix'])
 def quoteless(request: pytest.FixtureRequest) -> str:
   """A venue whose tickers carry no best bid or ask."""
   return request.param
@@ -1193,7 +1193,8 @@ async def quoteless_sdk(
 async def test_quoteless_ticker_is_a_visible_limitation(
   root: Path, quoteless: str, quoteless_sdk: MarketSDK, catalogue: Catalogue
 ):
-  """A ticker without bid and ask against a live book is a limitation (ADRs 0067/0085)."""
+  """A ticker without bid and ask against a live book is a limitation (ADRs
+  0067/0085/0092)."""
   report = Payload.model_validate(
     await collect(quoteless_sdk, 'local', quoteless, catalogue)
   )

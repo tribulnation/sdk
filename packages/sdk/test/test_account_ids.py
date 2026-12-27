@@ -294,6 +294,7 @@ TRADING_ACCOUNTS: list[accounts.Account] = [
   accounts.Bitstamp(public=True),
   accounts.GMX(public=True),
   accounts.GMX(venue='gmx_testnet', public=True),
+  accounts.Phoenix(public=True),
   accounts.Deribit(public=True),
   accounts.Mexc(public=True),
   accounts.Bit2Me(public=True),

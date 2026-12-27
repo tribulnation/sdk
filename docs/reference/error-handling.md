@@ -83,7 +83,7 @@ can arrive after the venue accepted the order, so check `open_orders` or your fi
 before re-sending. The same goes for an order through the [gateway](../gateway.md) that
 gets no reply in time: it raises `NetworkError` and may be live. Venues raise `OrderRejected` only where their answer makes the
 refusal certain (currently Hyperliquid, Aster, Lighter, GRVT, Extended, Nado, OKX, BingX,
-edgeX, Pacifica, Bitstamp, Gate, Backpack, GMX and Ondo Perps); elsewhere refusals stay `ApiError` or `BadRequest`.
+edgeX, Pacifica, Bitstamp, Gate, Backpack, GMX, Ondo Perps and Phoenix); elsewhere refusals stay `ApiError` or `BadRequest`.
 
 ```python
 from tribulnation.sdk import OrderRejected

@@ -109,6 +109,6 @@ trading is invite-only.
 
 ---
 
-← [Pacifica Market](pacifica.md) · **Next:** [Earn](../../earn/index.md) →
+← [Phoenix Market](phoenix.md) · **Next:** [Earn](../../earn/index.md) →
 
 <!-- /next -->
