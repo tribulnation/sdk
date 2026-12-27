@@ -4,7 +4,7 @@ First release: market data, and an account's fees and leverage. Trading, positio
 balances, fills, Report, Wallet and Earn are not supported yet. Requires SDK >=5.0.0,<6 and
 typed-ondo-perps >=0.1.0.
 
-1. Market: Ondo Perps' USDC-margined perpetuals (exchange `perp`) and spot markets against
+1. Market: Ondo Perps' perpetuals settled in USDC (exchange `perp`) and spot markets against
    USDC (exchange `spot`), support `partial`: discovery, `depth`, `depth_stream`,
    `tickers`, `perp_stats`, `rules`, `candles`, `index`, `next_funding`, `funding_rates`,
    `fees`, `leverage` and the collateral ids. Live and on the sandbox.

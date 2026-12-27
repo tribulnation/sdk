@@ -39,7 +39,7 @@ from tribulnation.sdk.market import (
   Trade,
 )
 
-from ..core import COLLATERAL, FUNDING_INTERVAL, Kind
+from ..core import COLLATERAL, FUNDING_INTERVAL, Kind, missing
 from . import books, history
 from .common import Public
 
@@ -47,6 +47,17 @@ from .common import Public
 def parse_fees(rate: FeeRate) -> Fees:
   """Maker and taker rates, as fractions."""
   return Fees.symmetric(maker=rate['makerFee'], taker=rate['takerFee'])
+
+
+def account_fees(rates: Mapping[str, FeeRate], market: str) -> Fees:
+  """The account's rates in a market.
+
+  Raises:
+    MissingData: Ondo Perps sent none for the market.
+  """
+  if market in rates:
+    return parse_fees(rates[market])
+  raise missing(market, 'fees')
 
 
 def standard_fees(rates: Mapping[str, FeeRate], market: str) -> Fees:
@@ -68,7 +79,7 @@ class NativeMarket(Public, Market):
   """What perpetual and spot markets share."""
 
   symbol: str
-  """Ondo Perps' market id (`XAU-USD.P`, `SPYon-USDC`)."""
+  """Ondo Perps' market id (`XAU-USD.P`, `SPY-USDC`)."""
   KIND: ClassVar[Kind]
   CANDLE_INTERVALS = frozenset(history.RESOLUTIONS)
 
@@ -162,7 +173,7 @@ class NativeMarket(Public, Market):
 
 @dataclass(frozen=True, kw_only=True)
 class OndoPerpMarket(NativeMarket, PerpMarket):
-  """A perpetual quoted in USD, on the account's USDC cross margin."""
+  """A perpetual quoted in USD, settled in USDC, on cross margin."""
 
   KIND = 'perp'
 
@@ -194,13 +205,19 @@ class OndoPerpMarket(NativeMarket, PerpMarket):
 
   async def fees(self, *, refetch: bool = False) -> Fees:
     """The account's maker and taker rates in the market."""
-    return parse_fees(
-      (await self.shared.account_fees())['perpsFeesByMarket'][self.symbol]
-    )
+    found = await self.shared.account_fees()
+    return account_fees(found['perpsFeesByMarket'], self.symbol)
 
   async def index(self, *, settings: Settings = {}) -> Decimal:
-    """The market's oracle price, which funding follows."""
-    return (await self.shared.mark_prices(ttl=None))[self.symbol]['oraclePrice']
+    """The market's oracle price, which funding follows.
+
+    Raises:
+      MissingData: Ondo Perps sent none for the market.
+    """
+    prices = await self.shared.mark_prices(ttl=None)
+    if self.symbol in prices:
+      return prices[self.symbol]['oraclePrice']
+    raise missing(self.symbol, 'index')
 
   async def next_funding(self, *, ttl: timedelta | None = None) -> NextFunding:
     """Ondo Perps' estimate for the current hour, positive when longs pay, and the full
@@ -277,9 +294,8 @@ class OndoSpotMarket(NativeMarket, SpotMarket):
 
   async def fees(self, *, refetch: bool = False) -> Fees:
     """The account's maker and taker rates in the market."""
-    return parse_fees(
-      (await self.shared.account_fees())['spotFeesByMarket'][self.symbol]
-    )
+    found = await self.shared.account_fees()
+    return account_fees(found['spotFeesByMarket'], self.symbol)
 
   async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
     """Not supported yet."""

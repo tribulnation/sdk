@@ -11,12 +11,10 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 import pytest_asyncio
-from typed_ondo_perps import OndoPerps
 from typing_extensions import Any, AsyncIterator
 from websockets.asyncio.server import ServerConnection, serve
 
 from tribulnation.ondo_perps import OndoPerpsMarket
-from tribulnation.ondo_perps.core import Shared
 
 FIXTURES = Path(__file__).parent / 'fixtures'
 RECORDED = {
@@ -173,25 +171,26 @@ def fake(served: tuple[Fake, str, str]) -> Fake:
   return served[0]
 
 
-def connect(client: OndoPerps, served: tuple[Fake, str, str]) -> OndoPerpsMarket:
-  """The SDK venue of `client`, pointed at the stand-in."""
+def connect(venue: OndoPerpsMarket, served: tuple[Fake, str, str]) -> OndoPerpsMarket:
+  """Point a venue at the stand-in."""
+  client = venue.shared.client
   client.api.base_url = served[1]
   client.streams_client.socket.url = served[2]
-  return OndoPerpsMarket(shared=Shared(client=client))
+  return venue
 
 
 @pytest_asyncio.fixture
 async def venue(served: tuple[Fake, str, str]) -> AsyncIterator[OndoPerpsMarket]:
   """The venue on an account with an API key."""
-  client = OndoPerps.new(api_key='key', api_secret='secret')
-  async with connect(client, served) as venue:
+  account = OndoPerpsMarket.new(api_key='key', api_secret='secret')
+  async with connect(account, served) as venue:
     yield venue
 
 
 @pytest_asyncio.fixture
 async def public(served: tuple[Fake, str, str]) -> AsyncIterator[OndoPerpsMarket]:
   """The venue without credentials."""
-  async with connect(OndoPerps.new(public=True), served) as venue:
+  async with connect(OndoPerpsMarket.new(public=True), served) as venue:
     yield venue
 
 

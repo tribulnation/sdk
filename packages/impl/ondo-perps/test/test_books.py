@@ -23,10 +23,10 @@ def listed(fake: Fake):
   rows.append({**rows[0], 'market': 'XAU-USD.P'})
 
 
-def book(bid: str) -> dict[str, Any]:
+def book(bid: str, *, market: str = 'XAU-USD.P') -> dict[str, Any]:
   """A book message with two levels per side."""
   return {
-    'market': 'XAU-USD.P',
+    'market': market,
     'time': '2026-12-26T22:13:31.063372297Z',
     'asks': [['3638.13', '3.547'], ['3638.16', '10.497']],
     'bids': [[bid, '29.143'], ['3600', '0.02']],
@@ -70,11 +70,18 @@ async def test_subscribers_share_one_subscription(venue: OndoPerpsMarket, fake: 
   ]
 
 
-async def test_an_update_without_a_book_is_skipped(venue: OndoPerpsMarket, fake: Fake):
+@pytest.mark.parametrize(
+  'id,channel', [(PERP, 'depthBooksPerps'), (SPOT, 'depthBooksSpot')]
+)
+async def test_an_update_without_a_book_is_skipped(
+  venue: OndoPerpsMarket, fake: Fake, id: str, channel: str
+):
   """The first message can hold no book."""
-  async with (await venue.market(PERP)).depth_stream() as books:
-    await fake.push('depthBooksPerps')
-    await fake.push('depthBooksPerps', book('3638.12'))
+  async with (await venue.market(id)).depth_stream() as books:
+    asked = fake.frames[-1]
+    assert (asked['channel'], asked['markets']) == (channel, [id.partition(':')[2]])
+    await fake.push(channel)
+    await fake.push(channel, book('3638.12', market=id.partition(':')[2]))
     assert (await anext(aiter(books))).best_bid.price == Decimal('3638.12')
 
 

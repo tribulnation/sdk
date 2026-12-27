@@ -23,7 +23,8 @@ async def test_candles_across_requests(
   times = [c.time for c in await candles]
   first = START.replace(second=0) + timedelta(minutes=1)
   assert times == [first + timedelta(minutes=i) for i in range(11_999)]
-  assert len(fake.asked(f'/v1/{path}/candles')) == 3
+  asked = [q['market'] for q in fake.asked(f'/v1/{path}/candles')]
+  assert asked == [market.partition(':')[2]] * 3
 
 
 @pytest.mark.parametrize(
@@ -66,3 +67,7 @@ async def test_funding_rate_bounds_are_inclusive(venue: OndoPerpsMarket, fake: F
   market = await venue.perp.market('BTC-USD.P')
   rates = await market.funding_rates(fake.paid[6], fake.paid[2])
   assert [r.time for r in rates] == fake.paid[2:7]
+  (asked,) = fake.asked('/v1/perps/funding_rate_history')
+  first, last = (int(t.timestamp() * 1000) for t in (fake.paid[6], fake.paid[2]))
+  # Ondo Perps leaves out a rate paid exactly at `endTime`.
+  assert (int(asked['startTime']), int(asked['endTime'])) == (first, last + 1)

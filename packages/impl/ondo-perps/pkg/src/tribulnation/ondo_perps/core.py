@@ -24,7 +24,7 @@ from typed_ondo_perps.schemas import FeeTier, FundingRate
 from typed_ondo_perps.spot.market_data.tickers import SpotTicker
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
-  ApiError,
+  MissingData,
   ManagedResource,
   SharedReads,
   Subscription,
@@ -42,11 +42,18 @@ VenueId = Literal['ondo-perps', 'ondo-perps-testnet']
 wrap_exceptions = exception_wrapper()
 
 COLLATERAL = 'USDC'
-"""What perpetuals are margined in, and pay their fees in."""
+"""What perpetuals settle and pay their fees in."""
 FUNDING_INTERVAL = timedelta(hours=1)
 """Funding is paid every hour, on the hour."""
 CACHED = timedelta.max
 """The `ttl` of reads that stay cached until refetched."""
+
+
+def missing(market: str, field: str) -> MissingData:
+  """The error of a reply that leaves out a listed market."""
+  return MissingData(
+    f'Ondo Perps sent no {field} for {market}', market_id=market, field=field
+  )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -106,13 +113,15 @@ class Shared(SDK):
     return {m['market']: m for m in found['spot']['tradingPairs'] or []}
 
   async def standard_fees(self, *, refetch: bool = False) -> FeeTier | None:
-    """The lowest tier of the fee schedule; the sandbox has none."""
+    """The lowest tier of the fee schedule, or `None` while Ondo Perps does not apply it,
+    as on the sandbox."""
     found = await self.reads.read(
       ('fee_tiers',),
       lambda: self.call(self.client.fees.tiers),
       ttl=None if refetch else CACHED,
     )
-    return min(found['tiers'], key=lambda tier: tier['index'], default=None)
+    if found['enabled']:
+      return min(found['tiers'], key=lambda tier: tier['index'], default=None)
 
   async def account_fees(self) -> AccountFeeTier:
     """The account's rates in every market."""
@@ -153,7 +162,7 @@ class Shared(SDK):
     """The account's leverage on a perpetual.
 
     Raises:
-      ApiError: Ondo Perps sent none for the market.
+      MissingData: Ondo Perps sent none for the market.
     """
     rows = await self.reads.read(
       ('leverage', market),
@@ -163,4 +172,4 @@ class Shared(SDK):
     for row in rows:
       if row['market'] == market:
         return row['leverage']
-    raise ApiError(f'Ondo Perps sent no leverage for {market}')
+    raise missing(market, 'leverage')

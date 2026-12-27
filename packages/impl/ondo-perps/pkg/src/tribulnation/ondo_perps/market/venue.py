@@ -14,7 +14,7 @@ from .exchanges import OndoPerpExchange, OndoSpotExchange
 
 @dataclass(frozen=True, kw_only=True)
 class OndoPerpsMarket(Public, TradingVenue):
-  """Ondo Perps' USDC-margined perpetuals and its spot markets against USDC."""
+  """Ondo Perps' perpetuals, settled in USDC, and its spot markets against USDC."""
 
   @classmethod
   def new(

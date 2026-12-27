@@ -7,6 +7,7 @@ import pytest
 
 from tribulnation.ondo_perps import OndoPerpsMarket
 from tribulnation.sdk import ApiError, AuthError
+from tribulnation.sdk.core import MissingData
 from tribulnation.sdk.market import Fees, SpotRules
 
 from .conftest import Fake
@@ -60,9 +61,18 @@ async def test_spot_rules(public: OndoPerpsMarket, fake: Fake):
   assert not (await public.rules('spot:SPYon-USDC')).api
 
 
+async def test_a_halted_market_is_not_tradable(public: OndoPerpsMarket, fake: Fake):
+  """Whatever its `disabled` flag says."""
+  listed = fake.replies['/v1/markets']['result']
+  for kind, id in (('perps', BTC), ('spot', SPY)):
+    for row in listed[kind]['tradingPairs']:
+      row['tradingState'] = 'HALTED'
+    assert not (await public.rules(id, refetch=True)).api
+
+
 async def test_rules_without_a_fee_schedule(public: OndoPerpsMarket, fake: Fake):
-  """The sandbox publishes no tiers."""
-  fake.replies['/v1/perps/fee_tiers']['result']['tiers'] = []
+  """Tiers can be published before they apply."""
+  fake.replies['/v1/perps/fee_tiers']['result']['enabled'] = False
   assert (await public.rules(BTC)).fees is None
 
 
@@ -95,21 +105,35 @@ async def test_perp_stats(public: OndoPerpsMarket):
   assert aave.next_funding_time == datetime(2026, 12, 26, 23, tzinfo=timezone.utc)
 
 
-async def test_index_and_next_funding(public: OndoPerpsMarket):
+async def test_index_and_next_funding(public: OndoPerpsMarket, fake: Fake):
   """The oracle price, and the estimate for the current hour."""
   market = await public.perp.market('AAVE-USD.P')
   assert await market.index() == Decimal('94.164090962500012')
   funding = await market.next_funding()
   assert (funding.rate, funding.interval) == (Decimal('0.0000063'), HOUR)
   assert funding.time == datetime(2026, 12, 26, 23, tzinfo=timezone.utc)
+  assert fake.asked('/v1/perps/funding_rates') == [{'market': 'AAVE-USD.P'}]
 
 
-async def test_account_fees_and_leverage(venue: OndoPerpsMarket, fake: Fake):
+async def test_account_fees_and_leverage(venue: OndoPerpsMarket):
   """What the account pays, and its setting on the market."""
   market = await venue.perp.market('AAVE-USD.P')
   account = Fees.symmetric(maker=Decimal('0.00015'), taker=Decimal('0.00035'))
   assert await market.fees() == account
+  assert await (await venue.market(SPY)).fees() == Fees.symmetric(
+    maker=Decimal(0), taker=Decimal(0)
+  )
   assert await (await venue.perp.market('BTC-USD.P')).leverage() == Decimal('40')
+
+
+async def test_a_listed_market_without_data(venue: OndoPerpsMarket, fake: Fake):
+  """A reply can leave out a market that is listed."""
+  fake.replies['/v1/perps/mark_prices']['result'] = {}
+  fake.replies['/v1/perps/leverage']['result'] = []
+  market = await venue.perp.market('BNB-USD.P')
+  for read in (market.index, market.fees, market.leverage):
+    with pytest.raises(MissingData):
+      await read()
 
 
 async def test_account_reads_need_a_key(public: OndoPerpsMarket, fake: Fake):

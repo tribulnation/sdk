@@ -43,9 +43,13 @@ accounts and API keys.
 
 - Two exchanges, `perp` and `spot`. Market ids are Ondo Perps' names, case-sensitive:
   `ondo-perps:perp:XAU-USD.P`, `ondo-perps:spot:SPY-USDC`.
-- Perpetuals are quoted in USD, and margined in USDC in a wallet of their own: their
-  `collateral_id()` is `<account>:perp`. Spot assets are `<account>:spot:SPY` and
-  `<account>:spot:USDC`, and funds move between the two wallets only by a transfer.
+- Perpetuals are quoted in USD and settle in USDC, on a margin wallet of their own: their
+  `collateral_id()` is `<account>:perp`. That wallet also takes some tokenized stocks as
+  collateral. Funds move between it and the spot wallet only by a transfer.
+- Spot assets are Ondo Perps' own symbols, such as `<account>:spot:SPY` and
+  `<account>:spot:USDC`. `SPY` is not the token itself: prices and sizes count shares, held
+  as the token `SPYon`, and one token is `sharesMultiplier` shares (1.0118 on 2026-12-26).
+  The multiplier is in Ondo Perps' market list, and grows as dividends are reinvested.
 
 ## Semantics
 
@@ -53,8 +57,8 @@ accounts and API keys.
   book, and consumers of one market share one subscription.
 - `tickers` come from one request per exchange, with 24h base and quote volume and without
   the sizes at the best prices. A `last`, `bid` or `ask` is `None` when there is none.
-- `rules().fees` is the lowest tier of the fee schedule, `None` on the sandbox, which
-  publishes none. `fees()` is the account's own rates. A perpetual's fees are in USDC. On
+- `rules().fees` is the lowest tier of the fee schedule, `None` while Ondo Perps
+  does not apply it, as on the sandbox. `fees()` is the account's own rates. A perpetual's fees are in USDC. On
   spot `rules().fee_asset` is `None`: a buy pays in the asset bought, a sell in USDC.
 - The smallest order is one `step_size`. The largest position and the leverage brackets stay
   in `rules().details`.
@@ -75,7 +79,8 @@ Market data is checked on live and on the sandbox (2026-12-27); `candles`, `fees
 
 Orders, fills, positions, margin, balances and funding payments raise
 `NotImplementedError`: they have not been checked on an account with funds. `set_leverage`
-is not supported either.
+is not supported either. `remaining_position_limit` reads no limits and returns `None` both
+ways (the SDK default); the largest position is in `rules().details`.
 
 <!-- next -->
 

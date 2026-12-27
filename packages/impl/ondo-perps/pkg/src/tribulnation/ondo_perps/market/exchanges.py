@@ -4,12 +4,11 @@ from dataclasses import dataclass
 from datetime import timedelta
 import asyncio
 
-from typing_extensions import ClassVar, Collection, Mapping, Sequence
+from typing_extensions import Collection, Mapping, Sequence
 from typed_ondo_perps.market_data.contracts import Contract
 from typed_ondo_perps.spot.market_data.tickers import SpotTicker
 from tribulnation.sdk.market import (
   Balance,
-  Exchange,
   PerpExchange,
   PerpStats,
   Settings,
@@ -17,7 +16,7 @@ from tribulnation.sdk.market import (
   Ticker,
 )
 
-from ..core import FUNDING_INTERVAL, Kind
+from ..core import FUNDING_INTERVAL
 from .common import Public
 from .markets import OndoPerpMarket, OndoSpotMarket, unsupported
 
@@ -34,22 +33,13 @@ def parse_ticker(row: Contract | SpotTicker) -> Ticker:
 
 
 @dataclass(frozen=True, kw_only=True)
-class NativeExchange(Public, Exchange):
-  """What both exchanges answer for their own kind of market."""
-
-  KIND: ClassVar[Kind]
+class OndoPerpExchange(Public, PerpExchange):
+  """Every perpetual market."""
 
   @property
   def exchange_id(self) -> str:
-    """The exchange's kind: `perp` or `spot`."""
-    return self.KIND
-
-
-@dataclass(frozen=True, kw_only=True)
-class OndoPerpExchange(NativeExchange, PerpExchange):
-  """Every perpetual market."""
-
-  KIND = 'perp'
+    """`perp`."""
+    return 'perp'
 
   async def markets(self) -> Sequence[str]:
     """Every listed perpetual."""
@@ -108,17 +98,20 @@ class OndoPerpExchange(NativeExchange, PerpExchange):
 
 
 @dataclass(frozen=True, kw_only=True)
-class OndoSpotExchange(NativeExchange, SpotExchange):
+class OndoSpotExchange(Public, SpotExchange):
   """Every spot market."""
 
-  KIND = 'spot'
+  @property
+  def exchange_id(self) -> str:
+    """`spot`."""
+    return 'spot'
 
   async def markets(self) -> Sequence[str]:
     """Every listed spot market."""
     return list(await self.shared.spot_markets())
 
   async def market(self, market_id: str, /) -> OndoSpotMarket:
-    """A spot market by id, such as `SPYon-USDC`.
+    """A spot market by id, such as `SPY-USDC`.
 
     Raises:
       ValueError: Ondo Perps lists no such spot market.

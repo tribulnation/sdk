@@ -36,7 +36,8 @@ Left out, the key is read from `ONDO_PERPS_API_KEY` and `ONDO_PERPS_API_SECRET`,
 sandbox from `ONDO_PERPS_SANDBOX_API_KEY` and `ONDO_PERPS_SANDBOX_API_SECRET`.
 
 1. Two exchanges, `perp` and `spot`. Market ids are Ondo Perps' names: `XAU-USD.P`,
-   `SPY-USDC`. Perpetuals are quoted in USD and margined in USDC.
+   `SPY-USDC`. Perpetuals are quoted in USD and settle in USDC. A spot asset such as `SPY` counts
+   shares, not tokens: see the page linked below.
 2. Books hold at most 100 levels a side, and every stream message is a whole book.
 3. Tickers of an exchange come in one request, without the sizes at the best prices.
 4. Candles in the six SDK intervals, with base volume; periods without trades are included.

@@ -1666,17 +1666,16 @@ methods:
         risex: {market_id: 'risex:perp:1', leverage: '10', free: '8120.00', notional: '81200.00'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', leverage: '10', free: '8120.00', notional: '81200.00'}
         pacifica: {market_id: 'pacifica:perp:BTC', leverage: '10', free: '8120.00', notional: '81200.00'}
-        ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', leverage: '20', free: '8120.00', notional: '162400.00'}
+        ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', leverage: '20'}
         evedex: {market_id: 'evedex:perp:BTCUSD', leverage: '10', free: '8120.00', notional: '81200.00'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', leverage: '10', free: '8120.00', notional: '81200.00'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', leverage: '50', free: '7640.00', notional: '382000.00'}
         bybit: {market_id: 'bybit:perp:BTCUSDT', leverage: '10', free: '8120.00', notional: '81200.00'}
       callTemplate: |
         leverage = await sdk.leverage('{{ constants[accounts[0]].market_id }}')
-        notional = await sdk.available_notional('{{ constants[accounts[0]].market_id }}')
-        print(leverage, notional)  # free collateral {{ constants[accounts[0]].free }} x leverage
+        print(leverage)
       resultTemplate: |
-        {{ constants[accounts[0]].leverage }} {{ constants[accounts[0]].notional }}
+        {{ constants[accounts[0]].leverage }}
 
   set_leverage:
     group: Perpetual-only
