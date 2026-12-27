@@ -41,7 +41,8 @@ STATS_TTL = timedelta(seconds=2)
 """How old the statistics behind a book may be. One reply has every market, and an IP
 address may ask 10 times in 10 seconds."""
 WINDOW = 60.0
-"""Seconds in which the venue gives back all the request weight an account spent."""
+"""The seconds of the venue's rate limit. What was spent in one such window fades out
+over the next."""
 DOWN = ('overloaded', 'service_unavailable')
 """Codes of a 503 about the whole API, not one market."""
 LONGEST_WAIT = 1.5 * WINDOW

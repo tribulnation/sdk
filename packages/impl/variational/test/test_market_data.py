@@ -458,6 +458,39 @@ async def test_trades_history(venue: Venue):
 
 
 @pytest.mark.asyncio
+async def test_trades_history_by_week(venue: Venue):
+  """The venue refuses more than 7 days of one market, so each week is asked for, newest
+  first, without overlap."""
+  end = datetime(2026, 1, 16, tzinfo=timezone.utc)
+  edges = [
+    (end - timedelta(days=7), end),
+    (end - timedelta(days=14, milliseconds=1), end - timedelta(days=7, milliseconds=1)),
+    (end - timedelta(days=15), end - timedelta(days=14, milliseconds=2)),
+  ]
+  for n, (lower, upper) in enumerate(edges):
+    window = f'start={lower.timestamp() * 1000:.0f}&end={upper.timestamp() * 1000:.0f}'
+    venue.answers[f'/v1/fills?symbol=BTC-PERP&{window}&limit=500'] = {
+      'results': [
+        {
+          'trade_id': str(n),
+          'order_id': None,
+          'client_order_id': None,
+          'symbol': 'BTC-PERP',
+          'type': 'trade',
+          'side': 'buy',
+          'price': '100',
+          'size': '2',
+          'created_at': int(upper.timestamp() * 1000),
+        }
+      ]
+    }
+  async with venue.market(private_key='33' * 32) as sdk:
+    market = await sdk.perp.market('BTC-PERP')
+    trades = await market.trades_history(end - timedelta(days=15), end)
+  assert [t.id for t in trades] == ['0', '1', '2']
+
+
+@pytest.mark.asyncio
 async def test_open_orders_and_cancel_all(venue: Venue):
   """Stops are left out of the list, but the market's batch cancel takes them too."""
   row: Any = {

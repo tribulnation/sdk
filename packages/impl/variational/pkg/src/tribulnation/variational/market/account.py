@@ -21,6 +21,8 @@ from .common import signed
 
 PAGE = 500
 """Fills per page, the venue's maximum."""
+FILLS_WINDOW = timedelta(days=7)
+"""The longest time one request for a market's fills may cover."""
 
 
 async def perp_position(
@@ -187,9 +189,12 @@ async def trades_history(
   shared: Shared, symbol: str, *, start: datetime, end: datetime
 ) -> AsyncIterable[Sequence[Trade]]:
   """The account's fills with `start <= time <= end`, newest first."""
-  pages = shared.client.fills.list_paged(
-    symbol=symbol, start=start, end=end, limit=PAGE
-  )
-  async for page in pages.via(shared.call):
-    if page:
-      yield [parse_trade(f) for f in page]
+  while start <= end:
+    lower = max(start, end - FILLS_WINDOW)
+    pages = shared.client.fills.list_paged(
+      symbol=symbol, start=lower, end=end, limit=PAGE
+    )
+    async for page in pages.via(shared.call):
+      if page:
+        yield [parse_trade(f) for f in page]
+    end = lower - timedelta(milliseconds=1)

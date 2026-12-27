@@ -2,7 +2,7 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed; implemented offline, not release-verified
+1. Status: proposed; implemented and run on testnet, not on mainnet
 2. Date: 2026-12-27
 3. Amends: [ADR 0081](0081-market-orders-price-protected.md) for Variational: a `MARKET`
    order may wait for a moment.
@@ -65,17 +65,18 @@ just accepted may be waiting for its price or not have been looked at yet.
 2. A `MARKET` order usually takes one to three seconds. Its requests, against the 60 weight
    a minute of the account:
 
-   | Case | Requests | Weight, at 5 each |
+   | Case | Requests | Weight |
    |---|---|---:|
-   | Fills by the first read | 1 placement, 1 read | 10 |
-   | Waits, then is cancelled | 1 placement, 2 reads, 1 cancel | 20 |
-   | Worst case | 1 placement, 2 reads, 3 cancels, 4 reads | 50 |
-   | `LIMIT` with `confirm`, each minute | up to 10 reads | 50 |
+   | Fills by the first read | 1 placement, 1 read | 2 |
+   | Waits, then is cancelled | 1 placement, 2 reads, 1 cancel | 4 |
+   | Worst case | 1 placement, 2 reads, 3 cancels, 4 reads | 10 |
+   | `LIMIT` with `confirm`, each minute | up to 10 reads | 10 |
 
-   The venue publishes no weight per request, only that most cost 1 to 5, so 5 is an
-   assumption until testnet's `X-RateLimit-Remaining` shows them. One order fits in a
-   minute even in the worst case; several in the same minute may not.
+   Each of these requests weighs 1: the venue's OpenAPI document says so, and testnet's
+   `X-RateLimit-Remaining` agrees. The limit also counts per IP address.
 3. Under repeated 429s the call can take minutes, and the order can wait on the venue all
    that time.
-4. To be shown on testnet before release: that a limit through the quote fills within those
-   two seconds, that one away from it can be cancelled, and what each request weighs.
+4. Shown on testnet on 2026-12-27, on one market with orders of about 1.45 USDC: six limits
+   out of six through the quote were still open about 0.6 seconds after placing and filled
+   by 1.9 seconds, so by the second read. A `MARKET` away from the quote was cancelled after
+   3.7 seconds. Not shown: larger orders, a busy market, or a real 429.
