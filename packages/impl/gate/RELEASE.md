@@ -19,4 +19,4 @@ typed-gate >=0.2.0.
    of several currencies (such as `BTC_USD`), margin trading, Gate's requests with several
    orders and orders over WebSocket.
 7. `GateMarket` works with SDK 5.0.0. The `gate` account of `MarketSDK`, the `gate` key of
-   `Settings` and the `gate` extra need an SDK release later than 5.1.0.
+   `Settings` and the `gate` extra need an SDK release later than 5.2.0.
