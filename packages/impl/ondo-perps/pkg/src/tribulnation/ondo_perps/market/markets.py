@@ -3,12 +3,14 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+import asyncio
 import logging
 
 from typing_extensions import (
   Any,
   AsyncContextManager,
   AsyncIterable,
+  Awaitable,
   ClassVar,
   Mapping,
   Sequence,
@@ -66,6 +68,14 @@ def account_fees(rates: Mapping[str, FeeRate], market: str) -> Fees:
 def standard_fees(rates: Mapping[str, FeeRate], market: str) -> Fees:
   """A market's rates in a tier, which lists only those that differ from `default`."""
   return parse_fees(rates.get(market, rates['default']))
+
+
+async def outcome(placed: Awaitable[OrderResponse]) -> OrderResponse | Exception:
+  """The response, or the error, of one order of several."""
+  try:
+    return await placed
+  except Exception as exc:
+    return exc
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -145,7 +155,8 @@ class NativeMarket(Public, Market):
     return orders.reduce_only(settings)
 
   async def query_order(self, id: str) -> OrderState | None:
-    """Look one of the account's orders up by id, open or closed."""
+    """Look one of the account's orders up, open or closed: by its id, or by `client:` and
+    its client order id."""
     return await orders.query_order(self.shared, self.symbol, self.KIND, id)
 
   async def open_orders(self) -> Sequence[OrderState]:
@@ -156,6 +167,39 @@ class NativeMarket(Public, Market):
   def random_client_order_id(self) -> str:
     """A random id. Ondo Perps never takes one twice, not even of a closed order."""
     return orders.random_client_order_id()
+
+  async def place_once(
+    self, order: Order, *, settings: Settings, confirm: timedelta | None
+  ) -> OrderResponse:
+    """What `place_order` does. Not an `SDK.method`, so that `place_orders` can use it
+    without a caller's retries repeating an order."""
+    reduce_only = self.reduce_only(settings)
+    request = orders.order_request(self.symbol, order)
+    row = await orders.place_order(
+      self.shared, self.KIND, request, reduce_only=reduce_only
+    )
+    response = orders.order_response(row)
+    if orders.is_active(row):
+      return await wait_final(
+        response, lambda: inactive_fill(self, response.id), confirm
+      )
+    else:
+      return response
+
+  async def replace_once(
+    self, id: str, order: Order, *, settings: Settings
+  ) -> OrderResponse:
+    """What `replace_order` does. Not an `SDK.method`, as `place_once`."""
+    reduce_only = self.reduce_only(settings)
+    request = orders.order_request(self.symbol, order)
+    try:
+      await self.cancel_order(id)
+    except OrderNotFound:
+      pass
+    row = await orders.place_order(
+      self.shared, self.KIND, request, reduce_only=reduce_only
+    )
+    return orders.order_response(row)
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
@@ -180,37 +224,45 @@ class NativeMarket(Public, Market):
         rest, whenever the text says so.
       ValueError: The settings are not Ondo Perps', or the market does not take them.
     """
-    reduce_only = self.reduce_only(settings)
-    request = orders.order_request(self.symbol, order)
-    row = await orders.place_order(
-      self.shared, self.KIND, request, reduce_only=reduce_only
+    return await self.place_once(order, settings=settings, confirm=confirm)
+
+  async def place_orders(
+    self,
+    orders: Sequence[Order],
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
+  ) -> Sequence[OrderResponse | Exception]:
+    """Place several orders at the same time, each once, as `place_order` does. A
+    `Context.retried()` around this call repeats none of them."""
+    return await asyncio.gather(
+      *[
+        outcome(self.place_once(order, settings=settings, confirm=confirm))
+        for order in orders
+      ]
     )
-    response = orders.order_response(row)
-    if orders.is_active(row):
-      return await wait_final(
-        response, lambda: inactive_fill(self, response.id), confirm
-      )
-    else:
-      return response
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}
   ) -> OrderResponse:
     """Cancel, then place, as `place_order` does: once. Settings the market does not take
-    raise `ValueError` before the cancel, so the resting order stays.
+    raise `ValueError`, and a price or size that no order can have `BadRequest`, before
+    the cancel, so the resting order stays.
 
     Give `order` a new client order id or none: with the resting order's own, the cancel
     goes through, the placement raises `BadRequest` and nothing rests."""
-    reduce_only = self.reduce_only(settings)
-    request = orders.order_request(self.symbol, order)
-    try:
-      await self.cancel_order(id)
-    except OrderNotFound:
-      pass
-    row = await orders.place_order(
-      self.shared, self.KIND, request, reduce_only=reduce_only
+    return await self.replace_once(id, order, settings=settings)
+
+  async def replace_orders(
+    self, orders: Sequence[tuple[str, Order]], *, settings: Settings = {}
+  ) -> Sequence[OrderResponse | Exception]:
+    """Replace several orders at the same time, each once, as `replace_order` does. A
+    `Context.retried()` around this call places none of them twice."""
+    return await asyncio.gather(
+      *[
+        outcome(self.replace_once(id, order, settings=settings)) for id, order in orders
+      ]
     )
-    return orders.order_response(row)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by id.

@@ -114,9 +114,10 @@ accounts and API keys.
   names the order's client order id, a random one if you gave none:
   `query_order('client:<id>')` finds the order, open or closed. Not finding it at once proves
   nothing.
-- The package sends no order twice. **Do not place or replace orders inside
-  `Context.retried()`:** it repeats the whole call, and without an id of yours that is a new
-  order.
+- The package sends no order twice. **Do not call `place_order` or
+  `replace_order` inside `Context.retried()`:** it repeats the whole call, and without an id
+  of yours that is a new order. `place_orders` and `replace_orders` return each order's error
+  instead of raising it, so there no order is repeated.
 - Ondo Perps never takes a `client_order_id` twice, not even that of a closed order. So with an
   id of yours, a repeat raises `BadRequest` instead of placing a second order. It has at most
   64 letters, digits, dashes and underscores.
@@ -141,7 +142,8 @@ accounts and API keys.
 ## Checked
 
 Market data is checked on live and on the sandbox, candles on the sandbox only. Everything that needs an account is checked
-on the sandbox only (2026-12-27): orders, cancels, `reduce_only`, `set_leverage`, fills and
+on the sandbox only (2026-12-27): orders, cancels, `reduce_only`, `set_leverage`, lookups by
+client order id, a placement whose reply was lost, fills and
 their stream, a funding payment, positions, margin and balances, with small cycles on `ETH-USD.P` and
 `SLV-USDC`. Not seen: a spot fee other than zero, a maker fill and a fee rebate.
 The price band, the cancelling of your own crossing orders, the shrinking of reduce-only

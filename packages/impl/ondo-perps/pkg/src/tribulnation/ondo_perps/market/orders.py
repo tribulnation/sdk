@@ -10,7 +10,12 @@ from typed_ondo_perps import NetworkError as ClientNetworkError
 from typed_ondo_perps import RateLimited as ClientRateLimited
 from typed_ondo_perps.schemas import LimitOrder, Order as PerpRow, SpotLimitOrder
 from typed_ondo_perps.schemas import SpotOrder as SpotRow
-from tribulnation.sdk.core import OrderNotFound, OrderRejected, PositionLimitExceeded
+from tribulnation.sdk.core import (
+  BadRequest,
+  OrderNotFound,
+  OrderRejected,
+  PositionLimitExceeded,
+)
 from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
 from tribulnation.sdk.util import to_decimal
 
@@ -58,13 +63,18 @@ def order_request(market: str, order: Order) -> SpotLimitOrder:
 
   Not Ondo Perps' own market order, which has no price limit. It always has a client order
   id, the caller's or a random one, to find the order by if the reply is lost.
+
+  Raises:
+    BadRequest: The price or the size is not one an order can have.
   """
-  qty = to_decimal(order['qty'])
+  qty, price = to_decimal(order['qty']), to_decimal(order['price'])
+  if not (qty.is_finite() and price.is_finite() and qty != 0 and price > 0):
+    raise BadRequest(f'Invalid order, not sent: size {qty}, price {price}')
   request = SpotLimitOrder(
     type='limit',
     market=market,
     side='buy' if qty > 0 else 'sell',
-    price=to_decimal(order['price']),
+    price=price,
     size=abs(qty),
     timeInForce='IOC' if order['type'] == 'MARKET' else 'GTC',
     clientOrderId=order.get('client_order_id') or random_client_order_id(),
@@ -98,8 +108,8 @@ async def place_order(
     else:
       return await shared.client.spot.trading.place(request)
   except ClientBadRequest as exc:
-    # It proves nothing was placed. One without a code is the client's own, for an
-    # invalid order it did not send.
+    # It proves nothing was placed. The client's own, for an invalid order it did not
+    # send, has no code.
     if exc.code in (None, DUPLICATE_CLIENT_ID):
       raise
     elif exc.code == POSITION_LIMIT:
