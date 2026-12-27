@@ -10,9 +10,12 @@ from tribulnation.ondo_perps import OndoPerpsMarket
 from tribulnation.sdk.core import (
   ApiError,
   BadRequest,
+  Context,
+  NetworkError,
   OrderNotFound,
   OrderRejected,
   PositionLimitExceeded,
+  ValidationError,
 )
 from tribulnation.sdk.market import Order, Settings
 
@@ -23,6 +26,8 @@ SPOT = 'spot:SPY-USDC'
 KINDS = [(PERP, PERP_ORDERS), (SPOT, SPOT_ORDERS)]
 """A market of each kind, and the path of its orders."""
 LIMIT: Order = {'type': 'LIMIT', 'price': '1400', 'qty': '0.002'}
+RETRIED = Context().retried(NetworkError, ApiError, max_retries=3, base_delay=0)
+"""A caller's retries."""
 REDUCE_ONLY: Settings = {'ondo-perps': {'reduce_only': True}}
 
 
@@ -65,7 +70,9 @@ async def test_order_requests(
     **sent,
     **kind,
   }
-  assert fake.writes == [(f'POST {path}', body)]
+  [(written, found)] = fake.writes
+  assert written == f'POST {path}'
+  assert found == {'clientOrderId': found['clientOrderId'], **body}
 
 
 async def test_reduce_only(venue: OndoPerpsMarket, fake: Fake):
@@ -137,6 +144,99 @@ async def test_refusals(
   with pytest.raises(ApiError) as caught:
     await found.place_order(LIMIT)
   assert type(caught.value) is raised
+
+
+@pytest.mark.parametrize('market,path', KINDS)
+@pytest.mark.parametrize(
+  'given', [{}, {'client_order_id': None}, {'client_order_id': ''}]
+)
+async def test_every_order_has_an_id(
+  venue: OndoPerpsMarket, fake: Fake, market: str, path: str, given: Any
+):
+  """Another one each time. Ondo Perps would drop an empty one."""
+  fake.replies[f'POST {path}'] = result(order_row())
+  found = await venue.market(market)
+  order: Any = {**LIMIT, **given}
+  for _ in range(2):
+    await found.place_order(order)
+  first, second = (body['clientOrderId'] for _, body in fake.writes)
+  assert len(first) == len(second) == 32 and first != second
+
+
+@pytest.mark.parametrize('market,path', KINDS)
+@pytest.mark.parametrize('given', [{}, {'client_order_id': 'mine'}])
+async def test_an_order_is_sent_once(
+  venue: OndoPerpsMarket, fake: Fake, market: str, path: str, given: Any
+):
+  """A caller's retries, active inside `place_order`, never repeat the order. The error
+  names it."""
+  fake.replies[f'POST {path}'] = result(order_row())
+  fake.lost.add(f'POST {path}')
+  found = await venue.market(market)
+  inside: Any = type(found).place_order
+  with RETRIED.use(), pytest.raises(NetworkError) as caught:
+    await inside.__wrapped__(found, {**LIMIT, **given})
+  [(_, body)] = fake.writes
+  assert f"query_order('client:{body['clientOrderId']}')" in str(caught.value)
+  assert body['clientOrderId'] == given.get('client_order_id', body['clientOrderId'])
+
+
+@pytest.mark.parametrize('market,path', KINDS)
+async def test_a_replacement_is_sent_once(
+  venue: OndoPerpsMarket, fake: Fake, market: str, path: str
+):
+  """Its cancel is repeated, the new order is not."""
+  cancel, place = f'DELETE {path}/A1', f'POST {path}'
+  fake.replies |= {cancel: result(order_row(status='canceled')), place: result(None)}
+  fake.lost.add(place)
+  found = await venue.market(market)
+  fake.fail(502)
+  inside: Any = type(found).replace_order
+  with RETRIED.use(), pytest.raises(NetworkError, match='the order may exist'):
+    await inside.__wrapped__(found, 'A1', LIMIT)
+  assert [path for path, _ in fake.writes] == [cancel, cancel, place]
+
+
+@pytest.mark.parametrize(
+  'status,code,in_doubt',
+  [
+    (502, None, True),
+    (503, 'unknown_outcome', True),
+    (400, 'service_unavailable', True),
+    (400, 'post_only_has_match', False),
+    (400, 'clientOrderID_collision', False),
+    (401, 'auth_invalid', False),
+    (429, 'too_many_requests', False),
+  ],
+)
+async def test_the_error_says_whether_the_order_may_exist(
+  venue: OndoPerpsMarket, fake: Fake, status: int, code: str | None, in_doubt: bool
+):
+  """Only when the answer does not settle it."""
+  market = await venue.market(PERP)
+  fake.fail(status, code)
+  with pytest.raises(ApiError) as caught:
+    await market.place_order(LIMIT)
+  assert ('the order may exist' in str(caught.value)) is in_doubt
+
+
+async def test_an_unreadable_reply_leaves_the_order_in_doubt(
+  venue: OndoPerpsMarket, fake: Fake
+):
+  """Ondo Perps took the order."""
+  fake.replies[f'POST {PERP_ORDERS}'] = result({'orderId': 'A1'})
+  market = await venue.market(PERP)
+  with pytest.raises(ValidationError, match='the order may exist'):
+    await market.place_order(LIMIT)
+
+
+async def test_an_order_that_never_left(venue: OndoPerpsMarket):
+  """There is nothing to look for."""
+  market = await venue.market(PERP)
+  venue.shared.client.api.base_url = 'http://127.0.0.1:1'
+  with pytest.raises(NetworkError) as caught:
+    await market.place_order(LIMIT)
+  assert 'may exist' not in str(caught.value)
 
 
 async def test_an_invalid_order_is_not_sent(venue: OndoPerpsMarket, fake: Fake):

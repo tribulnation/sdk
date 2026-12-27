@@ -158,7 +158,10 @@ class Shared(SDK):
   @SDK.method
   @wrap_exceptions
   async def call(self, fn: Callable[[], Awaitable[T]]) -> T:
-    """Translate one request, or one page: the unit SDK retries apply to."""
+    """Send one request, or read one page: the unit that a caller's retries repeat.
+
+    Never place an order through it, since a retry would send a second one.
+    """
     return await fn()
 
   async def listed(self, *, refetch: bool = False) -> Markets:

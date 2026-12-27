@@ -109,10 +109,17 @@ accounts and API keys.
 - A refused placement raises `OrderRejected`, nothing resting. One that would take the
   position past the market's largest raises `PositionLimitExceeded`. A reused
   `client_order_id` raises `BadRequest` instead, because the earlier order may still rest; so
-  does an order that is invalid and was not sent. After a plain `ApiError` or a `NetworkError`
-  this order may rest.
-- Ondo Perps never takes a `client_order_id` twice, not even that of a closed order. It has at
-  most 64 letters, digits, dashes and underscores.
+  does an order that is invalid and was not sent.
+- **After an error that says "the order may exist", look before you send it again.** The text
+  names the order's client order id, a random one if you gave none:
+  `query_order('client:<id>')` finds the order, open or closed. Not finding it at once proves
+  nothing.
+- The package sends no order twice. **Do not place or replace orders inside
+  `Context.retried()`:** it repeats the whole call, and without an id of yours that is a new
+  order.
+- Ondo Perps never takes a `client_order_id` twice, not even that of a closed order. So with an
+  id of yours, a repeat raises `BadRequest` instead of placing a second order. It has at most
+  64 letters, digits, dashes and underscores.
 - Ondo Perps refuses a buy priced too far above its reference price, or a sell too far below:
   the oracle price on spot, the mark price on perpetuals. A `MARKET` order with a price
   outside that band can be refused whole rather than fill up to the band.

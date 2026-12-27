@@ -1,14 +1,20 @@
 """Order placement, cancellation and lookup, of perpetual and spot markets."""
 
+from uuid import uuid4
+
 from typing_extensions import Mapping, Sequence
+from typed_ondo_perps import AuthError as ClientAuthError
 from typed_ondo_perps import BadRequest as ClientBadRequest
+from typed_ondo_perps import Error as ClientError
+from typed_ondo_perps import NetworkError as ClientNetworkError
+from typed_ondo_perps import RateLimited as ClientRateLimited
 from typed_ondo_perps.schemas import LimitOrder, Order as PerpRow, SpotLimitOrder
 from typed_ondo_perps.schemas import SpotOrder as SpotRow
 from tribulnation.sdk.core import OrderNotFound, OrderRejected, PositionLimitExceeded
-from tribulnation.sdk.market import Order, OrderState, Settings
+from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
 from tribulnation.sdk.util import to_decimal
 
-from ..core import Kind, Shared
+from ..core import Kind, Shared, wrap_exceptions
 from .common import signed
 
 Row = PerpRow | SpotRow
@@ -42,10 +48,16 @@ def reduce_only(settings: Settings) -> bool:
   return value
 
 
+def random_client_order_id() -> str:
+  """32 random hexadecimal digits. Ondo Perps never takes an id twice."""
+  return uuid4().hex
+
+
 def order_request(market: str, order: Order) -> SpotLimitOrder:
   """Ondo Perps' request for an SDK order: always a limit order, `IOC` for `MARKET`.
 
-  Not Ondo Perps' own market order, which has no price limit.
+  Not Ondo Perps' own market order, which has no price limit. It always has a client order
+  id, the caller's or a random one, to find the order by if the reply is lost.
   """
   qty = to_decimal(order['qty'])
   request = SpotLimitOrder(
@@ -55,52 +67,70 @@ def order_request(market: str, order: Order) -> SpotLimitOrder:
     price=to_decimal(order['price']),
     size=abs(qty),
     timeInForce='IOC' if order['type'] == 'MARKET' else 'GTC',
+    clientOrderId=order.get('client_order_id') or random_client_order_id(),
   )
   if order['type'] == 'POST_ONLY':
     request['postOnly'] = True
-  client_id = order.get('client_order_id')
-  if client_id is not None:
-    request['clientOrderId'] = client_id
   return request
 
 
+@wrap_exceptions
 async def place_order(
-  shared: Shared, market: str, kind: Kind, order: Order, *, reduce_only: bool
+  shared: Shared, kind: Kind, request: SpotLimitOrder, *, reduce_only: bool
 ) -> Row:
-  """Send one order. The reply is the order after it met the book.
+  """Send one order, once. The reply is the order after it met the book.
+
+  Not an `SDK.method`, unlike `Shared.call`: a caller's retries would repeat it and place
+  a second order.
 
   Raises:
     AuthError: The client has no API key, or it may not trade.
+    RateLimited: Ondo Perps did not take the order.
     OrderRejected: Ondo Perps refused the order: nothing rests.
     BadRequest: The client order id was already used, so the earlier order may rest; or
       the order is invalid and was not sent.
-    ApiError: The outcome is unknown: this order may rest.
+    Error: Any other: the order may rest, and the text says how to find it.
   """
-  request = order_request(market, order)
+  try:
+    if kind == 'perp':
+      perp: LimitOrder = {**request, 'reduceOnly': reduce_only}
+      return await shared.client.orders.create(perp)
+    else:
+      return await shared.client.spot.trading.place(request)
+  except ClientBadRequest as exc:
+    # It proves nothing was placed. One without a code is the client's own, for an
+    # invalid order it did not send.
+    if exc.code in (None, DUPLICATE_CLIENT_ID):
+      raise
+    elif exc.code == POSITION_LIMIT:
+      raise PositionLimitExceeded(*exc.args) from exc
+    else:
+      raise OrderRejected(*exc.args) from exc
+  except (ClientAuthError, ClientRateLimited):
+    raise
+  except ClientError as exc:
+    if not (isinstance(exc, ClientNetworkError) and exc.sent is False):
+      exc.args = (*exc.args, in_doubt(request))
+    raise
 
-  async def send() -> Row:
-    """Send it. A client `BadRequest` proves nothing was placed; one without a code is
-    the client's own, for an invalid order it did not send."""
-    try:
-      if kind == 'perp':
-        perp: LimitOrder = {**request, 'reduceOnly': reduce_only}
-        return await shared.client.orders.create(perp)
-      else:
-        return await shared.client.spot.trading.place(request)
-    except ClientBadRequest as exc:
-      if exc.code in (None, DUPLICATE_CLIENT_ID):
-        raise
-      elif exc.code == POSITION_LIMIT:
-        raise PositionLimitExceeded(*exc.args) from exc
-      else:
-        raise OrderRejected(*exc.args) from exc
 
-  return await shared.call(send)
+def in_doubt(request: SpotLimitOrder) -> str:
+  """What to do about an order whose outcome is unknown."""
+  id = request.get('clientOrderId')
+  return (
+    f"the order may exist: look for it with query_order('client:{id}') before sending "
+    'it again. Not finding it at once proves nothing'
+  )
 
 
 def is_active(row: Row) -> bool:
   """Whether an order still rests."""
   return row['status'] not in ('fullyfilled', 'canceled')
+
+
+def order_response(row: Row) -> OrderResponse:
+  """What a placement answers: the id, and what filled on arrival."""
+  return OrderResponse(id=row['orderId'], filled_qty=row['filledSize'], details=row)
 
 
 async def cancel_order(shared: Shared, kind: Kind, id: str) -> Row:

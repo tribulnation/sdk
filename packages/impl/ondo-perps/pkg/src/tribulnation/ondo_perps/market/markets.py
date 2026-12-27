@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from uuid import uuid4
 import logging
 
 from typing_extensions import (
@@ -16,7 +15,7 @@ from typing_extensions import (
 )
 from typed_ondo_perps.markets.list import PerpsMarket, SpotMarket as SpotRow
 from typed_ondo_perps.schemas import FeeRate
-from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.core import OrderNotFound, OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -156,7 +155,7 @@ class NativeMarket(Public, Market):
 
   def random_client_order_id(self) -> str:
     """A random id. Ondo Perps never takes one twice, not even of a closed order."""
-    return uuid4().hex
+    return orders.random_client_order_id()
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
@@ -168,24 +167,25 @@ class NativeMarket(Public, Market):
     `settings={'ondo-perps': {'reduce_only': True}}` makes it reduce-only, on
     perpetuals.
 
+    The order is sent once, with a random client order id if it has none. If its outcome is
+    unknown, the error names that id and how to look the order up: do that instead of
+    retrying. A `Context.retried()` around this call repeats all of it.
+
     Raises:
       AuthError: The client has no API key, or it may not trade.
       OrderRejected: Ondo Perps refused the order: nothing rests.
       BadRequest: The client order id was already used, so the earlier order may rest;
         or the order is invalid and was not sent.
-      ApiError: The outcome is unknown: this order may rest.
+      ApiError, NetworkError, ValidationError: The outcome is unknown, and the order may
+        rest, whenever the text says so.
       ValueError: The settings are not Ondo Perps', or the market does not take them.
     """
+    reduce_only = self.reduce_only(settings)
+    request = orders.order_request(self.symbol, order)
     row = await orders.place_order(
-      self.shared,
-      self.symbol,
-      self.KIND,
-      order,
-      reduce_only=self.reduce_only(settings),
+      self.shared, self.KIND, request, reduce_only=reduce_only
     )
-    response = OrderResponse(
-      id=row['orderId'], filled_qty=row['filledSize'], details=row
-    )
+    response = orders.order_response(row)
     if orders.is_active(row):
       return await wait_final(
         response, lambda: inactive_fill(self, response.id), confirm
@@ -196,13 +196,21 @@ class NativeMarket(Public, Market):
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}
   ) -> OrderResponse:
-    """Cancel, then place. Settings the market does not take raise `ValueError` before
-    the cancel, so the resting order stays.
+    """Cancel, then place, as `place_order` does: once. Settings the market does not take
+    raise `ValueError` before the cancel, so the resting order stays.
 
     Give `order` a new client order id or none: with the resting order's own, the cancel
     goes through, the placement raises `BadRequest` and nothing rests."""
-    self.reduce_only(settings)
-    return await super().replace_order(id, order, settings=settings)
+    reduce_only = self.reduce_only(settings)
+    request = orders.order_request(self.symbol, order)
+    try:
+      await self.cancel_order(id)
+    except OrderNotFound:
+      pass
+    row = await orders.place_order(
+      self.shared, self.KIND, request, reduce_only=reduce_only
+    )
+    return orders.order_response(row)
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel by id.

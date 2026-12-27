@@ -63,6 +63,8 @@ class Fake:
     """The status and body the next requests fail with."""
     self.requests: list[tuple[str, dict[str, str]]] = []
     """Every request: its path and its query."""
+    self.lost: set[str] = set()
+    """Writes, by method and path, that are done but whose reply never arrives."""
     self.writes: list[tuple[str, dict[str, Any]]] = []
     """Every write: its method and path, and its body."""
     self.paid: list[datetime] = []
@@ -185,7 +187,12 @@ async def served() -> AsyncIterator[tuple[Fake, str, str]]:
       url = urlsplit(self.path)
       sent = self.rfile.read(int(self.headers.get('Content-Length') or 0))
       body = json.loads(sent) if sent else dict(parse_qsl(url.query))
-      self.reply(*fake.write(f'{self.command} {url.path}', body))
+      path = f'{self.command} {url.path}'
+      answer = fake.write(path, body)
+      if path in fake.lost:
+        self.close_connection = True
+      else:
+        self.reply(*answer)
 
     do_DELETE = do_POST
 
