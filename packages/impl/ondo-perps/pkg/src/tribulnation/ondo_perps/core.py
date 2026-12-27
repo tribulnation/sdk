@@ -45,8 +45,8 @@ COLLATERAL = 'USDC'
 """What perpetuals settle and pay their fees in."""
 FUNDING_INTERVAL = timedelta(hours=1)
 """Funding is paid every hour, on the hour."""
-CACHED = timedelta.max
-"""The `ttl` of reads that stay cached until refetched."""
+CACHED = timedelta(hours=1)
+"""How long the market list and the fee schedule are reused, unless refetched."""
 
 
 def missing(market: str, field: str) -> MissingData:
@@ -95,7 +95,7 @@ class Shared(SDK):
     return await fn()
 
   async def listed(self, *, refetch: bool = False) -> Markets:
-    """Every listed market, cached until `refetch`."""
+    """Every listed market, at most `CACHED` old."""
     return await self.reads.read(
       ('markets',),
       lambda: self.call(self.client.markets.list),

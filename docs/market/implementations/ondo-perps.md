@@ -62,6 +62,8 @@ accounts and API keys.
   spot `rules().fee_asset` is `None`: a buy pays in the asset bought, a sell in USDC.
 - The smallest order is one `step_size`. The largest position and the leverage brackets stay
   in `rules().details`.
+- The market list and the fee schedule are read again after an hour. `rules(refetch=True)`
+  reads them at once.
 - `rules().api` is false for a market Ondo Perps has disabled or halted. Such a market is
   still listed, its book is empty, and its stream can be refused with `BadRequest`.
 - Candles serve `1m`, `5m`, `15m`, `1h`, `4h` and `1d`, with base volume only. Periods

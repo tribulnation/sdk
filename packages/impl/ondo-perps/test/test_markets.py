@@ -1,5 +1,6 @@
 """Discovery, rules, prices, funding and the account's fees and leverage."""
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -81,6 +82,20 @@ async def test_rules_are_cached_until_refetched(public: OndoPerpsMarket, fake: F
   for refetch in (False, False, True):
     await public.rules(BTC, refetch=refetch)
   assert len(fake.asked('/v1/markets')) == len(fake.asked('/v1/perps/fee_tiers')) == 2
+
+
+async def test_a_new_listing_is_found_within_the_hour(
+  public: OndoPerpsMarket, fake: Fake, monkeypatch: pytest.MonkeyPatch
+):
+  """The market list is reused for an hour, then read again."""
+  await public.perp.markets()
+  rows = fake.replies['/v1/markets']['result']['perps']['tradingPairs']
+  rows.append({**rows[0], 'market': 'NEW-USD.P'})
+  assert 'NEW-USD.P' not in await public.perp.markets()
+  loop = asyncio.get_running_loop()
+  now = loop.time
+  monkeypatch.setattr(loop, 'time', lambda: now() + 3600)
+  assert (await public.perp.market('NEW-USD.P')).market_id == 'NEW-USD.P'
 
 
 async def test_tickers(public: OndoPerpsMarket):
