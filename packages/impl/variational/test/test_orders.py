@@ -264,6 +264,17 @@ async def test_market_waits_as_long_as_a_429_asks(clock: Clock):
   assert clock.now == 1 + 7 + 60
 
 
+@pytest.mark.parametrize('code', ['overloaded', 'service_unavailable'])
+@pytest.mark.asyncio
+async def test_market_cancel_waits_for_the_api(clock: Clock, code: str):
+  """The cancel sits out the wait of an API that is down, then gets through."""
+  down = ClientApiError(503, {'retry_after_ms': 9000}, code=code)
+  script = Orders(place='open', cancel=[down, 'canceled'])
+  assert (await market(script).place_order(BUY)).filled_qty == 0
+  assert script.calls == ['place', 'read', 'read', 'cancel', 'cancel']
+  assert clock.now == 2 + 9
+
+
 @pytest.mark.asyncio
 async def test_a_429_closes_the_whole_account(clock: Clock):
   """Another request is not sent until the wait is over."""

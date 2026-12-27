@@ -102,8 +102,8 @@ fill, but the take-profit and stop-loss attached to it are cancelled.
 The venue allows 60 request weight a minute per account, and bans clients that go on over
 it. A `MARKET` order sends two to four requests, ten in the worst case.
 
-After a 429, or when the venue says it is overloaded, the SDK sends nothing signed until the
-wait the venue asked for is over, or a minute when it asked for none: calls raise
+After a 429, or when the venue says it is overloaded or down, the SDK sends nothing signed
+until the wait the venue asked for is over, or a minute when it asked for none: calls raise
 `RateLimited` at once, while a `MARKET` order under way sits it out. When the venue asks for
 more than 90 seconds, as in a ban, that order is left where it is, and `place_order` raises
 the `ApiError` above. The limit is kept per client: other programs using the same account

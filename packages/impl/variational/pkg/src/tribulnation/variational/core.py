@@ -42,6 +42,8 @@ STATS_TTL = timedelta(seconds=2)
 address may ask 10 times in 10 seconds."""
 WINDOW = 60.0
 """Seconds in which the venue gives back all the request weight an account spent."""
+DOWN = ('overloaded', 'service_unavailable')
+"""Codes of a 503 about the whole API, not one market."""
 LONGEST_WAIT = 1.5 * WINDOW
 """The longest pause the venue asks for that an order is followed through."""
 
@@ -62,10 +64,10 @@ class RateLimit:
     return self.opens_at - monotonic()
 
   def note(self, failure: ApiError):
-    """After a 429, or when the whole API is overloaded, close for as long as the reply
+    """After a 429, or when the whole API is `DOWN`, close for as long as the reply
     asks, or a whole `WINDOW` when it names no time. Other refusals can ask for a wait
     too, but only about their own market."""
-    if not isinstance(failure, RateLimited) and failure.code != 'overloaded':
+    if not isinstance(failure, RateLimited) and failure.code not in DOWN:
       return
     asked = body(failure).get('retry_after_ms')
     wait = WINDOW if asked is None else float(asked) / 1000
