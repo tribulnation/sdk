@@ -1,16 +1,26 @@
 """Orders, against a scripted client. The replies follow the docs: none has run on
 Variational yet."""
 
+from datetime import timedelta
 import asyncio
 
 import pytest
 from typing_extensions import Any
 from typed_variational import ApiError as ClientApiError
 from typed_variational import BadRequest as ClientBadRequest
+from typed_variational import NetworkError as ClientNetworkError
 from typed_variational import RateLimited as ClientRateLimited
-from tribulnation.sdk.core import ApiError, BadRequest, OrderNotFound, OrderRejected
+from tribulnation.sdk.core import (
+  ApiError,
+  BadRequest,
+  Context,
+  NetworkError,
+  OrderNotFound,
+  OrderRejected,
+  RateLimited,
+)
 from tribulnation.sdk.market import Order
-from tribulnation.variational import VariationalMarket
+from tribulnation.variational import VariationalMarket, core
 from tribulnation.variational.market import orders
 from tribulnation.variational.market.markets import VariationalPerpMarket
 
@@ -52,7 +62,8 @@ class Orders:
   async def place(self, request: Any) -> Any:
     """Accept an order."""
     self.request = request
-    return {'placed': [self.answer('place')]}
+    row = self.answer('place')
+    return {'placed': [row] if row['status'] else []}
 
   async def get(self, order_id: str) -> Any:
     """Read by id."""
@@ -61,7 +72,7 @@ class Orders:
   async def list(self, *, client_order_id: str) -> Any:
     """Read by client id."""
     row = self.answer('read')
-    return {'results': [] if row['status'] is None else [row]}
+    return {'results': [row] if row['status'] else []}
 
   async def cancel(self, request: Any) -> Any:
     """Cancel."""
@@ -201,11 +212,6 @@ async def test_replace_checks_before_it_cancels():
   assert script.calls == []
 
 
-def limited(ms: int | None) -> ClientRateLimited:
-  """A 429 that asks for a wait."""
-  return ClientRateLimited(429, {'error_code': 'rate_limited', 'retry_after_ms': ms})
-
-
 @pytest.mark.asyncio
 async def test_market_no_longer_listed():
   """An empty list says nothing of the order: it may still rest, and both ids are given."""
@@ -216,34 +222,65 @@ async def test_market_no_longer_listed():
     await market(script).place_order(BUY)
 
 
+def limited(ms: int | None) -> ClientRateLimited:
+  """A 429 that asks for a wait."""
+  return ClientRateLimited(429, {'error_code': 'rate_limited', 'retry_after_ms': ms})
+
+
+class Clock:
+  """A clock that only sleeping moves."""
+
+  def __init__(self, monkeypatch: pytest.MonkeyPatch):
+    """Replace the real one."""
+    self.now = 0.0
+    self.waits: list[float] = []
+    self.real_sleep = asyncio.sleep
+    monkeypatch.setattr(orders, 'PAUSE', 1.0)
+    monkeypatch.setattr(core, 'monotonic', lambda: self.now)
+    monkeypatch.setattr(asyncio, 'sleep', self.sleep)
+
+  async def sleep(self, seconds: float):
+    """Pass the time at once."""
+    self.waits.append(seconds)
+    self.now += seconds
+    await self.real_sleep(0)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+  """Time that passes at once."""
+  return Clock(monkeypatch)
+
+
 @pytest.mark.asyncio
-async def test_market_waits_as_long_as_a_429_asks(monkeypatch: pytest.MonkeyPatch):
-  """Also before the cancel, which still gets through; without a time, a whole minute."""
-  waits: list[float] = []
-  sleep = asyncio.sleep
-
-  async def record(seconds: float):
-    """Note the wait instead of waiting."""
-    waits.append(seconds)
-    await sleep(0)
-
-  monkeypatch.setattr(orders, 'PAUSE', 1.0)
-  monkeypatch.setattr(asyncio, 'sleep', record)
+async def test_market_waits_as_long_as_a_429_asks(clock: Clock):
+  """The cancel comes next, and gets through; without a time, after a whole minute."""
   script = Orders(
-    place='open', read=['open', limited(7000)], cancel=[limited(None), 'canceled']
+    place='open', read=[limited(7000)], cancel=[limited(None), 'canceled']
   )
   assert (await market(script).place_order(BUY)).filled_qty == 0
-  assert script.calls == ['place', 'read', 'read', 'cancel', 'cancel']
-  assert waits == [1, 1, 7, 60]
+  assert script.calls == ['place', 'read', 'cancel', 'cancel']
+  assert clock.now == 1 + 7 + 60
 
 
 @pytest.mark.asyncio
-async def test_market_when_banned():
-  """A wait of more than a minute is not sat out: the order may still rest."""
+async def test_a_429_closes_the_whole_account(clock: Clock):
+  """Another request is not sent until the wait is over."""
+  sdk = market(Orders(place='open', read=[limited(7000), 'open']))
+  with pytest.raises(RateLimited):
+    await sdk.query_order('uuid')
+  with pytest.raises(RateLimited, match='Not sent'):
+    await sdk.query_order('uuid')
+  await clock.sleep(7)
+  assert await sdk.query_order('uuid') is not None
+
+
+@pytest.mark.asyncio
+async def test_market_when_banned(clock: Clock):
+  """A long wait is not sat out: the order may still rest."""
   script = Orders(place='open', read=[limited(3_600_000)])
-  with pytest.raises(ApiError, match='uuid') as raised:
+  with pytest.raises(ApiError, match='uuid .* may still rest'):
     await market(script).place_order(BUY)
-  assert 'may still rest' in str(raised.value)
   assert script.calls == ['place', 'read']
 
 
@@ -255,3 +292,93 @@ async def test_market_sends_ten_requests_at_most():
   with pytest.raises(ApiError):
     await market(script).place_order(BUY)
   assert len(script.calls) == 10
+
+
+@pytest.mark.parametrize('kind', ['MARKET', 'LIMIT'])
+@pytest.mark.asyncio
+async def test_retries_do_not_place_twice(kind: Any):
+  """Within `Context.retried`, an unknown placement is still sent once, and named."""
+  gone = ClientNetworkError('timeout')
+  script = Orders(place=gone, cancel=[gone])
+  sdk = market(script)
+  with Context().retried(NetworkError, max_retries=3, base_delay=0.001).use():
+    with pytest.raises(ApiError, match='bot:1 .*may'):
+      await sdk.place_order({**BUY, 'type': kind})
+  assert script.calls.count('place') == 1
+
+
+@pytest.mark.asyncio
+async def test_placement_without_an_order():
+  """An empty reply says nothing of the order: it is cancelled by its client id."""
+  script = Orders(place=None)
+  assert (await market(script).place_order(BUY)).filled_qty == 0
+  assert script.calls == ['place', 'cancel']
+
+
+@pytest.mark.asyncio
+async def test_not_placed_is_a_rejection():
+  """These codes of a 503 say the order was not placed."""
+  exc = ClientApiError(503, {}, code='quote_unavailable')
+  script = Orders(place=exc)
+  with pytest.raises(OrderRejected):
+    await market(script).place_order(BUY)
+  assert script.calls == ['place']
+
+
+@pytest.mark.asyncio
+async def test_market_cancelled_twice(
+  monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+  """The order still comes first, and its fill is logged."""
+  monkeypatch.setattr(orders, 'PAUSE', 0.05)
+  script = Orders(place='open', read=['filled'])
+  task = asyncio.create_task(market(script).place_order(BUY))
+  while not script.calls:
+    await asyncio.sleep(0.001)
+  for _ in range(2):
+    task.cancel()
+    await asyncio.sleep(0.001)
+  assert not task.done()
+  with pytest.raises(asyncio.CancelledError):
+    await task
+  assert script.calls == ['place', 'read']
+  assert 'ended filled, filled 2' in caplog.text
+
+
+def test_market_when_the_loop_shuts_down(monkeypatch: pytest.MonkeyPatch):
+  """The order is cancelled on the venue before the program ends."""
+  monkeypatch.setattr(orders, 'PAUSE', 0.05)
+  script = Orders(place='open')
+
+  async def main():
+    """End with an order under way."""
+    task = asyncio.create_task(market(script).place_order(BUY))
+    while not script.calls:
+      await asyncio.sleep(0.001)
+    assert not task.done()
+
+  asyncio.run(main())
+  assert script.calls == ['place', 'cancel']
+
+
+@pytest.mark.asyncio
+async def test_limit_confirm(clock: Clock):
+  """It is read ever less often until it is over, sitting out a 429."""
+  reads: list[Any] = ['open', 'open', limited(5000), 'filled']
+  script = Orders(place='open', read=reads)
+  limit: Order = {**BUY, 'type': 'LIMIT'}
+  placed = await market(script).place_order(limit, confirm=timedelta(minutes=1))
+  assert placed.filled_qty == 2
+  assert clock.waits[1:] == [1, 2, 5]
+  script = Orders(place='filled')
+  placed = await market(script).place_order(limit, confirm=timedelta(minutes=1))
+  assert (placed.filled_qty, script.calls) == (2, ['place'])
+
+
+@pytest.mark.asyncio
+async def test_limit_always_has_a_client_order_id():
+  """So an unknown outcome can be looked up."""
+  script = Orders(place='open')
+  await market(script).place_order({'type': 'LIMIT', 'qty': '-2', 'price': '100'})
+  assert script.request['client_order_id']
+  assert (script.request['side'], script.request['size']) == ('sell', 2)

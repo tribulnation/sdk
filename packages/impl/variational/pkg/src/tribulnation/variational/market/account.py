@@ -5,6 +5,12 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 import asyncio
 
+from typing_extensions import Literal
+from typed_variational.account.summary import (
+  AccountSummary,
+  CrossMargin,
+  IsolatedMargin,
+)
 from typed_variational.fills.list import Fill
 from typed_variational.schemas import Position as PositionRow
 from tribulnation.sdk.core import ApiError, MissingData
@@ -20,14 +26,16 @@ PAGE = 500
 async def perp_position(
   shared: Shared, symbol: str, *, ttl: timedelta | None
 ) -> PerpPosition:
-  """The signed position; its size is zero when flat."""
-  row = await shared.position(symbol, ttl=ttl)
-  price = row.get('liquidation_price')
-  return PerpPosition(
-    size=row['size'],
-    entry_price=row.get('entry_price') or Decimal(0),
-    liquidation_price=price if price is not None and price > 0 else None,
-  )
+  """The signed position; its size is zero when flat. One read has every market."""
+  for row in await shared.positions(ttl=ttl):
+    if row['symbol'] == symbol:
+      price = row.get('liquidation_price')
+      return PerpPosition(
+        size=row['size'],
+        entry_price=row.get('entry_price') or Decimal(0),
+        liquidation_price=price if price is not None and price > 0 else None,
+      )
+  return PerpPosition(size=Decimal(0), entry_price=Decimal(0), liquidation_price=None)
 
 
 def notional(row: PositionRow) -> Decimal:
@@ -49,22 +57,54 @@ def notional(row: PositionRow) -> Decimal:
     return abs(row['size']) * mark
 
 
-async def cross_collateral(shared: Shared, *, ttl: timedelta | None) -> PerpCollateral:
-  """The account's cross pool: its collateral not set aside for an isolated market."""
-  summary, positions = await asyncio.gather(
-    shared.summary(ttl=ttl), shared.positions(ttl=ttl)
-  )
-  pool = summary['cross']
-  value = sum(
-    (notional(p) for p in positions if p['margin_mode'] == 'cross'), Decimal(0)
-  )
+def margin(
+  pool: CrossMargin | IsolatedMargin,
+  *,
+  value: Decimal,
+  mode: Literal['cross', 'isolated'],
+) -> PerpCollateral:
+  """The collateral behind positions worth `value`."""
+  equity = pool['balance']
   return PerpCollateral(
-    equity=pool['balance'],
+    equity=equity,
     free_collateral=pool['available'],
     initial_margin=pool['initial_margin'],
     maintenance_margin=pool['maintenance_margin'],
-    leverage=value / pool['balance'] if pool['balance'] > 0 else Decimal(0),
-    margin_mode='cross',
+    leverage=value / equity if equity > 0 else Decimal(0),
+    margin_mode=mode,
+  )
+
+
+def cross_margin(
+  summary: AccountSummary, positions: Sequence[PositionRow]
+) -> PerpCollateral:
+  """The account's cross pool: its collateral not set aside for an isolated market."""
+  value = sum(
+    (notional(p) for p in positions if p['margin_mode'] == 'cross'), Decimal(0)
+  )
+  return margin(summary['cross'], value=value, mode='cross')
+
+
+def isolated_pool(
+  summary: AccountSummary, position: PositionRow
+) -> IsolatedMargin | None:
+  """What is set aside for a market; `None` in cross margin, or when nothing is yet.
+
+  Raises:
+    ApiError: The venue names a margin mode the SDK does not know.
+  """
+  if position['margin_mode'] not in ('cross', 'isolated'):
+    raise ApiError(f'Unknown Variational margin mode: {position["margin_mode"]!r}')
+  if position['margin_mode'] == 'isolated':
+    for pool in summary['isolated']:
+      if pool['symbol'] == position['symbol']:
+        return pool
+
+
+async def cross_collateral(shared: Shared, *, ttl: timedelta | None) -> PerpCollateral:
+  """The account's cross pool."""
+  return cross_margin(
+    *await asyncio.gather(shared.summary(ttl=ttl), shared.positions(ttl=ttl))
   )
 
 
@@ -76,23 +116,17 @@ async def collateral(
   Raises:
     ApiError: The venue names a margin mode the SDK does not know.
   """
-  position = await shared.position(symbol, ttl=ttl)
-  if position['margin_mode'] == 'cross':
-    return await cross_collateral(shared, ttl=ttl)
-  elif position['margin_mode'] != 'isolated':
-    raise ApiError(f'Unknown Variational margin mode: {position["margin_mode"]!r}')
-  summary = await shared.summary(ttl=ttl)
-  for bucket in summary['isolated']:
-    if bucket['symbol'] == symbol:
-      equity = bucket['balance']
-      return PerpCollateral(
-        equity=equity,
-        free_collateral=bucket['available'],
-        initial_margin=bucket['initial_margin'],
-        maintenance_margin=bucket['maintenance_margin'],
-        leverage=notional(position) / equity if equity > 0 else Decimal(0),
-        margin_mode='isolated',
-      )
+  summary, positions = await asyncio.gather(
+    shared.summary(ttl=ttl), shared.positions(ttl=ttl)
+  )
+  position = next((p for p in positions if p['symbol'] == symbol), None)
+  if position is None:  # Flat: only this read has the margin mode.
+    position = await shared.position(symbol, ttl=ttl)
+  pool = isolated_pool(summary, position)
+  if pool is not None:
+    return margin(pool, value=notional(position), mode='isolated')
+  elif position['margin_mode'] == 'cross':
+    return cross_margin(summary, positions)
   # Nothing set aside yet: a new position draws on the spare cross collateral.
   return PerpCollateral(
     equity=Decimal(0),
@@ -104,16 +138,33 @@ async def collateral(
   )
 
 
-async def leverage(shared: Shared, symbol: str, *, ttl: timedelta | None) -> Decimal:
-  """The leverage set for the market.
+async def available_notional(
+  shared: Shared, symbol: str, *, ttl: timedelta | None
+) -> Decimal:
+  """The market's leverage times the collateral free for it, in two requests.
+
+  Raises:
+    MissingData: The venue does not know the leverage.
+  """
+  summary, position = await asyncio.gather(
+    shared.summary(ttl=ttl), shared.position(symbol, ttl=ttl)
+  )
+  pool = isolated_pool(summary, position) or summary['cross']
+  return pool['available'] * leverage(position)
+
+
+def leverage(position: PositionRow) -> Decimal:
+  """The leverage set for the position's market.
 
   Raises:
     MissingData: The venue does not know it.
   """
-  value = (await shared.position(symbol, ttl=ttl)).get('leverage')
+  value = position.get('leverage')
   if value is None:
     raise MissingData(
-      f'Variational has no leverage for {symbol}', market_id=symbol, field='leverage'
+      f'Variational has no leverage for {position["symbol"]}',
+      market_id=position['symbol'],
+      field='leverage',
     )
   return value
 
@@ -133,7 +184,7 @@ def parse_trade(f: Fill) -> Trade:
 
 
 async def trades_history(
-  shared: Shared, symbol: str, start: datetime, end: datetime
+  shared: Shared, symbol: str, *, start: datetime, end: datetime
 ) -> AsyncIterable[Sequence[Trade]]:
   """The account's fills with `start <= time <= end`, newest first."""
   pages = shared.client.fills.list_paged(

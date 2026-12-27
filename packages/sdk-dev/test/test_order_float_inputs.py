@@ -188,6 +188,14 @@ def pacifica() -> tuple[Any, Any]:
   return o['amount'], o['price']
 
 
+def variational() -> tuple[Any, Any]:
+  """Variational's limit request: decimals."""
+  from tribulnation.variational.market.orders import order_request
+
+  o = order_request('BTC-PERP', ORDER, settings={})
+  return o['size'], o['price']
+
+
 BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   aster,
   bingx,
@@ -205,6 +213,7 @@ BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   okx,
   risex,
   pacifica,
+  variational,
 ]
 
 

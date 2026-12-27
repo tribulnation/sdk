@@ -82,7 +82,9 @@ accept. A `MARKET` order is immediate and never rests: whatever can fill at `pri
 better fills, and the rest is cancelled. Venues send it as their own immediate-or-cancel
 limit at `price`, or as a native market order bounded by it. Lighter's native market
 order bounds the average fill price, so one fill can be worse than `price` while the
-average is not. To put `price` on the tick grid without loosening it, round a buy down
+average is not. Variational has no order that is both immediate and bounded by a price: its
+`MARKET` can [wait for a moment](implementations/variational.md#orders) before it is
+cancelled. To put `price` on the tick grid without loosening it, round a buy down
 with `rules.trunc_price` and a sell up with `rules.ceil_price`.
 
 > [!NOTE]

@@ -74,13 +74,25 @@ An order fills whole or not at all, and never at a worse price than its own.
 > **A `MARKET` order can wait on the venue for a moment, until it is cancelled. If your
 > process dies in that moment, it keeps waiting:** check `open_orders` when you start again.
 
-When the SDK cannot tell how a `MARKET` order ended, it raises `ApiError` with the order's
-ids: the order may still wait or fill. If you cancel the task, the SDK still cancels the
-order first, which can take some seconds, or minutes when the venue limits your requests.
+When the SDK cannot tell what became of an order, it raises `ApiError` with your client
+order ID, or the random one it sent: the order may wait or fill. If you cancel the task of a
+`MARKET` order, the SDK still follows the order to its end first and logs that end. This can
+take some seconds, or minutes when the venue limits your requests.
+
+**Do not place orders inside `Context.retried()`:** a retry places another order.
+
+`confirm` reads a `LIMIT` order after 0.1, 1, 3 and 7 seconds, then every 8.
+
+## Rate limit
 
 The venue allows 60 request weight a minute per account, and bans clients that go on over
-it. A `MARKET` order sends two to four requests, ten in the worst case, and waits as long as
-the venue asks after a 429.
+it. A `MARKET` order sends two to four requests, ten in the worst case.
+
+After a 429, the SDK sends nothing signed until the wait the venue asked for is over, or a
+minute when it asked for none: calls raise `RateLimited` at once, while a `MARKET` order
+under way sits it out. When the venue asks for more than 90 seconds, as in a ban, that order
+is left where it is, and `place_order` raises the `ApiError` above. The limit is kept per
+client: other programs using the same account are not seen.
 
 ```python
 await market.place_order(order, settings={'variational': {'reduce_only': True}})

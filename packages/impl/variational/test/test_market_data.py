@@ -108,6 +108,8 @@ def venue() -> Iterator[Venue]:
       self.end_headers()
       self.wfile.write(body)
 
+    do_DELETE = do_GET
+
     def log_message(self, format: str, *args: object):
       """Stay quiet."""
 
@@ -384,6 +386,9 @@ async def test_position_and_cross_margin(venue: Venue):
     assert pool.leverage == Decimal('0.5')
     assert await sdk.perp.perp_collateral() == pool
     assert await sdk.perp.leverage('BTC-PERP') == 10
+    assert await sdk.perp.available_notional('BTC-PERP') == 3000
+    venue.answers['/v1/positions'] = {'results': []}
+    assert (await sdk.perp.perp_position('BTC-PERP')).size == 0
 
 
 @pytest.mark.asyncio
@@ -400,9 +405,11 @@ async def test_isolated_margin(venue: Venue):
     margin = await sdk.perp.perp_collateral('BTC-PERP')
     assert (margin.equity, margin.free_collateral, margin.leverage) == (50, 310, 4)
     assert margin.margin_mode == 'isolated'
+    assert await sdk.perp.available_notional('BTC-PERP') == 3100
     account(venue, margin_mode='isolated', size='0')
     margin = await sdk.perp.perp_collateral('BTC-PERP')
     assert (margin.equity, margin.free_collateral) == (0, 300)
+    assert await sdk.perp.available_notional('BTC-PERP') == 3000
 
 
 @pytest.mark.asyncio
@@ -448,3 +455,31 @@ async def test_trades_history(venue: Venue):
     False,
     None,
   )
+
+
+@pytest.mark.asyncio
+async def test_open_orders_and_cancel_all(venue: Venue):
+  """Stops are left out of the list, but the market's batch cancel takes them too."""
+  row: Any = {
+    'order_id': 'a',
+    'client_order_id': None,
+    'parent_order_id': None,
+    'symbol': 'BTC-PERP',
+    'side': 'sell',
+    'type': 'limit',
+    'status': 'open',
+    'price': '110',
+    'trigger_by': 'quote',
+    'size': '2',
+    'max_slippage': None,
+    'reduce_only': False,
+    'created_at': 1767226000000,
+  }
+  stop: Any = {**row, 'order_id': 'b', 'type': 'stop_loss', 'status': 'untriggered'}
+  venue.answers['/v1/orders?symbol=BTC-PERP'] = {'results': [row, stop]}
+  venue.answers['/v1/orders/batch?symbol=BTC-PERP'] = {'canceled': [row, stop]}
+  async with venue.market(private_key='33' * 32) as sdk:
+    market = await sdk.perp.market('BTC-PERP')
+    orders = await market.open_orders()
+    assert [(o.id, o.qty, o.active) for o in orders] == [('a', -2, True)]
+    assert len((await market.cancel_open_orders())['canceled']) == 2

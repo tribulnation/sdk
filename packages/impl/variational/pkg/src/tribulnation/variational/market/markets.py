@@ -28,7 +28,6 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
-from tribulnation.sdk.util import inactive_fill, wait_final
 
 from ..core import STATS_TTL, Listing
 from . import account, depth, orders
@@ -217,12 +216,12 @@ class VariationalPerpMarket(Public, PerpMarket):
     """The account's fills, newest first, liquidations included. They carry no fee: the
     venue charges none. A fill can appear a few seconds late."""
     return PaginatedResponse(
-      account.trades_history(self.shared, self.symbol, start, end)
+      account.trades_history(self.shared, self.symbol, start=start, end=end)
     )
 
   async def query_order(self, id: str) -> OrderState | None:
     """Look an order up by id, whatever its status. An order fills whole or not at all."""
-    return await orders.query_order(self.shared, self.symbol, id)
+    return await orders.query_order(self.shared, id, symbol=self.symbol)
 
   async def open_orders(self) -> Sequence[OrderState]:
     """The account's limit orders waiting or executing in the market. Take-profit,
@@ -244,7 +243,10 @@ class VariationalPerpMarket(Public, PerpMarket):
     the call returns once it is over: `filled_qty` is always its final fill, whatever
     `confirm` is. **Until it is cancelled it can wait on the venue, and it keeps waiting
     if this process dies.** If the calling task is cancelled, the order is still followed
-    to its end first.
+    to its end first, and that end logged.
+
+    Without a `client_order_id`, a random one is sent. **Do not call this inside
+    `Context.retried()`**: a retry places another order.
 
     `settings={'variational': {'reduce_only': True}}` makes it reduce-only.
 
@@ -253,16 +255,19 @@ class VariationalPerpMarket(Public, PerpMarket):
       OrderRejected: Variational refused or rejected the order: nothing rests or filled.
       BadRequest: The client order id was already used, so the earlier order may rest;
         or the order is invalid and was not sent.
-      ApiError: The outcome is unknown: this order may rest or fill. For `MARKET`, the
-        message has its ids.
+      RateLimited: The order was not placed: too many requests.
+      ApiError: The outcome is unknown: this order may rest or fill. The message has its
+        client order id.
       NotImplementedError: The order is `POST_ONLY`: the venue has none.
       ValueError: The settings are not Variational's.
     """
     request = orders.order_request(self.symbol, order, settings=settings)
+    client_id = order.get('client_order_id') or self.random_client_order_id()
     if order['type'] == 'MARKET':
-      return await orders.place_market(self.shared, request)
-    response = orders.response(await orders.send(self.shared, request))
-    return await wait_final(response, lambda: inactive_fill(self, response.id), confirm)
+      return await orders.place_market(self.shared, request, client_id=client_id)
+    return await orders.place_limit(
+      self.shared, request, client_id=client_id, confirm=confirm
+    )
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}
@@ -301,4 +306,8 @@ class VariationalPerpMarket(Public, PerpMarket):
 
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
     """The leverage set for this market. The API cannot change it."""
-    return await account.leverage(self.shared, self.symbol, ttl=ttl)
+    return account.leverage(await self.shared.position(self.symbol, ttl=ttl))
+
+  async def available_notional(self, *, ttl: timedelta | None = None) -> Decimal:
+    """The market's leverage times the collateral free for it."""
+    return await account.available_notional(self.shared, self.symbol, ttl=ttl)

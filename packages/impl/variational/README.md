@@ -45,3 +45,5 @@ async with VariationalMarket.new(public=True) as venue:
 9. `settings={'variational': {'reduce_only': True}}` makes an order reduce-only.
 10. `cancel_open_orders` also removes the market's take-profit, stop-loss and stop-limit
     orders, which `open_orders` leaves out.
+11. After a 429, calls raise `RateLimited` without sending anything until the venue's wait is
+    over.

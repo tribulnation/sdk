@@ -2,7 +2,8 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed; decision 4 amended by [ADR 0083](0083-confirm-is-a-place-order-parameter.md)
+1. Status: proposed; decision 4 amended by [ADR 0083](0083-confirm-is-a-place-order-parameter.md);
+   amended for Variational by [ADR 0090](0090-variational-market-orders.md) (proposed)
 2. Date: 2026-12-18
 3. Amends: the `Market.place_order` contract and
    [ADR 0076](0076-confirmed-order-placement.md)'s list of venues not yet confirming.
