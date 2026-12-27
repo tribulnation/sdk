@@ -281,7 +281,7 @@ async def candles(
         volume=Decimal(str(v)),
       )
       for time, o, h, l, c, v in zip(*columns, strict=True)
-      if lower <= time < opened
+      if lower <= time < opened and o
     ]
 
 

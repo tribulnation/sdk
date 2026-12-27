@@ -8,7 +8,7 @@ import pytest
 from tribulnation.ondo_perps import OndoPerpsMarket
 from tribulnation.sdk.market import CandleInterval
 
-from .conftest import Fake, hours
+from .conftest import FIRST_TRADE, Fake, hours
 
 PERP = 'perp:BTC-USD.P'
 START = datetime(2026, 12, 1, 0, 0, 25, tzinfo=timezone.utc)
@@ -47,13 +47,37 @@ async def test_candles_that_have_not_opened_are_left_out(public: OndoPerpsMarket
   market = await public.market('spot:SPY-USDC')
   day = timedelta(days=1)
   found = await market.candles('1d', now - 2 * day, now + 3 * day)
-  assert [c.time.date() for c in found] == [(now - day).date(), now.date()]
+  assert found[0].time.date() == (now - day).date()
+  assert now - day < found[-1].time <= datetime.now(timezone.utc)
   assert await market.candles('1d', now + day, now + 3 * day) == []
+
+
+async def test_candles_before_the_first_trade_are_left_out(public: OndoPerpsMarket):
+  """The venue sends them with every price zero."""
+  market = await public.market('spot:SPY-USDC')
+  day = timedelta(days=1)
+  found = await market.candles('1d', FIRST_TRADE - 5 * day, FIRST_TRADE + 2 * day)
+  assert [c.time for c in found] == [FIRST_TRADE, FIRST_TRADE + day]
+
+
+@pytest.mark.parametrize('market', [PERP, 'spot:SPY-USDC'])
+async def test_a_candle_opening_just_before_the_end(
+  public: OndoPerpsMarket, market: str
+):
+  """Kept, though the venue takes `to` in whole seconds. One opening at `end` is not."""
+  hour = timedelta(hours=1)
+  candles = (await public.market(market)).candles
+  found = await candles(
+    '1h', FIRST_TRADE, FIRST_TRADE + hour + timedelta(microseconds=1)
+  )
+  assert [c.time for c in found] == [FIRST_TRADE, FIRST_TRADE + hour]
+  found = await candles('1h', FIRST_TRADE, FIRST_TRADE + hour)
+  assert [c.time for c in found] == [FIRST_TRADE]
 
 
 async def test_a_disabled_market_has_no_candles(public: OndoPerpsMarket):
   """The venue answers with empty lists."""
-  market = await public.market('perp:BNB-USD.P')
+  market = await public.market('spot:SPYon-USDC')
   assert await market.candles('1h', START, START + timedelta(hours=5)) == []
 
 

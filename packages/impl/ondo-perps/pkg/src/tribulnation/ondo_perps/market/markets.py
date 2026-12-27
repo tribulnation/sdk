@@ -136,8 +136,9 @@ class NativeMarket(Public, Market):
     self, interval: CandleInterval, start: datetime, end: datetime
   ) -> PaginatedResponse[Candle]:
     """Trade candles opening in `[start, end)`, oldest first, with base volume only.
-    Periods without trades are included, from the market's first trade on. A disabled
-    market has none."""
+    Periods without trades are included, from the market's first trade on. `1m`, `5m` and
+    `15m` go back about 90 days. What is older is left out without an error, and so is
+    every candle of a market that is disabled or no longer listed."""
     self.check_candles(interval, start, end)
     return PaginatedResponse(
       history.candles(self.shared, self.symbol, self.KIND, interval, start, end)

@@ -49,9 +49,7 @@ file's own directory, so an accounts file elsewhere silently runs without creden
    every account read of theirs is public, so they qualify in address mode, and
    RISEx's logged-in `fees` read is a `credential_mode` exclusion. EVEDEX, edgeX, gTrade,
    Bitstamp and Ondo Perps are `public = true` with no key: they run no private-data tests by policy
-   ([ADR 0072](adr/0072-public-only-release-qualification.md)). Ondo Perps serves candles to
-   accounts only, so its candle checks fail there: give its account an API key before
-   collecting release evidence. OKX reads `OKX_API_KEY`,
+   ([ADR 0072](adr/0072-public-only-release-qualification.md)). OKX reads `OKX_API_KEY`,
    `OKX_API_SECRET` and `OKX_PASSPHRASE`, a key of its `eea` site; its demo account,
    `okx_testnet`, the same names prefixed `OKX_TESTNET_`. The `okx` account is in futures
    mode; its waivers cover figures OKX does not give for X-Perps or USDT swaps. BingX reads `BINGX_API_KEY` and `BINGX_API_SECRET`;

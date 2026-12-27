@@ -50,16 +50,19 @@ async def candles(
   """Trade candles opening in `[start, end)`, oldest first.
 
   From Ondo Perps' TradingView call, which needs no API key. It names markets without the
-  dash, answers an unknown one with no candles, and adds candles that have not opened yet.
+  dash and answers an unknown one with no candles. Left out are the ones it adds: not opened
+  yet, or from before the market's first trade, priced zero.
   """
   api = shared.client.market_data if kind == 'perp' else shared.client.spot.market_data
   for lower, upper in candle_windows(start, end, interval, size=CANDLES):
+    # Times are sent in whole seconds, and a perpetual's candle opening at `to` is not.
+    to = upper + timedelta(microseconds=-upper.microsecond % 1_000_000)
     found = await shared.call(
       lambda: api.history(
         symbol=market.replace('-', ''),
         resolution=RESOLUTIONS[interval],
         from_=lower,
-        to=upper,
+        to=to,
       )
     )
     opened = min(upper, datetime.now(timezone.utc))
@@ -81,7 +84,7 @@ async def candles(
         found.get('v', []),
         strict=True,
       )
-      if lower <= time < opened
+      if lower <= time < opened and open
     ]
     if rows:
       yield rows

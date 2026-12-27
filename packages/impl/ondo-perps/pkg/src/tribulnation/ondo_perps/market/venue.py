@@ -32,7 +32,7 @@ class OndoPerpsMarket(Public, TradingVenue):
     Args:
       api_key: Id of the API key; the client reads both from the environment if left out.
       api_secret: Secret of the API key.
-      public: Use no credentials: every market read but candles.
+      public: Use no credentials: market data only.
       sandbox: Use the sandbox, which has its own accounts and API keys.
       validate: Validate responses.
       account_id: Root SDK account key, the first segment of every market ID;

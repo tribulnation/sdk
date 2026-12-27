@@ -31,6 +31,9 @@ RECORDED = {
 }
 """The recorded reply of each path."""
 
+FIRST_TRADE = datetime(2026, 9, 18, tzinfo=timezone.utc)
+"""When every market first traded."""
+
 ACKNOWLEDGED = {
   'login': 'loggedIn',
   'subscribe': 'subscribed',
@@ -106,7 +109,8 @@ class Fake:
 
   def candles(self, path: str, query: dict[str, str]) -> tuple[int, Any]:
     """Every bar from the one containing `from` to the last before `to`, opened or not,
-    and on spot one more: at most 5000, and none for a market the venue does not know."""
+    and on spot one more: at most 5000, and none for a market the venue does not know.
+    Prices are zero before the first trade."""
     width = 86400 if query['resolution'] == '1D' else 60 * int(query['resolution'])
     first = int(query['from']) // width
     count = -(-int(query['to']) // width) - first + ('spot' in path)
@@ -114,14 +118,16 @@ class Fake:
       return 400, {'s': 'error', 'errmsg': 'maximal number of bars exceeded (5000)'}
     if query['symbol'] not in ('BTCUSD.P', 'SPYUSDC'):
       count = 0
+    times = [(first + i) * width for i in range(count)]
+    traded = [time >= FIRST_TRADE.timestamp() for time in times]
     return 200, {
       's': 'ok',
-      't': [(first + i) * width for i in range(count)],
-      'o': [1] * count,
-      'h': [4.1] * count,
-      'l': [0.5] * count,
-      'c': [2] * count,
-      'v': [10] * count,
+      't': times,
+      'o': [1 * t for t in traded],
+      'h': [4.1 * t for t in traded],
+      'l': [0.5 * t for t in traded],
+      'c': [2 * t for t in traded],
+      'v': [10 * t for t in traded],
     }
 
   def funding(self, query: dict[str, str]) -> Any:

@@ -30,8 +30,8 @@ venue = "ondo-perps"
 public = true
 ```
 
-A `public` account serves market data only, candles included. Everything else raises `AuthError`. With the fields omitted,
-`ondo-perps` reads `ONDO_PERPS_API_KEY` and `ONDO_PERPS_API_SECRET`, and
+A `public` account serves market data only, candles included. Everything else raises
+`AuthError`. With the fields omitted, `ondo-perps` reads `ONDO_PERPS_API_KEY` and `ONDO_PERPS_API_SECRET`, and
 `ondo-perps-testnet` the same names prefixed `ONDO_PERPS_TESTNET_`. The sandbox has its own
 accounts and API keys.
 
@@ -74,8 +74,10 @@ accounts and API keys.
 - `rules().api` is false for a market Ondo Perps has disabled or halted. Such a market is
   still listed, its book is empty, and its stream can be refused with `BadRequest`.
 - Candles serve `1m`, `5m`, `15m`, `1h`, `4h` and `1d`, with base volume only. Periods
-  without trades are included, with a volume of zero, from the market's first trade on. A
-  disabled market has no candles. Spot stocks and funds count shares here too.
+  without trades are included, with a volume of zero, from the market's first trade on.
+  `1m`, `5m` and `15m` go back about 90 days, and what is older is left out without an
+  error. A market that is disabled or no longer listed has no candles, without an error
+  either. Volume is in the unit of the market's order sizes.
 - `index` and the index in `perp_stats` are the oracle price.
 - Funding is paid every hour, positive when longs pay. `next_funding` and the funding in
   `perp_stats` are the estimate for the current hour. `funding_rates` holds the paid rates.
@@ -150,7 +152,7 @@ accounts and API keys.
 
 ## Checked
 
-Market data is checked on live and on the sandbox, candles on the sandbox only. Everything that needs an account is checked
+Market data is checked on live and on the sandbox. Everything that needs an account is checked
 on the sandbox only (2026-12-27): orders, cancels, `reduce_only`, `set_leverage`, lookups by
 client order id, a placement whose reply was lost, fills and
 their stream, a funding payment, positions, margin and balances, with small cycles on `ETH-USD.P` and

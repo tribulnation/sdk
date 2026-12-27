@@ -8,8 +8,8 @@ from .base import VenueAccount, resolve_env_var
 
 @dataclass(frozen=True)
 class OndoPerps(VenueAccount):
-  """Ondo Perps account, live or on its sandbox. An API key and its secret serve candles,
-  account reads and orders; a `public` account needs neither and serves all other market data."""
+  """Ondo Perps account, live or on its sandbox. An API key and its secret serve
+  account reads and orders; a `public` account needs neither and serves market data only."""
 
   venue: Literal['ondo-perps', 'ondo-perps-testnet'] = 'ondo-perps'
   api_key: str | None = field(default=None, repr=False)
