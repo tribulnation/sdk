@@ -86,8 +86,8 @@ def fills_upstream(
   """Share one client subscription, opened with its first subscriber and closed with its
   last, translating its exceptions.
 
-  Its stream raises `NetworkError` when Ondo Perps skipped a message, which it numbers by
-  market: a fill is missing. A lower number is a restart of the count.
+  Its stream raises `NetworkError` when a fill may be missing: Ondo Perps numbers the messages
+  of each market, and a number neither follows nor repeats the last.
   """
 
   @wrap_exceptions
@@ -102,8 +102,9 @@ def fills_upstream(
       async for update in stream:
         if update['data']:
           market, number = update['data'][0]['market'], update['sequence']
-          if number > seen.get(market, number) + 1:
-            raise NetworkError(f'Ondo Perps skipped fills of {market}')
+          last = seen.get(market, number)
+          if number not in (last, last + 1):
+            raise NetworkError(f'Ondo Perps may have skipped fills of {market}')
           seen[market] = number
         yield update
 

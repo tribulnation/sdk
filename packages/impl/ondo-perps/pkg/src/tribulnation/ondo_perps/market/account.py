@@ -5,6 +5,7 @@ from decimal import Decimal
 import asyncio
 
 from typing_extensions import Sequence
+from typed_ondo_perps.markets.list import PerpsMarket
 from typed_ondo_perps.schemas import SpotBalance
 from tribulnation.sdk.market import Balance, PerpCollateral, PerpPosition
 from tribulnation.sdk.util import whole_leverage
@@ -57,7 +58,7 @@ async def collateral(shared: Shared, *, ttl: timedelta | None) -> PerpCollateral
   )
 
 
-async def set_leverage(shared: Shared, market: str, leverage: Decimal):
+async def set_leverage(shared: Shared, row: PerpsMarket, leverage: Decimal):
   """Set the account's leverage on a perpetual; the next `leverage()` reads it afresh.
 
   Raises:
@@ -67,8 +68,8 @@ async def set_leverage(shared: Shared, market: str, leverage: Decimal):
     BadRequest: Ondo Perps refused it, as when the margin does not cover it.
   """
   value = whole_leverage(leverage)
-  brackets = (await shared.perp_markets())[market]['marginInfo']
-  maximum = max(bracket['maxLeverage'] for bracket in brackets)
+  market = row['market']
+  maximum = max(bracket['maxLeverage'] for bracket in row['marginInfo'])
   if value > maximum:
     raise ValueError(f'{market} allows leverage up to {maximum}, got {leverage}')
   try:

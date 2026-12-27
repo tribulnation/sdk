@@ -78,7 +78,7 @@ accounts and API keys.
 ## Account reads
 
 - Collateral is the account's one cross-margin wallet, whatever the perpetual. Free collateral
-  plus initial margin is the equity. The maintenance margin is that of the open positions,
+  is the equity minus the initial margin, never below zero. The maintenance margin is that of the open positions,
   the one Ondo Perps liquidates on; resting orders are left out. Its `leverage` is computed from
   the positions at the mark price, because Ondo Perps rounds its own figure to one decimal.
   Tokenized stocks held as collateral count at Ondo Perps' value after its haircut, so
@@ -89,8 +89,8 @@ accounts and API keys.
   up to the market's maximum and applies to an open position too.
 - What resting spot orders hold is in a balance's `total`, not in its `free`.
 
-- `trades_stream` raises `NetworkError` when Ondo Perps skipped a message, which its numbers
-  show: read what is missing from `trades_history`.
+- `trades_stream` raises `NetworkError` when a gap in Ondo Perps' message numbers shows that a
+  fill may be missing: read `trades_history`, then open the stream again.
 - A fill's fee is before any rebate, such as a referral discount, which Ondo Perps credits
   apart. The rebate is in `details`.
 
@@ -123,7 +123,7 @@ accounts and API keys.
   rests. Ondo Perps documents a native amend, but refused it on
   the account it was tried on.
 - `open_orders` and `query_order` leave a position's take profit and stop loss out, and
-  `cancel_open_orders` does not cancel them, nor a running TWAP.
+  `cancel_open_orders` does not cancel them, nor a running TWAP (seen on the sandbox).
 - An account that Ondo Perps limits to its delayed spot orders cannot place any here: they are
   refused with `OrderRejected`.
 - `cancel_all_after` raises `NotSupported`. Ondo Perps has a switch of its own, on the
@@ -133,7 +133,7 @@ accounts and API keys.
 
 ## Checked
 
-Market data is checked on live and on the sandbox. Everything that needs an account is checked
+Market data is checked on live and on the sandbox, candles on the sandbox only. Everything that needs an account is checked
 on the sandbox only (2026-12-27): orders, cancels, `reduce_only`, `set_leverage`, fills and
 their stream, positions, margin and balances, with small cycles on `ETH-USD.P` and
 `SLV-USDC`. Not seen: a funding payment, a spot fee other than zero, a maker fill and a fee rebate.

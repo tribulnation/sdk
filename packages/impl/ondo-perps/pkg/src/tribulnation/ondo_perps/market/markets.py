@@ -316,11 +316,11 @@ class OndoPerpMarket(NativeMarket, PerpMarket):
 
     Raises:
       ValueError: `leverage` is not a positive whole number, or is above the market's
-        maximum.
+        maximum, or Ondo Perps no longer lists the market.
       AuthError: The client has no API key.
       BadRequest: Ondo Perps refused it, as when the margin does not cover it.
     """
-    await account.set_leverage(self.shared, self.symbol, leverage)
+    await account.set_leverage(self.shared, await self.row(), leverage)
     log.info('%s: leverage set to %s', self.id, leverage)
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:

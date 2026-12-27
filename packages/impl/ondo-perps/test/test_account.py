@@ -257,15 +257,18 @@ async def test_trades_stream(
   assert subscribed == [channel]
 
 
-async def test_a_skipped_fill_ends_the_stream(venue: OndoPerpsMarket, fake: Fake):
-  """Numbers count by market. One that repeats or starts again is no gap."""
+@pytest.mark.parametrize('sequence', [8, 1])
+async def test_a_skipped_fill_ends_the_stream(
+  venue: OndoPerpsMarket, fake: Fake, sequence: int
+):
+  """Numbers count by market. One may repeat, but not jump, nor start again."""
   market = await venue.perp.market(BTC)
   async with market.trades_stream() as stream:
     trades = aiter(stream)
     await fake.push('fillsPerps', fill_row('x', START, market='OTHER'), sequence=9)
-    for sequence in (4, 5, 5, 1, 2):
-      await fake.push('fillsPerps', fill_row(str(sequence), START), sequence=sequence)
-      assert (await asyncio.wait_for(anext(trades), 5)).id == str(sequence)
-    await fake.push('fillsPerps', fill_row('late', START), sequence=4)
+    for number in (4, 5, 5, 6):
+      await fake.push('fillsPerps', fill_row(str(number), START), sequence=number)
+      assert (await asyncio.wait_for(anext(trades), 5)).id == str(number)
+    await fake.push('fillsPerps', fill_row('late', START), sequence=sequence)
     with pytest.raises(NetworkError, match='skipped'):
       await asyncio.wait_for(anext(trades), 5)

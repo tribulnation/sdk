@@ -142,8 +142,8 @@ async def trades_stream(
   The bounded queue holds every market's fills, since they share one upstream.
 
   Raises:
-    NetworkError: While iterating: the connection dropped, or Ondo Perps skipped a
-      message. Read what is missing from the history.
+    NetworkError: While iterating: the connection dropped, or a fill may be missing.
+      Read the history to find out.
   """
 
   async def trades(
