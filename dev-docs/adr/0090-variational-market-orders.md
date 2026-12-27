@@ -37,7 +37,8 @@ just accepted may be waiting for its price or not have been looked at yet.
 5. When the cancel does not succeed in three tries, or the order is not over after those
    reads, or is not listed, `place_order` raises `ApiError` with the order's ids. It never
    says `OrderRejected` or "no fill" there.
-6. A 429, or a reply that the whole API is overloaded or unavailable, closes the client for as long as it
+6. A 429, or a reply that the whole API is overloaded or unavailable, closes the client for
+   as long as it
    asks, or for a whole minute when it names no time: the limit is the account's, and the
    venue bans clients that go on over it. Other calls raise `RateLimited` unsent. The cancel
    waits, then goes. The one exception to decision 3: when the wait is over 90 seconds the
