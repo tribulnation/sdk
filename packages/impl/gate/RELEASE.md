@@ -1,0 +1,19 @@
+# tribulnation-gate 0.1.0
+
+First release. Requires SDK >=5.0.0,<6 and typed-gate >=0.2.0.
+
+1. Market: Gate's spot pairs, exchange `spot`, and its perpetuals settled in USDT, exchange
+   `perp` (support `partial`). Market data needs no credentials; an API key and its secret
+   serve account reads and trading.
+2. **The account and trading methods have never run against Gate.** They follow Gate's
+   documentation, and only tests without a network cover them. Only public market data was
+   checked, on the live exchange and the testnet.
+3. `gate_testnet` is Gate's testnet, with its own key.
+4. Perpetual orders, collateral, leverage and position limits need a classic account in one-way
+   mode, and spot balances a classic account. Perpetual orders take
+   `settings['gate']['reduce_only']`.
+5. Every order expires 5 seconds after it is sent, and none is sent twice.
+6. Not included: dated futures, contracts settled in BTC or USD1, margin trading, Gate's
+   requests with several orders and orders over WebSocket.
+7. `GateMarket` works with SDK 5.0.0. The `gate` account of `MarketSDK`, the `gate` key of
+   `Settings` and the `gate` extra need an SDK release later than 5.1.0.

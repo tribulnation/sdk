@@ -1,3 +1,6 @@
+# auth = false means market data works on a credential-free (`public = true`) account;
+# auth = true means every call needs a real accounts.Gate() entry.
+
 [support.market]
 support = "partial"
 auth = false

@@ -12,7 +12,9 @@
   <em>Tribulnation SDK implementation for Gate spot and perpetual markets.</em>
 </p>
 
-The spot pairs and the USDT perpetuals on [Gate](https://www.gate.com/), built on `typed-gate`. Install with `pip install tribulnation-gate`.
+The spot pairs and the USDT perpetuals on [Gate](https://www.gate.com/), built on
+`typed-gate`. Install with `pip install tribulnation-gate`, or with the SDK:
+`pip install 'tribulnation-sdk[gate]'`.
 
 ```python
 from tribulnation.gate import GateMarket
@@ -26,7 +28,7 @@ async with GateMarket.new(public=True) as venue:
 
 `public=True` serves market data and reads no key. Account reads and trading need an API key
 and its secret, passed or in `GATE_API_KEY` and `GATE_API_SECRET`. `testnet=True` uses Gate's
-testnet, which has fewer markets and its own keys.
+testnet, which has fewer perpetuals and needs its own key.
 
 **The account and trading methods have never run against Gate.** They follow Gate's
 documentation, and only tests without a network cover them. Only market data was checked live.
@@ -57,3 +59,6 @@ Start on the testnet, or with the smallest order.
 Not served: dated futures, contracts settled in BTC or USD1, unified accounts beyond the
 above, orders in hedge mode, margin trading, requests with several orders (`place_orders` sends
 each on its own) and orders over WebSocket.
+
+See [Gate Market](https://github.com/tribulnation/sdk/blob/main/docs/market/implementations/gate.md)
+for account configuration through `MarketSDK` and everything else that is Gate-specific.
