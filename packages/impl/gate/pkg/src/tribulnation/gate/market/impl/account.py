@@ -9,7 +9,7 @@ from typed_gate.futures.risk_limit_tiers import FuturesLimitRiskTiers
 from typed_gate.futures.schemas import FuturesAccount, FuturesOrder, Position
 from typed_gate.spot.accounts import SpotAccount
 from typed_gate.spot.batch_fee import SpotFee
-from typed_gate.unified.mode import UnifiedModeSet
+from typed_gate.account.unified.mode import UnifiedModeSet
 from tribulnation.sdk.core import ApiError, MissingData
 from tribulnation.sdk.market import (
   Balance,

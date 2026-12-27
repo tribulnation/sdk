@@ -23,7 +23,7 @@ NO_ACCOUNT = gate_error('USER_NOT_FOUND', 'why', status=400)
 
 async def test_balances(venue: GateMarket, spot: SpotMarket, api: Api):
   """What orders lock is in the total. A currency without a row was never held."""
-  api('unified.mode', Answers({'mode': 'classic'}))
+  api('account.unified.mode', Answers({'mode': 'classic'}))
   row: dict[str, Any] = {
     'currency': 'USDT',
     'available': Decimal(7),
@@ -43,7 +43,7 @@ async def test_balances(venue: GateMarket, spot: SpotMarket, api: Api):
 @pytest.mark.parametrize('mode', ['single_currency', 'multi_currency', 'portfolio'])
 async def test_balances_of_a_unified_account(spot: SpotMarket, api: Api, mode: str):
   """They would include loans."""
-  api('unified.mode', Answers({'mode': mode}))
+  api('account.unified.mode', Answers({'mode': mode}))
   accounts = api('spot.accounts', Answers([]))
   with pytest.raises(NotImplementedError, match=mode):
     await spot.balances()
@@ -52,7 +52,7 @@ async def test_balances_of_a_unified_account(spot: SpotMarket, api: Api, mode: s
 
 async def test_balances_in_an_unknown_mode(spot: SpotMarket, api: Api):
   """Without the mode, they are not trusted."""
-  api('unified.mode', Answers({}))
+  api('account.unified.mode', Answers({}))
   with pytest.raises(MissingData):
     await spot.balances()
 

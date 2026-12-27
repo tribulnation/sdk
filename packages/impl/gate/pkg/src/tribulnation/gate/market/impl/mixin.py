@@ -154,7 +154,9 @@ class VenueMixin(Mixin):
     reads = self.cache.reads
     check_spot(
       await reads.read(
-        'unified_mode', lambda: self.call_gate(self.client.unified.mode), ttl=MODES_TTL
+        'unified_mode',
+        lambda: self.call_gate(self.client.account.unified.mode),
+        ttl=MODES_TTL,
       )
     )
     return await reads.read(
