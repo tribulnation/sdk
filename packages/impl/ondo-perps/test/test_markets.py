@@ -154,8 +154,16 @@ async def test_prices_are_read_afresh(public: OndoPerpsMarket, fake: Fake):
   old = await public.perp.perp_stats()
   fake.replies['/v1/perps/mark_prices']['result']['AAVE-USD.P']['oraclePrice'] = '95'
   assert await public.perp.perp_stats(ttl=HOUR) == old
-  assert await market.index() == Decimal('95')
   assert (await public.perp.perp_stats())['AAVE-USD.P'].index == Decimal('95')
+  assert await market.index() == Decimal('95')
+  for exchange, path in (
+    (public.perp, '/v1/perps/contracts'),
+    (public.spot, '/v1/spot/ticker'),
+  ):
+    before = len(fake.asked(path))
+    for ttl in (None, HOUR, None):
+      await exchange.tickers(ttl=ttl)
+    assert len(fake.asked(path)) == before + 2
 
 
 async def test_a_reused_answer_is_the_markets_own(venue: OndoPerpsMarket, fake: Fake):
