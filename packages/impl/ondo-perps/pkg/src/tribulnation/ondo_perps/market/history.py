@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from typing_extensions import AsyncIterable, AsyncIterator, Sequence
 from typed_ondo_perps.streams.private.fills import FillsUpdate
@@ -49,8 +50,8 @@ async def candles(
   api = shared.client.market_data if kind == 'perp' else shared.client.spot.market_data
   for lower, upper in candle_windows(start, end, interval, size=CANDLES):
     found = await shared.call(
-      lambda: api.candles(
-        market=market,
+      lambda: api.history(
+        symbol=market.replace('-', ''),
         resolution=RESOLUTIONS[interval],
         from_=lower,
         to=upper,
@@ -58,15 +59,23 @@ async def candles(
     )
     rows = [
       Candle(
-        time=c['startTime'],
-        open=c['open'],
-        high=c['high'],
-        low=c['low'],
-        close=c['close'],
-        volume=c['volume'],
+        time=time,
+        open=Decimal(str(open)),
+        high=Decimal(str(high)),
+        low=Decimal(str(low)),
+        close=Decimal(str(close)),
+        volume=Decimal(str(volume)),
       )
-      for c in found
-      if lower <= c['startTime'] < upper
+      for time, open, high, low, close, volume in zip(
+        found.get('t', []),
+        found.get('o', []),
+        found.get('h', []),
+        found.get('l', []),
+        found.get('c', []),
+        found.get('v', []),
+        strict=True,
+      )
+      if lower <= time < upper
     ]
     if rows:
       yield rows
