@@ -141,6 +141,10 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   # No candles: these cases only name the market the other reads use.
   'variational': [CandleCase(market_id='perp:BTC-PERP', page=None)],
   'gtrade': [CandleCase(market_id='arbitrum-usdc:arbitrum-usdc:BTC/USD', page=None)],
+  'bitstamp': [
+    CandleCase(market_id='spot:BTC/USD', page=1000),
+    CandleCase(market_id='perp:BTC/USD-PERP', page=1000),
+  ],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.
   'lighter_testnet': [
     CandleCase(market_id='perp:4096', page=None),

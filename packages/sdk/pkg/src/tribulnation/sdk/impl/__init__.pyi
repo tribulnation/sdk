@@ -21,6 +21,7 @@ from .accounts import (
   Okx,
   Bingx,
   GTrade,
+  Bitstamp,
   Variational,
   Evm,
 )
@@ -53,6 +54,7 @@ __all__ = [
   'Okx',
   'Bingx',
   'GTrade',
+  'Bitstamp',
   'Variational',
   'Evm',
   'MarketSDK',

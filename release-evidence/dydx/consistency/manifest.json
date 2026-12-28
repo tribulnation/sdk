@@ -1,6 +1,6 @@
 {
   "after": {
-    "catalogue_sha256": "7dabc8bf0e52ea924fbc5322270a2b1e0a68ec29b1ff84a7ef09b0c3b8ae5a5c",
+    "catalogue_sha256": "65565af0c1208c5c9c549fa9c87831af09a62da49991e8124aecec1a8c734dc0",
     "dependencies": {
       "annotated-doc": {
         "files_sha256": "05ac7027e3ab8d58964453676cf55d1becc4d6b6aa89fe7e7b115c3447702000",
@@ -363,9 +363,9 @@
         "version": "2.9.0.post0"
       },
       "python-dotenv": {
-        "files_sha256": "5273e9e6068851b9067f75a421b6b03bd39b41916ddd915adf68c42f97497f89",
-        "metadata_sha256": "fde5199005814615f9b7c8069ae3504a0f54f6d28e5d90c93a20f8fb2a2e0dd4",
-        "version": "1.2.4"
+        "files_sha256": "1aad0b6f4d3785cd248a8a248ea4bc76abdfcb06e3be70bad2b719d1b83b6a68",
+        "metadata_sha256": "3c8d0fc62df381a4918d19a7d4e312ffdf3b4848dabfaae1ea8dc17217375db8",
+        "version": "1.2.5"
       },
       "pytoniq-core-fork": {
         "files_sha256": "6ea2c63877859200ba5fa465c49e6556907f7df61781242716c141f0a93e35df",
@@ -403,7 +403,7 @@
         "version": "2026.12.2"
       },
       "sdk-dev": {
-        "files_sha256": "1a75e9da9d8f6ca136e275ce340413a8fa97d7d131d907be3582364b9582d463",
+        "files_sha256": "cd799101e46abada892f3ec47b117cd1d849a1e5eb7b6a9d7a508adce5ef4fcc",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -453,8 +453,8 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "c06253fc14a7982a4de4ff208b995ed0d7a9e2675c86c81a51ce78597da93b8d",
-        "metadata_sha256": "a4bdcab71321b857a186ad24f39ac8492f2d71180c5a4c8f02848cb6afc9eeba",
+        "files_sha256": "2d70d93bfba6984785825251e9a46b2ab5141598e70685b54753dec2cd0d75c9",
+        "metadata_sha256": "fa613bdb40558261554a9a268e0f95f5338b4cb692933185e7c456ed7b239db4",
         "version": "0"
       },
       "typed-core": {
@@ -468,9 +468,9 @@
         "version": "3.8.1"
       },
       "typer": {
-        "files_sha256": "c869404ad091a758c0f9b5c5d6c338d023598edbd4c0498690de4aecbb647f3e",
-        "metadata_sha256": "a0adc22c0ea536c924881e1adb695aac648a0c8ccfb545556271c7558eb2ff92",
-        "version": "0.29.5"
+        "files_sha256": "bfa67011de7b6cf103bd5875603d162a21f11b4f73d34760f180617777354124",
+        "metadata_sha256": "09df1baf372ff2f0a6381093697d2e16b224c298a3e21b8ee8b53a42675972ad",
+        "version": "0.30.1"
       },
       "typing-extensions": {
         "files_sha256": "d81de07d1f085003a835fb6ede6ae611d784fb25d6f99f8eca6e7a222707a3d3",
@@ -500,11 +500,11 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "fe4167800c3c1c14c075dbce2d3b34f52bc74f0159f550daba4afa07a8293ef0",
+    "source_sha256": "34946132309b75ec8edd68c7fb573f0e0d61da4e2edf2fa799642fa9105e7a5b",
     "venue": "dydx"
   },
   "before": {
-    "catalogue_sha256": "7dabc8bf0e52ea924fbc5322270a2b1e0a68ec29b1ff84a7ef09b0c3b8ae5a5c",
+    "catalogue_sha256": "65565af0c1208c5c9c549fa9c87831af09a62da49991e8124aecec1a8c734dc0",
     "dependencies": {
       "annotated-doc": {
         "files_sha256": "05ac7027e3ab8d58964453676cf55d1becc4d6b6aa89fe7e7b115c3447702000",
@@ -867,9 +867,9 @@
         "version": "2.9.0.post0"
       },
       "python-dotenv": {
-        "files_sha256": "5273e9e6068851b9067f75a421b6b03bd39b41916ddd915adf68c42f97497f89",
-        "metadata_sha256": "fde5199005814615f9b7c8069ae3504a0f54f6d28e5d90c93a20f8fb2a2e0dd4",
-        "version": "1.2.4"
+        "files_sha256": "1aad0b6f4d3785cd248a8a248ea4bc76abdfcb06e3be70bad2b719d1b83b6a68",
+        "metadata_sha256": "3c8d0fc62df381a4918d19a7d4e312ffdf3b4848dabfaae1ea8dc17217375db8",
+        "version": "1.2.5"
       },
       "pytoniq-core-fork": {
         "files_sha256": "6ea2c63877859200ba5fa465c49e6556907f7df61781242716c141f0a93e35df",
@@ -907,7 +907,7 @@
         "version": "2026.12.2"
       },
       "sdk-dev": {
-        "files_sha256": "1a75e9da9d8f6ca136e275ce340413a8fa97d7d131d907be3582364b9582d463",
+        "files_sha256": "cd799101e46abada892f3ec47b117cd1d849a1e5eb7b6a9d7a508adce5ef4fcc",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -957,8 +957,8 @@
         "version": "0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "c06253fc14a7982a4de4ff208b995ed0d7a9e2675c86c81a51ce78597da93b8d",
-        "metadata_sha256": "a4bdcab71321b857a186ad24f39ac8492f2d71180c5a4c8f02848cb6afc9eeba",
+        "files_sha256": "2d70d93bfba6984785825251e9a46b2ab5141598e70685b54753dec2cd0d75c9",
+        "metadata_sha256": "fa613bdb40558261554a9a268e0f95f5338b4cb692933185e7c456ed7b239db4",
         "version": "0"
       },
       "typed-core": {
@@ -972,9 +972,9 @@
         "version": "3.8.1"
       },
       "typer": {
-        "files_sha256": "c869404ad091a758c0f9b5c5d6c338d023598edbd4c0498690de4aecbb647f3e",
-        "metadata_sha256": "a0adc22c0ea536c924881e1adb695aac648a0c8ccfb545556271c7558eb2ff92",
-        "version": "0.29.5"
+        "files_sha256": "bfa67011de7b6cf103bd5875603d162a21f11b4f73d34760f180617777354124",
+        "metadata_sha256": "09df1baf372ff2f0a6381093697d2e16b224c298a3e21b8ee8b53a42675972ad",
+        "version": "0.30.1"
       },
       "typing-extensions": {
         "files_sha256": "d81de07d1f085003a835fb6ede6ae611d784fb25d6f99f8eca6e7a222707a3d3",
@@ -1004,12 +1004,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "fe4167800c3c1c14c075dbce2d3b34f52bc74f0159f550daba4afa07a8293ef0",
+    "source_sha256": "34946132309b75ec8edd68c7fb573f0e0d61da4e2edf2fa799642fa9105e7a5b",
     "venue": "dydx"
   },
-  "finished": "2026-12-26T17:38:12.360246Z",
-  "results_sha256": "0f1c1b26166b398486eea4ae4682ec3784a85e7e9f59d04bbc02348935edcf34",
+  "finished": "2026-12-27T14:45:24.334725Z",
+  "results_sha256": "ef0bb6cac447468900f95b88e32ae6291011855d4997ac7ec008801cc7549542",
   "schema_version": 3,
-  "started": "2026-12-26T17:37:13.536121Z",
-  "summary_sha256": "cd88d5135a09ae0d002275a660b2bf299f4853eca80bdd85c3e91ef20a54a0ac"
+  "started": "2026-12-27T14:44:24.699292Z",
+  "summary_sha256": "17e4083f69aa7b7efa83c1b75286cc0fef633abc9488a8ceb45b6465e0239bce"
 }

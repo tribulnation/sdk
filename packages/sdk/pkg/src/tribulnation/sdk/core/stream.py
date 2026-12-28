@@ -282,7 +282,7 @@ class Subscription(Generic[T]):
       self.pump = asyncio.create_task(self._pump(self.ctx))
 
   async def _reopen(self):
-    """Close a conflated upstream (lock held) so it can reopen delivering every item."""
+    """Close the upstream (lock held), so that the next `start()` can open another."""
     pump, ctx = self.pump, self.ctx
     self.pump = self.ctx = None
     if pump is not None:
@@ -367,19 +367,9 @@ class Subscription(Generic[T]):
     finally:
       self._discard(inbox)
       async with self.lock:
-        # Nothing to tear down when someone else is still subscribed, or when the pump
-        # already released the upstream on its way out. Never `return` from here: a
-        # `return` inside `finally` discards the exception the body raised, which in an
-        # `@asynccontextmanager` makes `__aexit__` report it as handled and swallows it.
-        last_out = (
-          not self.subscribers and self.pump is not None and self.ctx is not None
-        )
-        pump, ctx = (self.pump, self.ctx) if last_out else (None, None)
-        if last_out:
-          self.pump = self.ctx = None
-      if pump is not None and ctx is not None:
-        pump.cancel()
-        with suppress(asyncio.CancelledError):
-          await pump
-        with suppress(Exception):
-          await ctx.unsubscribe()
+        # Held until the upstream is gone, so that a subscriber arriving now opens the
+        # next one after it. Never `return` from here: a `return` inside `finally`
+        # discards the exception the body raised, which in an `@asynccontextmanager`
+        # makes `__aexit__` report it as handled and swallows it.
+        if not self.subscribers:
+          await self._reopen()

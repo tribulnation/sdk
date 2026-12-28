@@ -72,6 +72,7 @@ VenueId = Literal[
   'bingx',
   'bingx_testnet',
   'gtrade',
+  'bitstamp',
   'variational',
   'variational_testnet',
   'bit2me',

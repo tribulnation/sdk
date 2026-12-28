@@ -260,3 +260,35 @@ async def test_subscribe_does_not_swallow_the_body_exception_after_the_pump_dies
       await asyncio.sleep(0)
       await asyncio.sleep(0)
       raise RuntimeError('raised by the body')
+
+
+async def test_a_subscriber_arriving_during_teardown_waits_for_the_unsubscribe():
+  """The upstream refuses a second registration until the first one is gone."""
+  registered = False
+
+  async def subscribe_stream() -> Subscription.Context[int]:
+    nonlocal registered
+    if registered:
+      raise RuntimeError('Already subscribed')
+    registered = True
+
+    async def gen() -> AsyncIterator[int]:
+      yield 1
+      await asyncio.Event().wait()
+
+    async def unsubscribe():
+      nonlocal registered
+      await asyncio.sleep(0)
+      registered = False
+
+    return Subscription.Context(gen(), unsubscribe)
+
+  sub = Subscription(subscribe_stream)
+  leaving, arriving = sub.subscribe(), sub.subscribe()
+  await leaving.__aenter__()
+  _, stream = await asyncio.wait_for(
+    asyncio.gather(leaving.__aexit__(None, None, None), arriving.__aenter__()), 2
+  )
+  assert await asyncio.wait_for(anext(aiter(stream)), 2) == 1
+  await arriving.__aexit__(None, None, None)
+  assert not registered

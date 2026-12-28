@@ -13,8 +13,8 @@
 </p>
 
 Trade [Variational](https://variational.io/)'s USDC perpetuals and swaps, built on
-`typed-variational`. What needs an API key has run on testnet only: the venue has not opened
-its trading API on mainnet yet.
+`typed-variational`. What needs an API key has run on testnet only: on mainnet the venue
+gives API access to selected accounts for now.
 
 ```python
 from tribulnation.variational import VariationalMarket

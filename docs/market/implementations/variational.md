@@ -36,8 +36,8 @@ private_key = "$VARIATIONAL_PRIVATE_KEY"
 testnet, use `venue = "variational_testnet"`, whose default is
 `$VARIATIONAL_TESTNET_PRIVATE_KEY`. To trade, create the key with **Allow Trading**.
 
-What needs a key has run on testnet only: the venue has not opened its trading API on mainnet
-yet.
+What needs a key has run on testnet only: on mainnet the venue gives API access to selected
+accounts for now.
 
 ## Markets
 
