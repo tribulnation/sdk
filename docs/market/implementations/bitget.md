@@ -137,7 +137,9 @@ dropped).
     until a cross leverage has been set for the symbol. `collateral_id` is the unified
     pool `<account>:usdt`.
 - **`rules`** come from the public symbol and contract catalogues, cached after the first
-  call. Bitget publishes decimal-place counts rather than tick sizes, so `tick_size` and
+  call. `refetch=True` reads only that market's row again. `markets()` reads the whole
+  catalogue again once it is 15 minutes old, which also refreshes every market's rules.
+  Bitget publishes decimal-place counts rather than tick sizes, so `tick_size` and
   `step_size` are derived from them (`priceEndStep * 10 ** -pricePlace` on perps). The fee
   rates are the venue's default tier, not the account's; nonzero `feeRateUpRatio`
   leaves public contract fees unknown until its composition is verified. Active futures

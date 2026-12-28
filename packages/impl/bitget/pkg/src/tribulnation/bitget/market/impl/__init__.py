@@ -7,7 +7,7 @@ from .account import (
 )
 from .candles import CANDLE_INTERVALS, perp_candles, spot_candles
 from .history import funding_rates, interest_pair, interest_payments, trades_history
-from .mixin import Cache, MarketMixin, VenueMixin, merged_books
+from .mixin import CATALOGUE_TTL, Cache, MarketMixin, VenueMixin, merged_books
 from .orders import open_orders
 from .parse import (
   PERP,
@@ -23,6 +23,7 @@ from .streams import depth_stream, trades_stream
 
 __all__ = [
   'CANDLE_INTERVALS',
+  'CATALOGUE_TTL',
   'PERP',
   'Cache',
   'MarketMixin',

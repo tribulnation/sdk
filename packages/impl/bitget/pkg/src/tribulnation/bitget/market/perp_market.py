@@ -88,10 +88,10 @@ class PerpMarket(MarketMixin, _PerpMarket):
     """Fetch the market rules from the public contract catalogue.
 
     Args:
-      refetch: Refetch the catalogue instead of reading the cached one.
+      refetch: Read this market's row again instead of using the cached one.
     """
-    contracts = await self.perp_contracts(self.product, refetch=refetch)
-    return parse_perp_rules(contracts[self.symbol], product=self.product)
+    contract = await self.perp_contract(self.product, self.symbol, refetch=refetch)
+    return parse_perp_rules(contract, product=self.product)
 
   def candles(
     self,

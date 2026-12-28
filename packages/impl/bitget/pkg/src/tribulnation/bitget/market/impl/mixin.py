@@ -15,6 +15,7 @@ from typing_extensions import (
   Iterable,
   Literal,
   Mapping,
+  Sequence,
   TypeVar,
   cast,
 )
@@ -22,6 +23,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from uuid import uuid4
 import asyncio
+import time
 
 from tribulnation.sdk.core import (
   SDK,
@@ -33,6 +35,7 @@ from tribulnation.sdk.core import (
 )
 from tribulnation.sdk.market import Book, Fees, Settings
 from typed_bitget import Bitget
+from typed_bitget.core import ApiError
 from typed_bitget.classic.mix.market.contracts import MixContract
 from typed_bitget.classic.spot.symbols import SpotSymbol
 from typed_bitget.classic_streams.fill import MixFill1, SpotFill
@@ -53,6 +56,7 @@ from .parse import (
 )
 
 T = TypeVar('T')
+Row = TypeVar('Row', bound=Mapping[str, object])
 
 
 def open_subscription(
@@ -134,6 +138,13 @@ FEES_TTL = timedelta(days=365)
 NEW_LISTING_TTL = timedelta(minutes=1)
 """How old a fee table without the asked symbol may be before it is read again."""
 
+CATALOGUE_TTL = timedelta(minutes=15)
+"""How old a catalogue may be when listing its markets, before it is read again."""
+
+UNLISTED_CODES = frozenset({'40034', '40309', '25100'})
+"""Bitget's error codes when a catalogue is asked for a symbol it does not list: one it
+does not know, one removed from `spot` or a futures line, and a pair not on `margin`."""
+
 
 @dataclass
 class Cache:
@@ -149,6 +160,9 @@ class Cache:
   perp: dict[PerpProduct, dict[str, MixContract]] = field(
     default_factory=dict[PerpProduct, dict[str, MixContract]]
   )
+  read_at: dict[Product, float] = field(default_factory=dict[Product, float])
+  """When each product's whole catalogue was last read (`time.monotonic`). One not read
+  yet may still hold a few single rows."""
   depth: dict[str, Subscription[Book]] = field(
     default_factory=dict[str, Subscription[Book]]
   )
@@ -253,51 +267,92 @@ class VenueMixin(SDK):
     """
     return await self.account.is_uta()
 
-  async def spot_symbols(self, *, refetch: bool = False) -> Mapping[str, SpotSymbol]:
+  def has_catalogue(self, product: Product, max_age: timedelta | None) -> bool:
+    """Whether the product's whole catalogue is cached and no older than `max_age`."""
+    read_at = self.cache.read_at.get(product)
+    return read_at is not None and (
+      max_age is None or time.monotonic() - read_at < max_age.total_seconds()
+    )
+
+  async def spot_symbols(
+    self, *, max_age: timedelta | None = None
+  ) -> Mapping[str, SpotSymbol]:
     """Fetch every spot symbol and its rules, keyed by symbol.
 
     Args:
-      refetch: Refresh the catalogue even when one is already cached.
+      max_age: Read the catalogue again if it is older; `None` takes any age.
     """
-    if self.cache.spot and not refetch:
+    if self.has_catalogue('SPOT', max_age):
       return self.cache.spot
     async with self.cache.spot_lock:
-      if self.cache.spot and not refetch:
+      if self.has_catalogue('SPOT', max_age):
         return self.cache.spot
       symbols = await self.call(
         lambda: self.client.classic.spot.symbols(validate=self.validate)
       )
       self.cache.spot = {s['symbol']: s for s in symbols}
+      if symbols:
+        self.cache.read_at['SPOT'] = time.monotonic()
       return self.cache.spot
 
+  async def spot_symbol(self, symbol: str, *, refetch: bool = False) -> SpotSymbol:
+    """Fetch one spot symbol's rules; see `catalogue_row`."""
+    return await self.catalogue_row(
+      symbol,
+      lambda: self.cache.spot,
+      lambda: self.client.classic.spot.symbols(symbol, validate=self.validate),
+      lock=self.cache.spot_lock,
+      refetch=refetch,
+    )
+
   async def margin_instruments(
-    self, *, refetch: bool = False
+    self, *, max_age: timedelta | None = None
   ) -> Mapping[str, MarginInstrument]:
     """Fetch every UTA spot-margin pair and its rules, keyed by symbol.
 
-    Read unvalidated: the typed client's `Instrument` refuses margin rows (see
-    `MarginInstrument`).
-
     Args:
-      refetch: Refresh the catalogue even when one is already cached.
+      max_age: Read the catalogue again if it is older; `None` takes any age.
     """
-    if self.cache.margin and not refetch:
+    if self.has_catalogue(MARGIN, max_age):
       return self.cache.margin
     async with self.cache.margin_lock:
-      if self.cache.margin and not refetch:
+      if self.has_catalogue(MARGIN, max_age):
         return self.cache.margin
-      rows = await self.call(
-        lambda: self.client.uta.market.instruments(MARGIN, validate=False)
-      )
-      self.cache.margin = {
-        r['symbol']: cast(MarginInstrument, r)
-        for r in cast(list[dict[str, Any]], rows)
-        if r['category'] == MARGIN
-      }
+      rows = await self.call(self.margin_rows)
+      self.cache.margin = {r['symbol']: r for r in rows}
+      if rows:
+        self.cache.read_at[MARGIN] = time.monotonic()
       return self.cache.margin
 
+  async def margin_instrument(
+    self, symbol: str, *, refetch: bool = False
+  ) -> MarginInstrument:
+    """Fetch one UTA spot-margin pair's rules; see `catalogue_row`."""
+    return await self.catalogue_row(
+      symbol,
+      lambda: self.cache.margin,
+      lambda: self.margin_rows(symbol),
+      lock=self.cache.margin_lock,
+      refetch=refetch,
+    )
+
+  async def margin_rows(self, symbol: str | None = None) -> list[MarginInstrument]:
+    """Request the `MARGIN` rows, of one symbol or of all.
+
+    Read unvalidated: the typed client's `Instrument` refuses margin rows (see
+    `MarginInstrument`).
+    """
+    rows = await self.client.uta.market.instruments(
+      MARGIN, symbol=symbol, validate=False
+    )
+    return [
+      cast(MarginInstrument, r)
+      for r in cast(list[dict[str, Any]], rows)
+      if r['category'] == MARGIN
+    ]
+
   async def perp_contracts(
-    self, product: PerpProduct = PERP, *, refetch: bool = False
+    self, product: PerpProduct = PERP, *, max_age: timedelta | None = None
   ) -> Mapping[str, MixContract]:
     """Fetch one product line's perpetual contracts, keyed by native symbol.
 
@@ -306,22 +361,85 @@ class VenueMixin(SDK):
     `PerpMarket` describes them and they are dropped here.
 
     Args:
-      refetch: Refresh the catalogue even when one is already cached.
+      max_age: Read the catalogue again if it is older; `None` takes any age.
     """
-    if product in self.cache.perp and not refetch:
+    if self.has_catalogue(product, max_age):
       return self.cache.perp[product]
     async with self.cache.perp_lock:
-      if product in self.cache.perp and not refetch:
+      if self.has_catalogue(product, max_age):
         return self.cache.perp[product]
-      contracts = await self.call(
-        lambda: self.client.classic.mix.market.contracts(
-          product, validate=self.validate
-        )
-      )
-      self.cache.perp[product] = {
-        c['symbol']: c for c in contracts if c['symbolType'] == 'perpetual'
-      }
+      contracts = await self.call(lambda: self.perp_rows(product))
+      self.cache.perp[product] = {c['symbol']: c for c in contracts}
+      if contracts:
+        self.cache.read_at[product] = time.monotonic()
       return self.cache.perp[product]
+
+  async def perp_contract(
+    self, product: PerpProduct, symbol: str, *, refetch: bool = False
+  ) -> MixContract:
+    """Fetch one perpetual contract's rules; see `catalogue_row`."""
+    return await self.catalogue_row(
+      symbol,
+      lambda: self.cache.perp.setdefault(product, {}),
+      lambda: self.perp_rows(product, symbol),
+      lock=self.cache.perp_lock,
+      refetch=refetch,
+    )
+
+  async def perp_rows(
+    self, product: PerpProduct, symbol: str | None = None
+  ) -> list[MixContract]:
+    """Request a product line's perpetual contracts, of one symbol or of all."""
+    contracts = await self.client.classic.mix.market.contracts(
+      product, symbol=symbol, validate=self.validate
+    )
+    return [c for c in contracts if c['symbolType'] == 'perpetual']
+
+  async def catalogue_row(
+    self,
+    symbol: str,
+    cached: Callable[[], dict[str, Row]],
+    fetch: Callable[[], Awaitable[Sequence[Row]]],
+    *,
+    lock: asyncio.Lock,
+    refetch: bool,
+  ) -> Row:
+    """One symbol's catalogue row: the cached one, else read alone and then cached.
+
+    A whole catalogue is up to 1.9 MB, and parsing it holds up everything else on the
+    event loop, so refreshing one market must not read it.
+
+    Args:
+      cached: The product's cached rows; called again after waiting, since reading the
+        whole catalogue replaces them.
+      fetch: Request the symbol's row.
+      lock: The product's lock, shared with the read of its whole catalogue.
+      refetch: Read the row again even when it is cached.
+
+    Raises:
+      KeyError: Bitget does not list the symbol.
+    """
+
+    async def listed() -> Sequence[Row]:
+      """`fetch`, empty for an unlisted symbol: an answer, which `call` must not retry."""
+      try:
+        return await fetch()
+      except ApiError as e:
+        if e.args[0] not in UNLISTED_CODES:
+          raise
+        return []
+
+    if symbol in cached() and not refetch:
+      return cached()[symbol]
+    async with lock:
+      if symbol in cached() and not refetch:
+        return cached()[symbol]
+      for row in await self.call(listed):
+        if row['symbol'] == symbol:  # `btcusdt` is answered with `BTCUSDT`.
+          cached()[symbol] = row
+          return row
+      cached().pop(symbol, None)
+      raise KeyError(symbol)
 
   def depth_subscription(
     self, category: ClassicProduct, symbol: str
