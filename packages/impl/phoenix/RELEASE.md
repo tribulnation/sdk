@@ -7,7 +7,8 @@ First release. Requires SDK >=5.1.0,<6 and typed-phoenix >=0.1.0.
    read and the fills stream, and a key with a Solana node URL trades.
 2. **No order has been sent to Solana with it yet.** Reads are checked on mainnet. Orders,
    cancels and replacements ran only on Phoenix's real programs, copied to a local virtual
-   machine. Start with small ones.
+   machine. `typed-phoenix`, which builds them, has traded small SOL orders on mainnet. Start
+   with small ones.
 3. Orders are Solana transactions: `LIMIT`, `POST_ONLY` and `MARKET`, which take
    `settings['phoenix']['reduce_only']`. Use a separate trading key, which cannot withdraw,
    and send it a little SOL for the fees. There is no priority fee in this version.
@@ -24,4 +25,4 @@ First release. Requires SDK >=5.1.0,<6 and typed-phoenix >=0.1.0.
 7. Report: `snapshot()` from the wallet's address, isolated positions included. A wallet can
    open more than one trader account on Phoenix: only the first is read and traded.
 8. The `phoenix` account of `MarketSDK`, the `phoenix` key of `Settings` and the `phoenix`
-   extra come with the first SDK release after 5.1.0.
+   extra come with the first SDK release after 5.3.0.

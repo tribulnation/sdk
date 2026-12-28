@@ -14,12 +14,13 @@
 
 USDC-margined perpetual Market support, and Report snapshots, for
 [Phoenix](https://phoenix.trade/) on Solana, built on `typed-phoenix`. Install with
-`pip install tribulnation-phoenix`, or with an SDK later than 5.1.0:
+`pip install tribulnation-phoenix`, or with an SDK later than 5.3.0:
 `pip install 'tribulnation-sdk[phoenix]'`.
 
 **No order has been sent to Solana with it yet.** Reads run against the live venue. Orders
-were tested only on Phoenix's real programs, copied to a local virtual machine. Start with
-small ones.
+were tested only on Phoenix's real programs, copied to a local virtual machine. The client
+under it, `typed-phoenix`, has placed, cancelled and filled small SOL orders on mainnet. Start
+with small ones.
 
 ## Read a market
 

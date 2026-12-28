@@ -1213,7 +1213,9 @@ async def test_quoteless_ticker_is_a_visible_limitation(
       verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
     quote.quotes[1] = original
   spot = quote.model_copy(update={'id': check_id('ticker_depth', 'spot', 'BTC/USD')})
-  assert consistency.native_ticker_limitation(quoteless, spot) == (quoteless != 'risex')
+  assert consistency.native_ticker_limitation(quoteless, spot) == (
+    quoteless in ('pacifica', 'backpack')
+  )
 
 
 async def test_quoteless_venue_ticker_prices_must_match(

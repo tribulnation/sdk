@@ -23,7 +23,8 @@ transaction lands, costs a little SOL, and can have an [unknown outcome](#unknow
 for a minute or two.
 
 **No order has been sent to Solana with it yet.** Orders were tested only on Phoenix's real
-programs, copied to a local virtual machine. See [what has not been tested](#not-tested).
+programs, copied to a local virtual machine; the client under it, `typed-phoenix`, has traded
+small SOL orders on mainnet. See [what has not been tested](#not-tested).
 
 ## Account
 
