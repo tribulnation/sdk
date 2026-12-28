@@ -14,7 +14,7 @@ from datetime import timedelta
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import urlsplit
 
 import pytest
 import pytest_asyncio
@@ -138,16 +138,14 @@ class Venue:
     """What Arbitrum answers now, to edit."""
     return self.recorded['gmx']
 
-  def answer(
-    self, venue: str, call: str, *, addresses: str | None, sent: str
-  ) -> tuple[int, object]:
+  def answer(self, venue: str, call: str, *, sent: str) -> tuple[int, object]:
     """The status and body of the answer to one request."""
     if call == 'POST /graphql':
       recorded = 'distinct_on' in sent
     else:
       recorded = call in self.answers or call == 'GET /v1/markets/book'
     if recorded:
-      return 200, self.replay(venue, call, addresses)
+      return 200, self.replay(venue, call)
     elif call == 'POST /rpc' and '"eth_call"' not in sent:
       request = json.loads(sent)
       reply = self.node.answer(request['method'], request['params'])
@@ -155,13 +153,10 @@ class Venue:
     else:
       return self.wallet.answer(call, sent)
 
-  def replay(self, venue: str, call: str, addresses: str | None) -> object:
-    """A recorded answer, to `addresses` only when it names them."""
+  def replay(self, venue: str, call: str) -> object:
+    """A recorded answer."""
     recorded = self.recorded['gmx_testnet' if venue == 'gmx_testnet' else 'gmx']
-    if addresses is not None:
-      rows = recorded['GET /v1/markets/tickers']
-      return [row for row in rows if row['marketTokenAddress'] == addresses]
-    elif call == 'GET /v1/markets/book':
+    if call == 'GET /v1/markets/book':
       return self.answers['book']
     else:
       return dict[str, object](recorded)[call]
@@ -254,11 +249,8 @@ def handler_of(venue: Venue) -> type[BaseHTTPRequestHandler]:
         return
       body: object = {'error': {'message': 'refused'}}
       if status == 200:
-        addresses = dict(parse_qsl(url.query)).get('addresses')
         with venue.lock:
-          status, body = venue.answer(
-            id, call, addresses=addresses, sent=sent or url.query
-          )
+          status, body = venue.answer(id, call, sent=sent or url.query)
       content = json.dumps(body).encode()
       self.send_response(status)
       self.send_header('Content-Type', 'application/json')

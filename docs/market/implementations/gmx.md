@@ -19,7 +19,8 @@ covers only what is GMX-specific.
 
 On GMX you trade against a pool of liquidity, at an oracle's price, on Arbitrum. You sign each
 order with your wallet's key, and GMX sends it to the chain: you need no ETH and no node of your
-own. Everything is paid in USDC, the fee for sending an order included.
+own. Everything is paid in USDC, the fee for sending an order included. You can also
+[send it yourself](#sending-through-your-own-node), for ETH, also when GMX's API is down.
 
 > [!WARNING]
 > **Orders have run on GMX's testnet only. None has been placed on Arbitrum itself.** Market data is
@@ -45,8 +46,8 @@ public = true
 | --- | --- | --- |
 | `private_key` | `GMX_PRIVATE_KEY` | The key of the wallet that holds the USDC. It signs here and is never sent. |
 | `address` | `GMX_ADDRESS` | The wallet to read. Not needed with a key. |
-| `rpc_url` | `GMX_RPC_URL`, else the network's public node | A node, to read positions and open orders. Treat it as a secret: it often carries a key. |
-| `max_order_fee` | 2 USDC | The most one order may pay to be sent and executed. An order that would pay more is refused, **closes included**. An open is refused too when its close would pay more. |
+| `rpc_url` | `GMX_RPC_URL`, else the network's public node | A node, to read positions, orders and their events, and to send orders by the `rpc` route. Treat it as a secret: it often carries a key. |
+| `max_order_fee` | 2 USDC | The most one order may pay to be sent and executed; by the `rpc` route, the worth of its ETH. An order that would pay more is refused, **closes included**. An open is refused too when its close would pay more. |
 
 - `gmx_testnet` is GMX on Arbitrum Sepolia. It reads the same names prefixed `GMX_TESTNET_`.
 - An account that names an `address`, or is `public`, never takes the key from the environment.
@@ -60,10 +61,11 @@ public = true
 2. **Approve GMX's router to spend it**: an ERC-20 `approve` from the same wallet. The router is
    `0x7452c558d45f8afC8c83dAe62C3f8A5BE19c71f6`; check it against
    [GMX's list](https://docs.gmx.io/docs/api/contracts/addresses/). The SDK never sends an
-   approval. This transaction needs a little ETH; orders need none.
+   approval. This transaction needs a little ETH; orders by the default route need none.
 3. **Keep USDC for fees, on top of the collateral.** Every order pays its fee from the wallet,
-   closes too. **With no USDC left in the wallet, or none left of the approved amount, you cannot
-   close a position through the SDK.**
+   closes too. **With no USDC left in the wallet, or none left of the approved amount, you can
+   close a position only by the [`rpc` route](#sending-through-your-own-node).** Keep about
+   0.002 ETH in the wallet for that.
 
 Opening is refused unless the wallet can also pay the fee of the later close. After that nothing
 is set aside, so do not spend it elsewhere.
@@ -171,6 +173,7 @@ response = await market.place_order(order, confirm=timedelta(seconds=30))
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `reduce_only` | `bool` | Only close: raise `OrderRejected` when there is no opposite position. |
+| `route` | `'api'` or `'rpc'` | Who sends it: GMX's API, the default, or [your own node](#sending-through-your-own-node). `cancel_order` and `cancel_open_orders` read it too. |
 
 ### Bots: pass your own `client_order_id`
 
@@ -186,7 +189,7 @@ Only that id can retry an order whose outcome is unknown.
   client looks for the first one, and returns it or sends the same signed order again, which
   cannot execute twice.
 - This also works after a restart, for about 5 days, because GMX keeps a mark made from the id and
-  the order. **With another size or price it is a new order after a restart, and both can fill**:
+  the order. An order by the `rpc` route is found for about one day. **With another size or price it is a new order after a restart, and both can fill**:
   save those too. The client that placed the first one raises `ValueError` instead.
 - After a crash, wait a few seconds before you retry, and look at the position first: GMX may not
   show an order it has just received. A new client looks for it twice, the second time just before
@@ -194,6 +197,66 @@ Only that id can retry an order whose outcome is unknown.
 - `ApiError`, `RateLimited` and `AuthError` mean that nothing was sent: place the order again, with
   the same id.
 - An order without an id gets a random one. Placed again without it, it is a new order.
+
+### Sending through your own node
+
+```python
+await market.place_order(order, settings={'gmx': {'route': 'rpc'}})
+await market.cancel_order(id, settings={'gmx': {'route': 'rpc'}})
+```
+
+The wallet sends its own transaction through `rpc_url` and pays in ETH. GMX's keepers still execute
+the order. The worst price, `reduce_only`, `max_order_fee` and the checks before sending are
+the same.
+
+**An order never changes route by itself**, because the first one may still execute after a lost
+answer. You choose the route on each call.
+
+| Each needs | Open | Close | Cancel |
+| --- | --- | --- | --- |
+| ETH in the wallet | Yes, for its later close too | Yes | Gas only |
+| USDC in the wallet, approved | The collateral | No | No |
+| Your node and GMX's oracle | Yes | Yes | Yes |
+| GMX's API | **Yes**: room in the market, listed price, leverage limits, balances | No | No |
+
+- The oracle, which has the prices, market names and sessions, and the indexer, which has the fills,
+  are other servers than the API. If only the indexer is down, an order is placed, but how it ended
+  is unknown, a cancel cannot be confirmed, and the next order on that market waits until it
+  answers.
+- With the API down, `venue.perp.market(id)`, `perp_position`, `index`, `open_orders` and
+  `query_order` work too. `set_leverage`, `rules`, `tickers`, `perp_stats`, `depth`, fills and
+  balances do not.
+- **What it costs.** An order pays GMX's execution fee ahead, for more gas than it needs, and gets
+  the rest back as ETH or WETH; and its own gas. At the gas price of 2026-12-28 it pays about
+  0.0003 ETH ahead on Arbitrum, from GMX's published gas figures: nothing was paid there. On the
+  testnet it paid 0.0008 ETH ahead, and an order cost about 0.00036 ETH in the end. A cancel or an
+  approval costs gas only.
+- An order that could cost more than `max_order_fee`, counted at twice the current gas price, is
+  refused, **closes included**. In a gas spike, raise it with a new client.
+- **Use one client per wallet on this route**, and send nothing else from the wallet at the same time.
+  Every transaction of a wallet has a number, and two that take the same one leave only one alive.
+
+**The same id cannot execute twice**, by this:
+
+1. The client keeps the signed transaction in memory. The same order placed again sends the same
+   bytes, whatever route the call names, and the chain executes them once.
+2. After a restart, a new client looks for the order's mark in the wallet's open orders and in the
+   chain's events of the past day, up to a certain block. If it is not there, the new transaction takes
+   the number that follows those mined by that block. So if the first one is still on its way, only one
+   of the two can be mined.
+3. When it cannot look, it raises `NetworkError` and sends nothing. That happens with a node that
+   does not serve a day of events (the public nodes do; some free plans allow only a few blocks). It is so
+   for orders with an id on **both routes**. It also happens in the first 90 seconds of a new client
+   while GMX's API is down, because an order given to it before may still arrive. An order without
+   an id does not wait.
+
+It does not hold in three cases:
+
+- **More than a day later.** Look at the position and your fills first.
+- **After a restart, from `rpc` to the default route**, while the first transaction is still on its
+  way: the API's order has no number to share. Retry by the route you used, or wait until the
+  first is mined or replaced.
+- With another size, price or `reduce_only`, or without an id: that is a new order.
 
 ### Closing a long in profit
 
@@ -319,6 +382,14 @@ On GMX's testnet, on 2026-12-27, through this package, opening 10 to 20 USD at a
   seconds, and the position did not change.
 - Limit orders placed elsewhere: shown by `open_orders` and `query_order`, and cancelled in 9 to 14
   seconds, once GMX knew them. A second cancel raised `OrderNotFound`.
+
+By the `rpc` route on 2026-12-28, also on the testnet:
+
+- Opening 20 USD, adding 10 twice, and closing it all. The close ran with GMX's API blocked and the
+  USDC approval set to 0, and took no USDC. With `confirm` each returned in 6 to 8 seconds.
+- Two orders whose every answer from the node was lost. One was placed again by the same client, the
+  other by a new client on each route. Each was executed once.
+- A cancel of a stop order with the API blocked, in 8 seconds.
 
 On Arbitrum, one book was followed for 20 minutes. GMX closed the connection after 12, and the
 next book came 6 seconds later, over a new one.

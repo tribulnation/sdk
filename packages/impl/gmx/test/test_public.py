@@ -15,8 +15,8 @@ from tribulnation.sdk.core import ApiError, MissingData
 from tribulnation.sdk.impl import accounts
 from tribulnation.sdk.market import Ticker
 
-from .conftest import ETH, ETH_ADDRESS, PEPE, XRP, Venue, eth_row
-from .wallet import KEY, OWNER
+from .conftest import ETH, PEPE, XRP, Venue, eth_row
+from .wallet import KEY, OWNER, WETH
 
 LIST, TICKERS = 'GET /v1/markets', 'GET /v1/markets/tickers'
 XAU = 'arbitrum-sepolia-usdc:XAU/USD [WETH-USDC.SG]'
@@ -94,11 +94,11 @@ async def test_rules_refetch_whether_the_session_is_open(
 
 
 async def test_index_is_read_again_each_time(venue: Venue, eth: GMXPerpMarket):
-  """One request, for that market alone."""
-  assert await eth.index() == Decimal('1590.725811048564')
-  eth_row(venue.answers['GET /v1/markets/tickers'])['markPrice'] = str(1600 * 10**30)
+  """From the oracle, so also without GMX's API."""
+  venue.failing[TICKERS] = 0
   assert await eth.index() == 1600
-  assert all(ETH_ADDRESS in query for query in venue.requests(TICKERS))
+  venue.wallet.prices[WETH] = 1601 * 10**12
+  assert await eth.index() == 1601
 
 
 async def test_kpepe_is_priced_per_pepe(gmx: GMXMarket):
@@ -123,6 +123,7 @@ async def test_a_market_without_a_price_is_missing(
   """Reading every market leaves it out; naming it raises."""
   rows = venue.answers['GET /v1/markets/tickers']
   rows.remove(eth_row(rows))
+  del venue.wallet.prices[WETH]
   assert ETH not in await gmx.perp.perp_stats()
   named = partial(gmx.perp.perp_stats, [ETH])
   for read in (named, eth.index, eth.remaining_position_limit):

@@ -21,6 +21,8 @@ USD = 10**30
 USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
 WETH = '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1'
 PEPE_TOKEN = '0x25d887Ce7a35172C62FeBFD67a1856F20FaEbB00'
+XAU_TOKEN = '0x0f16dFBA0242F23F4a5faDE95Cd138139DD7592F'
+"""The testnet's."""
 ETH_MARKET = '0x70d95587d40A2caf56bd97485aB3Eec10Bee6336'
 PRICE = 1600 * 10**12
 """USD per ETH, in the contracts' format."""
@@ -263,6 +265,14 @@ class Wallet:
   """How many times `status` still does not know an order."""
   read_error: Row | None = None
   """What the node answers for an execution price instead of one."""
+  prices: dict[str, int] = field(
+    default_factory=lambda: {
+      WETH: PRICE,
+      PEPE_TOKEN: 38 * 10**5,
+      XAU_TOKEN: 3_647_395 * 10**9,
+    }
+  )
+  """USD per token, in the contracts' format."""
   usdc_price: int = 10**24
   """USD per USDC, in the contracts' format."""
   fee_amount: int = 280_000
@@ -323,9 +333,8 @@ class Wallet:
         return 200, [usdc]
       case 'GET /prices/tickers':
         return 200, [
-          self.price(WETH, PRICE),
+          *(self.price(token, price) for token, price in self.prices.items()),
           self.price(USDC, self.usdc_price),
-          self.price(PEPE_TOKEN, 38 * 10**5),
         ]
       case 'GET /tokens':
         return 200, {'tokens': TOKENS}

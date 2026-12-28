@@ -145,12 +145,13 @@ class GMXPerpMarket(Public, PerpMarket):
     Raises:
       MissingData: GMX has no price now.
     """
-    address = (await self.shared.market(self.symbol)).address
-    tickers = self.shared.client.api.markets.tickers
-    rows = await self.shared.call(lambda: tickers(addresses=[address]))
-    if not rows:
+    pool, prices = await asyncio.gather(
+      self.shared.pool(self.symbol), self.shared.prices()
+    )
+    price = prices.get(pool.index_token)
+    if price is None:
       raise self.shared.missing(self.symbol, field='index')
-    return scaled(rows[0]['markPrice'], USD_DECIMALS)
+    return pool.price((price['min'] + price['max']) // 2)
 
   async def remaining_position_limit(
     self, *, ttl: timedelta | None = POSITION_LIMIT_TTL

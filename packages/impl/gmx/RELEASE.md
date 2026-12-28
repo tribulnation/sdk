@@ -14,6 +14,12 @@ First release. Requires SDK >=5.0.0,<6 and typed-gmx >=0.1.0.
      reason, and the position unchanged.
    - `cancel_order` and `cancel_open_orders` on limit orders, in 9 to 14 seconds.
 
+   On 2026-12-28, through the wallet's own node (`route: 'rpc'`):
+   - Opening and adding, a close of everything with GMX's API blocked and no USDC approved, and a
+     cancel of a stop order, in 6 to 8 seconds each.
+   - Two orders whose every answer from the node was lost: placed again by the same client, and by
+     new ones on both routes, each was executed once.
+
    Market data was checked on Arbitrum, on all 117 markets, and a book that GMX closed went on by
    itself. **Not checked**: any order or its real cost on Arbitrum, larger sizes, a liquidation, and
    an order whose outcome stays unknown, which is only tested against a copy of GMX's answers.
@@ -25,6 +31,8 @@ First release. Requires SDK >=5.0.0,<6 and typed-gmx >=0.1.0.
    to close. An order that would pay more than `max_order_fee`, 2 USDC by default, is refused.
    Each order leaves some WETH and ETH in the wallet. An open is also refused while two of GMX's
    prices for the market are more than 2% apart.
+   `settings['gmx']['route'] = 'rpc'` sends an order or a cancel through `rpc_url` instead of GMX's
+   API, for ETH. A close by it needs neither the API nor USDC. The route never changes by itself.
 5. A close can be refused when the pool is too unbalanced. A smaller size or a looser price does
    not help.
 6. GMX has no order book. `depth` and `depth_stream` give its price impact as one, for opening. It

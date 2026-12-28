@@ -44,8 +44,9 @@ Before the first order:
 1. Send native USDC on Arbitrum to the wallet, and approve GMX's router to spend it.
 2. Keep USDC for fees besides the collateral. Each order pays one, closes too: about 0.28 USDC to
    open and 0.42 to close, whatever the size, plus 0.04% or 0.06% of the size. **Without USDC in
-   the wallet you cannot close.** Part of the fee comes back as WETH and ETH, which stay in the
-   wallet.
+   the wallet you can only close [through your own node](#through-your-own-node).** Part of the fee
+   comes back as WETH and ETH, which stay in the wallet.
+3. Keep some ETH, about 0.002, for the approval and for that second way to close.
 
 Opening needs a leverage first. `price` is the worst price you accept:
 
@@ -62,6 +63,23 @@ response = await market.place_order(order, confirm=timedelta(seconds=30))
 `NetworkError` the order may still execute: place exactly the same order again with the same id,
 and it cannot execute twice. After a crash, wait a few seconds and look at the position first,
 because GMX may not show an order it has just received. `OrderRejected` means that nothing filled.
+
+### Through your own node
+
+By default GMX's API sends your orders. With `route: 'rpc'` the wallet sends its own transaction
+through `rpc_url` instead, and pays in ETH:
+
+```python
+await market.place_order(order, settings={'gmx': {'route': 'rpc', 'reduce_only': True}})
+await market.cancel_order(id, settings={'gmx': {'route': 'rpc'}})
+```
+
+1. **A close works with GMX's API down and without USDC in the wallet.** It still needs your node
+   and GMX's price oracle, which is another server. An open still needs the API.
+2. It costs ETH: about 0.0003 for an order on Arbitrum at the gas price of 2026-12-28, by GMX's
+   published gas figures, part of which comes back. A cancel or an approval costs only gas.
+3. **An order never changes route by itself.** After a `NetworkError` place the same order again
+   with the same id, by the same route.
 
 What it covers:
 
