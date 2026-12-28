@@ -28,6 +28,7 @@ OWNERS = [
   ('tribulnation.evedex.core', 'Shared', 'client'),
   ('tribulnation.variational.core', 'Shared', 'client'),
   ('tribulnation.okx.core', 'Mixin', 'client'),
+  ('tribulnation.gate.core', 'Mixin', 'client'),
   ('tribulnation.bingx.core', 'Shared', 'client'),
   ('tribulnation.gtrade.core', 'Shared', 'client'),
   ('tribulnation.bitstamp.core', 'Shared', 'client'),

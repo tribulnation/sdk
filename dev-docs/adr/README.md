@@ -112,3 +112,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0088](0088-bitget-trades-spot.md) | Bitget trades spot on a Unified Trading Account | Proposed; amends 0064; applies 0051; implemented, not release-verified |
 | [0089](0089-variational-depth-from-quotes.md) | Variational depth is made from its indicative quotes | Proposed; applies 0084; implemented, not release-verified |
 | [0090](0090-variational-market-orders.md) | Variational MARKET orders are limits, cancelled if they wait | Proposed; amends 0081 for Variational; implemented and run on testnet, not on mainnet |
+| [0091](0091-gate-perpetuals-and-account-modes.md) | Gate serves its USDT perpetuals only, and trades them on classic one-way accounts | Proposed; applies 0051; implemented, not live-verified |
