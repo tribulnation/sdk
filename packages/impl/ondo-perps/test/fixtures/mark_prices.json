@@ -1,0 +1,56 @@
+{
+ "success": true,
+ "result": {
+  "AAPL-USD.P": {
+   "market": "AAPL-USD.P",
+   "markPrice": "344.221406",
+   "oraclePrice": "344.221406",
+   "lastExternalPrice": "345.554414770578494075",
+   "lastUpdatedTime": "2026-12-26T22:13:30.463370302Z",
+   "discoveryLower": "328.27669403204956937125",
+   "discoveryUpper": "362.83213550910741877875",
+   "discoveryLowerTrigger": "330.004466105902461841625",
+   "discoveryUpperTrigger": "361.104363435254526308375",
+   "inPriceDiscovery": true,
+   "price": "344.221406",
+   "pair": {
+    "base": "AAPL",
+    "quote": "USD"
+   }
+  },
+  "AAVE-USD.P": {
+   "market": "AAVE-USD.P",
+   "markPrice": "94.13",
+   "oraclePrice": "94.164090962500012",
+   "lastExternalPrice": "94.164090962500012",
+   "lastUpdatedTime": "2026-12-26T22:13:30.463370302Z",
+   "discoveryLower": "0",
+   "discoveryUpper": "0",
+   "discoveryLowerTrigger": "0",
+   "discoveryUpperTrigger": "0",
+   "inPriceDiscovery": false,
+   "price": "94.13",
+   "pair": {
+    "base": "AAVE",
+    "quote": "USD"
+   }
+  },
+  "ADBE-USD.P": {
+   "market": "ADBE-USD.P",
+   "markPrice": "208.95215",
+   "oraclePrice": "208.95215",
+   "lastExternalPrice": "208.9521500000000174",
+   "lastUpdatedTime": "2026-12-26T22:13:30.463370302Z",
+   "discoveryLower": "188.05693500000001566",
+   "discoveryUpper": "229.84736500000001914",
+   "discoveryLowerTrigger": "0",
+   "discoveryUpperTrigger": "0",
+   "inPriceDiscovery": true,
+   "price": "208.95215",
+   "pair": {
+    "base": "ADBE",
+    "quote": "USD"
+   }
+  }
+ }
+}

@@ -262,3 +262,12 @@ repo = "https://github.com/tribulnation/sdk"
 path = "packages/impl/gate"
 pypi = "https://pypi.org/project/tribulnation-gate/"
 icon = "https://catalogue.tribulnation.com/icons/platform/gate.svg"
+
+[[venues]]
+slug = "ondo-perps"
+name = "Ondo Perps"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/ondo-perps"
+pypi = "https://pypi.org/project/tribulnation-ondo-perps/"
+icon = "https://catalogue.tribulnation.com/icons/platform/ondo-perps.svg"

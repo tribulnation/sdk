@@ -1,0 +1,17 @@
+{
+ "success": true,
+ "result": [
+  {
+   "market": "AAVE-USD.P",
+   "leverage": "5"
+  },
+  {
+   "market": "BNB-USD.P",
+   "leverage": "5"
+  },
+  {
+   "market": "BTC-USD.P",
+   "leverage": "40"
+  }
+ ]
+}
