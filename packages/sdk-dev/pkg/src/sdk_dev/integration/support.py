@@ -2,11 +2,13 @@
 
 from tribulnation.sdk import ApiError
 
+from sdk_dev.failure_log import failures
 from sdk_dev.narrow import is_mapping
 
 
 def describe_exception(exception: Exception) -> str:
   """Describe an exception without exposing client or credential details."""
+  failures.add('A read failed', exception)
   if isinstance(exception, ApiError) and exception.args:
     payload: object = exception.args[0]
     if is_mapping(payload):

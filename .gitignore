@@ -35,3 +35,6 @@ refs/
 
 # Private renewable browser sessions and their process leases
 .state/
+
+# Private tracebacks of failed evidence checks, beside the report
+*.failures.log

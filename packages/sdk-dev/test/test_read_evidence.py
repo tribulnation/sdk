@@ -10,6 +10,7 @@ import pytest
 from typing_extensions import Literal
 
 from sdk_dev import read_evidence as evidence
+from sdk_dev.failure_log import failures
 from sdk_dev.cli import results
 from sdk_dev.integration.market.account import WAIVED, check_waivers, market_kinds, runs
 from sdk_dev.repo import repo_root
@@ -179,6 +180,8 @@ def test_real_pytest_collection_matches_inventory_without_network(
 
 def test_recorded_failures_do_not_export_account_details(tmp_path: Path):
   """Teardown and skipped fixtures block, while private diagnostics are discarded."""
+  accounts = tmp_path / 'accounts.toml'
+  accounts.write_text('')
   case = evidence.Case(surface='earn', path=tmp_path / 'suite.py', test='test_read')
   recorder = evidence.Recorder({case.id: case}, 'SECRET-ACCOUNT')
   node = 'suite.py::test_read[SECRET-ACCOUNT]'
@@ -196,10 +199,12 @@ def test_recorded_failures_do_not_export_account_details(tmp_path: Path):
       when=when,
       longrepr='SECRET-BALANCE',
     )
-    recorder.pytest_runtest_logreport(report)
+    with failures.keep(tmp_path / 'run', accounts):
+      recorder.pytest_runtest_logreport(report)
   row = recorder.checks[case.id]
   assert row.passed == 1 and row.failed == 1
   assert 'SECRET' not in row.model_dump_json()
+  assert (tmp_path / 'run.failures.log').read_text() == f'{case.id}\nSECRET-BALANCE\n\n'
 
 
 def test_release_demands_both_scopes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -247,7 +252,9 @@ def test_scope_substitution_is_rejected_before_test_validation(
     )
 
 
-def test_recording_worker_does_not_export_crashes(monkeypatch: pytest.MonkeyPatch):
+def test_recording_worker_does_not_export_crashes(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
   """A crashed worker cannot leak its output or produce complete evidence."""
   from types import SimpleNamespace
 
@@ -262,7 +269,9 @@ def test_recording_worker_does_not_export_crashes(monkeypatch: pytest.MonkeyPatc
       )
     ),
   )
-  payload = evidence.collect('binance', 'private-account', Path('accounts.toml'))
+  payload = evidence.collect(
+    'binance', 'private-account', Path('accounts.toml'), tmp_path / 'run'
+  )
   assert 'PRIVATE' not in str(payload)
   with pytest.raises(ValueError):
     evidence.verify_payload(payload, root=repo_root())

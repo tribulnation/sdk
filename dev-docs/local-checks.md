@@ -105,6 +105,9 @@ sdk-dev results verify /path/to/new-run \
    1, 2, 4, 8 and 8 seconds. The existing request timeout and quote-bracket
    duration still apply; exhausted retries fail normally. Retry logging omits
    upstream payloads.
+   The traceback of a failed read goes to `<output>.failures.log`, beside the report and
+   ignored by git. **It is private: never share it.** Only the run's credentials are
+   removed, so it can hold balances, orders and account ids.
 4. The initial suite checks exact exchange/market identities, bulk and selected
    ticker/perpetual-stat keys, empty selections, and sampled ticker/depth quotes.
    It checks every non-delisted Catalogue spot/perpetual entry's exchange, kind and

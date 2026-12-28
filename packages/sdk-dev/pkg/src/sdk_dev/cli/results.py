@@ -15,6 +15,7 @@ from tribulnation.sdk import MarketSDK, RateLimited
 from tribulnation.sdk.core import Context
 from tribulnation.sdk.core.invocations import retry
 from tribulnation.sdk.impl.accounts import Account
+from sdk_dev.failure_log import failures
 from sdk_dev.release_scope import affected_venues, declared_venues
 from sdk_dev.repo import repo_root
 from sdk_dev.support import load_impl_files
@@ -98,7 +99,8 @@ def test_consistency(
         async with sdk:
           return await collect(sdk, selected, venue, data)
 
-    payload = asyncio.run(run())
+    with failures.keep(output, accounts):
+      payload = asyncio.run(run())
     after = capture(root, venue, catalogue)
     write_report(
       output,
@@ -188,9 +190,9 @@ def test_surfaces(
     before = capture(root, venue, catalogue)
     typer.echo(f'Checking {venue}: required read-only suites…')
     payload = (
-      collect(venue, selected, accounts)
+      collect(venue, selected, accounts, output)
       if testnet_account is None
-      else collect_deribit(selected, testnet_account, accounts)
+      else collect_deribit(selected, testnet_account, accounts, output)
     )
     write_report(
       output,
