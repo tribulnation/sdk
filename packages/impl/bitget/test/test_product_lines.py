@@ -46,7 +46,7 @@ def venue(monkeypatch: pytest.MonkeyPatch) -> BitgetMarket:
   """Use the real venue and public client, replacing only the metadata request."""
   owner = BitgetMarket.new(public=True)
 
-  async def contracts(product: PerpProduct, *, validate: bool):
+  async def contracts(product: PerpProduct, *, symbol: str | None, validate: bool):
     """Return one perpetual and one dated contract in each product line."""
     return [contract(product), contract(product, delivery=True)]
 
@@ -90,12 +90,18 @@ async def test_product_caches_are_independent(venue: BitgetMarket):
     with pytest.raises(ValueError, match='Unknown'):
       await exchange.market('DELIVERY')
   requests = cast(AsyncMock, venue.client.classic.mix.market.contracts)
-  assert requests.await_count == 2
+  # Each line's catalogue once, then `DELIVERY` by itself.
+  assert [
+    (call.args[0], call.kwargs['symbol']) for call in requests.await_args_list
+  ] == [
+    ('USDT-FUTURES', None),
+    ('USDC-FUTURES', None),
+    ('USDT-FUTURES', 'DELIVERY'),
+    ('USDC-FUTURES', 'DELIVERY'),
+  ]
   await (await exchanges[1].market('SAME')).rules(refetch=True)
-  assert requests.await_count == 3
-  assert requests.await_args is not None and requests.await_args.args == (
-    'USDC-FUTURES',
-  )
+  assert requests.await_count == 5
+  requests.assert_awaited_with('USDC-FUTURES', symbol='SAME', validate=True)
 
 
 async def test_uta_coin_is_explicitly_unsupported(venue: BitgetMarket):

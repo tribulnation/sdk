@@ -11,7 +11,13 @@ from tribulnation.sdk.market import (
   Ticker,
 )
 
-from .impl import VenueMixin, coin_balance, parse_spot_ticker, spot_balances
+from .impl import (
+  CATALOGUE_TTL,
+  VenueMixin,
+  coin_balance,
+  parse_spot_ticker,
+  spot_balances,
+)
 from .spot_market import SpotMarket
 
 
@@ -25,13 +31,15 @@ class SpotExchange(VenueMixin, _SpotExchange):
 
   async def markets(self) -> Sequence[str]:
     """List available spot pairs."""
-    return list(await self.spot_symbols())
+    return list(await self.spot_symbols(max_age=CATALOGUE_TTL))
 
   async def market(self, market_id: str, /) -> SpotMarket:
     """Fetch a spot pair by symbol, e.g. `BTCUSDT`."""
-    symbols = await self.spot_symbols()
-    if market_id not in symbols:
-      raise ValueError(f'Unknown Bitget spot market: {market_id!r}')
+    await self.spot_symbols()
+    try:  # One listed since the catalogue was read is asked for by itself.
+      await self.spot_symbol(market_id)
+    except KeyError:
+      raise ValueError(f'Unknown Bitget spot market: {market_id!r}') from None
     return SpotMarket(account=self.account, cache=self.cache, symbol=market_id)
 
   async def tickers(

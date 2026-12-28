@@ -48,7 +48,7 @@ file's own directory, so an accounts file elsewhere silently runs without creden
    `PACIFICA_ADDRESS`) and no keys:
    every account read of theirs is public, so they qualify in address mode, and
    RISEx's logged-in `fees` read is a `credential_mode` exclusion. EVEDEX, edgeX, gTrade,
-   Bitstamp, GMX and Ondo Perps are `public = true` with no key: they run no private-data tests by policy
+   Bitstamp, GMX, Ondo Perps and Backpack are `public = true` with no key: they run no private-data tests by policy
    ([ADR 0072](adr/0072-public-only-release-qualification.md)). Gate is `public = true` too:
    none of its account methods has run against the exchange. OKX reads `OKX_API_KEY`,
    `OKX_API_SECRET` and `OKX_PASSPHRASE`, a key of its `eea` site; its demo account,
@@ -60,7 +60,7 @@ file's own directory, so an accounts file elsewhere silently runs without creden
    from the credentials actually resolved, so a missing variable lowers it and the
    verifier rejects the report ([ADR 0042](adr/0042-read-only-account-method-qualification.md)).
    A venue may instead opt in to `min_mode = "public"`, with a `note` giving the reason
-   (EVEDEX, edgeX, gTrade, Bitstamp, Gate, GMX and Ondo Perps do). Its account reads and an authenticated Report are then
+   (EVEDEX, edgeX, gTrade, Bitstamp, Gate, GMX, Ondo Perps and Backpack do). Its account reads and an authenticated Report are then
    `public_only` exclusions on a public account: recorded, never passed, and NOT
    verified by release evidence. The summary and `sdk-dev results verify` say so
    ([ADR 0072](adr/0072-public-only-release-qualification.md)).
@@ -184,6 +184,12 @@ such as a sub-dollar resting order. Checks of the same observation shape where, 
 bracket, the ticker quotes each side absent from the book and matches each side the book
 shows become `limitation/native_ticker_quotes`; a ticker that disagrees with a shown
 level blocks. See [ADR 0077](adr/0077-margin-trade-hidden-book-level-limitation.md).
+
+Gate `spot` and `perp` tickers can quote better prices than the best levels of the book.
+Checks of the same observation shape where, in every bracket, the ticker quotes both sides,
+its bid below its ask, and neither is worse than the book's by more than the 0.5% tolerance become
+`limitation/native_ticker_quotes`; a worse side blocks. See
+[ADR 0095](adr/0095-gate-tickers-inside-the-book.md).
 
 This suite does not call personal `fees()` or other account reads, place orders, transfer funds, or claim
 every discovery-only instrument received a depth comparison. The report preserves
@@ -311,6 +317,20 @@ node's retention. Public mainnet market checks remain independent of this select
 [report.dydx]
 archive_node = "polkachu" # or "kingnodes"
 ```
+
+EVM Report checks read Alchemy by default. To read a public node instead, which needs no
+Alchemy key, select it the same way. It reports the native balance only, so say in the
+release PR that the default source was not run. An unknown setting is an error.
+
+```toml
+[report.evm.sources]
+snapshot = "node"
+```
+
+It applies to every EVM account in the file. The history provider's key (`ETHERSCAN_API_KEY`
+or `MORALIS_API_KEY`, by chain) must still be set, to any value: these checks never read
+history. The chain's RPC variable, such as `ETHEREUM_RPC_URL`, or `rpc_url` under
+`[report.evm]` replaces the public node; neither has any effect on the Alchemy source.
 
 Deribit additionally supports the explicitly approved split qualification:
 

@@ -15,6 +15,7 @@ from tribulnation.sdk.market import (
 )
 
 from .impl import (
+  CATALOGUE_TTL,
   VenueMixin,
   interest_payments,
   parse_spot_ticker,
@@ -34,13 +35,15 @@ class MarginExchange(VenueMixin, _MarginExchange):
   async def markets(self) -> Sequence[str]:
     """List the marginable pairs: the public UTA instrument catalogue's `MARGIN`
     rows (`/api/v3/market/instruments?category=MARGIN`)."""
-    return list(await self.margin_instruments())
+    return list(await self.margin_instruments(max_age=CATALOGUE_TTL))
 
   async def market(self, market_id: str, /) -> MarginMarket:
     """Fetch a margin pair by symbol, e.g. `LITUSDT`."""
-    instruments = await self.margin_instruments()
-    if market_id not in instruments:
-      raise ValueError(f'Unknown Bitget margin market: {market_id!r}')
+    await self.margin_instruments()
+    try:  # One listed since the catalogue was read is asked for by itself.
+      await self.margin_instrument(market_id)
+    except KeyError:
+      raise ValueError(f'Unknown Bitget margin market: {market_id!r}') from None
     return MarginMarket(account=self.account, cache=self.cache, symbol=market_id)
 
   async def tickers(

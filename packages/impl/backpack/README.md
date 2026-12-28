@@ -49,7 +49,7 @@ Pass the secret explicitly: no variable is read here.
    is not supported.
 
 Market data, account reads, orders, the fills stream and the report's snapshot are verified
-live. Funding payments have not been seen on a real account yet.
+live. `leverage`, `available_notional` and `funding_payments` have only run offline.
 
 `Report` snapshots one account: every asset it holds, lends or owes, and its open
 positions.

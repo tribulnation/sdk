@@ -79,10 +79,9 @@ class SpotMarket(MarketMixin, _SpotMarket):
     """Fetch the market rules from the public symbol catalogue.
 
     Args:
-      refetch: Refetch the catalogue instead of reading the cached one.
+      refetch: Read this market's row again instead of using the cached one.
     """
-    symbols = await self.spot_symbols(refetch=refetch)
-    return parse_spot_rules(symbols[self.symbol])
+    return parse_spot_rules(await self.spot_symbol(self.symbol, refetch=refetch))
 
   def candles(
     self,

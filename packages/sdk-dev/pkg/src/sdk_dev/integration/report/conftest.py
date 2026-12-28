@@ -25,7 +25,12 @@ SDK: pytest.StashKey[ReportSDK] = pytest.StashKey()
 
 
 def load_sdk(config: pytest.Config) -> ReportSDK:
-  """Build the report router with its configured snapshot providers."""
+  """Build the report router with its configured snapshot sources and providers.
+
+  Raises:
+    ValueError: The file configures another venue's report, or a setting that does not
+      exist, which would otherwise run the default source unnoticed.
+  """
   sdk = ReportSDK(accounts=load_accounts(config))
   account_path = config.getoption('accounts_config')
   if not isinstance(account_path, str):
@@ -33,14 +38,20 @@ def load_sdk(config: pytest.Config) -> ReportSDK:
   path = Path(account_path).expanduser()
   with path.open('rb') as source:
     settings = tomllib.load(source).get('report', {})
-  if settings:
-    if set(settings) != {'dydx'}:
-      raise ValueError('Supported Report test configuration: report.dydx')
+  if not settings.keys() <= {'dydx', 'evm'}:
+    raise ValueError('Supported Report test configuration: report.dydx, report.evm')
+  if 'dydx' in settings:
     from tribulnation.dydx.report import DydxConfig
 
     sdk.config['dydx'] = pydantic.TypeAdapter(DydxConfig).validate_python(
       settings['dydx']
     )
+  if 'evm' in settings:
+    from tribulnation.ethereum.reporting import EvmConfig
+
+    sdk.config['evm'] = pydantic.TypeAdapter(EvmConfig).validate_python(settings['evm'])
+  if sdk.config != settings:
+    raise ValueError('Unknown or mistyped setting in the Report test configuration')
   return sdk
 
 

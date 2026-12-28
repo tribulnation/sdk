@@ -1,6 +1,6 @@
 {
   "after": {
-    "catalogue_sha256": "65565af0c1208c5c9c549fa9c87831af09a62da49991e8124aecec1a8c734dc0",
+    "catalogue_sha256": "d23a57072d5b3db5f1554378275dfc3c6724a329fb21ded2d36bd5aeed599cc4",
     "dependencies": {
       "annotated-doc": {
         "files_sha256": "05ac7027e3ab8d58964453676cf55d1becc4d6b6aa89fe7e7b115c3447702000",
@@ -8,9 +8,9 @@
         "version": "0.0.7"
       },
       "annotated-types": {
-        "files_sha256": "5cc8cdc00668926de1501af72dea254b7bb8e26ee57442cdc750b8d61fa1263e",
-        "metadata_sha256": "03eaea7a261aca4dbfebdabae8a92d7b7454cfd6fe5a1f0b37491263807cbbff",
-        "version": "0.8.0"
+        "files_sha256": "5a71e39915bb1bfcb121a21c1315906274bee68b9316d8857b5f92ee32c4d7a6",
+        "metadata_sha256": "e9debb2b776aa2998e5e8b8c3906899d839245c590e6ff2e5598035df681d001",
+        "version": "0.9.0"
       },
       "anyio": {
         "files_sha256": "84ac9b028dbfdbe12f2a0385189dd79dd7ad46a57717c7fa9b54a236d44dff64",
@@ -218,7 +218,7 @@
         "version": "2026.12.2"
       },
       "sdk-dev": {
-        "files_sha256": "cd799101e46abada892f3ec47b117cd1d849a1e5eb7b6a9d7a508adce5ef4fcc",
+        "files_sha256": "775819c9ea2bd44d97cfe3db072f8c1faac5674b1cfab4db3bb7c92f7275e38c",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -253,8 +253,8 @@
         "version": "0.6.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "696bca4a4aff57a46e1b300f7a59bea6a928b4275aa70bbf3c978d5206e99dc3",
-        "metadata_sha256": "fa613bdb40558261554a9a268e0f95f5338b4cb692933185e7c456ed7b239db4",
+        "files_sha256": "f0b2858188b62e48f2d7cd28a7748e1b0b92ccb9a6b90f99270138f9d58786a4",
+        "metadata_sha256": "9a2f2ea9e8f1b78e9f21daddbf951e7572507ed229919f3b437bf6329bc4a0d2",
         "version": "0"
       },
       "typed-bitstamp": {
@@ -268,9 +268,9 @@
         "version": "0.17.0"
       },
       "typer": {
-        "files_sha256": "bfa67011de7b6cf103bd5875603d162a21f11b4f73d34760f180617777354124",
-        "metadata_sha256": "09df1baf372ff2f0a6381093697d2e16b224c298a3e21b8ee8b53a42675972ad",
-        "version": "0.30.1"
+        "files_sha256": "1a8acc3c5bebb7cbf1d344bea03594c0a8f911329f0050cd5cdbbe70974d91d6",
+        "metadata_sha256": "39667b26ee766edf04f03ffbcc4bb39cfbb510c16ba1f4ac49a44adfb93d26a1",
+        "version": "0.30.2"
       },
       "typing-extensions": {
         "files_sha256": "d81de07d1f085003a835fb6ede6ae611d784fb25d6f99f8eca6e7a222707a3d3",
@@ -290,11 +290,11 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "85676997ba9523d83a3fe76e2749b9ecf3c7ffab3ae86c15ae80d6d16e2d7068",
+    "source_sha256": "d75fd57cad7d9bc491e60f1c73611d9d0bf1585857b91999b0e00fb1123f77a2",
     "venue": "bitstamp"
   },
   "before": {
-    "catalogue_sha256": "65565af0c1208c5c9c549fa9c87831af09a62da49991e8124aecec1a8c734dc0",
+    "catalogue_sha256": "d23a57072d5b3db5f1554378275dfc3c6724a329fb21ded2d36bd5aeed599cc4",
     "dependencies": {
       "annotated-doc": {
         "files_sha256": "05ac7027e3ab8d58964453676cf55d1becc4d6b6aa89fe7e7b115c3447702000",
@@ -302,9 +302,9 @@
         "version": "0.0.7"
       },
       "annotated-types": {
-        "files_sha256": "5cc8cdc00668926de1501af72dea254b7bb8e26ee57442cdc750b8d61fa1263e",
-        "metadata_sha256": "03eaea7a261aca4dbfebdabae8a92d7b7454cfd6fe5a1f0b37491263807cbbff",
-        "version": "0.8.0"
+        "files_sha256": "5a71e39915bb1bfcb121a21c1315906274bee68b9316d8857b5f92ee32c4d7a6",
+        "metadata_sha256": "e9debb2b776aa2998e5e8b8c3906899d839245c590e6ff2e5598035df681d001",
+        "version": "0.9.0"
       },
       "anyio": {
         "files_sha256": "84ac9b028dbfdbe12f2a0385189dd79dd7ad46a57717c7fa9b54a236d44dff64",
@@ -512,7 +512,7 @@
         "version": "2026.12.2"
       },
       "sdk-dev": {
-        "files_sha256": "cd799101e46abada892f3ec47b117cd1d849a1e5eb7b6a9d7a508adce5ef4fcc",
+        "files_sha256": "775819c9ea2bd44d97cfe3db072f8c1faac5674b1cfab4db3bb7c92f7275e38c",
         "metadata_sha256": "6e562fabf4a160a2f9a213337f73d5c2de2fd5d05e67d330443c4c67f88b21dc",
         "version": "0"
       },
@@ -547,8 +547,8 @@
         "version": "0.6.0"
       },
       "tribulnation-sdk": {
-        "files_sha256": "696bca4a4aff57a46e1b300f7a59bea6a928b4275aa70bbf3c978d5206e99dc3",
-        "metadata_sha256": "fa613bdb40558261554a9a268e0f95f5338b4cb692933185e7c456ed7b239db4",
+        "files_sha256": "f0b2858188b62e48f2d7cd28a7748e1b0b92ccb9a6b90f99270138f9d58786a4",
+        "metadata_sha256": "9a2f2ea9e8f1b78e9f21daddbf951e7572507ed229919f3b437bf6329bc4a0d2",
         "version": "0"
       },
       "typed-bitstamp": {
@@ -562,9 +562,9 @@
         "version": "0.17.0"
       },
       "typer": {
-        "files_sha256": "bfa67011de7b6cf103bd5875603d162a21f11b4f73d34760f180617777354124",
-        "metadata_sha256": "09df1baf372ff2f0a6381093697d2e16b224c298a3e21b8ee8b53a42675972ad",
-        "version": "0.30.1"
+        "files_sha256": "1a8acc3c5bebb7cbf1d344bea03594c0a8f911329f0050cd5cdbbe70974d91d6",
+        "metadata_sha256": "39667b26ee766edf04f03ffbcc4bb39cfbb510c16ba1f4ac49a44adfb93d26a1",
+        "version": "0.30.2"
       },
       "typing-extensions": {
         "files_sha256": "d81de07d1f085003a835fb6ede6ae611d784fb25d6f99f8eca6e7a222707a3d3",
@@ -584,12 +584,12 @@
     },
     "python": "3.12",
     "schema_version": 3,
-    "source_sha256": "85676997ba9523d83a3fe76e2749b9ecf3c7ffab3ae86c15ae80d6d16e2d7068",
+    "source_sha256": "d75fd57cad7d9bc491e60f1c73611d9d0bf1585857b91999b0e00fb1123f77a2",
     "venue": "bitstamp"
   },
-  "finished": "2026-12-27T14:41:27.900117Z",
+  "finished": "2026-12-28T18:54:53.507398Z",
   "results_sha256": "466bdc823a59dd761620f7df9fb7206992a31255a5dd1ec519ec2a7d63a4d249",
   "schema_version": 3,
-  "started": "2026-12-27T14:41:20.289275Z",
-  "summary_sha256": "4f6104afe21d5f762d377ab828afb043d204062db568378c1da8c874448d4151"
+  "started": "2026-12-28T18:54:45.214827Z",
+  "summary_sha256": "de488e974299ef5b2bb9ada62bda62f4d5078897ebef790ceb7fa0b30ee8eca2"
 }
