@@ -31,7 +31,7 @@ The cause is unknown.
    and the venue's page says so.
 2. Extend the `limitation/native_ticker_quotes` eligibility of ADR 0067 to Gate's `spot` and
    `perp` quote checks of the same observation shape, further requiring in every bracket that
-   ticker and book quote both sides, that the ticker is uncrossed, and that neither ticker
+   ticker and book quote both sides, that the ticker's bid is below its ask, and that neither ticker
    side is worse than the book's by more than the usual 0.5% tolerance.
 3. A side worse than that, a missing side and every other failure still block. Tolerances,
    samples and the payload version are unchanged.

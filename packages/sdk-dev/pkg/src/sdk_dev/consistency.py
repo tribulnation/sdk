@@ -492,11 +492,11 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
 
   ADRs 0014/0022 permit Bit2Me spot's stale, zero or missing native ticker sides,
   ADR 0048 Extended's indicative tickers on RFQ markets (whose book is the RFQ
-  quotes), ADRs 0067/0085/0087/0094 RISEx's, Pacifica's, gTrade's and Backpack's missing ticker
-  sides, ADR
-  0077 margin.trade perpetual ticker sides its book omits and ADR 0095 Gate's tickers inside
-  the book's spread, against stable nonempty book sides: not wrong IDs, failed requests, slow brackets, malformed/negative prices,
-  Extended order-book markets, RISEx, Pacifica, gTrade or Backpack ticker prices, margin.trade
+  quotes), ADRs 0067/0085/0087/0094 RISEx's, Pacifica's, gTrade's and Backpack's
+  missing ticker sides, ADR 0077 margin.trade perpetual ticker sides its book omits and
+  ADR 0095 Gate's tickers inside the book's spread, against stable nonempty book sides:
+  not wrong IDs, failed requests, slow brackets, malformed/negative prices, Extended
+  order-book markets, RISEx, Pacifica, gTrade or Backpack ticker prices, margin.trade
   sides the book shows or Gate ticker sides worse than the book's.
   """
   parts: list[object] = json.loads(check.id)
