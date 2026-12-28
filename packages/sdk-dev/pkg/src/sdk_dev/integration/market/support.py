@@ -144,6 +144,14 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
     CandleCase(market_id='spot:BTC/USD', page=1000),
     CandleCase(market_id='perp:BTC/USD-PERP', page=1000),
   ],
+  'gate': [
+    CandleCase(market_id='spot:BTC_USDT', page=1000),
+    CandleCase(market_id='perp:BTC_USDT', page=2000),
+  ],
+  'gate_testnet': [
+    CandleCase(market_id='spot:BTC_USDT', page=1000),
+    CandleCase(market_id='perp:BTC_USDT', page=2000),
+  ],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.
   'lighter_testnet': [
     CandleCase(market_id='perp:4096', page=None),

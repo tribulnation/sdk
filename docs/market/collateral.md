@@ -214,7 +214,7 @@ IDs are opaque strings led by the account key, like market IDs:
   mode, and its X-Perps raise.
 - An **isolated** position still returns the pool its new margin is drawn from; its own
   bucket only matters for liquidation, through `perp_collateral()`.
-- Venues with separate spot and perpetual wallets (Margin Trade, Aster) return distinct IDs:
+- Venues with separate spot and perpetual wallets (Margin Trade, Aster, Gate) return distinct IDs:
   `margin-trade:spot:USDC` and `margin-trade:perp`.
 
 `sdk.collateral(id)` resolves any of them:

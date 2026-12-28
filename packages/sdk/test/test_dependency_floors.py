@@ -34,6 +34,7 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'bingx': '0.2.0',
   'gtrade': '0.1.0',
   'bitstamp': '0.2.0',
+  'gate': '0.2.0',
 }
 
 NEW_IN_SDK_5_1 = {'okx', 'bingx', 'pacifica', 'edgex', 'gtrade'}
