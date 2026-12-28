@@ -8,6 +8,7 @@ import asyncio
 import logging
 import os
 import signal
+import time
 
 import aiohttp
 import msgspec
@@ -34,6 +35,7 @@ from tribulnation.sdk.market.types.book import reading_books_only
 
 from . import codec
 from .config import BrowserConfig
+from .timings import OrderReq, OrderTimings, Timing, Watched, log as timings_log
 
 log = logging.getLogger(__name__)
 MAX_CONFIRM = 60.0
@@ -62,6 +64,8 @@ class Gateway:
     default_factory=lambda: defaultdict(asyncio.Lock)
   )
   _failures: StreamFailureLog = field(default_factory=lambda: StreamFailureLog(log))
+  _timings: OrderTimings | None = None
+  """Where order requests are timed, or None to not time them."""
 
   async def _market(self, market_id: str) -> Market:
     """Resolve and cache a market for this gateway."""
@@ -124,6 +128,7 @@ class Gateway:
     try:
       async for msg in ws:
         if msg.type == aiohttp.WSMsgType.BINARY:
+          received = time.perf_counter()
           try:
             m = codec.decode_client(msg.data)
             match m:
@@ -137,7 +142,11 @@ class Gateway:
                 sub_tasks[m.id] = asyncio.create_task(self._stream(ws, m, sub_tasks))
               case _:
                 log.debug('← call  [%s] %s', m.id[:8], codec.tag(m))
-                task = asyncio.create_task(self._call(ws, m))
+                if self._timings is not None and isinstance(m, OrderReq):
+                  call = self._timed_call(ws, m, self._timings, received=received)
+                else:
+                  call = self._call(ws, m)
+                task = asyncio.create_task(call)
                 call_tasks.add(task)
                 task.add_done_callback(call_tasks.discard)
           except Exception as e:
@@ -266,14 +275,34 @@ class Gateway:
       if not cancelled and not ws.closed and not end_sent:
         await send_end()
 
-  async def _call(self, ws: web.WebSocketResponse, msg: codec.CallReq):
+  async def _timed_call(
+    self,
+    ws: web.WebSocketResponse,
+    msg: OrderReq,
+    timings: OrderTimings,
+    *,
+    received: float,
+  ):
+    """`_call` an order request and record where its time went."""
+    timing = Timing(received)
+    await self._call(ws, msg, timing)
+    market = self._markets.get(msg.market_id)
+    venue = market.venue_id if market is not None else 'unresolved'
+    timings.record(timing, msg, venue=venue)
+
+  async def _call(
+    self, ws: web.WebSocketResponse, msg: codec.CallReq, timing: Timing | None = None
+  ):
     """Dispatch a request and encode its response or error."""
     try:
-      resp = await self._dispatch(msg)
+      call = self._dispatch(msg)
+      resp = await (call if timing is None else Watched(call, timing))
       log.debug('→ ok    [%s]', msg.id[:8])
       await _send(ws, resp)
     except Exception as e:
       log.debug('→ err   [%s] %s', msg.id[:8], e)
+      if timing is not None:
+        timing.failed = True
       await _send(ws, codec.ErrMsg(id=msg.id, **codec.encode_exception(e)))
 
   async def _dispatch(self, msg: codec.CallReq) -> codec.ServerMsg:
@@ -533,7 +562,8 @@ def gateway_app(
   sdk: TradingMarkets, *, browser: BrowserConfig | None = None
 ) -> web.Application:
   """Own venue resources for exactly the lifetime of the gateway application."""
-  gateway = Gateway(sdk)
+  timings = OrderTimings() if timings_log.isEnabledFor(logging.INFO) else None
+  gateway = Gateway(sdk, _timings=timings)
 
   async def sdk_lifetime(app: web.Application):
     """Enter before serving and exit after request and stream cleanup."""
@@ -545,6 +575,14 @@ def gateway_app(
 
   app = web.Application()
   app.cleanup_ctx.append(sdk_lifetime)
+  if timings is not None:
+
+    async def timings_lifetime(app: web.Application):
+      """Log the order timings while serving."""
+      async with timings.reporting():
+        yield
+
+    app.cleanup_ctx.append(timings_lifetime)
   if browser is not None:
 
     async def auth_lifetime(app: web.Application):
