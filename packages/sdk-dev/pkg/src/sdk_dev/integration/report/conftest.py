@@ -51,7 +51,7 @@ def load_sdk(config: pytest.Config) -> ReportSDK:
 
     sdk.config['evm'] = pydantic.TypeAdapter(EvmConfig).validate_python(settings['evm'])
   if sdk.config != settings:
-    raise ValueError('Unknown setting in the Report test configuration')
+    raise ValueError('Unknown or mistyped setting in the Report test configuration')
   return sdk
 
 

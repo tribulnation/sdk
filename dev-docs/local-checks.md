@@ -326,6 +326,11 @@ release PR that the default source was not run. An unknown setting is an error.
 snapshot = "node"
 ```
 
+It applies to every EVM account in the file. The history provider's key (`ETHERSCAN_API_KEY`
+or `MORALIS_API_KEY`, by chain) must still be set, to any value: these checks never read
+history. The chain's RPC variable, such as `ETHEREUM_RPC_URL`, or `rpc_url` under
+`[report.evm]` replaces the public node; neither has any effect on the Alchemy source.
+
 Deribit additionally supports the explicitly approved split qualification:
 
 ```sh
