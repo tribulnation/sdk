@@ -20,6 +20,7 @@ from tribulnation.sdk.impl.accounts import (
   Edgex,
   Evedex,
   Extended,
+  Gate,
   Grvt,
   GTrade,
   Hyperliquid,
@@ -48,6 +49,7 @@ from tribulnation.sdk.impl.factories import (
   edgex,
   evedex,
   extended,
+  gate,
   grvt,
   gtrade,
   hyperliquid,
@@ -171,6 +173,10 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.bitstamp.market`."""
     return bitstamp.market(account, id)
 
+  def gate(self, account: Gate, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.gate.market`."""
+    return gate.market(account, id)
+
   def dispatch(self, account: Account, id: str) -> TradingVenue:
     """Build the surface of the account's venue."""
     match account.venue:
@@ -220,6 +226,8 @@ class MarketDispatch:
         return self.evedex(account, id)
       case 'okx' | 'okx_testnet':
         return self.okx(account, id)
+      case 'gate' | 'gate_testnet':
+        return self.gate(account, id)
       case 'bingx' | 'bingx_testnet':
         return self.bingx(account, id)
       case 'gtrade':

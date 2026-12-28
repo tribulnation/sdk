@@ -31,6 +31,7 @@ from .edgex import Edgex as Edgex
 from .ethereum import Evm as Evm
 from .evedex import Evedex as Evedex
 from .extended import Extended as Extended
+from .gate import Gate as Gate
 from .grvt import Grvt as Grvt
 from .gtrade import GTrade as GTrade
 from .hyperliquid import Hyperliquid as Hyperliquid
@@ -68,6 +69,7 @@ Account = _Annotated[
   | Pacifica
   | Evedex
   | Okx
+  | Gate
   | Bingx
   | OndoPerps
   | GTrade

@@ -8,6 +8,7 @@ if TYPE_CHECKING:
   from tribulnation.edgex.core import Settings as EdgexSettings
   from tribulnation.evedex.market.common import Settings as EvedexSettings
   from tribulnation.extended.core import Settings as ExtendedSettings
+  from tribulnation.gate.core import GateSettings
   from tribulnation.grvt.market.common import Settings as GrvtSettings
   from tribulnation.gtrade.market.common import Settings as GTradeSettings
   from tribulnation.hyperliquid.core.settings import Settings as HyperliquidSettings
@@ -30,6 +31,7 @@ Settings = TypedDict(
     'edgex': 'EdgexSettings',
     'evedex': 'EvedexSettings',
     'extended': 'ExtendedSettings',
+    'gate': 'GateSettings',
     'grvt': 'GrvtSettings',
     'gtrade': 'GTradeSettings',
     'hyperliquid': 'HyperliquidSettings',

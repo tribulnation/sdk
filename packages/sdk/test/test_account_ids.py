@@ -285,6 +285,8 @@ TRADING_ACCOUNTS: list[accounts.Account] = [
   accounts.OndoPerps(venue='ondo-perps-testnet', public=True),
   accounts.Okx(public=True),
   accounts.Okx(venue='okx_testnet', public=True),
+  accounts.Gate(public=True),
+  accounts.Gate(venue='gate_testnet', public=True),
   accounts.Bingx(public=True),
   accounts.Bingx(venue='bingx_testnet', public=True),
   accounts.GTrade(public=True),

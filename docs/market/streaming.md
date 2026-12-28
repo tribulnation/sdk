@@ -74,6 +74,7 @@ would raise instead.
 | BingX | ✅ | ✅ |
 | gTrade | ✅ | ✅ |
 | Bitstamp | ✅ | — |
+| Gate | ✅ | ✅ |
 | Ondo Perps | ✅ | ✅ |
 <!-- /streams -->
 

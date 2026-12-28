@@ -71,6 +71,8 @@ VenueId = Literal[
   'ondo-perps-testnet',
   'okx',
   'okx_testnet',
+  'gate',
+  'gate_testnet',
   'bingx',
   'bingx_testnet',
   'gtrade',
