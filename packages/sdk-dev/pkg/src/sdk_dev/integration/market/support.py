@@ -24,6 +24,17 @@ STRADDLE_EXTRA = 50
 """Candles past one page in the long window, so it must straddle two pages."""
 
 
+AUTHENTICATED_READS: dict[str, frozenset[str]] = {
+  'variational': frozenset({'rules', 'index', 'perp_stats'}),
+}
+"""Explicit exceptions for market-data paths that require account credentials."""
+
+
+def needs_account(venue: str, method: str, *, public: bool) -> bool:
+  """Whether this account-derived read lacks a configured private account."""
+  return public and method in AUTHENTICATED_READS.get(venue, frozenset())
+
+
 @dataclass(frozen=True, kw_only=True)
 class CandleCase:
   """One market the suite fetches hourly candles from."""

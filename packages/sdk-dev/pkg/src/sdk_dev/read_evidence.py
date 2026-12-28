@@ -23,7 +23,7 @@ from .integration.market.account import (
   runs,
 )
 from .integration.market.public import READS
-from .integration.market.support import CASES
+from .integration.market.support import CASES, needs_account
 from .repo import CONTRACT_DIR, repo_root
 from .support import (
   AccountMode,
@@ -192,6 +192,8 @@ def inventory(
           and method == 'depth_stream'
         ):
           exclusion = 'unsupported_perp_stream'
+        elif needs_account(venue, method, public=mode == 'public'):
+          exclusion = PUBLIC_ONLY
         cases.append(
           Case(
             surface='market',

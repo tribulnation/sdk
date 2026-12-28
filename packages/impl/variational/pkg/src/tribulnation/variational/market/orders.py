@@ -126,6 +126,7 @@ async def send(shared: Shared, request: LimitOrder, client_id: str) -> OrderRow:
       raise OrderRejected(*exc.args) from exc
     except ClientApiError as exc:
       if exc.code in NOT_PLACED:
+        shared.limit.note(exc)  # `Shared.request` does not see the translated one.
         raise OrderRejected(*exc.args) from exc
       raise
     if not reply['placed']:

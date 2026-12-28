@@ -33,6 +33,7 @@ from ..core import STATS_TTL, Listing
 from . import account, depth, orders
 from .common import Public
 
+NO_FEES = Fees.symmetric(maker=Decimal(0), taker=Decimal(0))
 NO_STREAMS = 'Variational has no streams'
 NO_CANDLES = 'Variational has no candles'
 NO_FUNDING_HISTORY = 'Variational has no funding history'
@@ -136,10 +137,14 @@ class VariationalPerpMarket(Public, PerpMarket):
       tick_size=tick_size(instrument['price_precision'], price=mark),
       step_size=step,
       min_value=instrument['min_notional'],
-      fees=Fees.symmetric(maker=Decimal(0), taker=Decimal(0)),
+      fees=NO_FEES,
       api=instrument.get('status') == 'open' and not instrument['close_only'],
       details=instrument,
     )
+
+  async def fees(self, *, refetch: bool = False) -> Fees:
+    """Zero: Variational charges no trading fees. Nothing is requested."""
+    return NO_FEES
 
   async def index(self, *, settings: Settings = {}) -> Decimal:
     """The index price. Needs an API key. When it stops updating, the venue keeps giving

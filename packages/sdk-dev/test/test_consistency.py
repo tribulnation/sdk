@@ -848,6 +848,13 @@ async def test_policy_exclusions_are_explicit_and_rechecked(
     verify_payload(result, catalogue=catalogue, root=root)
 
 
+def test_reads_that_need_an_account_are_not_required():
+  """Variational's `perp_stats` needs an API key, which its tracked account lacks."""
+  required = consistency.methods(repo_root(), 'variational')
+  assert not required & {'rules', 'index', 'perp_stats'}
+  assert {'depth', 'tickers'} <= required
+
+
 async def test_wrong_account_venue_is_not_mainnet_evidence(
   root: Path, sdk: MarketSDK, catalogue: Catalogue
 ):

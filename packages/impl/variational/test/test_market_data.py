@@ -5,7 +5,10 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import pairwise
 from threading import Thread
+from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
 import json
 
 import pytest
@@ -290,7 +293,7 @@ async def test_unknown_market(venue: Venue):
 
 @pytest.mark.asyncio
 async def test_with_an_api_key(venue: Venue):
-  """Rules, index and stats, in the shapes of the docs: none has run on Variational yet."""
+  """Rules, index and stats, in the shapes of the docs."""
   price = {'symbol': 'BTC-PERP', 'mark_price': '123.4', 'index_price': '123.5'}
   swap = {'symbol': 'XAU-SWAP', 'mark_price': '4000', 'index_price': '4001'}
   venue.answers['/v1/tickers'] = {'results': [price, swap]}
@@ -326,8 +329,10 @@ async def test_with_an_api_key(venue: Venue):
 
 @pytest.mark.asyncio
 async def test_without_an_api_key(venue: Venue):
-  """What needs a key says so."""
+  """What needs a key says so; the fees, always zero, do not."""
   async with venue.market() as sdk:
+    fees = await sdk.perp.fees('BTC-PERP')
+    assert (fees.maker_buy, fees.taker_sell) == (0, 0)
     with pytest.raises(AuthError):
       await sdk.perp.index('BTC-PERP')
 
@@ -489,6 +494,28 @@ async def test_trades_history_by_week(venue: Venue):
     market = await sdk.perp.market('BTC-PERP')
     trades = await market.trades_history(end - timedelta(days=15), end)
   assert [t.id for t in trades] == ['0', '1', '2']
+
+
+@pytest.mark.asyncio
+async def test_trades_history_across_a_clock_change(venue: Venue):
+  """The weeks are seven times 24 hours in any time zone, and leave no gap."""
+  venue.answers = defaultdict(lambda: {'results': []}, venue.answers)
+  madrid = ZoneInfo('Europe/Madrid')
+  start, end = (
+    datetime(2025, 10, 1, tzinfo=madrid),
+    datetime(2025, 11, 1, 3, tzinfo=madrid),
+  )
+  async with venue.market(private_key='33' * 32) as sdk:
+    market = await sdk.perp.market('BTC-PERP')
+    await market.trades_history(start, end)
+  asked = [
+    parse_qs(urlsplit(p).query) for p in venue.asked if p.startswith('/v1/fills')
+  ]
+  weeks = [(int(q['start'][0]), int(q['end'][0])) for q in asked]
+  assert weeks[0][1] == end.timestamp() * 1000
+  assert weeks[-1][0] == start.timestamp() * 1000
+  assert all(upper - lower <= 7 * 24 * 3_600_000 for lower, upper in weeks)
+  assert all(later[0] - earlier[1] == 1 for later, earlier in pairwise(weeks))
 
 
 @pytest.mark.asyncio

@@ -189,7 +189,9 @@ async def trades_history(
   shared: Shared, symbol: str, *, start: datetime, end: datetime
 ) -> AsyncIterable[Sequence[Trade]]:
   """The account's fills with `start <= time <= end`, newest first."""
-  end = min(end, datetime.now(timezone.utc))
+  # In UTC: in a zone with summer time, a week can last 169 hours.
+  start = start.astimezone(timezone.utc)
+  end = min(end.astimezone(timezone.utc), datetime.now(timezone.utc))
   while start <= end:
     lower = max(start, end - FILLS_WINDOW)
     pages = shared.client.fills.list_paged(

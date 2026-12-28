@@ -427,6 +427,19 @@ async def test_a_refusal_about_one_market_closes_nothing():
 
 
 @pytest.mark.asyncio
+async def test_a_refusal_by_an_api_that_is_down_closes_the_account(clock: Clock):
+  """The order was not placed, and the next one is not sent until the wait is over."""
+  down = ClientApiError(503, {'retry_after_ms': 30_000}, code='service_unavailable')
+  script = Orders(place=down)
+  sdk = market(script)
+  with pytest.raises(OrderRejected):
+    await sdk.place_order(BUY)
+  with pytest.raises(RateLimited, match='Not sent'):
+    await sdk.place_order(BUY)
+  assert script.calls == ['place']
+
+
+@pytest.mark.asyncio
 async def test_limit_always_has_a_client_order_id():
   """So an unknown outcome can be looked up."""
   script = Orders(place='open')

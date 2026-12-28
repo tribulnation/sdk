@@ -34,7 +34,7 @@ from ..accounts import (
 from ..support import describe_exception
 from ..runtime import loop_of
 from .conftest import market_sdk
-from .support import END, cases_of
+from .support import END, cases_of, needs_account
 
 READS = (
   'exchanges',
@@ -49,15 +49,6 @@ READS = (
   'perp_stats',
 )
 TIMEOUT = 30
-AUTHENTICATED_READS: dict[str, frozenset[str]] = {
-  'variational': frozenset({'rules', 'index', 'perp_stats'}),
-}
-"""Explicit exceptions for market-data paths that require account credentials."""
-
-
-def needs_account(venue: str, method: str, *, public: bool) -> bool:
-  """Whether this account-derived read lacks a configured private account."""
-  return public and method in AUTHENTICATED_READS.get(venue, frozenset())
 
 
 @dataclass

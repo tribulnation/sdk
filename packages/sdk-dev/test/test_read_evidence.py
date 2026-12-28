@@ -595,6 +595,13 @@ def test_summary_lists_every_waiver():
   assert waiver_summary(passing('bybit').model_dump(mode='json')['checks']) == ''
 
 
+def test_market_reads_that_need_an_account_are_public_only():
+  """Variational serves these with an API key only, which its tracked account lacks."""
+  reads = {c.method: c.exclusion for c in cases_of('variational').values() if c.method}
+  assert {reads[name] for name in ('rules', 'index', 'perp_stats')} == {'public_only'}
+  assert {reads[name] for name in ('depth', 'tickers', 'next_funding')} == {None}
+
+
 def test_public_only_venue_records_account_reads_and_report_as_exclusions():
   """EVEDEX qualifies public-only: its account reads and Report are visible exclusions,
   never passes, and the summary says they are unverified (ADR 0072)."""

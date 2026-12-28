@@ -286,14 +286,14 @@ methods:
         risex: {market_id: 'risex:perp:1'}
         edgex: {market_id: 'edgex:perp:BTCUSDC'}
         pacifica: {market_id: 'pacifica:perp:BTC'}
-        variational: {market_id: 'variational:perp:BTC-PERP'}
+        variational: {market_id: 'variational:perp:BTC-PERP', fee: '0'}
         evedex: {market_id: 'evedex:perp:BTCUSD'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD'}
       callTemplate: |
         fees = await sdk.fees('{{ constants[accounts[0]].market_id }}')
         print(fees.taker_buy, fees.taker_sell)
       resultTemplate: |
-        Decimal('0.001') Decimal('0.001')
+        Decimal('{{ constants[accounts[0]].fee | default('0.001') }}') Decimal('{{ constants[accounts[0]].fee | default('0.001') }}')
 
   candles:
     group: Public market data
@@ -1236,11 +1236,11 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id1: '564829588270612618', order_id2: '564829588270612619'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
-        variational: {market_id: 'variational:perp:BTC-PERP', order_id1: '11111111-2222-4333-8444-555555555555', order_id2: '66666666-7777-4888-9999-000000000000'}
+        variational: {market_id: 'variational:perp:BTC-PERP', order_id1: '11111111-2222-4333-8444-555555555555', order_id2: '66666666-7777-4888-9999-000000000000', type: LIMIT}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id1: 'OABC12-DE345-FGHI61', order_id2: 'OABC12-DE345-FGHI61'}
       callTemplate: |
-        order = {'type': 'POST_ONLY', 'qty': 0.01, 'price': 60_100}
+        order = {'type': '{{ constants[accounts[0]].type | default('POST_ONLY') }}', 'qty': 0.01, 'price': 60_100}
         response = await sdk.replace_order('{{ constants[accounts[0]].market_id }}', '{{ constants[accounts[0]].order_id1 }}', order)
       resultTemplate: |
         OrderResponse(id='{{ constants[accounts[0]].order_id2 }}', details={...})
@@ -1285,12 +1285,12 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id1: '564829588270612618', order_id2: '564829588270612619'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
-        variational: {market_id: 'variational:perp:BTC-PERP', order_id1: '11111111-2222-4333-8444-555555555555', order_id2: '66666666-7777-4888-9999-000000000000'}
+        variational: {market_id: 'variational:perp:BTC-PERP', order_id1: '11111111-2222-4333-8444-555555555555', order_id2: '66666666-7777-4888-9999-000000000000', type: LIMIT}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
       callTemplate: |
         orders = [
-          ('{{ constants[accounts[0]].order_id1 }}', {'type': 'POST_ONLY', 'qty': 0.01, 'price': 60_100}),
-          ('{{ constants[accounts[0]].order_id2 }}', {'type': 'POST_ONLY', 'qty': -0.01, 'price': 60_400}),
+          ('{{ constants[accounts[0]].order_id1 }}', {'type': '{{ constants[accounts[0]].type | default('POST_ONLY') }}', 'qty': 0.01, 'price': 60_100}),
+          ('{{ constants[accounts[0]].order_id2 }}', {'type': '{{ constants[accounts[0]].type | default('POST_ONLY') }}', 'qty': -0.01, 'price': 60_400}),
         ]
         results = await sdk.replace_orders('{{ constants[accounts[0]].market_id }}', orders)
       resultTemplate: |

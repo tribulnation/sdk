@@ -15,7 +15,7 @@ from tribulnation.sdk import MissingData
 from tribulnation.sdk.impl.market import MarketSDK
 from tribulnation.sdk.market import Exchange, Market, MarginExchange, PerpExchange
 
-from .integration.market.support import CASES
+from .integration.market.support import CASES, needs_account
 from .repo import CONTRACT_DIR, repo_root
 from .support import is_testnet, load_impl_files, load_method_kinds
 
@@ -165,14 +165,22 @@ def check_id(*parts: str) -> str:
 
 
 def methods(root: Path, venue: str) -> set[str]:
-  """Resolve supported read methods only from the committed implementation policy."""
+  """Resolve supported read methods only from the committed implementation policy, without
+  those its tracked public account cannot make (ADR 0072)."""
   entry = load_impl_files(root / 'packages' / 'impl').get(venue)
   support = entry.support.get('market') if entry is not None else None
   if support is None or support.support == 'none' or is_testnet(venue):
     raise ValueError('Venue has no mainnet market consistency scope')
   kinds = load_method_kinds(root / CONTRACT_DIR / 'market.yml')
   reads = {'rules', 'depth', 'tickers', 'perp_stats', *(support.methods or ())}
-  return {method for method in reads if support.declares(method, kinds.get(method))}
+  policy = entry.qualification.market
+  public = policy is not None and policy.min_mode == 'public'
+  return {
+    method
+    for method in reads
+    if support.declares(method, kinds.get(method))
+    and not needs_account(venue, method, public=public)
+  }
 
 
 def catalogue_rows(catalogue: Catalogue, venue: str):
