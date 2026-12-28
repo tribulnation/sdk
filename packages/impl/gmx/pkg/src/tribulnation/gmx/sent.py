@@ -6,12 +6,17 @@ from decimal import Decimal
 from hashlib import sha256
 
 from typed_gmx.api.orders.txns.submit import SignedOrder
+from typed_gmx.core.transactions import SignedTransaction
 from typed_gmx.indexer.trade_action import TradeAction
 
 LIFETIME = timedelta(seconds=60)
 """From signing an order to the moment after which GMX cannot create it any more."""
+NEVER = datetime.max.replace(tzinfo=timezone.utc)
+"""The deadline of a transaction, which has none."""
 LAG = timedelta(seconds=30)
 """The longest a node or a GMX service is taken to be behind the chain."""
+ID_MARK = '0x' + b'apisdk'.hex()
+"""What comes before the request ID in an order's data."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -43,6 +48,14 @@ def hash_of(text: str) -> str:
   return sha256(text.encode()).hexdigest()[:16]
 
 
+@dataclass(frozen=True, kw_only=True)
+class Numbered:
+  """A signed transaction of the wallet. The chain executes one for each number."""
+
+  signed: SignedTransaction = field(repr=False)
+  nonce: int
+
+
 @dataclass(kw_only=True, eq=False)
 class Sent:
   """A signed order, kept from before it is sent: its bytes are the only ones ever sent
@@ -50,10 +63,18 @@ class Sent:
 
   placement: Placement
   request_id: str
-  signed: SignedOrder | None = field(repr=False)
-  """`None` once the order is on the chain, and for one of an earlier client."""
+  signed: SignedOrder | None = field(default=None, repr=False)
+  """What GMX's API was given. `None` once the order is on the chain, for one of an earlier
+  client, and for one sent through the node."""
+  transaction: Numbered | None = None
+  """What the node was given, for an order sent through it."""
   deadline: datetime
-  """After it, GMX cannot create the order."""
+  """After it, the order cannot be created. `NEVER` while a transaction may be mined."""
+  passed: datetime | None = None
+  """When the wallet was first seen to have used the transaction's number without a
+  receipt."""
+  dead: str | None = None
+  """Why the transaction made no order and never will."""
   tried: bool = False
   """An attempt may have reached GMX."""
   accepted: bool = False
@@ -72,4 +93,5 @@ class Sent:
   def settled(self) -> bool:
     """Whether the chain alone tells what the order did: it ended, or its deadline passed
     so long ago that every node has seen it if it was created."""
-    return self.end is not None or datetime.now(timezone.utc) > self.deadline + LAG
+    past = datetime.now(timezone.utc) - LAG > self.deadline
+    return self.end is not None or self.dead is not None or past

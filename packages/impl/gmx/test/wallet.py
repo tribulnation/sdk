@@ -37,6 +37,7 @@ def selector(signature: str) -> str:
 
 GET_POSITIONS = selector('getAccountPositions(address,address,uint256,uint256)')
 GET_ORDERS = selector('getAccountOrders(address,address,uint256,uint256)')
+GET_MARKETS = selector('getMarkets(address,uint256,uint256)')
 GET_PRICE_TYPES = f'address,address,{PRICES},uint256,uint256,int256,int256,bool'
 GET_PRICE = selector(f'getExecutionPrice({GET_PRICE_TYPES})')
 
@@ -207,6 +208,19 @@ class PendingOrder:
     )
 
 
+MARKETS = [
+  (ETH_MARKET, WETH, WETH, USDC),
+  ('0x0Bb2a83F995E1E1eae9D7fDCE68Ab1ac55b2cc85', PEPE_TOKEN, WETH, USDC),
+  ('0xB686BcB112660343E6d15BDb65297e110C8311c4', ZERO, USDC, USDC),
+]
+"""The markets that the contracts have. The last one is for swaps only."""
+TOKENS: list[Row] = [
+  {'symbol': 'ETH', 'address': WETH, 'decimals': 18},
+  {'symbol': 'PEPE', 'address': PEPE_TOKEN, 'decimals': 18},
+  {'symbol': 'USDC', 'address': USDC, 'decimals': 6},
+]
+"""The oracle's names, not always the API's."""
+
 Keeper: TypeAlias = Literal['executes', 'cancels', 'waits']
 
 
@@ -313,6 +327,8 @@ class Wallet:
           self.price(USDC, self.usdc_price),
           self.price(PEPE_TOKEN, 38 * 10**5),
         ]
+      case 'GET /tokens':
+        return 200, {'tokens': TOKENS}
       case 'GET /v1/trades':
         asked = dict(parse_qsl(sent))
         market = asked.get('marketAddress')
@@ -398,20 +414,23 @@ class Wallet:
     numbers = payload['numbers']
     key = key_of(len(self.landed))
     self.transactions[request_id] = key
-    self.orders.append(
-      PendingOrder(
-        key=key,
-        type=payload['orderType'],
-        market=payload['addresses']['market'],
-        is_long=payload['isLong'],
-        usd=int(numbers['sizeDeltaUsd']),
-        pay=int(numbers['initialCollateralDeltaAmount']),
-        acceptable=int(numbers['acceptablePrice']),
-        data=payload['dataList'],
-      )
+    order = PendingOrder(
+      key=key,
+      type=payload['orderType'],
+      market=payload['addresses']['market'],
+      is_long=payload['isLong'],
+      usd=int(numbers['sizeDeltaUsd']),
+      pay=int(numbers['initialCollateralDeltaAmount']),
+      acceptable=int(numbers['acceptablePrice']),
+      data=payload['dataList'],
     )
-    self.event(self.orders[-1], 'OrderCreated')
-    self.end(key)
+    self.put(order)
+
+  def put(self, order: PendingOrder):
+    """Put an order on the chain, and let the keeper have it."""
+    self.orders.append(order)
+    self.event(order, 'OrderCreated')
+    self.end(order.key)
 
   def end(self, key: str):
     """Let the keeper execute an order, cancel it, or leave it."""
@@ -493,6 +512,8 @@ class Wallet:
       return result(f'{POSITION}[]', [position.abi() for position in self.positions])
     elif data.startswith(GET_ORDERS):
       return result(f'{ORDER}[]', [order.abi() for order in self.orders])
+    elif data.startswith(GET_MARKETS):
+      return result('(address,address,address,address)[]', MARKETS)
     elif not data.startswith(GET_PRICE):
       raise AssertionError(f'A test called {data[:10]}')
     elif self.read_error is not None:
@@ -503,7 +524,9 @@ class Wallet:
 
   def priced(self, sent: Sequence[str]) -> list[int]:
     """The size of each change that the contract was asked to price."""
-    datas = [json.loads(body)['params'][0]['data'] for body in sent]
+    datas = [
+      json.loads(body)['params'][0]['data'] for body in sent if 'eth_call' in body
+    ]
     asked = [data for data in datas if data.startswith(GET_PRICE)]
     types = [
       'address',

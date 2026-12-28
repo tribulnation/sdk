@@ -9,7 +9,7 @@ from tribulnation.sdk.core import LeverageNotSet
 from tribulnation.sdk.market import Fees, PerpPosition
 
 from ..core import Shared
-from ..network import COLLATERAL_DECIMALS, USD_DECIMALS, Listing, scaled
+from ..network import COLLATERAL_DECIMALS, USD_DECIMALS, Listing, Pool, scaled
 
 
 def taker_fee(listing: Listing) -> int:
@@ -28,15 +28,15 @@ async def fees(shared: Shared, symbol: str, *, refetch: bool) -> Fees:
 
 
 def one_position(
-  shared: Shared, listing: Listing, rows: Sequence[ContractPosition]
+  shared: Shared, pool: Pool, rows: Sequence[ContractPosition]
 ) -> ContractPosition | None:
   """The one among the wallet's positions that is on a market.
 
   Raises:
     NotImplementedError: A long and a short are open, or one has another collateral.
   """
-  rows = [row for row in rows if row['addresses']['market'] == listing.address]
-  id, network = shared.market_id(listing.symbol), shared.network
+  rows = [row for row in rows if row['addresses']['market'] == pool.address]
+  id, network = shared.market_id(pool.symbol), shared.network
   if any(
     row['addresses']['collateralToken'] != network.collateral_address for row in rows
   ):
@@ -47,15 +47,15 @@ def one_position(
     return rows[0]
 
 
-def position_of(listing: Listing, row: ContractPosition) -> PerpPosition:
+def position_of(pool: Pool, row: ContractPosition) -> PerpPosition:
   """A position with the average price of its fills. GMX keeps the price impact of what
   opened it apart, in tokens: `pendingImpactAmount`."""
   numbers = row['numbers']
   side = 1 if row['flags']['isLong'] else -1
   opened = numbers['sizeInTokens'] + side * numbers['pendingImpactAmount']
   return PerpPosition(
-    size=side * listing.qty(numbers['sizeInTokens']),
-    entry_price=scaled(numbers['sizeInUsd'], USD_DECIMALS) / listing.qty(opened),
+    size=side * pool.qty(numbers['sizeInTokens']),
+    entry_price=scaled(numbers['sizeInUsd'], USD_DECIMALS) / pool.qty(opened),
   )
 
 
@@ -63,9 +63,9 @@ async def perp_position(
   shared: Shared, symbol: str, *, ttl: timedelta | None
 ) -> PerpPosition:
   """The wallet's position on a market, flat when there is none."""
-  listing = await shared.market(symbol)
-  row = one_position(shared, listing, await shared.positions(ttl=ttl))
-  return PerpPosition() if row is None else position_of(listing, row)
+  pool = await shared.pool(symbol)
+  row = one_position(shared, pool, await shared.positions(ttl=ttl))
+  return PerpPosition() if row is None else position_of(pool, row)
 
 
 def max_leverage(listing: Listing) -> Decimal:

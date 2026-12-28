@@ -87,8 +87,8 @@ class GMXPerpExchange(Public, PerpExchange):
     Raises:
       ValueError: The ID is malformed, unknown, or of a pool with another short token.
     """
-    listing = await self.shared.market(self.shared.symbol_of(market_id))
-    return GMXPerpMarket(shared=self.shared, symbol=listing.symbol)
+    pool = await self.shared.pool(self.shared.symbol_of(market_id))
+    return GMXPerpMarket(shared=self.shared, symbol=pool.symbol)
 
   async def selected(self, markets: Collection[str] | None) -> Sequence[Listing]:
     """The listings of `markets`, or every one that takes new orders when `None`.

@@ -222,7 +222,10 @@ class GMXPerpMarket(Public, PerpMarket):
     the order is on the chain; the fill comes seconds later, and `confirm` waits for it.
 
     The same `client_order_id` with the same order looks for the first one, and never
-    places a second. After `OrderRejected`, use a new one.
+    places a second, by either route. After `OrderRejected`, use a new one.
+
+    `settings['gmx']['route']` is who puts it on the chain: GMX's API, or with `rpc` the
+    wallet itself, through `rpc_url` and for ETH. A close by `rpc` asks nothing of the API.
 
     Raises:
       NotImplementedError: The order is not a `MARKET` one.
@@ -265,13 +268,15 @@ class GMXPerpMarket(Public, PerpMarket):
       NetworkError: GMX was not reached, or the order's end was not seen in 30 seconds: it
         may be cancelled, and may still execute.
     """
-    return await cancels.cancel_order(self.shared, self.symbol, id=id)
+    route = orders.route_of(settings.get('gmx', {}))
+    return await cancels.cancel_order(self.shared, self.symbol, id=id, route=route)
 
   async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
     """Cancel every limit and stop order on the market. When a cancel fails the others are
     still tried, and then its error is raised. A market order is left alone: it ends by
     itself."""
-    return await cancels.cancel_open_orders(self.shared, self.symbol)
+    route = orders.route_of(settings.get('gmx', {}))
+    return await cancels.cancel_open_orders(self.shared, self.symbol, route=route)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
     """The wallet's fills, liquidations included, newest first. The price includes the

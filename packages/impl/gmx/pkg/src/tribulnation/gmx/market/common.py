@@ -2,16 +2,23 @@
 
 from dataclasses import dataclass
 
-from typing_extensions import AsyncContextManager, Iterable, TypedDict
+from typing_extensions import AsyncContextManager, Iterable, Literal, TypedDict
 from tribulnation.sdk import SDK
 
 from ..core import Shared
 from ..network import VenueId
 
 
+Route = Literal['api', 'rpc']
+"""Who puts an order or a cancel on the chain: GMX, for a fee in USDC, or the wallet itself
+through the node of `rpc_url`, for ETH."""
+
+
 class Settings(TypedDict, total=False):
   """GMX order settings, under `settings['gmx']`."""
 
+  route: Route
+  """`api` by default. An order never changes route by itself."""
   reduce_only: bool
   """Only close: refuse the order when there is no opposite position."""
 

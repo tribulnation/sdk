@@ -19,7 +19,7 @@ from typed_gmx.schemas import (
 from tribulnation.sdk.core import ApiError, Error, OpenInterestCapped, OrderRejected
 
 from ..core import Shared
-from ..network import COLLATERAL_DECIMALS, USD_DECIMALS, Listing, scaled
+from ..network import COLLATERAL_DECIMALS, USD_DECIMALS, Listing, Pool, scaled
 from ..sent import Placement
 from .account import leverage, max_leverage, taker_fee
 from .fee import OrderFee
@@ -32,6 +32,8 @@ INCREASE: Literal[2] = 2
 """The order type that opens or adds."""
 DECREASE: Literal[4] = 4
 """The order type that reduces or closes."""
+DUST = 10**USD_DECIMALS
+"""The smallest position GMX leaves open, 1 USD on every market."""
 MAX_PRICE_GAP = Decimal('0.02')
 """How far apart, as a part of the second, the oracle's price that sizes an open in USD and
 the ticker's mark price may be, and its price of USDC and 1 USD. On 2026-12-27, over 70
@@ -52,28 +54,23 @@ class Change:
   """USDC to add to the collateral; 0 for a close, which takes none out either."""
 
 
-def acceptable_price(listing: Listing, price: Decimal, *, buys: bool) -> int:
+def acceptable_price(pool: Pool, price: Decimal, *, buys: bool) -> int:
   """The caller's price in the contracts' format, rounded so that it never gets worse."""
-  exact = Fraction(price) * 10 ** (USD_DECIMALS - listing.decimals)
+  exact = Fraction(price) * 10 ** (USD_DECIMALS - pool.decimals)
   return floor(exact) if buys else ceil(exact)
 
 
 def market_prices(
-  shared: Shared, listing: Listing, prices: Mapping[str, PriceRange]
+  shared: Shared, pool: Pool, prices: Mapping[str, PriceRange]
 ) -> MarketPrices:
   """The oracle's prices of a market's tokens.
 
   Raises:
     MissingData: One has none now.
   """
-  market = listing.market
-  index, long, short = (
-    market['indexTokenAddress'],
-    market['longTokenAddress'],
-    market['shortTokenAddress'],
-  )
+  index, long, short = pool.index_token, pool.long_token, pool.short_token
   if not {index, long, short} <= prices.keys():
-    raise shared.missing(listing.symbol, field='price')
+    raise shared.missing(pool.symbol, field='price')
   return {
     'indexTokenPrice': prices[index],
     'longTokenPrice': prices[long],
@@ -81,7 +78,7 @@ def market_prices(
   }
 
 
-def close(listing: Listing, position: ContractPosition, placement: Placement) -> Change:
+def close(pool: Pool, position: ContractPosition, placement: Placement) -> Change:
   """Take the order's size off a position, or all of it: when the order covers it, or would
   leave at most 1% and less than the smallest position.
 
@@ -89,10 +86,10 @@ def close(listing: Listing, position: ContractPosition, placement: Placement) ->
     OrderRejected: The order is under the smallest unit.
   """
   held = position['numbers']
-  tokens = floor(abs(Fraction(placement.qty)) * 10**listing.decimals)
+  tokens = floor(abs(Fraction(placement.qty)) * 10**pool.decimals)
   usd = held['sizeInUsd'] * tokens // held['sizeInTokens']
   left = held['sizeInUsd'] - usd
-  dust = left < listing.market['minPositionSizeUsd'] and left * 100 <= held['sizeInUsd']
+  dust = left < DUST and left * 100 <= held['sizeInUsd']
   if tokens >= held['sizeInTokens'] or dust:
     usd = held['sizeInUsd']
   if usd == 0:
@@ -172,7 +169,7 @@ def open_change(
   return Change(type=INCREASE, is_long=buys, usd=usd, pay=pay)
 
 
-async def check_session(shared: Shared, listing: Listing, *, closes: bool):
+async def check_session(shared: Shared, pool: Pool, *, closes: bool):
   """Check that the market's session is not closed: a keeper would have no price for the
   order. A close goes on when that cannot be read.
 
@@ -180,7 +177,7 @@ async def check_session(shared: Shared, listing: Listing, *, closes: bool):
     OrderRejected: It is closed.
     Error: The order opens, and the sessions were not read.
   """
-  id = shared.market_id(listing.symbol)
+  id = shared.market_id(pool.symbol)
   try:
     closed = await shared.closed_markets(ttl=None)
   except Error as error:
@@ -188,13 +185,13 @@ async def check_session(shared: Shared, listing: Listing, *, closes: bool):
       raise
     log.warning('%s: the session was not read, going on: %s', id, error)
   else:
-    if listing.address in closed:
+    if pool.address in closed:
       raise OrderRejected(f'The session of {id} is closed. Nothing was sent')
 
 
 async def check_price(
   shared: Shared,
-  listing: Listing,
+  pool: Pool,
   prices: Mapping[str, PriceRange],
   *,
   position: ContractPosition | None,
@@ -210,14 +207,14 @@ async def check_price(
     OrderRejected: GMX would cancel the order.
   """
   opens = change.type == INCREASE
-  id = shared.market_id(listing.symbol)
+  id = shared.market_id(pool.symbol)
   held = None if position is None else position['numbers']
   reader = shared.client.contracts.reader
   try:
     answer = await shared.call(
       lambda: reader.get_execution_price(
-        listing.address,
-        prices=market_prices(shared, listing, prices),
+        pool.address,
+        prices=market_prices(shared, pool, prices),
         position_size_in_usd=0 if held is None else held['sizeInUsd'],
         position_size_in_tokens=0 if held is None else held['sizeInTokens'],
         size_delta_usd=change.usd if opens else -change.usd,
@@ -242,22 +239,26 @@ async def check_price(
     worse = price > acceptable if buys else price < acceptable
     if worse:
       raise OrderRejected(
-        f'{id} would fill at {listing.price(price)} now, worse than the price of '
-        f'{listing.price(acceptable)}. Nothing was sent'
+        f'{id} would fill at {pool.price(price)} now, worse than the price of '
+        f'{pool.price(acceptable)}. Nothing was sent'
       )
 
 
-async def check_funds(shared: Shared, *, change: Change | None, fee: OrderFee):
+async def check_funds(shared: Shared, *, change: Change | None, fee: OrderFee | None):
   """Check that the wallet can pay for an order, or for a cancel, which makes no `change`;
-  and when the order opens, for the later close.
+  and when the order opens, for the later close. `fee` is `None` when it is paid in ETH.
 
   Raises:
     OrderRejected: Its USDC, or what GMX may take of it, falls short.
   """
-  need, uses = fee.amount, 'the fee'
+  need, uses = 0, 'the collateral'
+  if fee is not None:
+    need, uses = fee.amount, 'the fee'
   if change is not None and change.type == INCREASE:
-    need += change.pay + fee.for_close().amount
-    uses = 'the collateral, the fee and the fee of the later close'
+    need += change.pay
+    if fee is not None:
+      need += fee.for_close().amount
+      uses = 'the collateral, the fee and the fee of the later close'
   name = shared.network.collateral
   balance = (await shared.balances(ttl=None))[shared.network.collateral_address]
   allowance = await shared.allowance(ttl=None)
@@ -273,9 +274,9 @@ async def check_funds(shared: Shared, *, change: Change | None, fee: OrderFee):
 
 
 def order_params(
-  shared: Shared, listing: Listing, change: Change, *, acceptable: int, fee: OrderFee
+  shared: Shared, pool: Pool, change: Change, *, acceptable: int, execution: int
 ) -> CreateOrderParams:
-  """The order to sign. Every value is ours but the execution fee, which is bounded."""
+  """The order to sign. Every value is ours but the `execution` fee, which is bounded."""
   opens = change.type == INCREASE
   return {
     'addresses': {
@@ -283,7 +284,7 @@ def order_params(
       'cancellationReceiver': ZERO_ADDRESS,
       'callbackContract': ZERO_ADDRESS,
       'uiFeeReceiver': ZERO_ADDRESS,
-      'market': listing.address,
+      'market': pool.address,
       'initialCollateralToken': shared.network.collateral_address,
       'swapPath': [],
     },
@@ -292,7 +293,7 @@ def order_params(
       'initialCollateralDeltaAmount': change.pay,
       'triggerPrice': 0,
       'acceptablePrice': acceptable,
-      'executionFee': fee.execution,
+      'executionFee': execution,
       'callbackGasLimit': 0,
       'minOutputAmount': 0,
       'validFromTime': 0,

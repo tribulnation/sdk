@@ -1,6 +1,7 @@
 """GMX client ownership, and the reads its markets share."""
 
 import asyncio
+import logging
 from collections import defaultdict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -23,12 +24,14 @@ from typed_gmx import GMX
 from typed_gmx.api.markets.list import Market
 from typed_gmx.api.markets.tickers import MarketTicker
 from typed_gmx.api.orders.txns.submit import SignedOrder
+from typed_gmx.core.transactions import SignedTransaction
 from typed_gmx.contracts.reader.get_account_orders import AccountOrder
 from typed_gmx.schemas import ContractPosition, PriceRange, Trade
 from typed_gmx.streams.book import BookFrame
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
   AuthError,
+  Error,
   ManagedResource,
   MissingData,
   SharedReads,
@@ -36,9 +39,19 @@ from tribulnation.sdk.core import (
   exception_wrapper,
 )
 
-from .network import NETWORKS, Listing, Network, VenueId
+from .network import (
+  INDEX_NAMES,
+  NETWORKS,
+  POOL_NAMES,
+  Listing,
+  Network,
+  Pool,
+  VenueId,
+)
 from .polling import new_trades
 from .sent import Sent
+
+log = logging.getLogger(__name__)
 
 T = TypeVar('T')
 
@@ -49,6 +62,9 @@ EVERY = 1000
 MARKETS_TTL = timedelta(minutes=1)
 """How old the market list may be: leverage limits and fees change with the session of
 stocks and commodities."""
+
+POOLS_TTL = timedelta(days=1)
+"""How old the pools read from the chain may be: only new ones are missing then."""
 
 EVENTS_PAGE = 300
 """Order events per page, GMX's maximum."""
@@ -83,6 +99,10 @@ class Shared(SDK):
     default_factory=lambda: defaultdict[str, asyncio.Lock](asyncio.Lock)
   )
   """One order at a time is placed on each market, by symbol."""
+  sending: asyncio.Lock = field(default_factory=asyncio.Lock)
+  """One transaction of the wallet at a time is numbered and sent through the node."""
+  started: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+  """An order sent by an earlier client is older."""
   closed: asyncio.Event = field(default_factory=asyncio.Event)
   """Set once the owner has left: a dropped book is not reopened then."""
 
@@ -163,6 +183,11 @@ class Shared(SDK):
     tell whether the first attempt arrived."""
     await self.client.api.orders.txns.submit(order)
 
+  @wrap_exceptions
+  async def send(self, transaction: SignedTransaction):
+    """Send a signed transaction through the node once. The same can be sent again."""
+    await self.client.transactions.send_signed(transaction)
+
   def require_address(self) -> str:
     """The wallet, to read it.
 
@@ -227,9 +252,14 @@ class Shared(SDK):
       decimals = {token['address']: token['decimals'] for token in tokens}
       return {
         row['symbol']: Listing(
+          symbol=row['symbol'],
+          address=row['marketTokenAddress'],
+          index_token=row['indexTokenAddress'],
+          long_token=row['longTokenAddress'],
+          short_token=row['shortTokenAddress'],
+          decimals=decimals[row['indexTokenAddress']],
           market=row,
           config=config[row['marketTokenAddress']],
-          decimals=decimals[row['indexTokenAddress']],
         )
         for row in rows
         if not row['isSpotOnly']
@@ -250,6 +280,57 @@ class Shared(SDK):
     if listing is None:
       raise ValueError(f'GMX has no market {self.market_id(symbol)!r}')
     return listing
+
+  async def chain_pool(self, symbol: str) -> Pool:
+    """One market by symbol, without GMX's API: from the chain, with the names and decimals
+    of GMX's oracle, which is another server. Markets that GMX delisted are there too.
+
+    Raises:
+      ValueError: The exchange has no such market.
+    """
+    collateral = self.network.collateral_address
+
+    async def fetch() -> dict[str, Pool]:
+      """Read the markets and the tokens they follow."""
+      client = self.client
+      rows, answer = await asyncio.gather(
+        self.call(lambda: client.contracts.reader.get_markets(start=0, end=EVERY)),
+        self.call(client.oracle.tokens),
+      )
+      tokens = {token['address']: token for token in answer['tokens']}
+      pools: dict[str, Pool] = {}
+      for row in rows:
+        index, long = tokens.get(row['indexToken']), tokens.get(row['longToken'])
+        if row['shortToken'] == collateral and index is not None and long is not None:
+          name = INDEX_NAMES.get(index['symbol'], index['symbol'])
+          backing = POOL_NAMES.get(long['symbol'], long['symbol'])
+          symbol = f'{name}/USD [{backing}-{self.network.collateral}]'
+          pools[symbol] = Pool(
+            symbol=symbol,
+            address=row['marketToken'],
+            index_token=row['indexToken'],
+            long_token=row['longToken'],
+            short_token=row['shortToken'],
+            decimals=index['decimals'],
+          )
+      return pools
+
+    pool = (await self.reads.read('chain_pools', fetch, ttl=POOLS_TTL)).get(symbol)
+    if pool is None:
+      raise ValueError(f'GMX has no market {self.market_id(symbol)!r}')
+    return pool
+
+  async def pool(self, symbol: str) -> Pool:
+    """One market by symbol, from the chain when GMX's API does not answer.
+
+    Raises:
+      ValueError: The exchange has no such market.
+    """
+    try:
+      return await self.market(symbol)
+    except Error as error:
+      log.warning("GMX's API did not list its markets, reading the chain: %s", error)
+      return await self.chain_pool(symbol)
 
   async def listings(self) -> Mapping[str, Listing]:
     """The markets of the exchange by address."""

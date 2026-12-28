@@ -20,7 +20,8 @@ from tribulnation.sdk.core import (
 
 from ..core import Shared, wrap_exceptions
 from ..sent import LIFETIME
-from . import lookup, prepare
+from . import lookup, prepare, transactions
+from .common import Route
 from .fee import check_fee, fee_of
 
 log = logging.getLogger(__name__)
@@ -29,11 +30,12 @@ CANCEL_WAIT = 30.0
 """Seconds a cancel may take to show on the chain: GMX delays it on purpose."""
 
 
-async def cancel_order(shared: Shared, symbol: str, *, id: str) -> object:
+async def cancel_order(shared: Shared, symbol: str, *, id: str, route: Route) -> object:
   """Cancel a limit or stop order, and wait until it is: GMX first takes the request, and
   drops the order seconds later. The errors are those of `GMXPerpMarket.cancel_order`."""
   shared.require_key()
-  listing = await shared.market(symbol)
+  own = route == 'rpc'
+  pool = await (shared.chain_pool if own else shared.market)(symbol)
   waiting = any(
     sent.key == id and sent.end is None and sent.placement.symbol == symbol
     for sent in shared.sent.values()
@@ -41,7 +43,7 @@ async def cancel_order(shared: Shared, symbol: str, *, id: str) -> object:
   kinds = [
     row['order']['numbers']['orderType']
     for row in await shared.orders()
-    if row['orderKey'] == id and row['order']['addresses']['market'] == listing.address
+    if row['orderKey'] == id and row['order']['addresses']['market'] == pool.address
   ]
   if not kinds and waiting:
     waiting = await lookup.end_of(shared, id) is None
@@ -51,12 +53,15 @@ async def cancel_order(shared: Shared, symbol: str, *, id: str) -> object:
       'executes or cancels it by itself, normally in seconds'
     )
   if not kinds:
-    if await lookup.just_created(shared, listing, id):
+    if await lookup.just_created(shared, pool, id):
       raise ApiError(
         f'GMX order {id} is seconds old and not among the open ones: the node may not '
         'show it yet, or it just ended. Nothing was sent, try again'
       )
     raise OrderNotFound(f'GMX has no open order {id} on {shared.market_id(symbol)}')
+  if own:
+    await transactions.send_cancel(shared, id)
+    return await wait_cancelled(shared, id)
   try:
     await send_cancel(shared, id)
   except BadRequest as error:
@@ -134,7 +139,9 @@ async def wait_cancelled(shared: Shared, id: str) -> object:
     await asyncio.sleep(lookup.POLL)
 
 
-async def cancel_open_orders(shared: Shared, symbol: str) -> Sequence[object]:
+async def cancel_open_orders(
+  shared: Shared, symbol: str, *, route: Route
+) -> Sequence[object]:
   """Cancel every limit and stop order on a market. A market order is left to end by
   itself, and logged.
 
@@ -143,7 +150,8 @@ async def cancel_open_orders(shared: Shared, symbol: str) -> Sequence[object]:
       errors, `OrderNotFound` is raised only when there is no other: that order is gone.
   """
   shared.require_key()
-  address = (await shared.market(symbol)).address
+  own = route == 'rpc'
+  address = (await (shared.chain_pool if own else shared.market)(symbol)).address
   kinds = {
     row['orderKey']: row['order']['numbers']['orderType']
     for row in await shared.orders()
@@ -154,7 +162,7 @@ async def cancel_open_orders(shared: Shared, symbol: str) -> Sequence[object]:
       log.warning('GMX market order %s is left to end by itself', key)
   results = await asyncio.gather(
     *(
-      cancel_order(shared, symbol, id=key)
+      cancel_order(shared, symbol, id=key, route=route)
       for key, kind in kinds.items()
       if kind in lookup.RESTING_ORDERS
     ),

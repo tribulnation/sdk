@@ -15,6 +15,7 @@ from typed_gmx.schemas import ContractPosition
 from tribulnation.sdk.core import (
   ApiError,
   BadRequest,
+  Error,
   MissingData,
   OpenInterestCapped,
   OrderRejected,
@@ -22,8 +23,9 @@ from tribulnation.sdk.core import (
 from tribulnation.sdk.market import OrderState
 
 from ..core import Shared
-from ..network import Listing
-from ..sent import LAG, LIFETIME, Placement, Sent
+from ..network import Pool
+from ..sent import ID_MARK, LAG, LIFETIME, Placement, Sent
+from . import transactions
 from .account import one_position
 from .history import INCREASES
 
@@ -43,8 +45,6 @@ CAPPED = (
   'InsufficientReserveForOpenInterest',
 )
 """The contract errors that mean the market has no room."""
-ID_MARK = '0x' + b'apisdk'.hex()
-"""What comes before the request ID in an order's data."""
 
 
 def request_id_of(row: AccountOrder) -> str | None:
@@ -73,12 +73,16 @@ def track(shared: Shared, sent: Sent):
   shared.sent[id] = sent
 
 
-async def find_sent(shared: Shared, placement: Placement) -> Sent | None:
-  """The order already signed for a client order ID, by this client or by an earlier one;
-  `None` when there is no trace of one.
+async def find_sent(
+  shared: Shared, placement: Placement, *, slot: transactions.Slot | None
+) -> Sent | None:
+  """The order already signed for a client order ID, by this client or by an earlier one,
+  whatever its route; `None` when there is no trace of one. `slot` is the number that a new
+  transaction would take, and `None` for an order that GMX's API would send.
 
   Raises:
     ValueError: The ID is another order's.
+    Error: A read failed, so that there may be one.
   """
   sent = shared.sent.get(placement.client_id)
   if sent is not None:
@@ -87,16 +91,28 @@ async def find_sent(shared: Shared, placement: Placement) -> Sent | None:
     return sent
   request_id = placement.request_id(shared.require_key())
   now = datetime.now(timezone.utc)
-  for row in await shared.orders():
-    id = request_id_of(row)
-    if id == request_id:
-      return adopt(shared, placement, request_id, deadline=now, key=row['orderKey'])
-    elif id is not None and id[:16] == request_id[:16]:
-      raise taken(placement)
+  made = {request_id_of(row): row['orderKey'] for row in await shared.orders()}
+  # The API does not know the orders of the other route.
+  until = await transactions.last_block(shared) if slot is None else slot.block
+  made.update(await transactions.past_orders(shared, until=until))
+  if request_id in made:
+    return adopt(shared, placement, request_id, deadline=now, key=made[request_id])
+  elif any(id is not None and id[:16] == request_id[:16] for id in made):
+    raise taken(placement)
+  api_until = shared.started + LIFETIME + LAG
+  if slot is not None and now > api_until:
+    return None
   try:
     status = await shared.call(lambda: shared.client.api.orders.txns.status(request_id))
   except BadRequest:
     log.debug('GMX has no order with the request ID %s', request_id)
+  except Error as error:
+    if slot is None:
+      raise
+    raise ApiError(
+      f"GMX's API does not answer ({error}), and an order given to it before this client "
+      f'started can get on the chain until {api_until:%H:%M:%S} UTC. Try again then'
+    ) from error
   else:
     deadline = status['createdAt'] + LIFETIME
     return adopt(shared, placement, request_id, deadline=deadline, key=None)
@@ -129,7 +145,9 @@ async def refresh(shared: Shared, sent: Sent):
   Raises:
     ApiError: GMX has several orders for it.
   """
-  if sent.key is None:
+  if sent.key is None and sent.transaction is not None:
+    await transactions.follow(shared, sent, sent.transaction)
+  elif sent.key is None:
     sent.key = await find_key(shared, sent)
   if sent.key is not None:
     sent.signed = None
@@ -183,7 +201,7 @@ async def end_of(shared: Shared, key: str) -> TradeAction | None:
   return next((row for row in await events_of(shared, key) if is_end(row)), None)
 
 
-async def just_created(shared: Shared, listing: Listing, key: str) -> bool:
+async def just_created(shared: Shared, pool: Pool, key: str) -> bool:
   """Whether GMX's indexer has an order of the wallet on this market as open, and so new
   that a node may not show it yet."""
   events = await events_of(shared, key)
@@ -192,7 +210,7 @@ async def just_created(shared: Shared, listing: Listing, key: str) -> bool:
   first = events[-1]
   return (
     first['account'].lower() == shared.require_address().lower()
-    and first['marketAddress'] == listing.address
+    and first['marketAddress'] == pool.address
     and datetime.now(timezone.utc) - first['timestamp'] <= LAG
   )
 
@@ -214,9 +232,12 @@ def rejection_of(sent: Sent, end: TradeAction) -> OrderRejected | None:
     )
 
 
-async def settled_position(shared: Shared, listing: Listing) -> ContractPosition | None:
+async def settled_position(
+  shared: Shared, pool: Pool, *, slot: transactions.Slot | None
+) -> ContractPosition | None:
   """The wallet's position on a market, once no order can change it: neither one of this
-  client nor another market order of the wallet.
+  client nor another market order of the wallet. One whose transaction has the number of
+  `slot` can not: if it is mined, the new one is not.
 
   Raises:
     ApiError: One is still unresolved after `SETTLE_WAIT`, and nothing was sent.
@@ -228,18 +249,18 @@ async def settled_position(shared: Shared, listing: Listing) -> ContractPosition
     orders, positions = await asyncio.gather(
       shared.orders(), shared.positions(ttl=None)
     )
-    own = [s for s in shared.sent.values() if s.placement.symbol == listing.symbol]
-    unresolved = [str(sent) for sent in own if not sent.settled]
+    own = [s for s in shared.sent.values() if s.placement.symbol == pool.symbol]
+    unresolved = [str(s) for s in own if not s.settled and not in_slot(s, slot)]
     ended = {sent.key for sent in own if sent.end is not None}
     unresolved += [
       f'GMX order {row["orderKey"]}'
       for row in orders
       if row['order']['numbers']['orderType'] in MARKET_ORDERS
-      and row['order']['addresses']['market'] == listing.address
+      and row['order']['addresses']['market'] == pool.address
       and row['orderKey'] not in ended
     ]
     try:
-      position = one_position(shared, listing, positions)
+      position = one_position(shared, pool, positions)
     except NotImplementedError as error:
       raise OrderRejected(
         f"{error}: close it on GMX's app first. Nothing was sent"
@@ -250,13 +271,20 @@ async def settled_position(shared: Shared, listing: Listing) -> ContractPosition
       unresolved = ['The last fill is not in the position yet']
     if loop.time() > end:
       raise ApiError(
-        f'An earlier order on {shared.market_id(listing.symbol)} is unresolved: '
+        f'An earlier order on {shared.market_id(pool.symbol)} is unresolved: '
         f'{", ".join(unresolved)}. Nothing was sent'
       )
     await asyncio.sleep(POLL)
     for sent in own:
       if not sent.settled:
         await refresh(shared, sent)
+
+
+def in_slot(sent: Sent, slot: transactions.Slot | None) -> bool:
+  """Whether an order can only be made in place of the transaction that takes a slot."""
+  own = sent.transaction
+  taken = own is not None and slot is not None and own.nonce == slot.nonce
+  return taken and sent.key is None
 
 
 def shows_last_fill(own: Sequence[Sent], position: ContractPosition | None) -> bool:
@@ -278,7 +306,7 @@ def shows_last_fill(own: Sequence[Sent], position: ContractPosition | None) -> b
     return changed >= last['timestamp']
 
 
-def state_of_sent(listing: Listing, sent: Sent, key: str) -> OrderState:
+def state_of_sent(pool: Pool, sent: Sent, key: str) -> OrderState:
   """An order of this client, as it was asked for."""
   placement = sent.placement
   if sent.end is None:
@@ -291,11 +319,11 @@ def state_of_sent(listing: Listing, sent: Sent, key: str) -> OrderState:
       details={'client_order_id': placement.client_id, 'request_id': sent.request_id},
     )
   else:
-    state = state_of_event(listing, sent.end)
+    state = state_of_event(pool, sent.end)
     return replace(state, price=placement.price, qty=placement.qty)
 
 
-def state_of_event(listing: Listing, event: TradeAction) -> OrderState:
+def state_of_event(pool: Pool, event: TradeAction) -> OrderState:
   """An order from the last thing that happened to it. The size of one that reduces is only
   known once it filled: GMX has it in USD, and for "all of it" a number without meaning."""
   opens = event['orderType'] in INCREASES
@@ -307,9 +335,9 @@ def state_of_event(listing: Listing, event: TradeAction) -> OrderState:
     size = (event['sizeDeltaUsd'] or 0) // price
   return OrderState(
     id=event['orderKey'],
-    price=listing.price(price),
-    qty=listing.qty(side * size),
-    filled_qty=listing.qty(side * tokens),
+    price=pool.price(price),
+    qty=pool.qty(side * size),
+    filled_qty=pool.qty(side * tokens),
     active=not is_end(event),
     details=event,
   )
@@ -317,11 +345,11 @@ def state_of_event(listing: Listing, event: TradeAction) -> OrderState:
 
 async def query_order(shared: Shared, symbol: str, *, id: str) -> OrderState | None:
   """An order on a market by its key, open or done; `None` when GMX has none."""
-  address, listing = shared.require_address(), await shared.market(symbol)
+  address, pool = shared.require_address(), await shared.pool(symbol)
   for sent in list(shared.sent.values()):
     if sent.key == id and sent.placement.symbol == symbol:
       await refresh(shared, sent)
-      return state_of_sent(listing, sent, id)
+      return state_of_sent(pool, sent, id)
   events = await events_of(shared, id)
   end = next((row for row in events if is_end(row)), None)
   if end is None:
@@ -333,26 +361,26 @@ async def query_order(shared: Shared, symbol: str, *, id: str) -> OrderState | N
   if (
     last is not None
     and last['account'].lower() == address.lower()
-    and last['marketAddress'] == listing.address
+    and last['marketAddress'] == pool.address
   ):
-    return state_of_event(listing, last)
+    return state_of_event(pool, last)
 
 
 async def open_orders(shared: Shared, symbol: str) -> Sequence[OrderState]:
   """The wallet's waiting and resting orders on a market, from the chain."""
-  listing = await shared.market(symbol)
+  pool = await shared.pool(symbol)
   orders, positions = await asyncio.gather(shared.orders(), shared.positions(ttl=None))
   return [
-    state_of(shared, listing, row, positions)
+    state_of(shared, pool, row, positions)
     for row in orders
-    if row['order']['addresses']['market'] == listing.address
+    if row['order']['addresses']['market'] == pool.address
     and row['order']['numbers']['orderType'] in (*MARKET_ORDERS, *RESTING_ORDERS)
   ]
 
 
 def state_of(
   shared: Shared,
-  listing: Listing,
+  pool: Pool,
   row: AccountOrder,
   positions: Sequence[ContractPosition],
 ) -> OrderState:
@@ -367,7 +395,7 @@ def state_of(
   opens = numbers['orderType'] in INCREASES
   price = numbers['triggerPrice'] or numbers['acceptablePrice']
   if not price:
-    id = shared.market_id(listing.symbol)
+    id = shared.market_id(pool.symbol)
     raise MissingData(
       f'GMX order {row["orderKey"]} on {id} has no price', market_id=id, field='price'
     )
@@ -377,7 +405,7 @@ def state_of(
     tokens = 0
     for position in positions:
       same = (
-        position['addresses']['market'] == listing.address
+        position['addresses']['market'] == pool.address
         and position['addresses']['collateralToken']
         == order['addresses']['initialCollateralToken']
         and position['flags']['isLong'] == is_long
@@ -388,9 +416,9 @@ def state_of(
         tokens = held['sizeInTokens'] * size // held['sizeInUsd']
   return OrderState(
     id=row['orderKey'],
-    price=listing.price(price),
-    qty=listing.qty(tokens if is_long == opens else -tokens),
-    filled_qty=listing.qty(0),
+    price=pool.price(price),
+    qty=pool.qty(tokens if is_long == opens else -tokens),
+    filled_qty=pool.qty(0),
     active=True,
     details=row,
   )

@@ -32,6 +32,11 @@ class Network:
   """Address of wrapped ETH, which the fee of an order is turned into."""
   rpc_url: str
   """The chain's own public node."""
+  event_emitter: str
+  """GMX's contract that logs every order event."""
+  execution_gas: int
+  """Gas units whose price pays a keeper to execute an order sent through a node, with a
+  margin over GMX's minimum of December 2026. What is not used comes back."""
 
 
 NETWORKS: Mapping[VenueId, Network] = {
@@ -43,6 +48,8 @@ NETWORKS: Mapping[VenueId, Network] = {
     collateral_address='0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
     weth='0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
     rpc_url='https://arb1.arbitrum.io/rpc',
+    event_emitter='0xC8ee91A54287DB53897056e12D9819156D3822Fb',
+    execution_gas=15_000_000,
   ),
   'gmx_testnet': Network(
     chain='arbitrum-sepolia',
@@ -52,9 +59,23 @@ NETWORKS: Mapping[VenueId, Network] = {
     collateral_address='0x3253a335E7bFfB4790Aa4C25C4250d206E9b9773',
     weth='0x980B62Da83eFf3D4576C647993b0c1D7faf17c73',
     rpc_url='https://sepolia-rollup.arbitrum.io/rpc',
+    event_emitter='0xa973c2692C1556E1a3d478e745e9a75624AEDc73',
+    execution_gas=40_000_000,
   ),
 }
 """The chain of each venue."""
+
+INDEX_NAMES = {
+  'BONK': 'kBONK',
+  'FLOKI': 'kFLOKI',
+  'PEPE': 'kPEPE',
+  'SHIB': 'kSHIB',
+  'XAUT': 'XAUT.v1',
+  'XAUT.v2': 'XAUT',
+}
+"""What GMX's API calls an index token, where its oracle has another name."""
+POOL_NAMES = {'ETH': 'WETH', 'USDe': 'USDE', 'WBTC.b': 'BTC'}
+"""The same for the long token of a pool."""
 
 
 def scaled(amount: int, decimals: int) -> Decimal:
@@ -63,28 +84,18 @@ def scaled(amount: int, decimals: int) -> Decimal:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Listing:
-  """A market as GMX lists it."""
+class Pool:
+  """What never changes of a market, all that closing a position on it takes."""
 
-  market: Market
-  config: MarketConfig
+  symbol: str
+  """GMX's name of the market, `ETH/USD [WETH-USDC]`."""
+  address: str
+  """The market token's address, which every GMX service names the market by."""
+  index_token: str
+  long_token: str
+  short_token: str
   decimals: int
   """Decimals of the index token."""
-
-  @property
-  def symbol(self) -> str:
-    """GMX's name of the market, `ETH/USD [WETH-USDC]`."""
-    return self.market['symbol']
-
-  @property
-  def address(self) -> str:
-    """The market token's address, which every GMX service names the market by."""
-    return self.market['marketTokenAddress']
-
-  @property
-  def listed(self) -> bool:
-    """Whether the market takes new orders."""
-    return self.market['isListed'] and not self.config['isDisabled']
 
   def price(self, price: int) -> Decimal:
     """USD per token, from a price in the contracts' format: per smallest unit."""
@@ -93,3 +104,16 @@ class Listing:
   def qty(self, amount: int) -> Decimal:
     """Tokens, from an amount in smallest units."""
     return scaled(amount, self.decimals)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Listing(Pool):
+  """A market as GMX's API lists it."""
+
+  market: Market
+  config: MarketConfig
+
+  @property
+  def listed(self) -> bool:
+    """Whether the market takes new orders."""
+    return self.market['isListed'] and not self.config['isDisabled']

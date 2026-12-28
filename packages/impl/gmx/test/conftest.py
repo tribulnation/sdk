@@ -21,7 +21,7 @@ import pytest_asyncio
 from tribulnation.gmx import GMXMarket, Report, polling
 from tribulnation.gmx.core import Shared
 from tribulnation.gmx.network import NETWORKS, VenueId
-from tribulnation.gmx.market import cancels, depth, lookup, orders
+from tribulnation.gmx.market import cancels, depth, lookup, orders, transactions
 from tribulnation.gmx.market.markets import GMXPerpMarket
 from tribulnation.sdk.util import confirm
 from typed_gmx import GMX
@@ -29,6 +29,7 @@ from typing_extensions import TypeAlias, TypedDict
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
+from .node import Node
 from .wallet import KEY, Wallet
 
 Json: TypeAlias = (
@@ -107,6 +108,8 @@ class Venue:
   """What it answers now; a test edits it."""
   wallet: Wallet = field(default_factory=Wallet)
   """The one wallet there is; a test edits it."""
+  node: Node = field(init=False)
+  """The chain for the wallet's own transactions; a test edits it."""
   failing: dict[str, int] = field(default_factory=dict[str, int])
   """The status of each request it refuses, by method and path; 0 for no answer at all."""
   failing_after: dict[str, int] = field(default_factory=dict[str, int])
@@ -126,6 +129,10 @@ class Venue:
   url: str = ''
   stream_url: str = ''
 
+  def __post_init__(self):
+    """Give the node the wallet."""
+    self.node = Node(wallet=self.wallet)
+
   @property
   def answers(self) -> MainnetAnswers:
     """What Arbitrum answers now, to edit."""
@@ -141,6 +148,10 @@ class Venue:
       recorded = call in self.answers or call == 'GET /v1/markets/book'
     if recorded:
       return 200, self.replay(venue, call, addresses)
+    elif call == 'POST /rpc' and '"eth_call"' not in sent:
+      request = json.loads(sent)
+      reply = self.node.answer(request['method'], request['params'])
+      return 200, {'jsonrpc': '2.0', 'id': 1, **reply}
     else:
       return self.wallet.answer(call, sent)
 
@@ -293,6 +304,8 @@ def quick(monkeypatch: pytest.MonkeyPatch):
   monkeypatch.setattr(lookup, 'POLL', 0.01)
   monkeypatch.setattr(lookup, 'SETTLE_WAIT', 0.2)
   monkeypatch.setattr(orders, 'CREATE_WAIT', 0.2)
+  monkeypatch.setattr(transactions, 'POLL', 0.01)
+  monkeypatch.setattr(transactions, 'MINE_WAIT', 0.2)
   monkeypatch.setattr(cancels, 'CANCEL_WAIT', 0.2)
   monkeypatch.setattr(confirm, 'FIRST_POLL', timedelta(milliseconds=5))
 
@@ -337,6 +350,12 @@ async def eth(gmx: GMXMarket) -> GMXPerpMarket:
 def wallet(venue: Venue) -> Wallet:
   """The wallet of `trader`."""
   return venue.wallet
+
+
+@pytest.fixture
+def node(venue: Venue) -> Node:
+  """The node of `trader`."""
+  return venue.node
 
 
 @pytest_asyncio.fixture
