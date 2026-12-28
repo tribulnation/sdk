@@ -201,6 +201,15 @@ pypi = "https://pypi.org/project/tribulnation-pacifica/"
 icon = "https://catalogue.tribulnation.com/icons/platform/pacifica.svg"
 
 [[venues]]
+slug = "backpack"
+name = "Backpack"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/backpack"
+pypi = "https://pypi.org/project/tribulnation-backpack/"
+icon = "https://catalogue.tribulnation.com/icons/asset/backpack.svg"
+
+[[venues]]
 slug = "evedex"
 name = "EVEDEX"
 tier = "development"

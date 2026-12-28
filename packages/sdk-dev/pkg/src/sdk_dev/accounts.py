@@ -48,6 +48,7 @@ CREDENTIAL_OVERRIDES = {
     'address': '$PACIFICA_ADDRESS',
     'private_key': '$PACIFICA_PRIVATE_KEY',
   },
+  'backpack': {'api_secret': '$BACKPACK_API_SECRET'},
   'bitstamp': {
     'api_key': '$BITSTAMP_API_KEY',
     'api_secret': '$BITSTAMP_API_SECRET',
@@ -106,6 +107,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
   from tribulnation.sdk.impl.accounts import (
     BaseAccount,
     Aster,
+    Backpack,
     Binance,
     Bingx,
     Bit2Me,
@@ -156,6 +158,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'risex': Risex,
     'edgex': Edgex,
     'pacifica': Pacifica,
+    'backpack': Backpack,
     'evedex': Evedex,
     'okx': Okx,
     'gate': Gate,

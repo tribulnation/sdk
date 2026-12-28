@@ -30,6 +30,10 @@ secret_key = "$BITGET_UTA_SECRET_KEY"
 passphrase = "$BITGET_UTA_PASSPHRASE"
 uta = true
 
+[accounts.backpack]
+venue = "backpack"
+api_secret = "$BACKPACK_API_SECRET"
+
 # Public, no keys: Bitstamp qualifies public-only, so release evidence holds no private data.
 [accounts.bitstamp]
 venue = "bitstamp"

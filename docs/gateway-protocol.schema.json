@@ -2096,6 +2096,7 @@
           "enum": [
             "aster",
             "aster_testnet",
+            "backpack",
             "binance",
             "bingx",
             "bingx_testnet",
@@ -3588,6 +3589,7 @@
           "enum": [
             "aster",
             "aster_testnet",
+            "backpack",
             "binance",
             "bingx",
             "bingx_testnet",

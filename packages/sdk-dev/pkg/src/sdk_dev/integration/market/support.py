@@ -119,6 +119,10 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
     CandleCase(market_id='perp:BTC', page=4000),
     CandleCase(market_id='spot:SOL-USDC', page=4000),
   ],
+  'backpack': [
+    CandleCase(market_id='perp:BTC_USDC_PERP', page=2000),
+    CandleCase(market_id='spot:BTC_USDC', page=2000),
+  ],
   # One request serves up to 100,000 candles, so the hourly window fits one page.
   'evedex': [CandleCase(market_id='perp:BTCUSD', page=None)],
   'okx': [

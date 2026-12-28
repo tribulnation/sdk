@@ -8,6 +8,7 @@ from tribulnation.sdk.market import TradingVenue
 from tribulnation.sdk.impl.accounts import (
   Account,
   Aster,
+  Backpack,
   Binance,
   Bingx,
   Bit2Me,
@@ -38,6 +39,7 @@ from tribulnation.sdk.impl.accounts import (
 )
 from tribulnation.sdk.impl.factories import (
   aster,
+  backpack,
   binance,
   bingx,
   bit2me,
@@ -155,6 +157,10 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.pacifica.market`."""
     return pacifica.market(account, id)
 
+  def backpack(self, account: Backpack, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.backpack.market`."""
+    return backpack.market(account, id)
+
   def evedex(self, account: Evedex, id: str) -> TradingVenue:
     """Build this venue's Market surface; see `factories.evedex.market`."""
     return evedex.market(account, id)
@@ -228,6 +234,8 @@ class MarketDispatch:
         return self.ondo_perps(account, id)
       case 'pacifica' | 'pacifica_testnet':
         return self.pacifica(account, id)
+      case 'backpack':
+        return self.backpack(account, id)
       case 'evedex':
         return self.evedex(account, id)
       case 'okx' | 'okx_testnet':
