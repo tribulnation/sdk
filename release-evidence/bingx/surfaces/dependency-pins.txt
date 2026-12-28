@@ -1,5 +1,5 @@
 annotated-doc==0.0.7
-annotated-types==0.8.0
+annotated-types==0.9.0
 anyio==4.16.0
 attrs==26.1.0
 certifi==2026.11.20
@@ -48,7 +48,7 @@ traitlets==5.16.1
 tribulnation-catalogue==0.6.0
 typed-bingx==0.2.0
 typed-core==0.17.0
-typer==0.30.1
+typer==0.30.2
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 websockets==17.4
