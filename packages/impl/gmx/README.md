@@ -17,7 +17,7 @@ Arbitrum, built on `typed-gmx`. Install with `pip install tribulnation-gmx`, or 
 `pip install 'tribulnation-sdk[gmx]'`.
 
 **Orders have run on GMX's testnet only, with small sizes. None has been placed on Arbitrum itself.**
-Market data is tested on both. Start with a small order.
+Market data is tested on both. Start on the testnet, or with a small order.
 
 ```python
 from tribulnation.gmx import GMXMarket
@@ -46,22 +46,47 @@ Before the first order:
    open and 0.42 to close, whatever the size, plus 0.04% or 0.06% of the size. **Without USDC in
    the wallet you cannot close.** Part of the fee comes back as WETH and ETH, which stay in the
    wallet.
-3. Give every order your own `client_order_id`, so that you can retry it.
+
+Opening needs a leverage first. `price` is the worst price you accept:
+
+```python
+from datetime import timedelta
+from decimal import Decimal
+
+await market.set_leverage(Decimal(5))
+order = {'type': 'MARKET', 'qty': 0.05, 'price': 1610, 'client_order_id': my_id}
+response = await market.place_order(order, confirm=timedelta(seconds=30))
+```
+
+**Give every order a `client_order_id` of your own, and save it with the order.** After a
+`NetworkError` the order may still execute: place exactly the same order again with the same id,
+and it cannot execute twice. `OrderRejected` means that nothing filled.
 
 What it covers:
 
 1. One exchange, `arbitrum-usdc`, with market ids like `arbitrum-usdc:ETH/USD [WETH-USDC]`: GMX's
-   name, with its pool. Only pools with USDC as their short token.
+   name, with its pool. Only pools with USDC as their short token. An asset can have several, each
+   with its own position.
 2. Public data: discovery, rules, the last fill as ticker, index and open interest, the room left
    on each side, and GMX's price impact as an order book (`depth`, `depth_stream`). It is
    indicative and for opening: nobody's orders rest there. The testnet has none. No candles or
    funding: longs and shorts pay different rates, which are in `rules().details`.
 3. Account: fees, positions, open orders, order queries, fills (history and stream), and the USDC
    the wallet can spend.
-4. Trading: `MARKET` orders. An order against a position closes it, and none fills worse than its
-   price. That price does not cover the swap of a long's profit into USDC, which has no limit. In
-   an unbalanced pool a close can be refused, at any size and price, until other traders
+4. Trading: `MARKET` orders, and cancels of limit and stop orders placed elsewhere. An order
+   against a position closes it and never opens the other side. With
+   `settings={'gmx': {'reduce_only': True}}` it only closes. An order that would pay more than `max_order_fee`, 2 USDC by default, to be
+   sent and executed is refused, closes included.
+
+Two risks to know before you open:
+
+1. **No order fills worse than its price, but that does not cover the swap of a long's profit into
+   USDC**, which has no limit.
+2. **In an unbalanced pool a close can be refused**, at any size and price, until other traders
    even it out.
+
+Not served: placing limit orders, candles, funding history, approvals, adding or removing
+collateral, and GMX on Avalanche and MegaETH.
 
 `Report` snapshots one wallet by address:
 
@@ -72,5 +97,5 @@ async with Report.new(address='0x…') as report:
   record = await report.snapshot()
 ```
 
-See [GMX Market](../../../docs/market/implementations/gmx.md) for the setup, what an order costs,
+See [GMX Market](https://github.com/tribulnation/sdk/blob/main/docs/market/implementations/gmx.md) for the setup, what an order costs,
 account configuration through `MarketSDK` and venue-specific semantics.

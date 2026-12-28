@@ -144,6 +144,14 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
     CandleCase(market_id='spot:BTC/USD', page=1000),
     CandleCase(market_id='perp:BTC/USD-PERP', page=1000),
   ],
+  'gate': [
+    CandleCase(market_id='spot:BTC_USDT', page=1000),
+    CandleCase(market_id='perp:BTC_USDT', page=2000),
+  ],
+  'gate_testnet': [
+    CandleCase(market_id='spot:BTC_USDT', page=1000),
+    CandleCase(market_id='perp:BTC_USDT', page=2000),
+  ],
   'gmx': [
     CandleCase(market_id='arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', page=None)
   ],

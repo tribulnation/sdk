@@ -138,6 +138,6 @@ market data only.
 
 ---
 
-← [EVEDEX Market](evedex.md) · **Next:** [GMX Market](gmx.md) →
+← [EVEDEX Market](evedex.md) · **Next:** [Gate Market](gate.md) →
 
 <!-- /next -->

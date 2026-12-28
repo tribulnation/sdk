@@ -346,6 +346,6 @@ One read after a fill failed, because the testnet's public node answered an erro
 
 ---
 
-← [Extended Market](extended.md) · **Next:** [GRVT Market](grvt.md) →
+← [Gate Market](gate.md) · **Next:** [GRVT Market](grvt.md) →
 
 <!-- /next -->
