@@ -1,6 +1,6 @@
 # tribulnation-gmx 0.1.0
 
-First release. Requires SDK >=5.1.0,<6 and typed-gmx >=0.1.0.
+First release. Requires SDK >=5.0.0,<6 and typed-gmx >=0.1.0.
 
 1. Market: GMX's perpetuals on Arbitrum whose pool has USDC as its short token, exchange
    `arbitrum-usdc` (support `partial`), and its testnet as `gmx_testnet`. Market data needs no
@@ -31,5 +31,5 @@ First release. Requires SDK >=5.1.0,<6 and typed-gmx >=0.1.0.
    is indicative, and the testnet has none.
 7. No candles or funding: longs and shorts pay different rates, which are in `rules().details`.
 8. Report: `snapshot()` from the wallet's address, without its ETH.
-9. The `gmx` account of `MarketSDK`, the `gmx` key of `Settings` and the `gmx` extra come with the
-   SDK release after 5.1.0.
+9. `GMXMarket` works with SDK 5.0.0 and later. The `gmx` account of `MarketSDK`, the `gmx` key of
+   `Settings` and the `gmx` extra need an SDK release later than 5.2.0.
