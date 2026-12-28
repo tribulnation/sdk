@@ -10,5 +10,5 @@ First working release. Requires typed-backpack >=0.2.0.
 3. Leverage is one setting for the whole account, so `set_leverage` is not supported.
 4. Report: `snapshot()` of one account.
 5. Only cross margin is supported, not isolated positions.
-6. Market data is verified live. Account reads, orders, the fills stream and the report
-   have not been tried on a real account yet.
+6. Market data, account reads, orders, the fills stream and the report's snapshot are
+   verified live. Funding payments have not been seen on a real account yet.

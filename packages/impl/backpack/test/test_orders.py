@@ -34,9 +34,9 @@ ORDER: Order = {'type': 'LIMIT', 'qty': 1, 'price': 1}
 SYMBOL = 'SOL_USDC_PERP'
 
 
-def refusal(status: int, code: str) -> Exception:
+def refusal(status: int, code: str, message: str = 'refused') -> Exception:
   """The exception the client raises for an error of Backpack's."""
-  return unclear(status, json.dumps({'code': code, 'message': 'refused'}))
+  return unclear(status, json.dumps({'code': code, 'message': message}))
 
 
 def unclear(status: int, body: str) -> Exception:
@@ -234,6 +234,12 @@ async def test_cancel_order():
   assert await market.cancel_order('5') is None
   orders.cancel.side_effect = refusal(404, 'RESOURCE_NOT_FOUND')
   with pytest.raises(OrderNotFound):
+    await market.cancel_order('5')
+  orders.cancel.side_effect = refusal(400, 'INVALID_CLIENT_REQUEST', 'Order not found')
+  with pytest.raises(OrderNotFound):
+    await market.cancel_order('5')
+  orders.cancel.side_effect = refusal(400, 'INVALID_CLIENT_REQUEST')
+  with pytest.raises(BadRequest):
     await market.cancel_order('5')
   orders.cancel.side_effect = unclear(404, 'Not Found')
   with pytest.raises(ApiError) as caught:

@@ -22,6 +22,8 @@ from .common import signed
 
 NOT_FOUND = 'RESOURCE_NOT_FOUND'
 """The code of an order that is not open."""
+ENDED = ('INVALID_CLIENT_REQUEST', 'Order not found')
+"""The code and message of a cancel of an order that already ended."""
 REFUSED = frozenset(
   (
     'ACCOUNT_DEACTIVATED',
@@ -149,7 +151,7 @@ async def cancel_order(shared: Shared, symbol: str, id: str) -> OrderRow | None:
     try:
       return await shared.client.order.cancel({'symbol': symbol, 'orderId': id})
     except ClientApiError as exc:
-      if exc.code == NOT_FOUND:
+      if exc.code == NOT_FOUND or exc.args[:2] == ENDED:
         raise OrderNotFound(*exc.args) from exc
       raise
 

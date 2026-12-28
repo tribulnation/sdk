@@ -67,9 +67,9 @@ and serves market data only.
 - `LIMIT` rests until cancelled, `POST_ONLY` never takes, and `MARKET` is an
   immediate-or-cancel limit at `price`: Backpack's own market order is bounded by a
   slippage, not a price. `filled_qty` is what filled at once.
-- `settings={'backpack': {'reduce_only': True}}` makes a perpetual order reduce-only. On
-  spot, and for any other `backpack` setting, it raises `ValueError` before anything is
-  sent.
+- `settings={'backpack': {'reduce_only': True}}` makes a perpetual order reduce-only.
+  Backpack refuses one larger than the position, instead of cutting it down. On spot, and
+  for any other `backpack` setting, it raises `ValueError` before anything is sent.
 - `client_order_id` must be a whole number below 2^32.
 - A documented refusal, such as `INSUFFICIENT_FUNDS`, raises `OrderRejected`, nothing
   resting; so does an order meant to rest that Backpack expires on arrival. After a timeout, a server error or an answer Backpack does not document, the
@@ -94,8 +94,9 @@ and serves market data only.
 - Spot `balances` count what orders lock, what is staked and what is lent in `total`, and
   only what is available in `free`. What the account owes is not subtracted; the report
   shows it as a negative balance.
-- Market data is verified live (2026-12-27). Account reads, orders, cancels, the fills
-  stream and the report have not been tried on a real account yet.
+- Market data (2026-12-27) and account reads, orders, cancels, the fills stream and the
+  report's snapshot (2026-12-28, small ETH orders) are verified live. Funding payments
+  have not been seen on a real account yet.
 
 <!-- next -->
 

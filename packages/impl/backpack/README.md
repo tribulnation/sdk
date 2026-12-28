@@ -48,8 +48,8 @@ Pass the secret explicitly: no variable is read here.
 7. Leverage is one setting for the whole account: `leverage()` reads it, and `set_leverage`
    is not supported.
 
-Market data is verified live. Account reads, orders, the fills stream and the report have
-not been tried on a real account yet.
+Market data, account reads, orders, the fills stream and the report's snapshot are verified
+live. Funding payments have not been seen on a real account yet.
 
 `Report` snapshots one account: every asset it holds, lends or owes, and its open
 positions.
