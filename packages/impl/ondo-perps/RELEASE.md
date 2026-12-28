@@ -11,4 +11,4 @@ supported. Requires SDK >=5.0.0,<6 and typed-ondo-perps >=0.1.0.
    and margin were checked on the sandbox only (2026-12-27). Not seen yet: a maker fill.
 4. Books hold at most 100 levels a side.
 5. `OndoPerpsMarket` works with SDK 5.0.0. The `ondo-perps` account of `MarketSDK`, the typed
-   `ondo-perps` settings and the `ondo-perps` extra need an SDK release later than 5.2.0.
+   `ondo-perps` settings and the `ondo-perps` extra need SDK 5.3.0 or later.
