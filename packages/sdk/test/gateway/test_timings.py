@@ -6,9 +6,11 @@ from decimal import Decimal
 from pathlib import Path
 from typing_extensions import Any
 import asyncio
+import gc
 import logging
 import re
 import time
+import weakref
 
 from aiohttp import web
 import pytest
@@ -227,3 +229,36 @@ async def test_a_market_that_fails_to_load_is_counted(
     with pytest.raises(Exception, match='down'):
       await place(sdk, ORDER)
   assert caplog.messages[0].startswith('unresolved place_order POST_ONLY n=1 failed=1')
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('cancel', [False, True])
+async def test_a_failed_call_is_freed_at_once(cancel: bool):
+  freed: list[weakref.ref[FakeMarket]] = []
+  answer = asyncio.get_running_loop().create_future()
+
+  async def call():
+    """Wait for an answer that never comes, holding a market."""
+    market = FakeMarket()
+    freed.append(weakref.ref(market))
+    await answer
+
+  async def run():
+    """Time the call."""
+    await timings.Watched(call(), timings.Timing(0))
+
+  gc.disable()
+  try:
+    task = asyncio.create_task(run())
+    await asyncio.sleep(0)
+    if cancel:
+      task.cancel()
+    else:
+      answer.set_exception(ValueError('refused'))
+    await asyncio.wait([task])
+    assert task.cancelled() if cancel else isinstance(task.exception(), ValueError)
+    del task, answer
+    await asyncio.sleep(0)
+    assert freed[0]() is None
+  finally:
+    gc.enable()

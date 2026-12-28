@@ -107,7 +107,7 @@ class Watched(Generic[T]):
         if back - left > longest:
           longest, timing.sent, timing.answered = back - left, left, back
     finally:
-      error = None  # it would keep the call's frames alive
+      waited_on = error = None  # they would keep the call's frames alive
       if not longest:  # it never waited, so there is no venue part
         timing.sent = timing.answered = clock()
 
