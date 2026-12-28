@@ -86,6 +86,7 @@ raises, rather than quietly placing a different order.
   `depth` is `None`); OKX the `ts` of the snapshot or message on REST and WS; BingX
   the time of the snapshot or message on REST and WS; Gate the time of the response or
   message on REST and WS; Pacifica the snapshot time `t` on
+  REST and WS; GMX the time of the oldest price behind the book, in whole seconds, on
   REST and WS; Backpack the snapshot `timestamp` on REST and the engine time `T` on WS;
   Ondo Perps the book time on REST and WS; dYdX and edgeX never set it.
   Derived books (`limit`, `with_fees`, `scaled`, `copy`) keep it, `merge` takes the oldest input's, and `update` takes the diff's.

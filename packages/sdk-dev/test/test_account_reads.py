@@ -22,6 +22,7 @@ from tribulnation.sdk.impl.accounts import (
   Risex,
   Evedex,
   GTrade,
+  GMX,
 )
 from tribulnation.sdk.market import (
   Balance,
@@ -72,6 +73,9 @@ def clean_env(monkeypatch: pytest.MonkeyPatch):
     'GTRADE_AGENT_PRIVATE_KEY',
     'GTRADE_API_KEY',
     'GTRADE_RPC_URL',
+    'GMX_ADDRESS',
+    'GMX_PRIVATE_KEY',
+    'GMX_RPC_URL',
   ):
     monkeypatch.delenv(name, raising=False)
   return monkeypatch
@@ -148,6 +152,18 @@ def test_gtrade_modes_follow_the_strongest_credential(clean_env: pytest.MonkeyPa
   assert account_mode(GTrade()) == 'token'
   clean_env.setenv('GTRADE_AGENT_PRIVATE_KEY', '0x' + '1' * 64)
   assert account_mode(GTrade()) == 'private'
+
+
+def test_gmx_address_reads_and_the_key_trades(clean_env: pytest.MonkeyPatch):
+  """A GMX address alone serves every account read; the wallet's key trades."""
+  assert account_mode(GMX(public=True)) == 'public'
+  assert account_mode(GMX(address='$A'), resolve=False) == 'address'
+  assert account_mode(GMX(), resolve=False) == 'private'
+  clean_env.setenv('GMX_ADDRESS', '0xA')
+  assert account_mode(GMX(public=True)) == 'address'
+  clean_env.setenv('GMX_PRIVATE_KEY', '0x' + '1' * 64)
+  assert account_mode(GMX(public=True)) == 'address'
+  assert account_mode(GMX()) == 'private'
 
 
 def test_grvt_api_key_reads_as_a_token(clean_env: pytest.MonkeyPatch):

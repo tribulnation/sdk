@@ -32,6 +32,7 @@ methods:
       backpack: One account, with an API secret, with its assets (lent ones included) and open positions at their entry price.
       evedex: The trading balance (USDT without unrealized PnL; positions) and the smart-account wallet, with an API key.
       gtrade: One trader on Arbitrum, read by address, with the USDC in the wallet, in open trades (without unrealized PnL) and in resting orders, and open positions.
+      gmx: One wallet on Arbitrum, read by address, with its USDC and WETH, the collateral of its positions (without unrealized PnL) and of resting orders, and open positions. ETH is not included.
     example:
       accountVenues: [hyperliquid]
       constants:
@@ -58,6 +59,7 @@ methods:
         backpack: {subaccounts: 1, balances: 1}
         evedex: {subaccounts: 2, balances: 2}
         gtrade: {subaccounts: 1, balances: 1}
+        gmx: {subaccounts: 1, balances: 2}
         mexc: {subaccounts: 1, balances: 2}
       callTemplate: |
         sdk = report.venue('{{ accounts[0] }}')

@@ -264,6 +264,15 @@ pypi = "https://pypi.org/project/tribulnation-gate/"
 icon = "https://catalogue.tribulnation.com/icons/platform/gate.svg"
 
 [[venues]]
+slug = "gmx"
+name = "GMX"
+tier = "development"
+repo = "https://github.com/tribulnation/sdk"
+path = "packages/impl/gmx"
+pypi = "https://pypi.org/project/tribulnation-gmx/"
+icon = "https://catalogue.tribulnation.com/icons/asset/gmx.svg"
+
+[[venues]]
 slug = "ondo-perps"
 name = "Ondo Perps"
 tier = "development"

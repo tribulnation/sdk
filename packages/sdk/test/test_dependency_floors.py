@@ -37,6 +37,7 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'gtrade': '0.1.0',
   'bitstamp': '0.2.0',
   'gate': '0.2.0',
+  'gmx': '0.1.0',
 }
 
 NEW_SINCE_SDK_5_1 = {'okx', 'bingx', 'pacifica', 'edgex', 'gtrade', 'backpack'}

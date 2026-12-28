@@ -97,6 +97,11 @@ public = true
 venue = "gtrade"
 public = true
 
+# Public, no keys: GMX qualifies public-only, so release evidence holds no private data.
+[accounts.gmx]
+venue = "gmx"
+public = true
+
 [accounts.hyperliquid]
 venue = "hyperliquid"
 address = "$HYPERLIQUID_ADDRESS"
@@ -228,6 +233,11 @@ venue = "grvt_testnet"
 api_key = "$GRVT_TESTNET_API_KEY"
 private_key = "$GRVT_TESTNET_PRIVATE_KEY"
 trading_account_id = "$GRVT_TESTNET_TRADING_ACCOUNT_ID"
+
+# The testnet wallet's own key, for order checks by hand.
+[accounts.gmx_testnet]
+venue = "gmx_testnet"
+private_key = "$GMX_TESTNET_PRIVATE_KEY"
 
 [accounts.hyperliquid_testnet]
 venue = "hyperliquid_testnet"

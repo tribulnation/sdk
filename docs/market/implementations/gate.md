@@ -251,6 +251,6 @@ at the same time, so keep a batch within that.
 
 ---
 
-← [Extended Market](extended.md) · **Next:** [GRVT Market](grvt.md) →
+← [Extended Market](extended.md) · **Next:** [GMX Market](gmx.md) →
 
 <!-- /next -->

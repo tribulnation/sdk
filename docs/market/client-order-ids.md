@@ -61,6 +61,7 @@ everywhere. Either field is `None` on fills that don't report it:
 | EVEDEX | The order's `id`: `DDDDD:<26 hex>`, days since 2025-07-24 then random hex; generated when none is given | History and stream | History and stream (the order id) |
 | Extended | The order's `id` (`externalId`), not kept unique; 32 hex digits generated | History and stream | History and stream, except on RFQ markets (`None`) |
 | Gate | `text`: `t-` and 1 to 28 of `A-Z a-z 0-9 _ - .`; `t-` and 28 hex digits generated when none is given | History and stream | History and stream |
+| GMX | Any text; the order carries a mark made from it, not the text itself; 32 hex digits generated when none is given | History and stream | Only fills of orders this client placed |
 | GRVT | `client_order_id`: an integer, also the SDK order id | History and stream | History and stream |
 | gTrade | `clientId` when opening; a close sends none, and the client keeps it in memory; 32 hex digits generated | — | — |
 | Hyperliquid | `cloid`: `0x` and 32 hex digits | History and stream | History and stream |

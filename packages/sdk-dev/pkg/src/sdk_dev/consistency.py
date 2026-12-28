@@ -30,8 +30,8 @@ Status = Literal['pass', 'fail', 'unavailable', 'excluded', 'deferred', 'limitat
 
 # Reviewed native ticker quote limitations, by venue and exchange: Bit2Me spot's stale
 # or zero tickers (ADRs 0014/0022), Extended's indicative RFQ tickers (ADR 0048),
-# RISEx's, Pacifica's, gTrade's and Backpack's tickers without a top of book (ADRs
-# 0067/0085/0087/0094),
+# RISEx's, Pacifica's, gTrade's, GMX's and Backpack's tickers without a top of book (ADRs
+# 0067/0085/0087/0093/0094),
 # margin.trade's ticker sides its `l2Book` omits (ADR 0077) and Gate's tickers quoting
 # inside the book's spread (ADR 0095).
 NATIVE_TICKER_SCOPES = frozenset(
@@ -45,6 +45,7 @@ NATIVE_TICKER_SCOPES = frozenset(
     ('backpack', 'spot'),
     ('backpack', 'perp'),
     ('gtrade', 'arbitrum-usdc'),
+    ('gmx', 'arbitrum-usdc'),
     ('gate', 'spot'),
     ('gate', 'perp'),
   }
@@ -52,9 +53,9 @@ NATIVE_TICKER_SCOPES = frozenset(
 RFQ_VENUES = frozenset({'extended'})
 """Venues whose native ticker limitation covers RFQ markets only, read from
 `rules().details['is_rfq']` (ADR 0048)."""
-QUOTELESS_TICKER_VENUES = frozenset({'risex', 'pacifica', 'backpack', 'gtrade'})
+QUOTELESS_TICKER_VENUES = frozenset({'risex', 'pacifica', 'backpack', 'gtrade', 'gmx'})
 """Venues whose native ticker limitation covers missing ticker sides only: their
-tickers publish no best bid or ask (ADRs 0067/0085/0087/0094)."""
+tickers publish no best bid or ask (ADRs 0067/0085/0087/0093/0094)."""
 HIDDEN_LEVEL_VENUES = frozenset({'margin-trade'})
 """Venues whose native ticker limitation covers only ticker sides the book omits: every
 side the book shows must match the ticker (ADR 0077)."""
@@ -227,6 +228,9 @@ NAMESPACE_IDS: dict[tuple[str, str], Callable[[str], bool]] = {
   ('gtrade', 'arbitrum-usdc'): lambda m: bool(
     re.fullmatch(r'arbitrum-usdc:[^:/]+/USD', m)
   ),
+  ('gmx', 'arbitrum-usdc'): lambda m: bool(
+    re.fullmatch(r'arbitrum-usdc:[^:/\s]+/USD \[[^:\s]+-USDC\]', m)
+  ),
   ('mexc', 'perp'): lambda m: bool(re.fullmatch(r'[^_:]+_[^_:]+', m)),
 }
 """Native ID conventions of known product namespaces, by venue and exchange: they tell
@@ -247,7 +251,7 @@ def valid_market_id(
   inventory): any of them is accepted, whatever its kind, with no list of exchanges
   per venue. Known namespaces keep their conventions (`NAMESPACE_IDS`), and other
   exchanges of a venue follow its convention (`VENUE_IDS`), if any. Other venues retain
-  opaque IDs, including the significant colons of Hyperliquid and gTrade.
+  opaque IDs, including the significant colons of Hyperliquid, gTrade and GMX.
 
   Args:
     venue: Venue slug.
@@ -255,17 +259,15 @@ def valid_market_id(
     market: Native market ID.
     exchanges: Exchange IDs the venue reported.
   """
-  if (
-    exchange not in exchanges
-    or not market
-    or market != market.strip()
-    or any(c.isspace() for c in market)
-  ):
+  if exchange not in exchanges or not market or market != market.strip():
+    return False
+  if venue != 'gmx' and any(c.isspace() for c in market):
+    # GMX's symbols have a space before the pool, `ETH/USD [WETH-USDC]`.
     return False
   if market.startswith(f'{venue}:') or (exchange and market.startswith(f'{exchange}:')):
     # Part of the market ID, not SDK qualification: Hyperliquid's HIP-3 symbols, and
-    # gTrade's pairs, which each chain and collateral lists again.
-    if venue not in ('hyperliquid', 'gtrade'):
+    # gTrade's and GMX's markets, which each chain and collateral lists again.
+    if venue not in ('hyperliquid', 'gtrade', 'gmx'):
       return False
   if (rule := NAMESPACE_IDS.get((venue, exchange))) is not None:
     return rule(market)
@@ -492,12 +494,12 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
 
   ADRs 0014/0022 permit Bit2Me spot's stale, zero or missing native ticker sides,
   ADR 0048 Extended's indicative tickers on RFQ markets (whose book is the RFQ
-  quotes), ADRs 0067/0085/0087/0094 RISEx's, Pacifica's, gTrade's and Backpack's
-  missing ticker sides, ADR 0077 margin.trade perpetual ticker sides its book omits and
-  ADR 0095 Gate's tickers inside the book's spread, against stable nonempty book sides:
-  not wrong IDs, failed requests, slow brackets, malformed/negative prices, Extended
-  order-book markets, RISEx, Pacifica, gTrade or Backpack ticker prices, margin.trade
-  sides the book shows or Gate ticker sides worse than the book's.
+  quotes), ADRs 0067/0085/0087/0093/0094 RISEx's, Pacifica's, gTrade's, GMX's and
+  Backpack's missing ticker sides, ADR 0077 margin.trade perpetual ticker sides its book
+  omits and ADR 0095 Gate's tickers inside the book's spread, against stable nonempty
+  book sides: not wrong IDs, failed requests, slow brackets, malformed/negative prices,
+  Extended order-book markets, RISEx, Pacifica, gTrade, GMX or Backpack ticker prices,
+  margin.trade sides the book shows or Gate ticker sides worse than the book's.
   """
   parts: list[object] = json.loads(check.id)
   if (

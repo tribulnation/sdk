@@ -144,7 +144,7 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   ],
   # Demo trading has no spot, and no USDC contracts.
   'bingx_testnet': [CandleCase(market_id='perp:BTC-USDT', page=1000)],
-  # No candles: the case only names the market the other reads use.
+  # gTrade and GMX have no candles: the case only names the market the other reads use.
   'gtrade': [CandleCase(market_id='arbitrum-usdc:arbitrum-usdc:BTC/USD', page=None)],
   'bitstamp': [
     CandleCase(market_id='spot:BTC/USD', page=1000),
@@ -157,6 +157,15 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
   'gate_testnet': [
     CandleCase(market_id='spot:BTC_USDT', page=1000),
     CandleCase(market_id='perp:BTC_USDT', page=2000),
+  ],
+  'gmx': [
+    CandleCase(market_id='arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', page=None)
+  ],
+  'gmx_testnet': [
+    CandleCase(
+      market_id='arbitrum-sepolia-usdc:arbitrum-sepolia-usdc:BTC/USD [BTC-USDC.SG]',
+      page=None,
+    )
   ],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.
   'lighter_testnet': [

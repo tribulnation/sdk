@@ -168,6 +168,6 @@ toggles response validation.
 
 ---
 
-← [Gate Market](gate.md) · **Next:** [gTrade Market](gtrade.md) →
+← [GMX Market](gmx.md) · **Next:** [gTrade Market](gtrade.md) →
 
 <!-- /next -->

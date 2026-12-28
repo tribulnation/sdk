@@ -32,6 +32,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [EVEDEX](evedex.md) — perpetuals; instrument-name market ids, an API key for account reads, wallet-signed orders
 - [Extended](extended.md) — perpetuals; one sub-account per API key, indicative books on RFQ markets
 - [Gate](gate.md) — spot and USDT perpetuals; separate spot and futures accounts, classic one-way account to trade perpetuals
+- [GMX](gmx.md) — perpetuals on Arbitrum against liquidity pools, USDC collateral; `MARKET` orders signed with the wallet's key
 - [GRVT](grvt.md) — perpetuals and spot; instrument-name market ids, a read-only API key for account reads
 - [gTrade](gtrade.md) — perpetuals on Arbitrum, USDC collateral; market orders sent through your own node
 - [KuCoin](kucoin.md) — Classic spot and linear perpetuals; contracts converted to base units, cross-margin trading

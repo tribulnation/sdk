@@ -76,6 +76,7 @@ would raise instead.
 | gTrade | ✅ | ✅ |
 | Bitstamp | ✅ | — |
 | Gate | ✅ | ✅ |
+| GMX | ✅ | ✅ |
 | Ondo Perps | ✅ | ✅ |
 <!-- /streams -->
 

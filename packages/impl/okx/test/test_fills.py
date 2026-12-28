@@ -138,7 +138,8 @@ async def test_history_is_split_at_two_days(
   assert new['args'] == older['args'] == ('SWAP',)
   assert new['inst_id'] == older['inst_id'] == 'BTC-USDT-SWAP'
   assert older['begin'] == start and older['end'] == new['begin']
-  assert abs(NOW - timedelta(days=2) - new['begin']) < timedelta(minutes=1)
+  split = datetime.now(timezone.utc) - timedelta(days=2)  # `NOW` is as old as the test run
+  assert abs(split - new['begin']) < timedelta(minutes=1)
   assert new['end'] == NOW + timedelta(minutes=1)
 
 
