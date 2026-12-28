@@ -273,3 +273,8 @@ api_secret = "$ONDO_PERPS_TESTNET_API_SECRET"
 venue = "pacifica_testnet"
 address = "$PACIFICA_TESTNET_ADDRESS"
 private_key = "$PACIFICA_TESTNET_PRIVATE_KEY"
+
+# EVM snapshots read a public node, native balance only, so no Alchemy key is needed.
+# `ETHERSCAN_API_KEY` must be set, to any value: these checks never read history.
+[report.evm.sources]
+snapshot = "node"
