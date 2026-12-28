@@ -60,7 +60,8 @@ response = await market.place_order(order, confirm=timedelta(seconds=30))
 
 **Give every order a `client_order_id` of your own, and save it with the order.** After a
 `NetworkError` the order may still execute: place exactly the same order again with the same id,
-and it cannot execute twice. `OrderRejected` means that nothing filled.
+and it cannot execute twice. After a crash, wait a few seconds and look at the position first,
+because GMX may not show an order it has just received. `OrderRejected` means that nothing filled.
 
 What it covers:
 
@@ -75,8 +76,8 @@ What it covers:
    the wallet can spend.
 4. Trading: `MARKET` orders, and cancels of limit and stop orders placed elsewhere. An order
    against a position closes it and never opens the other side. With
-   `settings={'gmx': {'reduce_only': True}}` it only closes. An order that would pay more than `max_order_fee`, 2 USDC by default, to be
-   sent and executed is refused, closes included.
+   `settings={'gmx': {'reduce_only': True}}` it only closes. An order that would pay more
+   than `max_order_fee`, 2 USDC by default, to be sent and executed is refused, closes included.
 
 Two risks to know before you open:
 
@@ -97,5 +98,5 @@ async with Report.new(address='0x…') as report:
   record = await report.snapshot()
 ```
 
-See [GMX Market](https://github.com/tribulnation/sdk/blob/main/docs/market/implementations/gmx.md) for the setup, what an order costs,
-account configuration through `MarketSDK` and venue-specific semantics.
+See [GMX Market](https://github.com/tribulnation/sdk/blob/main/docs/market/implementations/gmx.md)
+for the setup, what an order costs, account configuration through `MarketSDK` and venue-specific semantics.
