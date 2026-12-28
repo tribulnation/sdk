@@ -18,5 +18,9 @@ typed-gate >=0.2.0.
 6. Not included: dated futures, contracts settled in BTC or USD1, orders on pairs paid in one
    of several currencies (such as `BTC_USD`), margin trading, Gate's requests with several
    orders and orders over WebSocket.
-7. `GateMarket` works with SDK 5.0.0. The `gate` account of `MarketSDK`, the `gate` key of
-   `Settings` and the `gate` extra need an SDK release later than 5.2.0.
+7. If Gate changes the size of a contract, orders can go out in the old size for up to an hour,
+   until the lists are read again; `rules(refetch=True)` reads them at once.
+8. The bid and ask of a ticker can be better than any price in the book. Take the prices to
+   trade at from `depth`.
+9. `GateMarket` works with SDK 5.0.0. The `gate` account of `MarketSDK`, the `gate` key of
+   `Settings` and the `gate` extra need SDK 5.3.0 or later.
