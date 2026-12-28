@@ -318,6 +318,41 @@ def test_report_runner_rejects_unknown_archive_provider(tmp_path: Path):
     load_sdk(Mock(getoption=Mock(return_value=str(path))))
 
 
+def test_report_configuration_selects_the_evm_snapshot_source(tmp_path: Path):
+  """`[report.evm.sources]` reaches the SDK: the snapshot reads a node, not Alchemy."""
+  from sdk_dev.integration.report.conftest import load_sdk
+
+  path = tmp_path / 'sdk.toml'
+  path.write_text(
+    '[accounts.ethereum]\nvenue = "ethereum"\naddress = "0x01"\n'
+    '[report.evm.sources]\nsnapshot = "node"\n'
+  )
+  sdk = load_sdk(Mock(getoption=Mock(return_value=str(path))))
+  assert sdk.config == {'evm': {'sources': {'snapshot': 'node'}}}
+
+
+@pytest.mark.parametrize(
+  'table',
+  [
+    '[report.kraken]\nsource = "node"\n',
+    '[report.evm.sources]\nsnapshots = "node"\n',
+    '[report.evm.sources]\nsnapshot = "typo"\n',
+    '[report.evm]\nsnapshot = "node"\n',
+  ],
+  ids=['other venue', 'misspelled setting', 'unknown source', 'wrong table'],
+)
+def test_report_configuration_never_falls_back_to_the_default(
+  tmp_path: Path, table: str
+):
+  """A setting that would not apply is an error, not a run on the default source."""
+  from sdk_dev.integration.report.conftest import load_sdk
+
+  path = tmp_path / 'sdk.toml'
+  path.write_text(f'[accounts]\n{table}')
+  with pytest.raises(ValueError):
+    load_sdk(Mock(getoption=Mock(return_value=str(path))))
+
+
 @pytest.mark.parametrize('venue', results.required_venues(repo_root(), 'sdk'))
 def test_report_inventory_requires_only_snapshots(venue: str):
   """Report history is outside SDK live qualification under ADR 0016."""
