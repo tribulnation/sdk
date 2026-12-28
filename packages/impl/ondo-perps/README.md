@@ -14,7 +14,8 @@
 
 Market data, account reads and trading on [Ondo Perps](https://ondoperps.xyz/)' perpetuals,
 built on `typed-ondo-perps`. No spot markets, Report, Wallet or Earn.
-Install with `pip install tribulnation-ondo-perps`.
+Install with `pip install tribulnation-ondo-perps`, or with the SDK:
+`pip install 'tribulnation-sdk[ondo-perps]'`.
 
 ```python
 from tribulnation.ondo_perps import OndoPerpsMarket
