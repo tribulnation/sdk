@@ -37,13 +37,16 @@ async def test_ids(venue: OndoPerpsMarket):
   assert await venue.collateral_id(BTC) == 'ondo-perps:perp'
 
 
-async def test_perp_rules(public: OndoPerpsMarket):
-  """The lowest tier's fees, whatever the account pays."""
+async def test_perp_rules(public: OndoPerpsMarket, fake: Fake):
+  """The lowest tier's fees, whatever the account pays: a market's own, or the default."""
+  tier = fake.replies['/v1/perps/fee_tiers']['result']['tiers'][0]
+  tier['perpsFees']['AAVE-USD.P'] = {'makerFee': '0.001', 'takerFee': '0.002'}
   rules = await public.rules('perp:AAVE-USD.P')
   assert (rules.fee_asset, rules.api) == ('USDC', True)
   btc = await public.rules(BTC)
   assert (btc.tick_size, btc.step_size) == (Decimal('1'), Decimal('0.0001'))
-  assert rules.fees == Fees.symmetric(maker=Decimal('0.0002'), taker=Decimal('0.0005'))
+  assert rules.fees == Fees.symmetric(maker=Decimal('0.001'), taker=Decimal('0.002'))
+  assert btc.fees == Fees.symmetric(maker=Decimal('0.0002'), taker=Decimal('0.0005'))
 
 
 async def test_a_disabled_perpetual_is_not_tradable(

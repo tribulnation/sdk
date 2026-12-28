@@ -138,10 +138,9 @@ accounts and API keys.
 
 Market data is checked on live and on the sandbox. Everything that needs an account is checked
 on the sandbox only (2026-12-27): orders, cancels, `reduce_only`, `set_leverage`, lookups by
-client order id, a placement whose reply was lost, fills and
-their stream, a funding payment, positions, margin and balances, with small cycles on
-`ETH-USD.P`. Not seen: a maker fill and a fee rebate.
-The price band, the cancelling of your own crossing orders and the shrinking of reduce-only
+client order id, a placement whose reply was lost, fills and their stream, a funding
+payment, positions and margin, with small cycles on `ETH-USD.P`. Not seen: a maker fill and
+a fee rebate. The price band, the cancelling of your own crossing orders and the shrinking of reduce-only
 orders are from Ondo Perps' documentation, not tested.
 
 <!-- next -->

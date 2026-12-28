@@ -11,7 +11,6 @@ from typing_extensions import (
   AsyncContextManager,
   AsyncIterable,
   Awaitable,
-  Mapping,
   Sequence,
 )
 from typed_ondo_perps.markets.list import PerpsMarket
@@ -47,22 +46,6 @@ log = logging.getLogger(__name__)
 def parse_fees(rate: FeeRate) -> Fees:
   """Maker and taker rates, as fractions."""
   return Fees.symmetric(maker=rate['makerFee'], taker=rate['takerFee'])
-
-
-def account_fees(rates: Mapping[str, FeeRate], market: str) -> Fees:
-  """The account's rates in a market.
-
-  Raises:
-    MissingData: Ondo Perps sent none for the market.
-  """
-  if market in rates:
-    return parse_fees(rates[market])
-  raise missing(market, 'fees')
-
-
-def standard_fees(rates: Mapping[str, FeeRate], market: str) -> Fees:
-  """A market's rates in a tier, which lists only those that differ from `default`."""
-  return parse_fees(rates.get(market, rates['default']))
 
 
 async def outcome(placed: Awaitable[OrderResponse]) -> OrderResponse | Exception:
@@ -293,19 +276,30 @@ class OndoPerpMarket(Public, PerpMarket):
     brackets stay in `details`."""
     row = await self.row(refetch=refetch)
     tier = await self.shared.standard_fees(refetch=refetch)
+    fees = None
+    if tier is not None:
+      # A tier lists only the markets that differ from `default`.
+      rates = tier['perpsFees']
+      fees = parse_fees(rates.get(self.symbol, rates['default']))
     return Rules(
       fee_asset=COLLATERAL,
       tick_size=row['quoteIncrement'],
       step_size=row['baseIncrement'],
-      fees=None if tier is None else standard_fees(tier['perpsFees'], self.symbol),
+      fees=fees,
       api=row['tradingState'] == 'TRADING' and not row.get('disabled', False),
       details=row,
     )
 
   async def fees(self, *, refetch: bool = False) -> Fees:
-    """The account's maker and taker rates in the market."""
-    found = await self.shared.account_fees()
-    return account_fees(found['perpsFeesByMarket'], self.symbol)
+    """The account's maker and taker rates in the market.
+
+    Raises:
+      MissingData: Ondo Perps sent none for the market.
+    """
+    rates = (await self.shared.account_fees())['perpsFeesByMarket']
+    if self.symbol in rates:
+      return parse_fees(rates[self.symbol])
+    raise missing(self.symbol, 'fees')
 
   async def index(self, *, settings: Settings = {}) -> Decimal:
     """The market's oracle price, which funding follows.

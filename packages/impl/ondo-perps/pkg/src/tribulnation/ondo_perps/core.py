@@ -23,7 +23,7 @@ from typed_ondo_perps import OndoPerps
 from typed_ondo_perps.fees.account_tier import AccountFeeTier
 from typed_ondo_perps.funding_rate.mark_prices import MarkPrice
 from typed_ondo_perps.market_data.contracts import Contract
-from typed_ondo_perps.markets.list import Markets, PerpsMarket
+from typed_ondo_perps.markets.list import PerpsMarket
 from typed_ondo_perps.schemas import (
   FeeTier,
   FundingRate,
@@ -150,17 +150,13 @@ class Shared(SDK):
     """
     return await fn()
 
-  async def listed(self, *, refetch: bool = False) -> Markets:
-    """Every listed market, at most `CACHED` old."""
-    return await self.reads.read(
+  async def perp_markets(self, *, refetch: bool = False) -> Mapping[str, PerpsMarket]:
+    """Every listed perpetual, by id, at most `CACHED` old."""
+    found = await self.reads.read(
       ('markets',),
       lambda: self.call(self.client.markets.list),
       ttl=None if refetch else CACHED,
     )
-
-  async def perp_markets(self, *, refetch: bool = False) -> Mapping[str, PerpsMarket]:
-    """Every listed perpetual, by id."""
-    found = await self.listed(refetch=refetch)
     return {m['market']: m for m in found['perps']['tradingPairs']}
 
   async def standard_fees(self, *, refetch: bool = False) -> FeeTier | None:
