@@ -317,6 +317,20 @@ node's retention. Public mainnet market checks remain independent of this select
 archive_node = "polkachu" # or "kingnodes"
 ```
 
+EVM Report checks read Alchemy by default. To read a public node instead, which needs no
+Alchemy key, select it the same way. It reports the native balance only, so say in the
+release PR that the default source was not run. An unknown setting is an error.
+
+```toml
+[report.evm.sources]
+snapshot = "node"
+```
+
+It applies to every EVM account in the file. The history provider's key (`ETHERSCAN_API_KEY`
+or `MORALIS_API_KEY`, by chain) must still be set, to any value: these checks never read
+history. The chain's RPC variable, such as `ETHEREUM_RPC_URL`, or `rpc_url` under
+`[report.evm]` replaces the public node; neither has any effect on the Alchemy source.
+
 Deribit additionally supports the explicitly approved split qualification:
 
 ```sh
