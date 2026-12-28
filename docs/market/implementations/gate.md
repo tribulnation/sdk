@@ -76,6 +76,8 @@ to unified and account. Gate does not say which permission those two need.
   100 ms.
 - The tickers of an exchange come from one request. Those of pairs have no sizes of the best
   bid and ask.
+- **The bid and ask of a ticker can be better than any price in the book**, on pairs and on
+  contracts. Take the prices to trade at from `depth`.
 - `perp_stats` is one request for any number of contracts. Open interest is one side, in the
   base asset.
 - Candles serve `1m`, `5m`, `15m`, `1h`, `4h` and `1d`. Gate keeps the last 10,000 of each,
