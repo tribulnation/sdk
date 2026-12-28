@@ -22,7 +22,7 @@ note = "Spot markets against USDC (`spot`) and USDC-margined perpetuals (`perp`)
 support = "partial"
 auth = true
 methods = ["snapshot"]
-note = "Snapshots of one account: every asset it holds, lent ones included and debts negative, and open positions by symbol at their entry price. Not tried on a real account yet. History is not supported."
+note = "Snapshots of one account: every asset it holds, lent ones included and debts negative, and open positions by symbol at their entry price. History is not supported."
 
 [ids]
 asset = "symbol"

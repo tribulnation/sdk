@@ -20,8 +20,10 @@ from .accounts import (
   Backpack,
   Evedex,
   Okx,
+  Gate,
   Bingx,
   GTrade,
+  Bitstamp,
   Evm,
 )
 from . import accounts
@@ -52,8 +54,10 @@ __all__ = [
   'Backpack',
   'Evedex',
   'Okx',
+  'Gate',
   'Bingx',
   'GTrade',
+  'Bitstamp',
   'Evm',
   'MarketSDK',
   'EarnSDK',

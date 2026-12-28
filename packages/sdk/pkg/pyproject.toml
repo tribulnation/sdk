@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tribulnation-sdk"
-version = "5.1.0"
+version = "5.2.0"
 authors = [
   {name="Marcel Claramunt", email="marcel@tribulnation.com"}
 ]
@@ -46,7 +46,9 @@ backpack = ["tribulnation-backpack>=0.2.0"]
 evedex = ["tribulnation-evedex>=0.4.0"]
 okx = ["tribulnation-okx>=0.2.0"]
 bingx = ["tribulnation-bingx>=0.2.0"]
+gate = ["tribulnation-gate>=0.2.0"]
 gtrade = ["tribulnation-gtrade>=0.1.0"]
+bitstamp = ["tribulnation-bitstamp>=0.2.0"]
 mexc = ["tribulnation-mexc>=3.2.0"]
 dydx = ["tribulnation-dydx>=0.25.0"]
 hyperliquid = ["tribulnation-hyperliquid>=0.25.0"]

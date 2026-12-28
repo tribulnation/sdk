@@ -29,11 +29,13 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'risex': '0.4.0',
   'edgex': '0.1.0',
   'pacifica': '0.1.0',
-  'backpack': '0.1.0',
+  'backpack': '0.2.0',
   'evedex': '0.4.0',
   'okx': '0.2.0',
   'bingx': '0.2.0',
   'gtrade': '0.1.0',
+  'bitstamp': '0.2.0',
+  'gate': '0.2.0',
 }
 
 NEW_SINCE_SDK_5_1 = {'okx', 'bingx', 'pacifica', 'edgex', 'gtrade', 'backpack'}

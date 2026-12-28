@@ -34,6 +34,11 @@ uta = true
 venue = "backpack"
 api_secret = "$BACKPACK_API_SECRET"
 
+# Public, no keys: Bitstamp qualifies public-only, so release evidence holds no private data.
+[accounts.bitstamp]
+venue = "bitstamp"
+public = true
+
 [accounts.bybit]
 venue = "bybit"
 api_key = "$BYBIT_API_KEY"
@@ -79,6 +84,12 @@ venue = "grvt"
 api_key = "$GRVT_API_KEY_ADMIN_TRADE"
 private_key = "$GRVT_ADMIN_TRADE_SECRET_PRIVATE_KEY"
 trading_account_id = "$GRVT_TRADING_ACCOUNT_ID"
+
+# Public, no keys: no account method of Gate has run against it, so release evidence holds
+# no private data.
+[accounts.gate]
+venue = "gate"
+public = true
 
 # Public, no keys: gTrade qualifies public-only, so release evidence holds no private data.
 [accounts.gtrade]

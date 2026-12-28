@@ -39,7 +39,7 @@ async with market.trades_stream() as my_trades:
 The SDK sends the string unchanged, so an ID of your own must follow the venue's rules:
 most limit its length and characters and reject an ID already in use.
 `random_client_order_id()` follows them by construction: 128 random bits as 32 hex digits on
-most venues, with `0x` in front on Hyperliquid, a UUID on Coinbase, Kraken and Pacifica, an integer in
+most venues, with `0x` in front on Hyperliquid, `t-` and 28 hex digits on Gate, a UUID on Coinbase, Kraken and Pacifica, an integer in
 `[2^63, 2^64)` on GRVT, one below `2^32` on Backpack, a decimal integer below `2^63` on Nado and edgeX, and the
 venue's own order-id form on EVEDEX. On markets without client order IDs it returns
 `None`, which `place_order` treats like no ID at all, so the code above runs unchanged
@@ -48,17 +48,19 @@ everywhere. Either field is `None` on fills that don't report it:
 | Venue | Sent as | `order_id` on fills | `client_order_id` on fills |
 | --- | --- | --- | --- |
 | Aster | `newClientOrderId`; perpetuals take up to 36 of `A-Z a-z 0-9 . : / _ -` | Perpetual history and stream | Stream |
-| Backpack | `clientId`: a whole number below `2^32`; not checked on a real account | History and stream | History and stream |
+| Backpack | `clientId`: a whole number below `2^32`; not yet seen on a real fill | History and stream | History and stream |
 | Binance | No trading | History and stream | Stream |
 | BingX | `newClientOrderId` (spot), `clientOrderId` (perpetuals, no capitals): 1 to 40 letters, digits or `_`; 32 hex digits generated when none is given | History; spot stream | Spot stream; perpetual history |
 | Bit2Me | `clientOrderId` | History and stream | History and stream |
 | Bitget | `clientOid` (UTA `spot`, `usdt` and `margin`); 32 hex digits generated | History and stream | UTA history and stream; Classic futures stream |
+| Bitstamp | `client_order_id` (spot), up to 180 characters; 32 hex digits generated when none is given | — | — |
 | Bybit | `orderLinkId`, up to 36 characters | History and stream | History and stream |
 | Coinbase | `client_order_id` | History and stream | Stream |
 | dYdX | Ignored | Stream | — |
 | edgeX | `clientOrderId`; a decimal integer below `2^63` generated when none is given | History and stream | Stream |
 | EVEDEX | The order's `id`: `DDDDD:<26 hex>`, days since 2025-07-24 then random hex; generated when none is given | History and stream | History and stream (the order id) |
 | Extended | The order's `id` (`externalId`), not kept unique; 32 hex digits generated | History and stream | History and stream, except on RFQ markets (`None`) |
+| Gate | `text`: `t-` and 1 to 28 of `A-Z a-z 0-9 _ - .`; `t-` and 28 hex digits generated when none is given | History and stream | History and stream |
 | GRVT | `client_order_id`: an integer, also the SDK order id | History and stream | History and stream |
 | gTrade | `clientId` when opening; a close sends none, and the client keeps it in memory; 32 hex digits generated | — | — |
 | Hyperliquid | `cloid`: `0x` and 32 hex digits | History and stream | History and stream |

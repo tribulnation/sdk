@@ -3,7 +3,8 @@
 [ADR index](README.md) · [Developer documentation](../README.md)
 
 1. Status: accepted by the maintainer on 2026-12-23 ("Yes no problem"); implemented, not
-   release-verified. The extension to `spot` (decision 3, 2026-12-25) is proposed
+   release-verified. The extension to `spot` (decision 3) was accepted on
+   2026-12-26
 2. Date: 2026-12-23
 3. Amends: [ADR 0067](0067-risex-quoteless-ticker-limitation.md) (tickers without a top
    of book, until now RISEx only).

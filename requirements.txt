@@ -31,5 +31,7 @@ pytest-asyncio
 -e packages/impl/backpack/pkg
 -e packages/impl/evedex/pkg
 -e packages/impl/okx/pkg
+-e packages/impl/gate/pkg
 -e packages/impl/bingx/pkg
 -e packages/impl/gtrade/pkg
+-e packages/impl/bitstamp/pkg

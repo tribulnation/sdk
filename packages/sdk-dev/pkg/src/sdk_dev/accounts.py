@@ -49,6 +49,10 @@ CREDENTIAL_OVERRIDES = {
     'private_key': '$PACIFICA_PRIVATE_KEY',
   },
   'backpack': {'api_secret': '$BACKPACK_API_SECRET'},
+  'bitstamp': {
+    'api_key': '$BITSTAMP_API_KEY',
+    'api_secret': '$BITSTAMP_API_SECRET',
+  },
   'evedex': {
     'api_key': '$EVEDEX_API_KEY',
     'private_key': '$EVEDEX_PRIVATE_KEY',
@@ -66,6 +70,10 @@ CREDENTIAL_OVERRIDES = {
     'address': '$GTRADE_ADDRESS',
     'agent_private_key': '$GTRADE_AGENT_PRIVATE_KEY',
     'rpc_url': '$GTRADE_RPC_URL',
+  },
+  'gate': {
+    'api_key': '$GATE_API_KEY',
+    'api_secret': '$GATE_API_SECRET',
   },
   'extended': {
     'api_key': '$EXTENDED_API_KEY',
@@ -118,7 +126,9 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Pacifica,
     Evedex,
     Okx,
+    Gate,
     GTrade,
+    Bitstamp,
   )
 
   classes: dict[str, type[BaseAccount]] = {
@@ -144,8 +154,10 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'backpack': Backpack,
     'evedex': Evedex,
     'okx': Okx,
+    'gate': Gate,
     'bingx': Bingx,
     'gtrade': GTrade,
+    'bitstamp': Bitstamp,
     'extended': Extended,
     'deribit': Deribit,
   }

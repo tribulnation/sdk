@@ -12,3 +12,5 @@ First working release. Requires typed-backpack >=0.2.0.
 5. Only cross margin is supported, not isolated positions.
 6. Market data, account reads, orders, the fills stream and the report's snapshot are
    verified live. Funding payments have not been seen on a real account yet.
+7. The `backpack` account of `MarketSDK`, the `backpack` key of `Settings` and the `backpack`
+   extra need an SDK release later than 5.2.0.

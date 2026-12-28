@@ -1,6 +1,6 @@
 # Local SDK evidence: okx
 
-Run completed: 2026-12-26T17:20:08.592779+00:00
+Run completed: 2026-12-27T14:54:28.315567+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
 

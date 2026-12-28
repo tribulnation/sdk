@@ -82,7 +82,7 @@ match against. Every other error may be ambiguous. A `NetworkError` or a 5xx `Ap
 can arrive after the venue accepted the order, so check `open_orders` or your fills
 before re-sending. Venues raise `OrderRejected` only where their answer makes the
 refusal certain (currently Hyperliquid, Aster, Lighter, GRVT, Extended, Nado, OKX, BingX,
-edgeX, Pacifica and Backpack); elsewhere refusals stay `ApiError` or `BadRequest`.
+edgeX, Pacifica, Bitstamp, Gate and Backpack); elsewhere refusals stay `ApiError` or `BadRequest`.
 
 ```python
 from tribulnation.sdk import OrderRejected

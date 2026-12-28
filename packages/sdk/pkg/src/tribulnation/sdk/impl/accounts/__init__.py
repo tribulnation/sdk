@@ -23,6 +23,7 @@ from .binance import BinanceUrls as BinanceUrls, Binance as Binance
 from .bingx import Bingx as Bingx
 from .bit2me import Bit2Me as Bit2Me
 from .bitget import Bitget as Bitget
+from .bitstamp import Bitstamp as Bitstamp
 from .bybit import Bybit as Bybit
 from .coinbase import Coinbase as Coinbase
 from .deribit import Deribit as Deribit
@@ -31,6 +32,7 @@ from .edgex import Edgex as Edgex
 from .ethereum import Evm as Evm
 from .evedex import Evedex as Evedex
 from .extended import Extended as Extended
+from .gate import Gate as Gate
 from .grvt import Grvt as Grvt
 from .gtrade import GTrade as GTrade
 from .hyperliquid import Hyperliquid as Hyperliquid
@@ -68,8 +70,10 @@ Account = _Annotated[
   | Backpack
   | Evedex
   | Okx
+  | Gate
   | Bingx
   | GTrade
+  | Bitstamp
   | Evm,
   _pydantic.Discriminator('venue'),
 ]

@@ -79,6 +79,17 @@ def dydx() -> tuple[Any, Any]:
   return o['size'], o['price']
 
 
+def gate() -> tuple[Any, Any]:
+  """Gate's limit request on a pair."""
+  from tribulnation.gate.market.impl.orders import native_order, spot_request
+
+  rules = Rules(
+    fee_asset=None, tick_size=Decimal('0.1'), step_size=Decimal('0.1'), api=True
+  )
+  o = spot_request(native_order(ORDER, rules), 'BTC_USDT')
+  return o['amount'], o['price']
+
+
 def grvt() -> tuple[Any, Any]:
   """GRVT's one-leg limit order."""
   from tribulnation.grvt.market.orders import new_order
@@ -203,6 +214,7 @@ BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   bybit,
   coinbase,
   dydx,
+  gate,
   grvt,
   hyperliquid,
   kraken_spot,

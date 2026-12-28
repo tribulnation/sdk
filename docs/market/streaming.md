@@ -74,6 +74,8 @@ would raise instead.
 | OKX | ✅ | ✅ |
 | BingX | ✅ | ✅ |
 | gTrade | ✅ | ✅ |
+| Bitstamp | ✅ | — |
+| Gate | ✅ | ✅ |
 <!-- /streams -->
 
 Per-venue caveats are on the

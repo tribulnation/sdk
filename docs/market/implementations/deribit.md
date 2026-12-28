@@ -60,6 +60,6 @@ SDK payment rates, and no next-payment time is invented. `funding_rates` and
 
 ---
 
-← [Bit2Me Market](bit2me.md) · **Next:** [edgeX Market](edgex.md) →
+← [Bitstamp Market](bitstamp.md) · **Next:** [edgeX Market](edgex.md) →
 
 <!-- /next -->
