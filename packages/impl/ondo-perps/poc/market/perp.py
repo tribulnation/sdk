@@ -271,7 +271,7 @@ async def candles(
     '4h': '240',
     '1d': '1D',
   }
-  for lower, upper in candle_windows(start, end, interval, size=4999):
+  for lower, upper in candle_windows(start, end, interval, size=5000):
     # Times are sent in whole seconds, and the candle opening at `to` is not.
     to = upper + timedelta(microseconds=-upper.microsecond % 1_000_000)
     found = await client.market_data.history(
@@ -292,7 +292,7 @@ async def candles(
         volume=Decimal(str(v)),
       )
       for time, o, h, l, c, v in zip(*columns, strict=True)
-      if lower <= time < opened and o
+      if lower <= time < opened
     ]
 
 
