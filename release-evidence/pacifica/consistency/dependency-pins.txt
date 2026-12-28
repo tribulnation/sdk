@@ -1,5 +1,5 @@
 annotated-doc==0.0.7
-annotated-types==0.8.0
+annotated-types==0.9.0
 anyio==4.16.0
 attrs==26.1.0
 base58==2.2.0
@@ -59,7 +59,7 @@ python-dotenv==1.2.5
 pyyaml==6.0.5
 pyzmq==27.3.0
 referencing==0.37.0
-regex==2026.12.28
+regex==2026.12.31
 rich==15.0.0
 rlp==5.0.0
 rpds-py==2026.12.2
@@ -70,8 +70,8 @@ tornado==6.6.2
 traitlets==5.16.1
 tribulnation-catalogue==0.6.0
 typed-core==0.17.0
-typed-pacifica==0.1.0
-typer==0.30.1
+typed-pacifica==0.1.1
+typer==0.30.2
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 websockets==17.4

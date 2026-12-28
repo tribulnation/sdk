@@ -1,5 +1,5 @@
 # Local SDK evidence: coinbase
 
-Run completed: 2026-12-27T14:46:44.661098+00:00
+Run completed: 2026-12-28T19:14:39.720377+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.
