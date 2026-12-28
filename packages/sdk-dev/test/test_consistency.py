@@ -1139,7 +1139,7 @@ async def test_only_rfq_venues_record_an_rfq_flag(
     verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
 
 
-@pytest.fixture(params=['risex', 'pacifica'])
+@pytest.fixture(params=['risex', 'pacifica', 'backpack'])
 def quoteless(request: pytest.FixtureRequest) -> str:
   """A venue whose tickers carry no best bid or ask."""
   return request.param
@@ -1205,9 +1205,7 @@ async def test_quoteless_ticker_is_a_visible_limitation(
       verify_payload(report.model_dump(mode='json'), catalogue=catalogue, root=root)
     quote.quotes[1] = original
   spot = quote.model_copy(update={'id': check_id('ticker_depth', 'spot', 'BTC/USD')})
-  assert consistency.native_ticker_limitation(quoteless, spot) == (
-    quoteless == 'pacifica'
-  )
+  assert consistency.native_ticker_limitation(quoteless, spot) == (quoteless != 'risex')
 
 
 async def test_quoteless_venue_ticker_prices_must_match(

@@ -18,6 +18,7 @@ from .base import (
   configured_accounts as configured_accounts,
 )
 from .aster import AsterUrls as AsterUrls, Aster as Aster
+from .backpack import Backpack as Backpack
 from .binance import BinanceUrls as BinanceUrls, Binance as Binance
 from .bingx import Bingx as Bingx
 from .bit2me import Bit2Me as Bit2Me
@@ -67,6 +68,7 @@ Account = _Annotated[
   | Risex
   | Edgex
   | Pacifica
+  | Backpack
   | Evedex
   | Okx
   | Gate

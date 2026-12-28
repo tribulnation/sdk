@@ -86,6 +86,7 @@ methods:
         risex: {market_id: 'risex:perp:1', bid: '60123', ask: '60124'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', bid: '60123.0', ask: '60124.1'}
         pacifica: {market_id: 'pacifica:perp:BTC', bid: '60123', ask: '60124'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', bid: '60123', ask: '60124'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', bid: '3638.55', ask: '3638.56'}
         evedex: {market_id: 'evedex:perp:BTCUSD', bid: '60123', ask: '60124'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', bid: '60120.4', ask: '60126.4'}
@@ -154,6 +155,7 @@ methods:
         risex: {market_id: 'risex:perp:1', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         edgex: {market_id: 'edgex:perp:BTCUSDC', ticks: [{bid: '60123.0', ask: '60124.1'}, {bid: '60124.1', ask: '60125.0'}, {bid: '60122.0', ask: '60123.0'}, {bid: '60123.0', ask: '60124.1'}]}
         pacifica: {market_id: 'pacifica:perp:BTC', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', ticks: [{bid: '3638.55', ask: '3638.56'}, {bid: '3638.56', ask: '3638.57'}, {bid: '3638.54', ask: '3638.55'}, {bid: '3638.55', ask: '3638.56'}]}
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', ticks: [{bid: '60120.4', ask: '60126.4'}, {bid: '60121.5', ask: '60127.5'}, {bid: '60119.3', ask: '60125.3'}, {bid: '60120.4', ask: '60126.4'}]}
@@ -224,6 +226,7 @@ methods:
         risex: {market_id: 'risex:perp:1', instrument_id: '1', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.000001'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', instrument_id: 'BTCUSDC', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.001'}
         pacifica: {market_id: 'pacifica:perp:BTC', instrument_id: 'BTC', fee_asset: 'USDC', tick_size: '1', step_size: '0.00001'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', instrument_id: 'BTC_USDC_PERP', fee_asset: 'USDC', tick_size: '1', step_size: '0.00001'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', instrument_id: 'XAU-USD.P', fee_asset: 'USDC', tick_size: '0.01', step_size: '0.001'}
         evedex: {market_id: 'evedex:perp:BTCUSD', instrument_id: 'BTCUSD', fee_asset: 'usdt', tick_size: '0.1', step_size: '0.001'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', instrument_id: 'arbitrum-usdc:BTC/USD', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.00001'}
@@ -292,6 +295,7 @@ methods:
         risex: {market_id: 'risex:perp:1'}
         edgex: {market_id: 'edgex:perp:BTCUSDC'}
         pacifica: {market_id: 'pacifica:perp:BTC'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P'}
         evedex: {market_id: 'evedex:perp:BTCUSD'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD'}
@@ -343,6 +347,7 @@ methods:
         risex: {market_id: 'risex:perp:1', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', open1: '60124.0', close1: '60151.0', open2: '60151.0', close2: '60099.0'}
         pacifica: {market_id: 'pacifica:perp:BTC', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', open1: '3636.10', close1: '3638.55', open2: '3638.55', close2: '3637.20'}
         evedex: {market_id: 'evedex:perp:BTCUSD', open1: '60124', close1: '60151', open2: '60151', close2: '60099'}
         bitstamp: {market_id: 'bitstamp:spot:BTC/USD', open1: '60124.10', close1: '60151.30', open2: '60151.30', close2: '60099.00'}
@@ -413,6 +418,7 @@ methods:
         risex: {exchange_id: 'risex:perp', markets: [{key: '1', last: '60123', bid: '60123', ask: '60124'}]}
         edgex: {exchange_id: 'edgex:perp', markets: [{key: 'BTCUSDC', last: '60123.0', bid: '60123.0', ask: '60124.1'}]}
         pacifica: {exchange_id: 'pacifica:perp', markets: [{key: 'BTC', quote_volume_24h: '312000000'}]}
+        backpack: {exchange_id: 'backpack:perp', markets: [{key: 'BTC_USDC_PERP', last: '60123.4', bid: null, ask: null}]}
         ondo-perps: {exchange_id: 'ondo-perps:perp', markets: [{key: 'XAU-USD.P', last: '3638.55', bid: '3638.55', ask: '3638.56'}]}
         evedex: {exchange_id: 'evedex:perp', markets: [{key: 'BTCUSD', last: '60123', bid: '60123', ask: '60124'}]}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', markets: [{key: 'arbitrum-usdc:BTC/USD', last: '60123.4', bid: null, ask: null}]}
@@ -498,6 +504,7 @@ methods:
         risex: {exchange_id: 'risex:perp', key: '1', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         edgex: {exchange_id: 'edgex:perp', key: 'BTCUSDC', index: '60120.5', mark: '60125.5', funding: '0.00005', open_interest: '812.4'}
         pacifica: {exchange_id: 'pacifica:perp', key: 'BTC', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
+        backpack: {exchange_id: 'backpack:perp', key: 'BTC_USDC_PERP', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         ondo-perps: {exchange_id: 'ondo-perps:perp', key: 'XAU-USD.P', index: '3638.38', mark: '3638.40', funding: '0.0000063', open_interest: '812.4'}
         evedex: {exchange_id: 'evedex:perp', key: 'BTCUSD', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', key: 'arbitrum-usdc:BTC/USD', index: '60120.1', mark: '60125.5', funding: null, open_interest: '4.9'}
@@ -557,6 +564,7 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec', price: '59500', qty: '0.01'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id: '564829588270612618', price: '59500', qty: '0.01'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id: '315293920', price: '59500', qty: '0.01'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', order_id: '11234567890', price: '59500', qty: '0.01'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', price: '3600.00', qty: '0.01'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec', price: '59500', qty: '0.01'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', price: '59500', qty: '0.01'}
@@ -611,6 +619,7 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec', price: '59500', qty: '0.01'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id: '564829588270612618', price: '59500', qty: '0.01'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id: '315293920', price: '59500', qty: '0.01'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', order_id: '11234567890', price: '59500', qty: '0.01'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', price: '3600.00', qty: '0.01'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec', price: '59500', qty: '0.01'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', price: '59500', qty: '0.01'}
@@ -666,6 +675,7 @@ methods:
         risex: {market_id: 'risex:perp:1', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDC'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDC'}
         pacifica: {market_id: 'pacifica:perp:BTC', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDC'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDC'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', price1: '3638.55', qty1: '0.01', price2: '3637.20', qty2: '-0.02', fee_asset: 'USDC'}
         evedex: {market_id: 'evedex:perp:BTCUSD', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'usdt'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', price1: '60123.4', qty1: '0.01', price2: '60050.2', qty2: '-0.02', fee_asset: 'USDC'}
@@ -730,6 +740,7 @@ methods:
         risex: {market_id: 'risex:perp:1', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         edgex: {market_id: 'edgex:perp:BTCUSDC', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         pacifica: {market_id: 'pacifica:perp:BTC', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', ticks: [{price: '3638.55', qty: '0.01'}, {price: '3638.56', qty: '-0.02'}, {price: '3638.57', qty: '0.05'}]}
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', ticks: [{price: '60123.4', qty: '0.01'}, {price: '60124.1', qty: '-0.02'}, {price: '60125.3', qty: '0.05'}]}
@@ -780,6 +791,7 @@ methods:
         risex: {market_id: 'risex:perp:1', size: '0.014'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', size: '0.014'}
         pacifica: {market_id: 'pacifica:perp:BTC', size: '0.014'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', size: '0.014'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', size: '0.014'}
         evedex: {market_id: 'evedex:perp:BTCUSD', size: '0.014'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', size: '0.014'}
@@ -831,6 +843,7 @@ methods:
         risex: {collateral_id: 'risex:perp', equity: '10240.55', free: '8120.00'}
         edgex: {collateral_id: 'edgex:perp', equity: '10240.55', free: '8120.00'}
         pacifica: {collateral_id: 'pacifica:spot:USDC', equity: '10240.55', free: '8120.00'}
+        backpack: {collateral_id: 'backpack:spot:USDC', equity: '10240.55', free: '8120.00'}
         ondo-perps: {collateral_id: 'ondo-perps:perp', equity: '10240.55', free: '8120.00'}
         evedex: {collateral_id: 'evedex:perp', equity: '10240.55', free: '8120.00'}
         gtrade: {collateral_id: 'gtrade:arbitrum-usdc', equity: '8120.00', free: '8120.00'}
@@ -881,6 +894,7 @@ methods:
         risex: {market_id: 'risex:perp:1', notional: '81200.00'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', notional: '81200.00'}
         pacifica: {market_id: 'pacifica:perp:BTC', notional: '81200.00'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', notional: '81200.00'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', notional: '162400.00'}
         evedex: {market_id: 'evedex:perp:BTCUSD', notional: '81200.00'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', notional: '81200.00'}
@@ -926,6 +940,7 @@ methods:
         risex: {market_id: 'risex:perp:1', long: "Decimal('40800000.00')", short: "Decimal('40800000.00')"}
         edgex: {market_id: 'edgex:perp:BTCUSDC', long: "Decimal('40800000.00')", short: "Decimal('40800000.00')"}
         pacifica: {market_id: 'pacifica:perp:BTC', long: "None", short: "None"}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', long: "None", short: "None"}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', long: "None", short: "None"}
         evedex: {market_id: 'evedex:perp:BTCUSD', long: "Decimal('40800000.00')", short: "Decimal('40800000.00')"}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', long: "Decimal('4986000.00')", short: "Decimal('5000000.00')"}
@@ -955,6 +970,7 @@ methods:
         bitstamp: {market_id: 'bitstamp:spot:BTC/USD', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         gate: {market_id: 'gate:spot:BTC_USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         pacifica: {market_id: 'pacifica:spot:SOL-USDC', base_total: '40', base_free: '32', quote_total: '9875.20', quote_free: '7640.00'}
+        backpack: {market_id: 'backpack:spot:SOL_USDC', base_total: '40', base_free: '32', quote_total: '9875.20', quote_free: '7640.00'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base_total: '1200.0', base_free: '1000.0', quote_total: '9875.20', quote_free: '7640.00'}
         nado: {market_id: 'nado:spot:KBTC', base_total: '0.05', base_free: '0.05', quote_total: '9875.20', quote_free: '7640.00'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
@@ -982,6 +998,7 @@ methods:
         bitstamp: {market_id: 'bitstamp:spot:BTC/USD', base: 'BTC', quote: 'USD'}
         gate: {market_id: 'gate:spot:BTC_USDT', base: 'BTC', quote: 'USDT'}
         pacifica: {market_id: 'pacifica:spot:SOL-USDC', base: 'SOL', quote: 'USDC'}
+        backpack: {market_id: 'backpack:spot:SOL_USDC', base: 'SOL', quote: 'USDC'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base: 'GRVT', quote: 'USDT'}
         nado: {market_id: 'nado:spot:KBTC', base: 'KBTC', quote: 'USDT0'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', base: '197', quote: '0'}
@@ -1014,6 +1031,7 @@ methods:
         risex: {market_id: 'risex:perp:1', collateral_id: 'risex:perp'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', collateral_id: 'edgex:perp'}
         pacifica: {market_id: 'pacifica:perp:BTC', collateral_id: 'pacifica:spot:USDC'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', collateral_id: 'backpack:spot:USDC'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', collateral_id: 'ondo-perps:perp'}
         evedex: {market_id: 'evedex:perp:BTCUSD', collateral_id: 'evedex:perp'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', collateral_id: 'gtrade:arbitrum-usdc'}
@@ -1056,6 +1074,7 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id: '564829588270612618'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id: '315293920'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', order_id: '11234567890'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', type: MARKET}
@@ -1107,6 +1126,7 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id1: '564829588270612618', order_id2: '564829588270612619'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', order_id1: '11234567890', order_id2: '11234567891'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id1: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', order_id2: 'B1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R7'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id1: '5316911983139663', order_id2: '5316911983139664', type: MARKET}
@@ -1163,6 +1183,7 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id: '0x000000000003b131000000000390d5e400000000000000ec'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id: '564829588270612618'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id: '315293920'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', order_id: '11234567890'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663'}
@@ -1215,6 +1236,7 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id1: '564829588270612618', order_id2: '564829588270612619'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', order_id1: '11234567890', order_id2: '11234567891'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id1: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', order_id2: 'B1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R7'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id1: '5316911983139663', order_id2: '5316911983139664'}
@@ -1267,6 +1289,7 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id1: '564829588270612618', order_id2: '564829588270612619'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', order_id1: '11234567890', order_id2: '11234567891'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id1: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', order_id2: 'B1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R7'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id1: 'OABC12-DE345-FGHI61', order_id2: 'OABC12-DE345-FGHI61'}
@@ -1317,6 +1340,7 @@ methods:
         risex: {market_id: 'risex:perp:1', order_id1: '0x000000000003b131000000000390d5e400000000000000ec', order_id2: '0x000000000003b131000000000390d61b00000000000001df'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', order_id1: '564829588270612618', order_id2: '564829588270612619'}
         pacifica: {market_id: 'pacifica:perp:BTC', order_id1: '315293920', order_id2: '315293921'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', order_id1: '11234567890', order_id2: '11234567891'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id1: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', order_id2: 'B1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R7'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
       callTemplate: |
@@ -1371,6 +1395,7 @@ methods:
         risex: {market_id: 'risex:perp:1'}
         edgex: {market_id: 'edgex:perp:BTCUSDC'}
         pacifica: {market_id: 'pacifica:perp:BTC'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P'}
         evedex: {market_id: 'evedex:perp:BTCUSD'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD'}
@@ -1424,6 +1449,7 @@ methods:
         risex: {market_id: 'risex:perp:1', index: '60120'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', index: '60120.5'}
         pacifica: {market_id: 'pacifica:perp:BTC', index: '60120'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', index: '60120'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', index: '3638.38'}
         evedex: {market_id: 'evedex:perp:BTCUSD', index: '60120'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', index: '60120.1'}
@@ -1475,6 +1501,7 @@ methods:
         risex: {market_id: 'risex:perp:1', rate: '0.000013', annualized: '0.11388'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', rate: '0.00005', annualized: '0.1095'}
         pacifica: {market_id: 'pacifica:perp:BTC', rate: '0.000013', annualized: '0.11388'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', rate: '0.000013', annualized: '0.11388'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', rate: '0.0000063', annualized: '0.055188'}
         evedex: {market_id: 'evedex:perp:BTCUSD', rate: '0.000013', annualized: '0.11388'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', rate: '0.0001', annualized: '0.876'}
@@ -1528,6 +1555,7 @@ methods:
         risex: {market_id: 'risex:perp:1', rate1: '0.000013', rate2: '-0.000004'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', rate1: '0.00005', rate2: '-0.00002'}
         pacifica: {market_id: 'pacifica:perp:BTC', rate1: '0.000013', rate2: '-0.000004'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', rate1: '0.000013', rate2: '-0.000004'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', rate1: '0.0000063', rate2: '0.0000351'}
       callTemplate: |
         async for page in sdk.funding_rates('{{ constants[accounts[0]].market_id }}', start, end):
@@ -1576,6 +1604,7 @@ methods:
         risex: {market_id: 'risex:perp:1', amount1: '-1.24', amount2: '0.86'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', amount1: '-1.24', amount2: '0.86'}
         pacifica: {market_id: 'pacifica:perp:BTC', amount1: '-1.24', amount2: '0.86'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', amount1: '-1.24', amount2: '0.86'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', amount1: '-1.24', amount2: '0.86'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', amount1: '-1.24', amount2: '0.86'}
       callTemplate: |
@@ -1642,6 +1671,7 @@ methods:
         risex: {market_id: 'risex:perp:1', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         edgex: {market_id: 'edgex:perp:BTCUSDC', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         pacifica: {market_id: 'pacifica:perp:BTC', size: '0.5', entry_price: '58230', liquidation_price: "None"}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', size: '0.5', entry_price: '3610.40', liquidation_price: "None"}
         evedex: {market_id: 'evedex:perp:BTCUSD', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', size: '0.5', entry_price: '58230', liquidation_price: "Decimal('52987.3')"}
@@ -1686,6 +1716,7 @@ methods:
         risex: {market_id: 'risex:perp:1', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         pacifica: {market_id: 'pacifica:perp:BTC', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         evedex: {market_id: 'evedex:perp:BTCUSD', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
         aster: {market_id: 'aster:perp:BTCUSDT', equity: '10240.55', leverage: '2.10', maintenance_ratio: '0.183'}
@@ -1739,6 +1770,7 @@ methods:
         risex: {market_id: 'risex:perp:1', leverage: '10', free: '8120.00', notional: '81200.00'}
         edgex: {market_id: 'edgex:perp:BTCUSDC', leverage: '10', free: '8120.00', notional: '81200.00'}
         pacifica: {market_id: 'pacifica:perp:BTC', leverage: '10', free: '8120.00', notional: '81200.00'}
+        backpack: {market_id: 'backpack:perp:BTC_USDC_PERP', leverage: '10', free: '8120.00', notional: '81200.00'}
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', leverage: '20', free: '8120.00', notional: '162400.00'}
         evedex: {market_id: 'evedex:perp:BTCUSD', leverage: '10', free: '8120.00', notional: '81200.00'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', leverage: '10', free: '8120.00', notional: '81200.00'}

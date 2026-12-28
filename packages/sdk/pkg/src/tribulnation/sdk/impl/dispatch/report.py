@@ -11,6 +11,7 @@ from tribulnation.sdk.reporting.config import ProvidersConfig
 from tribulnation.sdk.impl.accounts import (
   Account,
   Aster,
+  Backpack,
   Binance,
   Bit2Me,
   Bitget,
@@ -37,6 +38,7 @@ from tribulnation.sdk.impl.accounts import (
 )
 from tribulnation.sdk.impl.factories import (
   aster,
+  backpack,
   binance,
   bit2me,
   bitget,
@@ -156,6 +158,10 @@ class ReportDispatch:
     """Build this venue's Report surface; see `factories.pacifica.report`."""
     return pacifica.report(account, id)
 
+  def backpack(self, account: Backpack, id: str) -> Report:
+    """Build this venue's Report surface; see `factories.backpack.report`."""
+    return backpack.report(account, id)
+
   def evedex(self, account: Evedex, id: str) -> Report:
     """Build this venue's Report surface; see `factories.evedex.report`."""
     return evedex.report(account, id)
@@ -222,6 +228,8 @@ class ReportDispatch:
         return self.edgex(account, id)
       case 'pacifica' | 'pacifica_testnet':
         return self.pacifica(account, id)
+      case 'backpack':
+        return self.backpack(account, id)
       case 'evedex':
         return self.evedex(account, id)
       case 'okx' | 'okx_testnet':
