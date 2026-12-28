@@ -254,6 +254,6 @@ missing on an account that borrows. Isolated, inverse, option and spot margin po
 
 ---
 
-← [Nado Market](nado.md) · **Next:** [Pacifica Market](pacifica.md) →
+← [Nado Market](nado.md) · **Next:** [Ondo Perps Market](ondo-perps.md) →
 
 <!-- /next -->

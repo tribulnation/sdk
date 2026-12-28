@@ -19,6 +19,7 @@ if TYPE_CHECKING:
   from tribulnation.margin_trade.core import Settings as MarginTradeSettings
   from tribulnation.nado.core import Settings as NadoSettings
   from tribulnation.okx.core import OkxSettings
+  from tribulnation.ondo_perps.core import Settings as OndoPerpsSettings
   from tribulnation.pacifica.core import Settings as PacificaSettings
 
 Settings = TypedDict(
@@ -42,9 +43,10 @@ Settings = TypedDict(
     'margin-trade': 'MarginTradeSettings',
     'nado': 'NadoSettings',
     'okx': 'OkxSettings',
+    'ondo-perps': 'OndoPerpsSettings',
     'pacifica': 'PacificaSettings',
   },
   total=False,
 )
 """Per-venue settings, keyed by venue implementation; each venue reads only its own key.
-The functional form allows the hyphenated `margin-trade` key."""
+The functional form allows the hyphenated `margin-trade` and `ondo-perps` keys."""

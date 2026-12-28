@@ -43,6 +43,7 @@ from .margin_trade import MarginTrade as MarginTrade
 from .mexc import Mexc as Mexc
 from .nado import Nado as Nado
 from .okx import Okx as Okx
+from .ondo_perps import OndoPerps as OndoPerps
 from .pacifica import Pacifica as Pacifica
 from .risex import Risex as Risex
 
@@ -71,6 +72,7 @@ Account = _Annotated[
   | Okx
   | Gate
   | Bingx
+  | OndoPerps
   | GTrade
   | Bitstamp
   | GMX

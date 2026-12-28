@@ -76,6 +76,7 @@ would raise instead.
 | Bitstamp | ✅ | — |
 | Gate | ✅ | ✅ |
 | GMX | ✅ | ✅ |
+| Ondo Perps | ✅ | ✅ |
 <!-- /streams -->
 
 Per-venue caveats are on the

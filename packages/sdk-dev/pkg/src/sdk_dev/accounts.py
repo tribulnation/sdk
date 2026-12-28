@@ -61,6 +61,10 @@ CREDENTIAL_OVERRIDES = {
     'api_secret': '$OKX_API_SECRET',
     'passphrase': '$OKX_PASSPHRASE',
   },
+  'ondo-perps': {
+    'api_key': '$ONDO_PERPS_API_KEY',
+    'api_secret': '$ONDO_PERPS_API_SECRET',
+  },
   'bingx': {
     'api_key': '$BINGX_API_KEY',
     'api_secret': '$BINGX_API_SECRET',
@@ -126,6 +130,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     Evedex,
     Okx,
     Gate,
+    OndoPerps,
     GTrade,
     Bitstamp,
     GMX,
@@ -154,6 +159,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'evedex': Evedex,
     'okx': Okx,
     'gate': Gate,
+    'ondo-perps': OndoPerps,
     'bingx': Bingx,
     'gtrade': GTrade,
     'bitstamp': Bitstamp,

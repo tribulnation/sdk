@@ -67,6 +67,8 @@ VenueId = Literal[
   'pacifica',
   'pacifica_testnet',
   'evedex',
+  'ondo-perps',
+  'ondo-perps-testnet',
   'okx',
   'okx_testnet',
   'gate',
