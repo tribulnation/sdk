@@ -75,6 +75,9 @@ class Node:
   eth: int = 10**18
   gas_price: int = GWEI // 50
   nonce: int = 7
+  block: int = 400_000
+  mined: list[int] = field(default_factory=list[int])
+  """The block of each transaction that the wallet sent, from the first with `nonce`."""
   sends: list[Sent] = field(default_factory=list[Sent])
   """Every transaction sent, as often as it was."""
   receipts: dict[str, Row] = field(default_factory=dict[str, Row])
@@ -85,8 +88,14 @@ class Node:
   """Whether it takes a transaction and answers an error, without showing it."""
   estimate_error: str | None = None
   """The contract error with which it refuses to estimate the gas."""
+  before_estimate: Callable[[], None] | None = None
+  """What happens on the chain just before it refuses."""
   reverts: bool = False
   keeps_logs: bool = True
+  behind: int = 0
+  """How many blocks before the last one it answers for."""
+  shows_logs_until: int | None = None
+  """The last block it has events of, without saying so."""
   ahead: int = 0
   """How many more reads at a block it refuses, as one behind the others does."""
 
@@ -96,24 +105,35 @@ class Node:
     (only,) = {row.raw: row for row in self.sends}.values()
     return only
 
-  def answer(self, method: str, params: list[object]) -> Row:
+  def answer(self, method: str, params: list[str | dict[str, str]]) -> Row:
     """The answer to a call that is not of a contract."""
     match method:
       case 'eth_blockNumber':
-        return {'result': hex(400_000)}
+        return {'result': hex(self.block - self.behind)}
       case 'eth_gasPrice':
         return {'result': hex(self.gas_price)}
       case 'eth_getBalance':
         return self.at_block(lambda: hex(self.eth))
       case 'eth_getTransactionCount':
-        return self.at_block(lambda: hex(self.nonce))
+        until = int(str(params[1]), 16)
+        later = sum(block > until for block in self.mined)
+        return self.at_block(lambda: hex(self.nonce - later))
       case 'eth_getLogs' if not self.keeps_logs:
         return refusal('up to a 10 block range')
       case 'eth_getLogs':
-        return {'result': self.logs}
+        [asked] = params
+        assert isinstance(asked, dict)
+        until = min(int(asked['toBlock'], 16), self.shows_logs_until or self.block)
+        return {
+          'result': [
+            log for log in self.logs if int(str(log['blockNumber']), 16) <= until
+          ]
+        }
       case 'eth_getBlockByNumber':
         return {'result': {'baseFeePerGas': hex(self.gas_price)}}
       case 'eth_estimateGas' if self.estimate_error is not None:
+        if self.before_estimate is not None:
+          self.before_estimate()
         return refusal('execution reverted', self.estimate_error)
       case 'eth_estimateGas':
         return {'result': hex(2_000_000)}
@@ -151,6 +171,8 @@ class Node:
     if sent.nonce != self.nonce:
       return
     self.nonce += 1
+    self.block += 1
+    self.mined.append(self.block)
     logs: list[Row] = []
     if not self.reverts:
       for call, data in sent.calls.items():
@@ -161,7 +183,7 @@ class Node:
     self.logs += logs
     self.receipts[sent.hash] = {
       'status': '0x0' if self.reverts else '0x1',
-      'blockNumber': '0x1',
+      'blockNumber': hex(self.block),
       'transactionHash': sent.hash,
       'logs': logs,
     }
@@ -183,7 +205,7 @@ class Node:
       market for market in MARKETS if market.lower() == order.market.lower()
     )
     self.wallet.put(order)
-    return created(order)
+    return created(order, block=self.block)
 
 
 MARKETS = (
@@ -193,7 +215,7 @@ MARKETS = (
 """Those that a test orders on."""
 
 
-def created(order: PendingOrder) -> Row:
+def created(order: PendingOrder, *, block: int) -> Row:
   """The event of a new order. Its data has the order's own among much else."""
   words = [
     'ab' * 32,
@@ -206,6 +228,6 @@ def created(order: PendingOrder) -> Row:
     'address': EMITTER,
     'topics': ['0x' + '01' * 32, ORDER_CREATED, order.key, wallet],
     'data': '0x' + ''.join(words),
-    'blockNumber': '0x1',
+    'blockNumber': hex(block),
     'transactionHash': '0x' + '02' * 32,
   }

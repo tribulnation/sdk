@@ -34,7 +34,7 @@ from tribulnation.sdk.util import to_decimal, wait_final
 from ..core import Shared
 from ..network import Pool
 from ..sent import LIFETIME, Placement, Sent
-from . import lookup, prepare, transactions
+from . import chain, lookup, prepare, transactions
 from .common import Route, Settings
 from .fee import check_fee, quote_fee
 
@@ -53,8 +53,10 @@ def route_of(settings: Settings) -> Route:
   """Who puts an order or a cancel on the chain.
 
   Raises:
-    ValueError: It is neither `api` nor `rpc`.
+    ValueError: It is neither `api` nor `rpc`, or there are other settings than GMX's.
   """
+  if unknown := set(settings) - Settings.__optional_keys__:
+    raise ValueError(f'GMX has no order settings {sorted(unknown)}')
   route = settings.get('route', 'api')
   if route not in ('api', 'rpc'):
     raise ValueError(f"GMX's route is 'api' or 'rpc', not {route!r}")
@@ -73,8 +75,6 @@ def placement_of(symbol: str, order: Order, settings: Settings) -> Placement:
       'GMX takes MARKET orders only: a limit order there waits for the oracle price, not '
       'in a book'
     )
-  if unknown := set(settings) - Settings.__optional_keys__:
-    raise ValueError(f'GMX has no order settings {sorted(unknown)}')
   qty, price = to_decimal(order['qty']), to_decimal(order['price'])
   id = order.get('client_order_id')
   if not qty.is_finite() or not price.is_finite() or qty == 0 or price <= 0:
@@ -85,6 +85,7 @@ def placement_of(symbol: str, order: Order, settings: Settings) -> Placement:
     price=price,
     reduce_only=settings.get('reduce_only', False),
     client_id=random_client_order_id() if id is None else id,
+    named=id is not None,
   )
 
 
@@ -106,21 +107,24 @@ async def place_order(
   """
   placement = placement_of(symbol, order, settings)
   shared.require_key()
-  named = order.get('client_order_id') is not None
   own = route_of(settings) == 'rpc'
   # Another transaction of the wallet would take the number of this one.
   async with shared.locks[symbol], shared.sending if own else nullcontext():
     try:
       pool = await (shared.chain_pool if own else shared.market)(symbol)
       # Before the position is read: an order mined later leaves no room for this one.
-      slot = await transactions.next_slot(shared) if own else None
-      sent = await lookup.find_sent(shared, placement, slot=slot) if named else None
+      slot = await chain.next_slot(shared) if own else None
+      sent = (
+        await lookup.find_sent(shared, placement, slot=slot)
+        if placement.named
+        else None
+      )
     except Error as error:
-      if named:
+      if placement.named:
         raise unknown(placement, error) from error
       raise ApiError(f'{error}. Nothing was sent') from error
     if sent is None:
-      sent = await sign_unless_sent(shared, pool, placement, named=named, slot=slot)
+      sent = await sign_unless_sent(shared, pool, placement, slot=slot)
     if sent.transaction is None:
       key = await deliver(shared, sent)
     else:
@@ -158,8 +162,7 @@ async def sign_unless_sent(
   pool: Pool,
   placement: Placement,
   *,
-  named: bool,
-  slot: transactions.Slot | None,
+  slot: chain.Slot | None,
 ) -> Sent:
   """Sign an order and keep it, unless the one of an earlier call shows up meanwhile: GMX
   would execute both. That one is returned also when it left no room for this one."""
@@ -169,7 +172,7 @@ async def sign_unless_sent(
     signed = error
   except (MissingData, NetworkError, ValidationError) as error:
     raise ApiError(f'{error}. Nothing was sent') from error
-  if named:
+  if placement.named:
     try:
       first = await lookup.find_sent(shared, placement, slot=slot)
     except Error as error:
@@ -189,7 +192,7 @@ def filled_of(end: TradeAction, pool: Pool) -> Decimal:
 
 
 async def sign(
-  shared: Shared, pool: Pool, placement: Placement, *, slot: transactions.Slot | None
+  shared: Shared, pool: Pool, placement: Placement, *, slot: chain.Slot | None
 ) -> Sent:
   """Check an order against the market, the position and the wallet, and sign it: for GMX's
   API, or as the transaction that takes `slot`.
@@ -203,6 +206,8 @@ async def sign(
   """
   if slot is None:
     return await sign_for_api(shared, pool, placement)
+  # Before the prices, which get old while an earlier order is waited for.
+  await lookup.settled_position(shared, pool, slot=slot)
   execution, prices = await asyncio.gather(
     transactions.execution_fee(shared), shared.prices()
   )
@@ -259,7 +264,7 @@ async def plan(
   prices: Mapping[str, PriceRange],
   tickers: Mapping[str, MarketTicker] | None,
   *,
-  slot: transactions.Slot | None,
+  slot: chain.Slot | None,
 ) -> tuple[prepare.Change, int]:
   """What an order does to the position, and the worst price it takes, once GMX would
   execute it now. `tickers` are only for an open, and read then when they are `None`. The

@@ -59,11 +59,8 @@ async def cancel_order(shared: Shared, symbol: str, *, id: str, route: Route) ->
         'show it yet, or it just ended. Nothing was sent, try again'
       )
     raise OrderNotFound(f'GMX has no open order {id} on {shared.market_id(symbol)}')
-  if own:
-    await transactions.send_cancel(shared, id)
-    return await wait_cancelled(shared, id)
   try:
-    await send_cancel(shared, id)
+    await (transactions.send_cancel if own else send_cancel)(shared, id)
   except BadRequest as error:
     # It ended, or is so new that GMX's API does not know it yet.
     try:

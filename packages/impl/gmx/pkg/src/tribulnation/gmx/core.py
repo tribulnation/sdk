@@ -39,17 +39,10 @@ from tribulnation.sdk.core import (
   exception_wrapper,
 )
 
-from .network import (
-  INDEX_NAMES,
-  NETWORKS,
-  POOL_NAMES,
-  Listing,
-  Network,
-  Pool,
-  VenueId,
-)
+from .network import NETWORKS, Listing, Network, Pool, VenueId
 from .polling import new_trades
-from .sent import Sent
+from .pools import listings_of, read_pools
+from .sent import Seen, Sent
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +94,8 @@ class Shared(SDK):
   """One order at a time is placed on each market, by symbol."""
   sending: asyncio.Lock = field(default_factory=asyncio.Lock)
   """One transaction of the wallet at a time is numbered and sent through the node."""
+  seen: Seen = field(default_factory=Seen)
+  """The last of the wallet's own transactions that this client saw mined."""
   started: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
   """An order sent by an earlier client is older."""
   closed: asyncio.Event = field(default_factory=asyncio.Event)
@@ -248,25 +243,7 @@ class Shared(SDK):
         self.call(api.markets.config),
         self.call(api.tokens.list),
       )
-      config = {row['marketTokenAddress']: row for row in configs}
-      decimals = {token['address']: token['decimals'] for token in tokens}
-      return {
-        row['symbol']: Listing(
-          symbol=row['symbol'],
-          address=row['marketTokenAddress'],
-          index_token=row['indexTokenAddress'],
-          long_token=row['longTokenAddress'],
-          short_token=row['shortTokenAddress'],
-          decimals=decimals[row['indexTokenAddress']],
-          market=row,
-          config=config[row['marketTokenAddress']],
-        )
-        for row in rows
-        if not row['isSpotOnly']
-        and row['shortTokenAddress'] == self.network.collateral_address
-        and row['marketTokenAddress'] in config
-        and row['indexTokenAddress'] in decimals
-      }
+      return listings_of(self.network, rows, configs, tokens)
 
     return await self.reads.read('markets', fetch, ttl=None if refetch else MARKETS_TTL)
 
@@ -288,34 +265,14 @@ class Shared(SDK):
     Raises:
       ValueError: The exchange has no such market.
     """
-    collateral = self.network.collateral_address
 
     async def fetch() -> dict[str, Pool]:
-      """Read the markets and the tokens they follow."""
-      client = self.client
-      rows, answer = await asyncio.gather(
-        self.call(lambda: client.contracts.reader.get_markets(start=0, end=EVERY)),
-        self.call(client.oracle.tokens),
-      )
-      tokens = {token['address']: token for token in answer['tokens']}
-      pools: dict[str, Pool] = {}
-      for row in rows:
-        index, long = tokens.get(row['indexToken']), tokens.get(row['longToken'])
-        if row['shortToken'] == collateral and index is not None and long is not None:
-          name = INDEX_NAMES.get(index['symbol'], index['symbol'])
-          backing = POOL_NAMES.get(long['symbol'], long['symbol'])
-          symbol = f'{name}/USD [{backing}-{self.network.collateral}]'
-          pools[symbol] = Pool(
-            symbol=symbol,
-            address=row['marketToken'],
-            index_token=row['indexToken'],
-            long_token=row['longToken'],
-            short_token=row['shortToken'],
-            decimals=index['decimals'],
-          )
-      return pools
+      """Read them in one go."""
+      return await self.call(lambda: read_pools(self.client, self.network))
 
     pool = (await self.reads.read('chain_pools', fetch, ttl=POOLS_TTL)).get(symbol)
+    if pool is None:  # It may be new.
+      pool = (await self.reads.read('chain_pools', fetch, ttl=None)).get(symbol)
     if pool is None:
       raise ValueError(f'GMX has no market {self.market_id(symbol)!r}')
     return pool

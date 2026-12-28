@@ -40,7 +40,7 @@ from tribulnation.sdk.market import (
 
 from ..core import MARKETS_TTL
 from ..network import USD_DECIMALS, scaled
-from . import account, cancels, depth, history, lookup, orders
+from . import account, cancels, depth, history, orders, states
 from .common import Public
 
 NO_FUNDING = 'GMX funding accrues every second, at a different rate on each side'
@@ -204,12 +204,12 @@ class GMXPerpMarket(Public, PerpMarket):
 
     One that reduces and was made elsewhere has the size it takes off the position while it
     is open, and what it filled after: 0 when it was cancelled."""
-    return await lookup.query_order(self.shared, self.symbol, id=id)
+    return await states.query_order(self.shared, self.symbol, id=id)
 
   async def open_orders(self) -> Sequence[OrderState]:
     """The wallet's orders that wait or rest on the market, those placed elsewhere too. The
     price is the trigger of a limit or stop order."""
-    return await lookup.open_orders(self.shared, self.symbol)
+    return await states.open_orders(self.shared, self.symbol)
 
   def random_client_order_id(self) -> str:
     """A fresh client order id: 32 hexadecimal digits."""

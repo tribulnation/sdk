@@ -46,7 +46,7 @@ public = true
 | --- | --- | --- |
 | `private_key` | `GMX_PRIVATE_KEY` | The key of the wallet that holds the USDC. It signs here and is never sent. |
 | `address` | `GMX_ADDRESS` | The wallet to read. Not needed with a key. |
-| `rpc_url` | `GMX_RPC_URL`, else the network's public node | A node, to read positions, orders and their events, and to send orders by the `rpc` route. Treat it as a secret: it often carries a key. |
+| `rpc_url` | `GMX_RPC_URL`, else the network's public node | A node, to read positions, orders and their events, and to send orders by the `rpc` route. **It must serve `eth_getLogs` over a day, 345,600 blocks**, or every order with a `client_order_id` is refused, by either route: some free plans do not. Treat it as a secret: it often carries a key. |
 | `max_order_fee` | 2 USDC | The most one order may pay to be sent and executed; by the `rpc` route, the worth of its ETH. An order that would pay more is refused, **closes included**. An open is refused too when its close would pay more. |
 
 - `gmx_testnet` is GMX on Arbitrum Sepolia. It reads the same names prefixed `GMX_TESTNET_`.
@@ -155,7 +155,7 @@ response = await market.place_order(order, confirm=timedelta(seconds=30))
   refused: close it on GMX's app.
 - One order at a time on each market, those of other programs included. While an earlier one is
   unresolved the next waits some seconds, then raises `ApiError`, with nothing sent, **closes
-  included**. After an order that never shows on the chain, that lasts up to 90 seconds. One that is
+  included**. After an order of the default route that never shows on the chain, that lasts up to 90 seconds. One that is
   on the chain blocks the market until GMX executes or cancels it: normally seconds, but about 6
   minutes when nothing executes it, by GMX's documentation.
 - **A cancelled order still costs something.** The collateral comes back in full. The cost of
@@ -183,8 +183,8 @@ Only that id can retry an order whose outcome is unknown.
 - `OrderRejected` means that nothing filled: the order was not sent, or GMX refused or cancelled
   it. Use a new id for the next order.
 - `NetworkError` means that the outcome is unknown, and names the id. **The order may still
-  execute**, unless the error says that it can no longer get there. A signed order is valid for
-  60 seconds.
+  execute**, unless the error says that it can no longer get there. By the default route a signed order
+  is valid for 60 seconds; a transaction of the `rpc` route has no end.
 - To retry, place **exactly the same order with the same id**: same size, price and settings. The
   client looks for the first one, and returns it or sends the same signed order again, which
   cannot execute twice.
@@ -221,8 +221,8 @@ answer. You choose the route on each call.
 
 - The oracle, which has the prices, market names and sessions, and the indexer, which has the fills,
   are other servers than the API. If only the indexer is down, an order is placed, but how it ended
-  is unknown, a cancel cannot be confirmed, and the next order on that market waits until it
-  answers.
+  is unknown, a cancel cannot be confirmed, and the next order on that market is refused for about
+  30 seconds after the earlier one got on the chain.
 - With the API down, `venue.perp.market(id)`, `perp_position`, `index`, `open_orders` and
   `query_order` work too. `set_leverage`, `rules`, `tickers`, `perp_stats`, `depth`, fills and
   balances do not.
@@ -231,8 +231,8 @@ answer. You choose the route on each call.
   0.0003 ETH ahead on Arbitrum, from GMX's published gas figures: nothing was paid there. On the
   testnet it paid 0.0008 ETH ahead, and an order cost about 0.00036 ETH in the end. A cancel or an
   approval costs gas only.
-- An order that could cost more than `max_order_fee`, counted at twice the current gas price, is
-  refused, **closes included**. In a gas spike, raise it with a new client.
+- An order that could cost more than `max_order_fee`, is refused, **closes included**: the execution fee, plus its own gas at
+  twice the current price. In a gas spike, raise it with a new client.
 - **Use one client per wallet on this route**, and send nothing else from the wallet at the same time.
   Every transaction of a wallet has a number, and two that take the same one leave only one alive.
 
@@ -247,15 +247,20 @@ answer. You choose the route on each call.
 3. When it cannot look, it raises `NetworkError` and sends nothing. That happens with a node that
    does not serve a day of events (the public nodes do; some free plans allow only a few blocks). It is so
    for orders with an id on **both routes**. It also happens in the first 90 seconds of a new client
-   while GMX's API is down, because an order given to it before may still arrive. An order without
-   an id does not wait.
+   while GMX's API is down, because an order given to it before may still arrive. And for 30
+   seconds after a transaction of the wallet that this client did not send, such as an approval. An
+   order without an id does not wait.
 
-It does not hold in three cases:
+Where it does not hold, and what to know:
 
-- **More than a day later.** Look at the position and your fills first.
+- **More than a day later**, for an order by the `rpc` route, or when GMX's API does not answer within
+  5 seconds. Look at the position and your fills first.
 - **After a restart, from `rpc` to the default route**, while the first transaction is still on its
   way: the API's order has no number to share. Retry by the route you used, or wait until the
   first is mined or replaced.
+- **A transaction does not expire.** Until it is mined, or another of the wallet takes its number,
+  the same client refuses orders by the default route on that market. One by `rpc` takes its number
+  and goes on.
 - With another size, price or `reduce_only`, or without an id: that is a new order.
 
 ### Closing a long in profit

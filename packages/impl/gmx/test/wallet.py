@@ -3,7 +3,7 @@ node of the chain show them. The client under test is real."""
 
 import json
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl
@@ -263,6 +263,10 @@ class Wallet:
   """Whether GMX's API knows the open orders; it can be seconds behind the chain."""
   hidden: int = 0
   """How many times `status` still does not know an order."""
+  markets: list[tuple[str, str, str, str]] = field(default_factory=lambda: [*MARKETS])
+  """Those that the contracts have."""
+  before_positions: Callable[[], None] | None = None
+  """What happens on the chain just before the positions are read."""
   read_error: Row | None = None
   """What the node answers for an execution price instead of one."""
   prices: dict[str, int] = field(
@@ -518,11 +522,13 @@ class Wallet:
     """The node's answer to a call of the reader contract."""
     data = request['params'][0]['data']
     if data.startswith(GET_POSITIONS):
+      if self.before_positions is not None:
+        self.before_positions()
       return result(f'{POSITION}[]', [position.abi() for position in self.positions])
     elif data.startswith(GET_ORDERS):
       return result(f'{ORDER}[]', [order.abi() for order in self.orders])
     elif data.startswith(GET_MARKETS):
-      return result('(address,address,address,address)[]', MARKETS)
+      return result('(address,address,address,address)[]', self.markets)
     elif not data.startswith(GET_PRICE):
       raise AssertionError(f'A test called {data[:10]}')
     elif self.read_error is not None:

@@ -21,7 +21,7 @@ import pytest_asyncio
 from tribulnation.gmx import GMXMarket, Report, polling
 from tribulnation.gmx.core import Shared
 from tribulnation.gmx.network import NETWORKS, VenueId
-from tribulnation.gmx.market import cancels, depth, lookup, orders, transactions
+from tribulnation.gmx.market import cancels, chain, depth, lookup, orders, transactions
 from tribulnation.gmx.market.markets import GMXPerpMarket
 from tribulnation.sdk.util import confirm
 from typed_gmx import GMX
@@ -296,6 +296,7 @@ def quick(monkeypatch: pytest.MonkeyPatch):
   monkeypatch.setattr(lookup, 'POLL', 0.01)
   monkeypatch.setattr(lookup, 'SETTLE_WAIT', 0.2)
   monkeypatch.setattr(orders, 'CREATE_WAIT', 0.2)
+  monkeypatch.setattr(chain, 'POLL', 0.01)
   monkeypatch.setattr(transactions, 'POLL', 0.01)
   monkeypatch.setattr(transactions, 'MINE_WAIT', 0.2)
   monkeypatch.setattr(cancels, 'CANCEL_WAIT', 0.2)

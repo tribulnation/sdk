@@ -26,7 +26,8 @@ First release. Requires SDK >=5.0.0,<6 and typed-gmx >=0.1.0.
 3. Orders are `MARKET` only. An order against a position closes it, and none fills worse than its
    price. That price does not cover the swap of a long's profit into USDC, which has no limit. They
    take `settings['gmx']['reduce_only']`. Give every order your own
-   `client_order_id`: only that id retries one whose outcome is unknown.
+   `client_order_id`: only that id retries one whose outcome is unknown. An `rpc_url` of your own must serve
+   `eth_getLogs` over a day for orders with an id.
 4. The wallet needs USDC approved to GMX's router, and USDC for fees besides the collateral, also
    to close. An order that would pay more than `max_order_fee`, 2 USDC by default, is refused.
    Each order leaves some WETH and ETH in the wallet. An open is also refused while two of GMX's

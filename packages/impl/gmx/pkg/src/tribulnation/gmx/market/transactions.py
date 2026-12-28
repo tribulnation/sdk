@@ -10,116 +10,36 @@ only be mined in place of the new one.
 
 import asyncio
 import logging
-from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal
 
 from eth_account.typed_transactions.typed_transaction import TypedTransaction
 from hexbytes import HexBytes
-from typing_extensions import Awaitable, Callable, Mapping, Sequence, TypeVar
-from typed_core.validation import validator
+from typing_extensions import Mapping
 from typed_gmx.core import ApiError as ClientApiError
 from typed_gmx.core.node import parse_quantity
-from typed_gmx.core.transactions import Log, SignedTransaction
+from typed_gmx.core.transactions import Receipt, SignedTransaction
 from typed_gmx.schemas import PriceRange, Transaction
-from tribulnation.sdk.core import ApiError, Error, NetworkError, OrderRejected
+from tribulnation.sdk.core import (
+  ApiError,
+  BadRequest,
+  Error,
+  NetworkError,
+  OrderRejected,
+)
 
-from ..core import Shared, wrap_exceptions
+from ..core import Shared
 from ..network import USD_DECIMALS, Pool, scaled
 from ..sent import ID_MARK, LAG, NEVER, Numbered, Placement, Sent
 from . import prepare
+from .chain import ORDER_CREATED, POLL, Slot, at_head, next_slot, past_orders
 from .prepare import Change
 
 log = logging.getLogger(__name__)
 
-T = TypeVar('T')
-
-ORDER_CREATED = '0xa7427759bfd3b941f14e687e129519da3c9b0046c5b9aaa290bb1dede63753b3'
-"""The event of a new order: the hash of `OrderCreated`."""
-LOOKBACK = 345_600
-"""How many blocks back an earlier order is looked for: a day of Arbitrum's."""
-HEAD_TRIES = 5
-"""Reads at a block, before giving up: behind one URL, a node can be behind another."""
-POLL = 0.5
-"""Seconds between two looks at a transaction."""
 MINE_WAIT = 20.0
 """Seconds a transaction may take to be mined, normally under one."""
 WEI = 18
 """Decimals of ETH."""
-
-LOGS = validator(list[Log])
-
-
-@dataclass(frozen=True, kw_only=True)
-class Slot:
-  """The number the wallet's next transaction takes."""
-
-  nonce: int
-  block: int
-  """How many of the wallet's transactions were mined by this block."""
-
-
-async def at_head(read: Callable[[], Awaitable[T]]) -> T:
-  """A read that names a recent block, which some node may not have yet."""
-  for _ in range(HEAD_TRIES - 1):
-    try:
-      return await read()
-    except ApiError as error:
-      log.debug('A node refused a read, trying again: %s', error)
-      await asyncio.sleep(POLL)
-  return await read()
-
-
-async def last_block(shared: Shared) -> int:
-  """The number of the last block the node has."""
-  node = shared.client.transactions.node
-
-  async def read() -> int:
-    """Ask the node."""
-    return parse_quantity(await node.call('eth_blockNumber'))
-
-  return await shared.call(read)
-
-
-async def next_slot(shared: Shared) -> Slot:
-  """The wallet's next number, from the transactions already mined: never after one that is
-  still on its way."""
-  block = await last_block(shared)
-  count = shared.client.transactions.nonce
-  nonce = await at_head(lambda: shared.call(lambda: count(block=block)))
-  return Slot(nonce=nonce, block=block)
-
-
-async def past_orders(shared: Shared, *, until: int) -> Mapping[str, str]:
-  """The orders the wallet made in the day before a block, by either route: their keys, by
-  request ID."""
-  wallet = '0x' + shared.require_address()[2:].lower().rjust(64, '0')
-  asked: dict[str, object] = {
-    'address': shared.network.event_emitter,
-    'topics': [None, ORDER_CREATED, None, wallet],
-    'fromBlock': hex(max(0, until - LOOKBACK)),
-    'toBlock': hex(until),
-  }
-
-  async def read() -> list[Log]:
-    """Ask the node. It refuses a block it does not have."""
-    return LOGS.python(await shared.client.transactions.node.call('eth_getLogs', asked))
-
-  try:
-    rows = await at_head(lambda: shared.call(read))
-  except ApiError as error:
-    raise ApiError(
-      'The node of `rpc_url` did not list the events of the past day, which tell '
-      f'whether the order was already placed ({error}). Use a node that does'
-    ) from error
-  mark = ID_MARK.removeprefix('0x')
-  orders: dict[str, str] = {}
-  for row in rows:
-    data = row['data'].removeprefix('0x')
-    for word in (data[i : i + 64] for i in range(0, len(data), 64)):
-      if word.startswith(mark):
-        orders[word.removeprefix(mark)[:32]] = row['topics'][2]
-  return orders
 
 
 async def execution_fee(shared: Shared) -> int:
@@ -250,9 +170,14 @@ def check_eth(held: int, need: int, *, uses: str):
     )
 
 
-async def mine(shared: Shared, signed: SignedTransaction) -> str | None:
-  """Send a transaction until it is mined, whatever it did. `None` then, else what the node
-  last said: it may still be mined. The node can answer after it took it, and forget it."""
+async def mine(shared: Shared, transaction: Numbered) -> Receipt:
+  """Send a transaction until it is mined, whatever it did. The node can answer after it took
+  it, and forget it.
+
+  Raises:
+    NetworkError: The node does not show it as mined, and it may still be.
+  """
+  signed = transaction.signed
   loop = asyncio.get_running_loop()
   end = loop.time() + MINE_WAIT
   problem, taken = 'the node does not show it', False
@@ -265,17 +190,26 @@ async def mine(shared: Shared, signed: SignedTransaction) -> str | None:
       log.warning('Whether the node took %s is unknown: %s', signed.hash, error)
       problem = str(error)
     try:
-      receipt = await shared.call(
-        lambda: shared.client.transactions.receipt(signed.hash)
-      )
+      receipt = await receipt_of(shared, transaction)
       if receipt is not None:
-        return None
+        return receipt
     except Error as error:
       log.warning('%s was not looked up, trying again: %s', signed.hash, error)
       problem = str(error)
     if loop.time() > end:
-      return problem
+      raise NetworkError(problem)
     await asyncio.sleep(POLL)
+
+
+async def receipt_of(shared: Shared, transaction: Numbered) -> Receipt | None:
+  """What a transaction did, once it is mined."""
+  client, hash = shared.client.transactions, transaction.signed.hash
+  receipt = await shared.call(lambda: client.receipt(hash))
+  if receipt is not None:
+    seen = shared.seen
+    seen.nonce = max(seen.nonce, transaction.nonce + 1)
+    seen.block = max(seen.block, parse_quantity(receipt['blockNumber']))
+  return receipt
 
 
 async def deliver(shared: Shared, sent: Sent, transaction: Numbered) -> str:
@@ -287,15 +221,18 @@ async def deliver(shared: Shared, sent: Sent, transaction: Numbered) -> str:
   """
   problem = None
   if sent.key is None and sent.dead is None:
-    problem = await mine(shared, transaction.signed)
     try:
-      await follow(shared, sent, transaction)
-    except Error as error:
+      settle(shared, sent, await mine(shared, transaction))
+    except NetworkError as error:
       problem = str(error)
+      try:
+        await follow(shared, sent, transaction)
+      except Error as unread:
+        problem = str(unread)
   if sent.key is not None:
     shared.forget_account()
     return sent.key
-  if sent.dead is not None:
+  elif sent.dead is not None:
     raise OrderRejected(f'{sent} was not placed, nothing filled: {sent.dead}')
   raise NetworkError(
     f'Whether {sent} was placed is unknown, and it may still execute: {problem}. Place it '
@@ -303,35 +240,46 @@ async def deliver(shared: Shared, sent: Sent, transaction: Numbered) -> str:
   )
 
 
-@wrap_exceptions
 async def follow(shared: Shared, sent: Sent, transaction: Numbered):
   """Look once for what a transaction did: the order's key, or why there is none."""
-  client, hash = shared.client.transactions, transaction.signed.hash
-  receipt = await shared.call(lambda: client.receipt(hash))
-  now = datetime.now(timezone.utc)
-  if receipt is None:
-    slot = await next_slot(shared)
-    if slot.nonce > transaction.nonce:
-      sent.passed = sent.passed or now
-      if now - sent.passed > LAG:  # Every node would have the receipt.
-        sent.dead = 'another transaction of the wallet took its place'
-  elif receipt['status'] != '0x1':
-    sent.dead = 'its transaction reverted, so only its gas was paid'
-  else:
+  receipt = await receipt_of(shared, transaction)
+  if receipt is not None:
+    settle(shared, sent, receipt)
+    return
+  slot = await next_slot(shared)
+  if slot.nonce > transaction.nonce:
+    # The one that took its place can be the same order, sent by an earlier client.
+    placement, now = sent.placement, datetime.now(timezone.utc)
+    made: Mapping[str, str] = {}
+    if placement.named:
+      made = await past_orders(shared, until=slot.block)
+    sent.passed = sent.passed or now
+    if sent.request_id in made:
+      sent.key, sent.deadline = made[sent.request_id], now
+    elif now - sent.passed > LAG:  # Every node would have the receipt.
+      sent.dead = 'another transaction of the wallet took its place'
+
+
+def settle(shared: Shared, sent: Sent, receipt: Receipt):
+  """Take the order's key from the receipt of its transaction, or why there is none."""
+  if receipt['status'] == '0x1':
     emitter = shared.network.event_emitter.lower()
     [created] = [
       row
       for row in receipt['logs']
       if row['address'].lower() == emitter and row['topics'][1:2] == [ORDER_CREATED]
     ]
-    sent.key, sent.deadline = created['topics'][2], now
+    sent.key, sent.deadline = created['topics'][2], datetime.now(timezone.utc)
+  else:
+    sent.dead = 'its transaction reverted, so only its gas was paid'
 
 
 async def send_cancel(shared: Shared, id: str):
   """Ask GMX's contract to cancel a limit or stop order, and wait until it has the request.
 
   Raises:
-    ApiError: Nothing was sent, or the contract refused: the order may still be open.
+    BadRequest: The contract refuses it, or did: the order may still be open, or be over.
+    ApiError: Nothing was sent.
   """
   router = shared.client.contracts.order_change_router
   async with shared.sending:
@@ -345,7 +293,11 @@ async def send_cancel(shared: Shared, id: str):
         opens=False,
       )
     except OrderRejected as error:  # Of the cancel: the order is still open.
-      raise ApiError('The cancel was not sent', *error.args) from error
-    problem = await mine(shared, transaction.signed)
-  if problem is not None:
-    log.warning('Whether the cancel of %s was mined is unknown: %s', id, problem)
+      raise BadRequest('The cancel was not sent', *error.args) from error
+    try:
+      receipt = await mine(shared, transaction)
+    except NetworkError as error:
+      log.warning('Whether the cancel of %s was mined is unknown: %s', id, error)
+    else:
+      if receipt['status'] != '0x1':
+        raise BadRequest('Its transaction reverted, so only its gas was paid')

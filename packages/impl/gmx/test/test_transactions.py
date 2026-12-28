@@ -1,6 +1,7 @@
 """Orders and cancels that the wallet sends itself, through the node: what is sent, that no
 order is placed twice, and that a close needs neither GMX's API nor USDC."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -9,13 +10,19 @@ from decimal import Decimal
 
 import pytest
 from tribulnation.gmx.market.markets import GMXPerpMarket
-from tribulnation.sdk.core import ApiError, LeverageNotSet, NetworkError, OrderRejected
-from tribulnation.sdk.market import Settings
+from tribulnation.sdk.core import (
+  ApiError,
+  LeverageNotSet,
+  NetworkError,
+  OrderNotFound,
+  OrderRejected,
+)
+from tribulnation.sdk.market import Order, Settings
 
 from .conftest import ETH, PEPE, Venue
 from .node import CREATE_ORDER, GWEI, SEND_TOKENS, SEND_WNT, Node
 from .test_orders import SOON, STATUS, SUBMIT, held, order, resting
-from .wallet import KEY, USD, Wallet, error_data, key_of
+from .wallet import KEY, USD, WETH, Wallet, error_data, key_of
 
 RPC = Settings(gmx={'route': 'rpc'})
 REDUCE = Settings(gmx={'route': 'rpc', 'reduce_only': True})
@@ -394,8 +401,135 @@ async def test_status_is_asked_while_the_client_is_new(
 ):
   """An order that the API still has is followed, not placed by the other route."""
   await trader.place_order(order('0.05', id='mine'), confirm=SOON)
-  venue.node.logs = []
   async with restarted(venue, minutes=0) as eth:
     found = await eth.place_order(order('0.05', id='mine'), settings=RPC, confirm=SOON)
   assert found.id == key_of(1) and node.sends == []
   assert venue.requests(STATUS)
+
+
+async def lose(eth: GMXPerpMarket, node: Node, placing: Order, *, settings: Settings):
+  """Place an order whose transaction stays on its way."""
+  node.mines = False
+  with pytest.raises(NetworkError):
+    await eth.place_order(placing, settings=settings)
+  node.mines = True
+
+
+async def test_the_retry_lost_its_number_to_the_first(
+  venue: Venue, trader: GMXPerpMarket, wallet: Wallet, node: Node
+):
+  """The order filled: the retry returns it, and never says that nothing did."""
+  placing = order('0.05', id='mine')
+  await lose(trader, node, placing, settings=RPC)
+  first = node.sent
+  node.gas_price *= 2  # Else the retry has the same bytes.
+  async with restarted(venue) as eth:
+    await lose(eth, node, placing, settings=RPC)
+    node.mine(first)
+    found = await eth.place_order(placing, settings=RPC, confirm=SOON)
+  assert (found.id, found.filled_qty) == (FIRST, Decimal('0.05'))
+  assert [position.usd for position in wallet.positions] == [80 * USD]
+
+
+async def test_a_first_close_mined_during_the_retry(
+  venue: Venue, trader: GMXPerpMarket, wallet: Wallet, node: Node
+):
+  """It left nothing to reduce: that is no refusal of the order."""
+  wallet.positions = [held()]
+  placing = order('-1', id='mine')
+  await lose(trader, node, placing, settings=REDUCE)
+  first = node.sent
+  async with restarted(venue) as eth:
+    wallet.before_positions = lambda: node.mine(first)
+    found = await eth.place_order(placing, settings=REDUCE, confirm=SOON)
+  assert found.id == FIRST and wallet.positions == [] and len(node.sends) == 1
+
+
+async def test_a_node_behind_the_last_transaction(
+  trader: GMXPerpMarket, wallet: Wallet, node: Node
+):
+  """It would give a number already used. Nothing is sent."""
+  await trader.place_order(order('0.05'), settings=RPC, confirm=SOON)
+  node.behind = 1
+  with pytest.raises(ApiError, match='Nothing was sent'):
+    await trader.place_order(order('-1'), settings=RPC)
+  node.behind = 0
+  await trader.place_order(order('-1'), settings=RPC, confirm=SOON)
+  assert wallet.positions == []
+
+
+@pytest.mark.parametrize('route', ['rpc', 'api'])
+async def test_events_that_the_node_leaves_out(
+  venue: Venue, trader: GMXPerpMarket, wallet: Wallet, node: Node, route: str
+):
+  """Without an error: only the wallet's count tells that something is missing."""
+  placing = order('0.05', id='mine')
+  await trader.place_order(placing, settings=RPC, confirm=SOON)
+  node.shows_logs_until = node.block - 1
+  settings = RPC if route == 'rpc' else Settings()
+  async with restarted(venue) as eth:
+    with pytest.raises(NetworkError, match='in the past 30 seconds'):
+      await eth.place_order(placing, settings=settings)
+    node.shows_logs_until = None
+    found = await eth.place_order(placing, settings=settings, confirm=SOON)
+  assert found.id == FIRST and [p.usd for p in wallet.positions] == [80 * USD]
+
+
+async def test_an_old_order_of_the_api(
+  venue: Venue, trader: GMXPerpMarket, wallet: Wallet, node: Node
+):
+  """No longer in the events, and still known to GMX: not placed again by the node."""
+  await trader.place_order(order('0.05', id='mine'), confirm=SOON)
+  async with restarted(venue) as eth:
+    found = await eth.place_order(order('0.05', id='mine'), settings=RPC, confirm=SOON)
+  assert found.id == key_of(1) and node.sends == []
+  assert [position.usd for position in wallet.positions] == [80 * USD]
+
+
+async def test_a_cancel_of_an_order_that_just_ended(
+  trader: GMXPerpMarket, wallet: Wallet, node: Node
+):
+  """The contract refuses it. The order is not open any more."""
+  wallet.orders, wallet.keeper = [resting(5)], 'cancels'
+  node.estimate_error = error_data('OrderNotFound(bytes32)', b'\x05' * 32)
+  node.before_estimate = lambda: wallet.end(key_of(5))
+  with pytest.raises(OrderNotFound):
+    await trader.cancel_order(key_of(5), settings=RPC)
+
+
+async def test_a_cancel_that_reverted(
+  trader: GMXPerpMarket, wallet: Wallet, node: Node
+):
+  """Known at once: the order is still open."""
+  wallet.orders, node.reverts = [resting(5)], True
+  with pytest.raises(ApiError, match='reverted'):
+    await trader.cancel_order(key_of(5), settings=RPC)
+
+
+async def test_a_market_that_is_new(trader: GMXPerpMarket, wallet: Wallet):
+  """The chain's list is read again for it."""
+  new = wallet.markets.pop(1)
+  eth, pepe = (id.partition(':')[2] for id in (ETH, PEPE))
+  await trader.shared.chain_pool(eth)
+  wallet.markets.append(new)
+  assert (await trader.shared.chain_pool(pepe)).address == new[0]
+
+
+async def test_the_prices_after_a_wait(
+  trader: GMXPerpMarket, wallet: Wallet, node: Node
+):
+  """An order is sized at the price after the earlier one ended, not before."""
+  wallet.keeper = 'waits'
+  await trader.place_order(order('0.05'), settings=RPC)
+
+  async def end_first():
+    """Let the first one fill, at a price that moves."""
+    await asyncio.sleep(0.05)
+    wallet.prices[WETH] = 1610 * 10**12
+    wallet.keeper = 'executes'
+    wallet.end(FIRST)
+
+  ending = asyncio.create_task(end_first())
+  await trader.place_order(order('0.05'), settings=RPC)
+  await ending
+  assert wallet.events[-2]['sizeDeltaUsd'] == str(1610 * USD // 20)

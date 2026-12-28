@@ -32,6 +32,8 @@ class Placement:
   reduce_only: bool
   client_id: str
   """The caller's client order ID, or a random one when it gave none."""
+  named: bool = field(compare=False)
+  """Whether the caller gave it: then an earlier client may have used it."""
 
   def request_id(self, address: str) -> str:
     """The ID GMX knows the order by, 16 bytes in hex: 8 for the wallet and the client
@@ -54,6 +56,15 @@ class Numbered:
 
   signed: SignedTransaction = field(repr=False)
   nonce: int
+
+
+@dataclass(kw_only=True)
+class Seen:
+  """What a client knows to be mined, so that a node that is behind is noticed."""
+
+  nonce: int = 0
+  """The number after that of the wallet's last transaction."""
+  block: int = 0
 
 
 @dataclass(kw_only=True, eq=False)

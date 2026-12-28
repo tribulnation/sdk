@@ -62,7 +62,8 @@ response = await market.place_order(order, confirm=timedelta(seconds=30))
 **Give every order a `client_order_id` of your own, and save it with the order.** After a
 `NetworkError` the order may still execute: place exactly the same order again with the same id,
 and it cannot execute twice. After a crash, wait a few seconds and look at the position first,
-because GMX may not show an order it has just received. `OrderRejected` means that nothing filled.
+because GMX may not show an order it has just received. An
+`rpc_url` of your own must serve `eth_getLogs` over a day, or orders with an id are refused. `OrderRejected` means that nothing filled.
 
 ### Through your own node
 
@@ -80,6 +81,8 @@ await market.cancel_order(id, settings={'gmx': {'route': 'rpc'}})
    published gas figures, part of which comes back. A cancel or an approval costs only gas.
 3. **An order never changes route by itself.** After a `NetworkError` place the same order again
    with the same id, by the same route.
+4. A new client can refuse a close that has an id for its first 90 seconds, while GMX's API is down:
+   try again, or leave the id out.
 
 What it covers:
 
