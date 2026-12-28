@@ -175,6 +175,9 @@ async def sign_unless_sent(
   if placement.named:
     try:
       first = await lookup.find_sent(shared, placement, slot=slot)
+      if first is None and slot is not None and isinstance(signed, OrderRejected):
+        # Nothing takes the number of an earlier one, which can still be mined.
+        await chain.check_none_waits(shared, slot)
     except Error as error:
       raise unknown(placement, error) from error
     if first is not None:

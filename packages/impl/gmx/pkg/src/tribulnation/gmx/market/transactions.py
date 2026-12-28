@@ -207,6 +207,7 @@ async def receipt_of(shared: Shared, transaction: Numbered) -> Receipt | None:
   receipt = await shared.call(lambda: client.receipt(hash))
   if receipt is not None:
     seen = shared.seen
+    seen.own.add(transaction.nonce)
     seen.nonce = max(seen.nonce, transaction.nonce + 1)
     seen.block = max(seen.block, parse_quantity(receipt['blockNumber']))
   return receipt

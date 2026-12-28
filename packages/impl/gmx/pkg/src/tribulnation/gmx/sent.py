@@ -64,6 +64,8 @@ class Seen:
 
   nonce: int = 0
   """The number after that of the wallet's last transaction."""
+  own: set[int] = field(default_factory=set[int])
+  """The numbers of those that this client sent."""
   block: int = 0
 
 

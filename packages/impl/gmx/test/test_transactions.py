@@ -533,3 +533,35 @@ async def test_the_prices_after_a_wait(
   await trader.place_order(order('0.05'), settings=RPC)
   await ending
   assert wallet.events[-2]['sizeDeltaUsd'] == str(1610 * USD // 20)
+
+
+async def test_a_later_transaction_does_not_hide_the_first(
+  venue: Venue, trader: GMXPerpMarket, wallet: Wallet, node: Node
+):
+  """The new client sent the second one only: the first is still unexplained."""
+  placing = order('0.05', id='mine')
+  await trader.place_order(placing, settings=RPC, confirm=SOON)
+  node.shows_logs_until = node.block - 1
+  async with restarted(venue) as eth:
+    wallet.orders, wallet.keeper = [resting(5)], 'cancels'
+    await eth.cancel_order(key_of(5), settings=RPC)
+    with pytest.raises(NetworkError, match='in the past 30 seconds'):
+      await eth.place_order(placing, settings=RPC)
+  assert [position.usd for position in wallet.positions] == [80 * USD]
+
+
+async def test_a_refused_retry_while_the_first_waits(
+  venue: Venue, trader: GMXPerpMarket, wallet: Wallet, node: Node
+):
+  """Not `OrderRejected`: the first one can still execute."""
+  placing = order('0.05', id='mine')
+  await lose(trader, node, placing, settings=RPC)
+  first = node.sent
+  node.waiting, node.eth = 1, 0
+  async with restarted(venue) as eth:
+    with pytest.raises(NetworkError, match='waits to be mined'):
+      await eth.place_order(placing, settings=RPC)
+    node.waiting = 0
+    node.mine(first)
+    found = await eth.place_order(placing, settings=RPC, confirm=SOON)
+  assert found.id == FIRST and len(wallet.positions) == 1

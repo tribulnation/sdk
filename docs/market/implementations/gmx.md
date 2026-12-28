@@ -258,6 +258,9 @@ Where it does not hold, and what to know:
 - **After a restart, from `rpc` to the default route**, while the first transaction is still on its
   way: the API's order has no number to share. Retry by the route you used, or wait until the
   first is mined or replaced.
+- **After a restart, `OrderRejected` by `rpc` is about this attempt.** The client first checks that no
+  transaction of the wallet waits in the node, but a node may not show one. If an earlier call ended
+  in `NetworkError`, look at the position before you order under a new id.
 - **A transaction does not expire.** Until it is mined, or another of the wallet takes its number,
   the same client refuses orders by the default route on that market. One by `rpc` takes its number
   and goes on.

@@ -84,6 +84,16 @@ async def count_at(shared: Shared, block: int) -> int:
   return await at_head(lambda: shared.call(lambda: count(block=block)))
 
 
+async def check_none_waits(shared: Shared, slot: Slot):
+  """Check that the node has no transaction of the wallet that waits to be mined.
+
+  Raises:
+    ApiError: It has one, which may be an earlier one for the same order.
+  """
+  if await shared.call(shared.client.transactions.nonce) > slot.nonce:
+    raise ApiError('A transaction of the wallet waits to be mined')
+
+
 async def check_shown(shared: Shared, *, until: int):
   """Check that the node must show, up to a block, every order the wallet sent itself. Some
   nodes answer for a block they do not have yet as if it had no events.
@@ -94,7 +104,7 @@ async def check_shown(shared: Shared, *, until: int):
   before, now = await asyncio.gather(
     count_at(shared, max(0, until - LAG_BLOCKS)), count_at(shared, until)
   )
-  if now > max(before, shared.seen.nonce):
+  if not shared.seen.own.issuperset(range(before, now)):
     raise ApiError(
       'The wallet sent a transaction in the past 30 seconds, and the node may not show '
       'yet whether it made this order. Try again in 30 seconds'

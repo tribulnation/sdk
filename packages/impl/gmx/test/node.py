@@ -92,6 +92,8 @@ class Node:
   """What happens on the chain just before it refuses."""
   reverts: bool = False
   keeps_logs: bool = True
+  waiting: int = 0
+  """How many transactions it has that are not mined yet."""
   behind: int = 0
   """How many blocks before the last one it answers for."""
   shows_logs_until: int | None = None
@@ -115,6 +117,8 @@ class Node:
       case 'eth_getBalance':
         return self.at_block(lambda: hex(self.eth))
       case 'eth_getTransactionCount':
+        if params[1] == 'pending':
+          return {'result': hex(self.nonce + self.waiting)}
         until = int(str(params[1]), 16)
         later = sum(block > until for block in self.mined)
         return self.at_block(lambda: hex(self.nonce - later))
