@@ -32,6 +32,7 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'evedex': '0.4.0',
   'okx': '0.2.0',
   'bingx': '0.2.0',
+  'ondo-perps': '0.1.0',
   'gtrade': '0.1.0',
   'bitstamp': '0.2.0',
   'gate': '0.2.0',

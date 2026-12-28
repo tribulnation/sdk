@@ -147,6 +147,11 @@ api_key = "$OKX_API_KEY"
 api_secret = "$OKX_API_SECRET"
 passphrase = "$OKX_PASSPHRASE"
 
+# Public market data; account reads are not part of release evidence.
+[accounts.ondo-perps]
+venue = "ondo-perps"
+public = true
+
 # Every Pacifica account read is public: an address alone serves them (address mode, ADR
 # 0042). `PACIFICA_ADDRESS` is a public third-party account; no signing key.
 [accounts.pacifica]
@@ -251,6 +256,12 @@ signer_key = "$RISEX_TESTNET_SIGNER_KEY"
 [accounts.edgex]
 venue = "edgex"
 public = true
+
+# Ondo Perps' sandbox.
+[accounts.ondo-perps-testnet]
+venue = "ondo-perps-testnet"
+api_key = "$ONDO_PERPS_TESTNET_API_KEY"
+api_secret = "$ONDO_PERPS_TESTNET_API_SECRET"
 
 # Pacifica testnet: a funded account, signed by its own key or an agent key.
 [accounts.pacifica_testnet]

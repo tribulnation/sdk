@@ -1,0 +1,150 @@
+{
+ "success": true,
+ "result": {
+  "spot": {
+   "tradingPairs": []
+  },
+  "perps": {
+   "tradingPairs": [
+    {
+     "market": "AAVE-USD.P",
+     "underlyingMarket": "AAVE-USD",
+     "displayName": "AAVEUSD",
+     "longName": "Aave",
+     "pair": {
+      "base": "AAVE",
+      "quote": "USD"
+     },
+     "baseIncrement": "0.01",
+     "quoteIncrement": "0.01",
+     "dailyInterestRate": "0.0003",
+     "fundingIntervalDivisions": 8,
+     "interestDampingRange": "0.0000625",
+     "fundingRateCap": "0.01",
+     "marginInfo": [
+      {
+       "positionBracketUsd": "1000000",
+       "maxLeverage": "5",
+       "maintenanceMarginRate": "0.1",
+       "maintenanceAmount": "0"
+      }
+     ],
+     "defaultLeverage": "5",
+     "maxPositionBaseSize": "10200",
+     "fundingRateMultiplier": "1",
+     "basisTradeMaxCollateralBaseSize": "280",
+     "makerFee": "0.0002",
+     "takerFee": "0.0005",
+     "listedAt": "2026-12-04T00:00:00Z",
+     "impactPriceQuoteSize": "1000",
+     "tags": [
+      "Crypto"
+     ],
+     "logoUrl": "https://cache.enclave.market/tokens/AAVE.svg",
+     "tradingState": "TRADING"
+    },
+    {
+     "market": "BNB-USD.P",
+     "underlyingMarket": "BNB-USD",
+     "displayName": "BNBUSD",
+     "longName": "BNB",
+     "pair": {
+      "base": "BNB",
+      "quote": "USD"
+     },
+     "baseIncrement": "0.01",
+     "quoteIncrement": "0.01",
+     "dailyInterestRate": "0.0003",
+     "fundingIntervalDivisions": 8,
+     "interestDampingRange": "0.0000625",
+     "fundingRateCap": "0.01",
+     "marginInfo": [
+      {
+       "positionBracketUsd": "1000000",
+       "maxLeverage": "5",
+       "maintenanceMarginRate": "0.1",
+       "maintenanceAmount": "0"
+      }
+     ],
+     "defaultLeverage": "5",
+     "maxPositionBaseSize": "1700",
+     "fundingRateMultiplier": "1",
+     "basisTradeMaxCollateralBaseSize": "45",
+     "makerFee": "0.0002",
+     "takerFee": "0.0005",
+     "listedAt": "2026-11-19T00:00:00Z",
+     "impactPriceQuoteSize": "1000",
+     "tags": [
+      "Crypto"
+     ],
+     "logoUrl": "https://cache.enclave.market/tokens/BNB.svg",
+     "backgroundColour": "#E7BB41",
+     "tradingState": "TRADING"
+    },
+    {
+     "market": "BTC-USD.P",
+     "underlyingMarket": "BTC-USD",
+     "displayName": "BTCUSD",
+     "longName": "Bitcoin",
+     "pair": {
+      "base": "BTC",
+      "quote": "USD"
+     },
+     "baseIncrement": "0.0001",
+     "quoteIncrement": "1",
+     "dailyInterestRate": "0.0003",
+     "fundingIntervalDivisions": 8,
+     "interestDampingRange": "0.0000625",
+     "fundingRateCap": "0.009",
+     "marginInfo": [
+      {
+       "positionBracketUsd": "1000000",
+       "maxLeverage": "40",
+       "maintenanceMarginRate": "0.0125",
+       "maintenanceAmount": "0"
+      }
+     ],
+     "defaultLeverage": "40",
+     "maxPositionBaseSize": "13",
+     "fundingRateMultiplier": "1",
+     "basisTradeMaxCollateralBaseSize": "1",
+     "makerFee": "0.0002",
+     "takerFee": "0.0005",
+     "impactPriceQuoteSize": "1000",
+     "tags": [
+      "Crypto"
+     ],
+     "logoUrl": "https://cache.enclave.market/tokens/BTC.svg",
+     "backgroundColour": "#E9983D",
+     "tradingState": "TRADING"
+    }
+   ]
+  },
+  "tokenConfig": [
+   {
+    "currentSettleFee": "0",
+    "ledgerUnit": "tokens",
+    "displayDecimals": 2,
+    "collateralEligible": true,
+    "id": "USDC",
+    "name": "USD Coin",
+    "decimals": 6,
+    "ucid": 3408,
+    "coinGeckoId": "usd-coin",
+    "coinGeckoCurrency": "usd",
+    "bridgeInfoUrl": "",
+    "description": "",
+    "networks": {
+     "arbitrum": {
+      "contractAddress": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      "contractDecimals": 6
+     },
+     "ethereum": {
+      "contractAddress": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      "contractDecimals": 6
+     }
+    }
+   }
+  ]
+ }
+}

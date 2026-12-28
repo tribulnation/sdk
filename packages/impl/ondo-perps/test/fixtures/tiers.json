@@ -1,0 +1,42 @@
+{
+ "success": true,
+ "result": {
+  "enabled": true,
+  "nextUpdateAt": "2026-12-27T00:00:00Z",
+  "tiers": [
+   {
+    "index": 0,
+    "volume": "0",
+    "perpsFees": {
+     "default": {
+      "makerFee": "0.0002",
+      "takerFee": "0.0005"
+     }
+    },
+    "spotFees": {}
+   },
+   {
+    "index": 1,
+    "volume": "3000000",
+    "perpsFees": {
+     "default": {
+      "makerFee": "0.00015",
+      "takerFee": "0.00045"
+     }
+    },
+    "spotFees": {}
+   },
+   {
+    "index": 2,
+    "volume": "15000000",
+    "perpsFees": {
+     "default": {
+      "makerFee": "0.0001",
+      "takerFee": "0.0004"
+     }
+    },
+    "spotFees": {}
+   }
+  ]
+ }
+}

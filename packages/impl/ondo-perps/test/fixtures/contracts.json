@@ -1,0 +1,122 @@
+{
+ "success": true,
+ "result": [
+  {
+   "market": "AAVE-USD.P",
+   "displayName": "AAVEUSD",
+   "productType": "perpetual",
+   "contractType": "linear",
+   "baseCurrency": "AAVE",
+   "quoteCurrency": "USD",
+   "disabled": false,
+   "lastPrice": "94.38",
+   "baseVolume": "26.44",
+   "quoteVolume": "2495.4072",
+   "usdVolume": "2495.41",
+   "bid": "94.06",
+   "ask": "94.13",
+   "high": "95.79",
+   "low": "92.91",
+   "openInterest": "110.08",
+   "openInterestUsd": "10361.83",
+   "indexPrice": "93.9669122250000157",
+   "indexCurrency": "USD",
+   "fundingRate": "0.0000125",
+   "nextFundingRate": "0.0000125",
+   "nextFundingRateTimestamp": "2026-12-26T23:00:00Z",
+   "makerFee": "0.0002",
+   "takerFee": "0.0005",
+   "priceChangePercent": "-1.471969934231130598183526464140306921",
+   "isClosed": false,
+   "reduceOnly": false,
+   "sparkline": {
+    "price": [
+     "95.79",
+     "95.65",
+     "95.66"
+    ]
+   },
+   "tags": [
+    "Crypto"
+   ]
+  },
+  {
+   "market": "BNB-USD.P",
+   "displayName": "BNBUSD",
+   "productType": "perpetual",
+   "contractType": "linear",
+   "baseCurrency": "BNB",
+   "quoteCurrency": "USD",
+   "disabled": false,
+   "lastPrice": "466.31",
+   "baseVolume": "5.76",
+   "quoteVolume": "2685.9456",
+   "usdVolume": "2685.95",
+   "bid": "465.08",
+   "ask": "465.48",
+   "high": "469.11",
+   "low": "458.54",
+   "openInterest": "546.39",
+   "openInterestUsd": "254326.46",
+   "indexPrice": "465.409634362168592425",
+   "indexCurrency": "USD",
+   "fundingRate": "0.0000125",
+   "nextFundingRate": "0.0000125",
+   "nextFundingRateTimestamp": "2026-12-26T23:00:00Z",
+   "makerFee": "0.0002",
+   "takerFee": "0.0005",
+   "priceChangePercent": "-0.416435313714602998334258745141588007",
+   "isClosed": false,
+   "reduceOnly": false,
+   "sparkline": {
+    "price": [
+     "468.26",
+     "468.62",
+     "468.47"
+    ]
+   },
+   "tags": [
+    "Crypto"
+   ]
+  },
+  {
+   "market": "BTC-USD.P",
+   "displayName": "BTCUSD",
+   "productType": "perpetual",
+   "contractType": "linear",
+   "baseCurrency": "BTC",
+   "quoteCurrency": "USD",
+   "disabled": false,
+   "lastPrice": "49202",
+   "baseVolume": "236.7429",
+   "quoteVolume": "11648224.1658",
+   "usdVolume": "11648224.17",
+   "bid": "49198",
+   "ask": "49202",
+   "high": "50129",
+   "low": "48595",
+   "openInterest": "70.461",
+   "openInterestUsd": "3466822.12",
+   "indexPrice": "49181.3181662175014615",
+   "indexCurrency": "USD",
+   "fundingRate": "0.0000125",
+   "nextFundingRate": "0.0000125",
+   "nextFundingRateTimestamp": "2026-12-26T23:00:00Z",
+   "makerFee": "0.0002",
+   "takerFee": "0.0005",
+   "priceChangePercent": "-1.556622649059623849539815926370548219",
+   "isClosed": false,
+   "reduceOnly": false,
+   "sparkline": {
+    "price": [
+     "50087",
+     "50041",
+     "50020"
+    ]
+   },
+   "tags": [
+    "Crypto"
+   ]
+  }
+ ]
+}

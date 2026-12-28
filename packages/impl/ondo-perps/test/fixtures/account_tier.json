@@ -1,0 +1,37 @@
+{
+ "success": true,
+ "result": {
+  "enabled": false,
+  "tiersAccountId": "1111111111111111",
+  "tierIndex": null,
+  "manualOverride": false,
+  "rollingVolume14d": "0",
+  "perpsRollingVolume14d": "0",
+  "spotRollingVolume14d": "0",
+  "ownRollingVolume14d": "0",
+  "ownPerpsRollingVolume14d": "0",
+  "ownSpotRollingVolume14d": "0",
+  "nextTierVolume": null,
+  "volumeToNextTier": null,
+  "nextUpdateAt": null,
+  "perpsFeesByMarket": {
+   "AAPL-USD.P": {
+    "makerFee": "0.00015",
+    "takerFee": "0.00035",
+    "override": false
+   },
+   "AAVE-USD.P": {
+    "makerFee": "0.00015",
+    "takerFee": "0.00035",
+    "override": false
+   },
+   "ADBE-USD.P": {
+    "makerFee": "0.00015",
+    "takerFee": "0.00035",
+    "override": false
+   }
+  },
+  "spotFeesByMarket": {},
+  "tiers": []
+ }
+}

@@ -1,0 +1,213 @@
+"""Discovery, rules, prices, funding and the account's fees and leverage."""
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+import pytest
+
+from tribulnation.ondo_perps import OndoPerpsMarket
+from tribulnation.sdk import ApiError, AuthError
+from tribulnation.sdk.core import MissingData
+from tribulnation.sdk.market import Fees
+
+from .conftest import Fake
+
+BTC = 'perp:BTC-USD.P'
+HOUR = timedelta(hours=1)
+
+
+async def test_markets(venue: OndoPerpsMarket, fake: Fake):
+  """The one exchange, and its markets from one read."""
+  assert [e['id'] for e in await venue.exchanges()] == ['perp']
+  assert await venue.perp.markets() == ['AAVE-USD.P', 'BNB-USD.P', 'BTC-USD.P']
+  assert len(fake.asked('/v1/markets')) == 1
+
+
+@pytest.mark.parametrize('id', ['perp:NOPE-USD.P', 'spot:BTC-USD.P'])
+async def test_unknown_market(venue: OndoPerpsMarket, id: str):
+  """Neither a market nor an exchange that does not exist."""
+  with pytest.raises(ValueError, match='Unknown Ondo Perps'):
+    await venue.market(id)
+
+
+async def test_ids(venue: OndoPerpsMarket):
+  """They start with the account, here the venue's name."""
+  assert (await venue.market(BTC)).id == 'ondo-perps:perp:BTC-USD.P'
+  assert await venue.collateral_id(BTC) == 'ondo-perps:perp'
+
+
+async def test_perp_rules(public: OndoPerpsMarket, fake: Fake):
+  """The lowest tier's fees, whatever the account pays: a market's own, or the default."""
+  tier = fake.replies['/v1/perps/fee_tiers']['result']['tiers'][0]
+  tier['perpsFees']['AAVE-USD.P'] = {'makerFee': '0.001', 'takerFee': '0.002'}
+  rules = await public.rules('perp:AAVE-USD.P')
+  assert (rules.fee_asset, rules.api) == ('USDC', True)
+  btc = await public.rules(BTC)
+  assert (btc.tick_size, btc.step_size) == (Decimal('1'), Decimal('0.0001'))
+  assert rules.fees == Fees.symmetric(maker=Decimal('0.001'), taker=Decimal('0.002'))
+  assert btc.fees == Fees.symmetric(maker=Decimal('0.0002'), taker=Decimal('0.0005'))
+
+
+async def test_a_disabled_perpetual_is_not_tradable(
+  public: OndoPerpsMarket, fake: Fake
+):
+  """Though its state still says it trades."""
+  for row in fake.replies['/v1/markets']['result']['perps']['tradingPairs']:
+    row['disabled'] = True
+  assert not (await public.rules(BTC)).api
+
+
+async def test_a_halted_market_is_not_tradable(public: OndoPerpsMarket, fake: Fake):
+  """Whatever its `disabled` flag says."""
+  for row in fake.replies['/v1/markets']['result']['perps']['tradingPairs']:
+    row['tradingState'] = 'HALTED'
+  assert not (await public.rules(BTC)).api
+
+
+async def test_rules_without_a_fee_schedule(public: OndoPerpsMarket, fake: Fake):
+  """Tiers can be published before they apply."""
+  fake.replies['/v1/perps/fee_tiers']['result']['enabled'] = False
+  assert (await public.rules(BTC)).fees is None
+
+
+async def test_rules_are_cached_until_refetched(public: OndoPerpsMarket, fake: Fake):
+  """`refetch` reads the listing and the fee schedule again."""
+  for refetch in (False, False, True):
+    await public.rules(BTC, refetch=refetch)
+  assert len(fake.asked('/v1/markets')) == len(fake.asked('/v1/perps/fee_tiers')) == 2
+
+
+async def test_a_new_listing_is_found_within_the_hour(
+  public: OndoPerpsMarket, fake: Fake, monkeypatch: pytest.MonkeyPatch
+):
+  """The market list is reused for an hour, then read again."""
+  await public.perp.markets()
+  rows = fake.replies['/v1/markets']['result']['perps']['tradingPairs']
+  rows.append({**rows[0], 'market': 'NEW-USD.P'})
+  assert 'NEW-USD.P' not in await public.perp.markets()
+  loop = asyncio.get_running_loop()
+  now = loop.time
+  monkeypatch.setattr(loop, 'time', lambda: now() + 3600)
+  assert (await public.perp.market('NEW-USD.P')).market_id == 'NEW-USD.P'
+
+
+async def test_tickers(public: OndoPerpsMarket, fake: Fake):
+  """Zero prices mean there is none."""
+  [_, bnb, _] = fake.replies['/v1/perps/contracts']['result']
+  bnb |= {'lastPrice': '0', 'bid': '0'}
+  tickers = await public.perp.tickers()
+  assert (tickers['BNB-USD.P'].last, tickers['BNB-USD.P'].bid) == (None, None)
+  aave = tickers['AAVE-USD.P']
+  assert (aave.bid, aave.ask) == (Decimal('94.06'), Decimal('94.13'))
+  assert (aave.last, aave.bid_qty) == (Decimal('94.38'), None)
+  volumes = (aave.base_volume_24h, aave.quote_volume_24h)
+  assert volumes == (Decimal('26.44'), Decimal('2495.4072'))
+  assert list(await public.perp.tickers(['BTC-USD.P'])) == ['BTC-USD.P']
+
+
+async def test_perp_stats(public: OndoPerpsMarket, fake: Fake):
+  """The index is the oracle price, not the staler one of the contracts read. A market
+  in only one of the two reads is left out."""
+  for row in fake.replies['/v1/perps/contracts']['result']:
+    row['nextFundingRate'] = '0.00002'
+  stats = await public.perp.perp_stats()
+  assert list(stats) == ['AAVE-USD.P']
+  aave = stats['AAVE-USD.P']
+  assert aave.index == Decimal('94.164090962500012')
+  assert (aave.mark, aave.open_interest) == (Decimal('94.13'), Decimal('110.08'))
+  assert (aave.funding, aave.funding_interval) == (Decimal('0.00002'), HOUR)
+  assert aave.next_funding_time == datetime(2026, 12, 26, 23, tzinfo=timezone.utc)
+  assert await public.perp.perp_stats(['BTC-USD.P']) == {}
+
+
+async def test_index_and_next_funding(public: OndoPerpsMarket, fake: Fake):
+  """The oracle price, and the estimate for the current hour."""
+  market = await public.perp.market('AAVE-USD.P')
+  assert await market.index() == Decimal('94.164090962500012')
+  funding = await market.next_funding()
+  assert (funding.rate, funding.interval) == (Decimal('0.0000063'), HOUR)
+  assert funding.time == datetime(2026, 12, 26, 23, tzinfo=timezone.utc)
+  assert fake.asked('/v1/perps/funding_rates') == [{'market': 'AAVE-USD.P'}]
+
+
+async def test_prices_are_read_afresh(public: OndoPerpsMarket, fake: Fake):
+  """Unless the caller accepts an older answer."""
+  market = await public.perp.market('AAVE-USD.P')
+  await market.index()
+  old = await public.perp.perp_stats()
+  fake.replies['/v1/perps/mark_prices']['result']['AAVE-USD.P']['oraclePrice'] = '95'
+  assert await public.perp.perp_stats(ttl=HOUR) == old
+  assert (await public.perp.perp_stats())['AAVE-USD.P'].index == Decimal('95')
+  assert await market.index() == Decimal('95')
+  before = len(fake.asked('/v1/perps/contracts'))
+  for ttl in (None, HOUR, None):
+    await public.perp.tickers(ttl=ttl)
+  assert len(fake.asked('/v1/perps/contracts')) == before + 2
+
+
+async def test_a_reused_answer_is_the_markets_own(venue: OndoPerpsMarket, fake: Fake):
+  """Reads of one market never serve another."""
+  aave = await venue.perp.market('AAVE-USD.P')
+  btc = await venue.perp.market('BTC-USD.P')
+  for market in (aave, btc, aave):
+    await market.next_funding(ttl=HOUR)
+  asked = [query['market'] for query in fake.asked('/v1/perps/funding_rates')]
+  assert asked == ['AAVE-USD.P', 'BTC-USD.P']
+  for market in (aave, btc, aave):
+    await market.leverage(ttl=HOUR)
+  asked = [query['market'] for query in fake.asked('/v1/perps/leverage')]
+  assert asked == ['AAVE-USD.P', 'BTC-USD.P']
+
+
+async def test_account_fees_and_leverage(venue: OndoPerpsMarket):
+  """What the account pays, and its setting on the market."""
+  market = await venue.perp.market('AAVE-USD.P')
+  account = Fees.symmetric(maker=Decimal('0.00015'), taker=Decimal('0.00035'))
+  assert await market.fees() == account
+  assert await (await venue.perp.market('BTC-USD.P')).leverage() == Decimal('40')
+
+
+async def test_a_listed_market_without_data(venue: OndoPerpsMarket, fake: Fake):
+  """A reply can leave out a market that is listed."""
+  fake.replies['/v1/perps/mark_prices']['result'] = {}
+  fake.replies['/v1/perps/leverage']['result'] = []
+  market = await venue.perp.market('BNB-USD.P')
+  for read in (market.index, market.fees, market.leverage):
+    with pytest.raises(MissingData):
+      await read()
+
+
+async def test_account_reads_need_a_key(public: OndoPerpsMarket, fake: Fake):
+  """Nothing is sent."""
+  market = await public.perp.market('BTC-USD.P')
+  with pytest.raises(AuthError):
+    await market.fees()
+  with pytest.raises(AuthError):
+    await market.leverage()
+  with pytest.raises(AuthError):
+    await market.perp_collateral()
+  with pytest.raises(AuthError):
+    await market.open_orders()
+  with pytest.raises(AuthError):
+    await market.place_order({'type': 'LIMIT', 'price': '1', 'qty': '1'})
+  assert [path for path, _ in fake.requests] == ['/v1/markets']
+  assert fake.writes == []
+
+
+async def test_a_failed_read_raises_the_sdk_error(public: OndoPerpsMarket, fake: Fake):
+  """Client errors become the SDK's."""
+  market = await public.perp.market('BTC-USD.P')
+  fake.fail(502)
+  with pytest.raises(ApiError):
+    await market.index()
+
+
+@pytest.mark.parametrize(
+  'sandbox,host', [(False, 'api.ondoperps.xyz'), (True, 'api.ondoperps-sandbox.xyz')]
+)
+def test_the_sandbox_has_its_own_host(sandbox: bool, host: str):
+  """Neither environment ever reaches the other."""
+  client = OndoPerpsMarket.new(public=True, sandbox=sandbox).shared.client
+  urls = (client.api.base_url, client.streams_client.socket.url)
+  assert urls == (f'https://{host}', f'wss://{host}/ws')

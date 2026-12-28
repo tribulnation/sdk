@@ -199,6 +199,14 @@ def pacifica() -> tuple[Any, Any]:
   return o['amount'], o['price']
 
 
+def ondo_perps() -> tuple[Any, Any]:
+  """Ondo Perps' limit request: decimals."""
+  from tribulnation.ondo_perps.market.orders import order_request
+
+  o = order_request('BTC-USD.P', ORDER, reduce_only=False)
+  return o['size'], o['price']
+
+
 BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   aster,
   bingx,
@@ -217,6 +225,7 @@ BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   okx,
   risex,
   pacifica,
+  ondo_perps,
 ]
 
 
