@@ -30,5 +30,7 @@ market = "Backpack's symbol (`SOL_USDC`, `SOL_USDC_PERP`)."
 note = "`USDC` is the quote, collateral and funding asset, and the fee asset of perpetuals; other assets are Backpack's symbols (`SOL`)."
 
 # Release qualification of account reads (ADR 0042); not shown in the support matrix.
+# Public-only qualification (ADR 0072).
 [qualification.market]
-min_mode = "private"
+min_mode = "public"
+note = "No private-data tests for Backpack: release evidence runs a public account. Account reads, orders and the Report snapshot were checked by hand on a real account (2026-12-28), not by release evidence; `leverage`, `available_notional` and `funding_payments` ran offline only."
