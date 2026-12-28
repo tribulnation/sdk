@@ -169,7 +169,7 @@ def methods(root: Path, venue: str) -> set[str]:
   those its tracked public account cannot make (ADR 0072)."""
   entry = load_impl_files(root / 'packages' / 'impl').get(venue)
   support = entry.support.get('market') if entry is not None else None
-  if support is None or support.support == 'none' or is_testnet(venue):
+  if entry is None or support is None or support.support == 'none' or is_testnet(venue):
     raise ValueError('Venue has no mainnet market consistency scope')
   kinds = load_method_kinds(root / CONTRACT_DIR / 'market.yml')
   reads = {'rules', 'depth', 'tickers', 'perp_stats', *(support.methods or ())}
