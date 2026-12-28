@@ -184,6 +184,12 @@ bracket, the ticker quotes each side absent from the book and matches each side 
 shows become `limitation/native_ticker_quotes`; a ticker that disagrees with a shown
 level blocks. See [ADR 0077](adr/0077-margin-trade-hidden-book-level-limitation.md).
 
+Gate `spot` and `perp` tickers can quote better prices than the best levels of the book.
+Checks of the same observation shape where, in every bracket, the ticker quotes both sides,
+uncrossed, and neither is worse than the book's by more than the 0.5% tolerance become
+`limitation/native_ticker_quotes`; a worse side blocks. See
+[ADR 0095](adr/0095-gate-tickers-inside-the-book.md).
+
 This suite does not call personal `fees()` or other account reads, place orders, transfer funds, or claim
 every discovery-only instrument received a depth comparison. The report preserves
 its inventory so that sample coverage is inspectable. Existing `sdk-dev test

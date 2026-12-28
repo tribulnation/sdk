@@ -1261,6 +1261,79 @@ def test_gtrade_quoteless_ticker_limitation_is_narrow():
   )
 
 
+GATE_TICKERS: dict[str, tuple[str | None, str | None, bool]] = {
+  'inside': ('99.8', '100.2', True),
+  'one side equal': ('98', '100', True),
+  'worse within the tolerance': ('97.6', '100', True),
+  'bid below': ('97.4', '100', False),
+  'ask above': ('100', '102.6', False),
+  'crossed': ('100.1', '100', False),
+  'locked': ('100', '100', False),
+  'no bid': (None, '100', False),
+  'no ask': ('100', None, False),
+  'zero bid': ('0', '100', False),
+  'not a number': ('NaN', '100', False),
+}
+"""Ticker bid and ask against a book of 98 and 102, and whether ADR 0095 covers them."""
+
+
+def gate_check(
+  exchange: str, *quotes: tuple[str | None, str | None]
+) -> consistency.Check:
+  """A failed Gate quote check, with one ticker per bracket against a book of 98 and 102."""
+  return consistency.Check(
+    id=check_id('ticker_depth', exchange, 'BTC_USDT'),
+    status='fail',
+    code='mismatch',
+    quotes=[
+      consistency.QuoteObservation(
+        attempt=attempt,
+        elapsed_seconds=1.0,
+        ticker_ids_match=True,
+        bid=bid,
+        ask=ask,
+        before_bid='98',
+        before_ask='102',
+        after_bid='98',
+        after_ask='102',
+      )
+      for attempt, (bid, ask) in enumerate(quotes, start=1)
+    ],
+  )
+
+
+@pytest.mark.parametrize('exchange', ['spot', 'perp'])
+@pytest.mark.parametrize(
+  ('bid', 'ask', 'covered'), GATE_TICKERS.values(), ids=GATE_TICKERS
+)
+def test_gate_tickers_may_only_beat_the_book(
+  exchange: str, bid: str | None, ask: str | None, covered: bool
+):
+  """A Gate ticker inside the book's spread is a limitation; one side worse than the book,
+  in any bracket, still blocks (ADR 0095)."""
+  inside = ('99.8', '100.2')
+  check = gate_check(exchange, inside, (bid, ask), inside)
+  assert consistency.native_ticker_limitation('gate', check) is covered
+  assert not consistency.native_ticker_limitation('kraken', check)
+
+
+def test_gate_limitation_needs_a_failed_two_sided_comparison():
+  """A ticker equal to the book passes on its own, and a one-sided book has no spread."""
+  inside = ('99.8', '100.2')
+  equal = gate_check('spot', inside, ('98', '102'), inside)
+  assert consistency.bracket_result(equal.quotes[1]) is True
+  assert not consistency.native_ticker_limitation('gate', equal)
+  one_sided = gate_check('spot', inside, inside, inside)
+  one_sided.quotes = [
+    row.model_copy(update={'before_ask': None, 'after_ask': None})
+    for row in one_sided.quotes
+  ]
+  assert not consistency.native_ticker_limitation('gate', one_sided)
+  assert not consistency.native_ticker_limitation(
+    'gate', gate_check('delivery', inside, inside, inside)
+  )
+
+
 def test_market_exclusions_name_each_market():
   """A new gTrade pair not quoted in USD is not excluded."""
   excluded = consistency.catalogue_excluded

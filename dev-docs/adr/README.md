@@ -112,3 +112,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0088](0088-bitget-trades-spot.md) | Bitget trades spot on a Unified Trading Account | Proposed; amends 0064; applies 0051; implemented, not release-verified |
 | [0091](0091-gate-perpetuals-and-account-modes.md) | Gate serves its USDT perpetuals only, and trades them on classic one-way accounts | Proposed; applies 0051; implemented, not live-verified |
 | [0094](0094-backpack-quoteless-ticker-limitation.md) | Backpack tickers without a top of book, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
+| [0095](0095-gate-tickers-inside-the-book.md) | Gate tickers inside the book's spread, as a visible limitation | Accepted; amends 0067; implemented, not release-verified |

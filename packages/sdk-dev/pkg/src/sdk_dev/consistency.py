@@ -31,8 +31,9 @@ Status = Literal['pass', 'fail', 'unavailable', 'excluded', 'deferred', 'limitat
 # Reviewed native ticker quote limitations, by venue and exchange: Bit2Me spot's stale
 # or zero tickers (ADRs 0014/0022), Extended's indicative RFQ tickers (ADR 0048),
 # RISEx's, Pacifica's, gTrade's and Backpack's tickers without a top of book (ADRs
-# 0067/0085/0087/0094) and
-# margin.trade's ticker sides its `l2Book` omits (ADR 0077).
+# 0067/0085/0087/0094),
+# margin.trade's ticker sides its `l2Book` omits (ADR 0077) and Gate's tickers quoting
+# inside the book's spread (ADR 0095).
 NATIVE_TICKER_SCOPES = frozenset(
   {
     ('bit2me', 'spot'),
@@ -44,6 +45,8 @@ NATIVE_TICKER_SCOPES = frozenset(
     ('backpack', 'spot'),
     ('backpack', 'perp'),
     ('gtrade', 'arbitrum-usdc'),
+    ('gate', 'spot'),
+    ('gate', 'perp'),
   }
 )
 RFQ_VENUES = frozenset({'extended'})
@@ -55,6 +58,9 @@ tickers publish no best bid or ask (ADRs 0067/0085/0087/0094)."""
 HIDDEN_LEVEL_VENUES = frozenset({'margin-trade'})
 """Venues whose native ticker limitation covers only ticker sides the book omits: every
 side the book shows must match the ticker (ADR 0077)."""
+INSIDE_SPREAD_VENUES = frozenset({'gate'})
+"""Venues whose native ticker limitation covers only tickers that quote better prices than
+the book: a side worse than the book's must still match it (ADR 0095)."""
 
 # Bitget UTA coin is an explicitly deferred product, and Coinbase INTX perpetuals were
 # dropped ahead of their Advanced Trade retirement (ADR 0031). gTrade serves USDC on
@@ -487,11 +493,11 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
   ADRs 0014/0022 permit Bit2Me spot's stale, zero or missing native ticker sides,
   ADR 0048 Extended's indicative tickers on RFQ markets (whose book is the RFQ
   quotes), ADRs 0067/0085/0087/0094 RISEx's, Pacifica's, gTrade's and Backpack's missing ticker
-  sides and ADR
-  0077 margin.trade perpetual ticker sides its book omits, against stable nonempty book
-  sides: not wrong IDs, failed requests, slow brackets, malformed/negative prices,
-  Extended order-book markets, RISEx, Pacifica, gTrade or Backpack ticker prices or margin.trade
-  sides the book shows.
+  sides, ADR
+  0077 margin.trade perpetual ticker sides its book omits and ADR 0095 Gate's tickers inside
+  the book's spread, against stable nonempty book sides: not wrong IDs, failed requests, slow brackets, malformed/negative prices,
+  Extended order-book markets, RISEx, Pacifica, gTrade or Backpack ticker prices, margin.trade
+  sides the book shows or Gate ticker sides worse than the book's.
   """
   parts: list[object] = json.loads(check.id)
   if (
@@ -517,6 +523,7 @@ def native_ticker_limitation(venue: str, check: Check) -> bool:
       or bracket_result(row) is not False
       or (venue in QUOTELESS_TICKER_VENUES and (row.bid, row.ask) != (None, None))
       or (venue in HIDDEN_LEVEL_VENUES and not hidden_book_sides(row))
+      or (venue in INSIDE_SPREAD_VENUES and not inside_spread(row))
     ):
       return False
     try:
@@ -565,6 +572,32 @@ def hidden_book_sides(row: QuoteObservation) -> bool:
     )
   except InvalidOperation:
     return False
+
+
+def inside_spread(row: QuoteObservation) -> bool:
+  """The ticker and the book quote both sides, the ticker is uncrossed, and neither of its
+  sides is worse than the book's by more than the tolerance."""
+  sides = (
+    row.bid,
+    row.ask,
+    row.before_bid,
+    row.before_ask,
+    row.after_bid,
+    row.after_ask,
+  )
+  try:
+    prices = [Decimal(price) for price in sides if price is not None]
+  except InvalidOperation:
+    return False
+  if len(prices) != len(sides) or not all(price.is_finite() for price in prices):
+    return False
+  bid, ask, before_bid, before_ask, after_bid, after_ask = prices
+  return (
+    min(before_bid, after_bid) * (1 - TOLERANCE)
+    <= bid
+    < ask
+    <= max(before_ask, after_ask) * (1 + TOLERANCE)
+  )
 
 
 def empty_book_observations(rows: list[QuoteObservation]) -> bool:
