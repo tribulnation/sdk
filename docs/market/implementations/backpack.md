@@ -95,8 +95,8 @@ and serves market data only.
   only what is available in `free`. What the account owes is not subtracted; the report
   shows it as a negative balance.
 - Market data (2026-12-27) and account reads, orders, cancels, the fills stream and the
-  report's snapshot (2026-12-28, small ETH orders) are verified live. Funding payments
-  have not been seen on a real account yet.
+  report's snapshot (2026-12-28, small ETH orders) are verified live. `leverage`,
+  `available_notional` and `funding_payments` have only run offline.
 
 <!-- next -->
 
