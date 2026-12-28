@@ -115,10 +115,11 @@ class MarginMarket(MarketMixin, _MarginMarket):
     """Fetch the pair's margin trading rules from the public instrument catalogue.
 
     Args:
-      refetch: Refetch the catalogue instead of reading the cached one.
+      refetch: Read this market's row again instead of using the cached one.
     """
-    instruments = await self.margin_instruments(refetch=refetch)
-    return parse_margin_rules(instruments[self.symbol])
+    return parse_margin_rules(
+      await self.margin_instrument(self.symbol, refetch=refetch)
+    )
 
   def candles(
     self,

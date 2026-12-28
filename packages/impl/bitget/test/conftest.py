@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import itertools
 import json
+import time
 
 import httpx
 import pytest
@@ -357,7 +358,11 @@ def market_on(fake: FakeBitget, *, uta: bool = True) -> PerpMarket:
   client = Bitget.new(
     access_key=ACCESS_KEY, secret_key=SECRET, passphrase=PASSPHRASE, http=http
   )
-  cache = Cache(account_id='bg', perp={'USDT-FUTURES': {SYMBOL: CONTRACT}})  # type: ignore[dict-item]
+  cache = Cache(
+    account_id='bg',
+    perp={'USDT-FUTURES': {SYMBOL: CONTRACT}},  # type: ignore[dict-item]
+    read_at={'USDT-FUTURES': time.monotonic()},
+  )
   return PerpMarket(
     account=SdkMixin(client=client, uta=uta), cache=cache, symbol=SYMBOL
   )
@@ -677,6 +682,7 @@ def spot_on(fake: FakeSpot, *, uta: bool = True) -> SpotMarket:
   """The LITUSDT spot market of a venue whose client talks to `fake`."""
   venue = venue_on(fake, uta=uta)
   venue.cache.spot = {PAIR: SPOT_SYMBOL}  # type: ignore[dict-item]
+  venue.cache.read_at['SPOT'] = time.monotonic()
   return SpotMarket(account=venue.account, cache=venue.cache, symbol=PAIR)
 
 

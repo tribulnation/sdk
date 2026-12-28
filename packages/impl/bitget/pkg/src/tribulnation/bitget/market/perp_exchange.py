@@ -14,6 +14,7 @@ from tribulnation.sdk.market import (
 )
 
 from .impl import (
+  CATALOGUE_TTL,
   PERP,
   VenueMixin,
   parse_perp_stats,
@@ -37,13 +38,15 @@ class PerpExchange(VenueMixin, _PerpExchange):
 
   async def markets(self) -> Sequence[str]:
     """List available perpetual contracts."""
-    return list(await self.perp_contracts(self.product))
+    return list(await self.perp_contracts(self.product, max_age=CATALOGUE_TTL))
 
   async def market(self, market_id: str, /) -> PerpMarket:
     """Fetch a perpetual contract by symbol, e.g. `BTCUSDT`."""
-    contracts = await self.perp_contracts(self.product)
-    if market_id not in contracts:
-      raise ValueError(f'Unknown Bitget perpetual market: {market_id!r}')
+    await self.perp_contracts(self.product)
+    try:  # One listed since the catalogue was read is asked for by itself.
+      await self.perp_contract(self.product, market_id)
+    except KeyError:
+      raise ValueError(f'Unknown Bitget perpetual market: {market_id!r}') from None
     return PerpMarket(
       account=self.account,
       cache=self.cache,

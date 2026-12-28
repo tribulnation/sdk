@@ -10,6 +10,7 @@ from datetime import timedelta
 from decimal import Decimal
 import asyncio
 import json
+import time
 
 import pytest
 from typing_extensions import Any, AsyncIterator
@@ -148,7 +149,11 @@ async def market(
     Bitget.new(access_key=ACCESS_KEY, secret_key=SECRET, passphrase=PASSPHRASE),
     uta_streams_client=streams,
   )
-  cache = Cache(account_id='bg', perp={'USDT-FUTURES': {SYMBOL: CONTRACT}})  # type: ignore[dict-item]
+  cache = Cache(
+    account_id='bg',
+    perp={'USDT-FUTURES': {SYMBOL: CONTRACT}},  # type: ignore[dict-item]
+    read_at={'USDT-FUTURES': time.monotonic()},
+  )
   async with streams:
     yield PerpMarket(
       account=SdkMixin(client=client, uta=True), cache=cache, symbol=SYMBOL
