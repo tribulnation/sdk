@@ -2,56 +2,7 @@
  "success": true,
  "result": {
   "spot": {
-   "tradingPairs": [
-    {
-     "market": "SPYon-USDC",
-     "pair": {
-      "base": "SPYon",
-      "quote": "USDC"
-     },
-     "baseIncrement": "0.001",
-     "quoteIncrement": "0.001",
-     "makerFee": "0.0002",
-     "takerFee": "0.0006",
-     "disabled": true,
-     "tags": [
-      "ETF"
-     ],
-     "tradingState": "TRADING"
-    },
-    {
-     "market": "QQQon-USDC",
-     "pair": {
-      "base": "QQQon",
-      "quote": "USDC"
-     },
-     "baseIncrement": "0.001",
-     "quoteIncrement": "0.001",
-     "makerFee": "0.0002",
-     "takerFee": "0.0006",
-     "disabled": true,
-     "tags": [
-      "ETF"
-     ],
-     "tradingState": "TRADING"
-    },
-    {
-     "market": "SPY-USDC",
-     "pair": {
-      "base": "SPY",
-      "quote": "USDC"
-     },
-     "longName": "SPDR S&P 500 ETF",
-     "baseIncrement": "0.01",
-     "quoteIncrement": "0.01",
-     "makerFee": "0.0002",
-     "takerFee": "0.0006",
-     "tags": [
-      "ETF"
-     ],
-     "tradingState": "TRADING"
-    }
-   ]
+   "tradingPairs": []
   },
   "perps": {
    "tradingPairs": [
@@ -191,50 +142,6 @@
      "ethereum": {
       "contractAddress": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
       "contractDecimals": 6
-     }
-    }
-   },
-   {
-    "currentSettleFee": "0.0146",
-    "ledgerUnit": "shares",
-    "displayDecimals": 4,
-    "custodiedAs": "SPYon",
-    "sharesMultiplier": "1.011785049427111052",
-    "collateralEligible": true,
-    "id": "SPY",
-    "name": "Ondo Tokenized SPDR S&P 500 ETF Trust",
-    "decimals": 18,
-    "ucid": 0,
-    "coinGeckoId": "",
-    "coinGeckoCurrency": "",
-    "bridgeInfoUrl": "",
-    "description": "",
-    "networks": {
-     "ethereum": {
-      "contractAddress": "0xfedc5f4a6c38211c1338aa411018dfaf26612c08",
-      "contractDecimals": 18
-     }
-    }
-   },
-   {
-    "currentSettleFee": "0.0166",
-    "ledgerUnit": "shares",
-    "displayDecimals": 4,
-    "custodiedAs": "QQQon",
-    "sharesMultiplier": "1.005311788577754939",
-    "collateralEligible": true,
-    "id": "QQQ",
-    "name": "Ondo Tokenized Invesco QQQ Trust",
-    "decimals": 18,
-    "ucid": 0,
-    "coinGeckoId": "",
-    "coinGeckoCurrency": "",
-    "bridgeInfoUrl": "",
-    "description": "",
-    "networks": {
-     "ethereum": {
-      "contractAddress": "0x0e397938c1aa0680954093495b70a9f5e2249aba",
-      "contractDecimals": 18
      }
     }
    }

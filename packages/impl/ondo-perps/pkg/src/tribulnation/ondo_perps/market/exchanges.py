@@ -1,4 +1,4 @@
-"""The perpetual and spot exchanges: discovery, bulk snapshots and exchange-wide history."""
+"""The perpetual exchange: discovery, bulk snapshots and exchange-wide history."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -6,18 +6,14 @@ import asyncio
 
 from typing_extensions import (
   AsyncIterable,
-  ClassVar,
   Collection,
   Mapping,
   Sequence,
   overload,
 )
 from typed_ondo_perps.market_data.contracts import Contract
-from typed_ondo_perps.spot.market_data.tickers import SpotTicker
 from tribulnation.sdk.core import PaginatedResponse
 from tribulnation.sdk.market import (
-  Balance,
-  Exchange,
   ExchangeFundingPayment,
   ExchangeTrade,
   FundingPayment,
@@ -25,18 +21,17 @@ from tribulnation.sdk.market import (
   PerpExchange,
   PerpStats,
   Settings,
-  SpotExchange,
   Ticker,
   Trade,
 )
 
-from ..core import FUNDING_INTERVAL, Kind
+from ..core import FUNDING_INTERVAL
 from . import account, history
 from .common import Public
-from .markets import OndoPerpMarket, OndoSpotMarket
+from .markets import OndoPerpMarket
 
 
-def parse_ticker(row: Contract | SpotTicker) -> Ticker:
+def parse_ticker(row: Contract) -> Ticker:
   """A market's prices and 24h volumes. A price of zero means there is none."""
   return Ticker(
     last=row['lastPrice'] or None,
@@ -48,41 +43,13 @@ def parse_ticker(row: Contract | SpotTicker) -> Ticker:
 
 
 @dataclass(frozen=True, kw_only=True)
-class NativeExchange(Public, Exchange):
-  """What both exchanges answer for their own kind of market."""
-
-  KIND: ClassVar[Kind]
+class OndoPerpExchange(Public, PerpExchange):
+  """Every perpetual market, backed by the account's one cross-margin wallet."""
 
   @property
   def exchange_id(self) -> str:
-    """The markets' kind: `perp` or `spot`."""
-    return self.KIND
-
-  @overload
-  def trades_history(
-    self, market_id: None, /, start: datetime, end: datetime
-  ) -> PaginatedResponse[ExchangeTrade]: ...
-  @overload
-  def trades_history(
-    self, market_id: str, /, start: datetime, end: datetime
-  ) -> PaginatedResponse[Trade]: ...
-  @PaginatedResponse.lift
-  async def trades_history(
-    self, market_id: str | None, /, start: datetime, end: datetime
-  ) -> AsyncIterable[Sequence[Trade]]:
-    """The account's fills, newest first, of one market or every market, delisted ones
-    included."""
-    async for page in history.trades_history(
-      self.shared, market_id, self.KIND, start, end
-    ):
-      yield page
-
-
-@dataclass(frozen=True, kw_only=True)
-class OndoPerpExchange(NativeExchange, PerpExchange):
-  """Every perpetual market, backed by the account's one cross-margin wallet."""
-
-  KIND = 'perp'
+    """Always `perp`."""
+    return 'perp'
 
   async def markets(self) -> Sequence[str]:
     """Every listed perpetual."""
@@ -140,6 +107,23 @@ class OndoPerpExchange(NativeExchange, PerpExchange):
     }
 
   @overload
+  def trades_history(
+    self, market_id: None, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[ExchangeTrade]: ...
+  @overload
+  def trades_history(
+    self, market_id: str, /, start: datetime, end: datetime
+  ) -> PaginatedResponse[Trade]: ...
+  @PaginatedResponse.lift
+  async def trades_history(
+    self, market_id: str | None, /, start: datetime, end: datetime
+  ) -> AsyncIterable[Sequence[Trade]]:
+    """The account's fills, newest first, of one market or every market, delisted ones
+    included."""
+    async for page in history.trades_history(self.shared, market_id, start, end):
+      yield page
+
+  @overload
   def funding_payments(
     self, market_id: None, /, start: datetime, end: datetime
   ) -> PaginatedResponse[ExchangeFundingPayment]: ...
@@ -167,44 +151,3 @@ class OndoPerpExchange(NativeExchange, PerpExchange):
     if market_id is not None:
       await self.market(market_id)
     return await account.collateral(self.shared, ttl=ttl)
-
-
-@dataclass(frozen=True, kw_only=True)
-class OndoSpotExchange(NativeExchange, SpotExchange):
-  """Every spot market."""
-
-  KIND = 'spot'
-
-  async def markets(self) -> Sequence[str]:
-    """Every listed spot market."""
-    return list(await self.shared.spot_markets())
-
-  async def market(self, market_id: str, /) -> OndoSpotMarket:
-    """A spot market by id, such as `SPY-USDC`.
-
-    Raises:
-      ValueError: Ondo Perps lists no such spot market.
-    """
-    market = OndoSpotMarket(shared=self.shared, symbol=market_id)
-    await market.row()
-    return market
-
-  async def tickers(
-    self,
-    markets: Collection[str] | None = None,
-    *,
-    settings: Settings = {},
-    ttl: timedelta | None = None,
-  ) -> Mapping[str, Ticker]:
-    """Last, bid, ask and 24h volumes, from one read. Ondo Perps sends no sizes at the
-    best prices."""
-    rows = await self.shared.spot_tickers(ttl=ttl)
-    return {
-      row['market']: parse_ticker(row)
-      for row in rows
-      if markets is None or row['market'] in markets
-    }
-
-  async def balance(self, asset: str, /, *, ttl: timedelta | None = None) -> Balance:
-    """One asset's balance in the spot wallet, zero when it holds none."""
-    return account.balance(await self.shared.spot_balances(ttl=ttl), asset)

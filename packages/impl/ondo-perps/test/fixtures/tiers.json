@@ -13,16 +13,7 @@
       "takerFee": "0.0005"
      }
     },
-    "spotFees": {
-     "OPAIPon-USDC": {
-      "makerFee": "0.0025",
-      "takerFee": "0.005"
-     },
-     "default": {
-      "makerFee": "0.0002",
-      "takerFee": "0.0006"
-     }
-    }
+    "spotFees": {}
    },
    {
     "index": 1,
@@ -33,16 +24,7 @@
       "takerFee": "0.00045"
      }
     },
-    "spotFees": {
-     "OPAIPon-USDC": {
-      "makerFee": "0.0025",
-      "takerFee": "0.005"
-     },
-     "default": {
-      "makerFee": "0.00015",
-      "takerFee": "0.000525"
-     }
-    }
+    "spotFees": {}
    },
    {
     "index": 2,
@@ -53,16 +35,7 @@
       "takerFee": "0.0004"
      }
     },
-    "spotFees": {
-     "OPAIPon-USDC": {
-      "makerFee": "0.0025",
-      "takerFee": "0.005"
-     },
-     "default": {
-      "makerFee": "0.0001",
-      "takerFee": "0.00045"
-     }
-    }
+    "spotFees": {}
    }
   ]
  }

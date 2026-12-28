@@ -13,7 +13,6 @@ from tribulnation.sdk.market import Book
 from .conftest import Fake
 
 PERP = 'perp:XAU-USD.P'
-SPOT = 'spot:SPY-USDC'
 
 
 @pytest.fixture(autouse=True)
@@ -47,10 +46,10 @@ async def test_depth(venue: OndoPerpsMarket, fake: Fake):
   assert len((await venue.depth(PERP, levels=1)).bids) == 1
 
 
-async def test_spot_depth_without_a_side(venue: OndoPerpsMarket, fake: Fake):
-  """A side without orders is sent as null."""
-  fake.replies['/v1/spot/depth']['result']['asks'] = None
-  found = await venue.depth(SPOT)
+async def test_depth_without_a_side(venue: OndoPerpsMarket, fake: Fake):
+  """A side without orders is empty."""
+  fake.replies['/v1/perps/depth']['result']['asks'] = []
+  found = await venue.depth(PERP)
   assert (len(found.bids), found.asks) == (2, [])
 
 
@@ -97,18 +96,13 @@ async def test_a_slow_subscriber(venue: OndoPerpsMarket, fake: Fake):
     assert (await anext(aiter(newest))).bids[0].price == 3638
 
 
-@pytest.mark.parametrize(
-  'id,channel', [(PERP, 'depthBooksPerps'), (SPOT, 'depthBooksSpot')]
-)
-async def test_an_update_without_a_book_is_skipped(
-  venue: OndoPerpsMarket, fake: Fake, id: str, channel: str
-):
+async def test_an_update_without_a_book_is_skipped(venue: OndoPerpsMarket, fake: Fake):
   """The first message can hold no book."""
-  async with (await venue.market(id)).depth_stream() as books:
+  async with (await venue.market(PERP)).depth_stream() as books:
     asked = fake.frames[-1]
-    assert (asked['channel'], asked['markets']) == (channel, [id.partition(':')[2]])
-    await fake.push(channel)
-    await fake.push(channel, book('3638.12', market=id.partition(':')[2]))
+    assert (asked['channel'], asked['markets']) == ('depthBooksPerps', ['XAU-USD.P'])
+    await fake.push('depthBooksPerps')
+    await fake.push('depthBooksPerps', book('3638.12'))
     assert (await anext(aiter(books))).best_bid.price == Decimal('3638.12')
 
 

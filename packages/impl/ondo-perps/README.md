@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <em>Tribulnation SDK implementation for Ondo Perps perpetuals and spot.</em>
+  <em>Tribulnation SDK implementation for Ondo Perps perpetuals.</em>
 </p>
 
-Market data, account reads and trading on [Ondo Perps](https://ondoperps.xyz/)' perpetuals
-and spot markets, built on `typed-ondo-perps`. No Report, Wallet or Earn.
+Market data, account reads and trading on [Ondo Perps](https://ondoperps.xyz/)' perpetuals,
+built on `typed-ondo-perps`. No spot markets, Report, Wallet or Earn.
 Install with `pip install tribulnation-ondo-perps`.
 
 ```python
@@ -37,22 +37,19 @@ async with OndoPerpsMarket.new(api_key='...', api_secret='...', sandbox=True) as
 Left out, the key is read from `ONDO_PERPS_API_KEY` and `ONDO_PERPS_API_SECRET`, or on the
 sandbox from `ONDO_PERPS_SANDBOX_API_KEY` and `ONDO_PERPS_SANDBOX_API_SECRET`.
 
-1. Two exchanges, `perp` and `spot`. Market ids are Ondo Perps' names: `XAU-USD.P`,
-   `SPY-USDC`. Perpetuals are quoted in USD and settle in USDC. Spot stocks and funds
-   count shares, not tokens, and one token can be more than one share. The 13 such
-   markets are not in the catalogue yet: see the page linked below.
+1. One exchange, `perp`. Market ids are Ondo Perps' names, such as `XAU-USD.P`. Perpetuals
+   are quoted in USD and settle in USDC.
 2. Books hold at most 100 levels a side, and every stream message is a whole book.
-3. Tickers of an exchange come in one request, without the sizes at the best prices.
+3. Tickers come in one request, without the sizes at the best prices.
 4. Candles in the six SDK intervals, with base volume; periods without trades are included.
 5. Funding is paid every hour, positive when longs pay.
 6. `rules().fees` is the lowest tier of the fee schedule, `None` on the sandbox, and
    `fees()` the account's own rates.
 7. `MARKET` orders are immediate-or-cancel limits at `price`. Placing an order answers what
    filled on arrival.
-8. Perpetual margin is one cross-margin wallet, apart from the spot wallet.
+8. Margin is one cross-margin wallet, whatever the market.
 
-Account reads and orders were checked on the sandbox only. Not seen yet:
-a spot fee other than zero and a maker fill.
+Account reads and orders were checked on the sandbox only. Not seen yet: a maker fill.
 
 See [Ondo Perps Market](../../../docs/market/implementations/ondo-perps.md) for account
 configuration through `MarketSDK` and venue-specific semantics.

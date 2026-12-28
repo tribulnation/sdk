@@ -1,24 +1,14 @@
-"""Spot balances, positions, margin and leverage."""
+"""Positions, margin and leverage."""
 
 from datetime import timedelta
 from decimal import Decimal
 import asyncio
 
-from typing_extensions import Sequence
 from typed_ondo_perps.markets.list import PerpsMarket
-from typed_ondo_perps.schemas import SpotBalance
-from tribulnation.sdk.market import Balance, PerpCollateral, PerpPosition
+from tribulnation.sdk.market import PerpCollateral, PerpPosition
 from tribulnation.sdk.util import whole_leverage
 
 from ..core import Shared
-
-
-def balance(held: Sequence[SpotBalance], asset: str) -> Balance:
-  """One asset's balance among those of the spot wallet, zero when it is not there."""
-  for row in held:
-    if row['coin'] == asset:
-      return Balance(total=row['total'], free=row['free'])
-  return Balance(total=Decimal(0), free=Decimal(0))
 
 
 async def perp_position(

@@ -1,4 +1,4 @@
-"""The Market objects, perpetual and spot; market ids are Ondo Perps' own."""
+"""The perpetual markets; market ids are Ondo Perps' own."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -11,11 +11,10 @@ from typing_extensions import (
   AsyncContextManager,
   AsyncIterable,
   Awaitable,
-  ClassVar,
   Mapping,
   Sequence,
 )
-from typed_ondo_perps.markets.list import PerpsMarket, SpotMarket as SpotRow
+from typed_ondo_perps.markets.list import PerpsMarket
 from typed_ondo_perps.schemas import FeeRate
 from tribulnation.sdk.core import OrderNotFound, OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
@@ -25,7 +24,6 @@ from tribulnation.sdk.market import (
   Fees,
   FundingPayment,
   FundingRate,
-  Market,
   NextFunding,
   Order,
   OrderResponse,
@@ -35,14 +33,11 @@ from tribulnation.sdk.market import (
   PerpPosition,
   Rules,
   Settings,
-  SpotBalances,
-  SpotMarket,
-  SpotRules,
   Trade,
 )
 from tribulnation.sdk.util import inactive_fill, wait_final
 
-from ..core import COLLATERAL, FUNDING_INTERVAL, Kind, missing
+from ..core import COLLATERAL, FUNDING_INTERVAL, missing
 from . import account, books, history, orders
 from .common import Public
 
@@ -79,12 +74,11 @@ async def outcome(placed: Awaitable[OrderResponse]) -> OrderResponse | Exception
 
 
 @dataclass(frozen=True, kw_only=True)
-class NativeMarket(Public, Market):
-  """What perpetual and spot markets share."""
+class OndoPerpMarket(Public, PerpMarket):
+  """A perpetual quoted in USD, settled in USDC, on cross margin."""
 
   symbol: str
-  """Ondo Perps' market id (`XAU-USD.P`, `SPY-USDC`)."""
-  KIND: ClassVar[Kind]
+  """Ondo Perps' market id, such as `XAU-USD.P`."""
   CANDLE_INTERVALS = frozenset(history.RESOLUTIONS)
 
   @property
@@ -94,8 +88,8 @@ class NativeMarket(Public, Market):
 
   @property
   def exchange_id(self) -> str:
-    """The market's kind: `perp` or `spot`."""
-    return self.KIND
+    """Always `perp`."""
+    return 'perp'
 
   async def depth(self, *, levels: int | None = None, settings: Settings = {}) -> Book:
     """The REST book, at most 100 levels per side.
@@ -104,7 +98,7 @@ class NativeMarket(Public, Market):
       levels: Keep at most this many levels per side.
       settings: Unused: Ondo Perps has no depth settings.
     """
-    return await books.depth(self.shared, self.symbol, self.KIND, levels=levels)
+    return await books.depth(self.shared, self.symbol, levels=levels)
 
   def depth_stream(
     self,
@@ -126,7 +120,6 @@ class NativeMarket(Public, Market):
     return books.depth_stream(
       self.shared,
       self.symbol,
-      self.KIND,
       levels=levels,
       queue_size=queue_size,
       overflow=overflow,
@@ -141,26 +134,18 @@ class NativeMarket(Public, Market):
     every candle of a market that is disabled or no longer listed."""
     self.check_candles(interval, start, end)
     return PaginatedResponse(
-      history.candles(self.shared, self.symbol, self.KIND, interval, start, end)
+      history.candles(self.shared, self.symbol, interval, start, end)
     )
-
-  def reduce_only(self, settings: Settings) -> bool:
-    """Whether `settings` ask for a reduce-only order.
-
-    Raises:
-      ValueError: They are not Ondo Perps', or the market does not take them.
-    """
-    return orders.reduce_only(settings)
 
   async def query_order(self, id: str) -> OrderState | None:
     """Look one of the account's orders up, open or closed: by its id, or by `client:` and
     its client order id."""
-    return await orders.query_order(self.shared, self.symbol, self.KIND, id)
+    return await orders.query_order(self.shared, self.symbol, id)
 
   async def open_orders(self) -> Sequence[OrderState]:
     """The account's resting orders in the market, take profits and stop losses left
     out."""
-    return await orders.open_orders(self.shared, self.symbol, self.KIND)
+    return await orders.open_orders(self.shared, self.symbol)
 
   def random_client_order_id(self) -> str:
     """A random id. Ondo Perps never takes one twice, not even of a closed order."""
@@ -171,11 +156,10 @@ class NativeMarket(Public, Market):
   ) -> OrderResponse:
     """What `place_order` does. Not an `SDK.method`, so that `place_orders` can use it
     without a caller's retries repeating an order."""
-    reduce_only = self.reduce_only(settings)
-    request = orders.order_request(self.symbol, order)
-    row = await orders.place_order(
-      self.shared, self.KIND, request, reduce_only=reduce_only
+    request = orders.order_request(
+      self.symbol, order, reduce_only=orders.reduce_only(settings)
     )
+    row = await orders.place_order(self.shared, request)
     response = orders.order_response(row)
     if orders.is_active(row):
       return await wait_final(
@@ -188,15 +172,14 @@ class NativeMarket(Public, Market):
     self, id: str, order: Order, *, settings: Settings
   ) -> OrderResponse:
     """What `replace_order` does. Not an `SDK.method`, as `place_once`."""
-    reduce_only = self.reduce_only(settings)
-    request = orders.order_request(self.symbol, order)
+    request = orders.order_request(
+      self.symbol, order, reduce_only=orders.reduce_only(settings)
+    )
     try:
       await self.cancel_order(id)
     except OrderNotFound:
       pass
-    row = await orders.place_order(
-      self.shared, self.KIND, request, reduce_only=reduce_only
-    )
+    row = await orders.place_order(self.shared, request)
     return orders.order_response(row)
 
   async def place_order(
@@ -206,8 +189,7 @@ class NativeMarket(Public, Market):
     an immediate-or-cancel limit at `price`. The answer says what filled on arrival,
     final for `MARKET`.
 
-    `settings={'ondo-perps': {'reduce_only': True}}` makes it reduce-only, on
-    perpetuals.
+    `settings={'ondo-perps': {'reduce_only': True}}` makes it reduce-only.
 
     The order is sent once, with a random client order id if it has none. If its outcome is
     unknown, the error names that id and how to look the order up: do that instead of
@@ -220,7 +202,7 @@ class NativeMarket(Public, Market):
         or the order is invalid and was not sent.
       ApiError, NetworkError, ValidationError: The outcome is unknown, and the order may
         rest, whenever the text says so.
-      ValueError: The settings are not Ondo Perps', or the market does not take them.
+      ValueError: The settings are not Ondo Perps'.
     """
     return await self.place_once(order, settings=settings, confirm=confirm)
 
@@ -243,7 +225,7 @@ class NativeMarket(Public, Market):
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}
   ) -> OrderResponse:
-    """Cancel, then place, as `place_order` does: once. Settings the market does not take
+    """Cancel, then place, as `place_order` does: once. Settings that are not Ondo Perps'
     raise `ValueError`, and a price or size that no order can have `BadRequest`, before
     the cancel, so the resting order stays.
 
@@ -268,18 +250,17 @@ class NativeMarket(Public, Market):
     Raises:
       OrderNotFound: The order is not open.
     """
-    return await orders.cancel_order(self.shared, self.KIND, id)
+    return await orders.cancel_order(self.shared, id)
 
   async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
     """Cancel every resting order of the account in the market, in one request. The take
     profit and stop loss of a position stay, and so does a running TWAP."""
-    await orders.cancel_open_orders(self.shared, self.symbol, self.KIND)
+    await orders.cancel_open_orders(self.shared, self.symbol)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
-    """The account's fills, newest first, with inclusive bounds. Fees are in USDC, a spot
-    buy's in the asset bought."""
+    """The account's fills, newest first, with inclusive bounds. Fees are in USDC."""
     return PaginatedResponse(
-      history.trades_history(self.shared, self.symbol, self.KIND, start, end)
+      history.trades_history(self.shared, self.symbol, start, end)
     )
 
   def trades_stream(
@@ -289,18 +270,11 @@ class NativeMarket(Public, Market):
     overflow: OverflowPolicy = 'fail',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Trade]]:
-    """The account's new fills on this market, from the one stream every market of its
-    kind shares."""
+    """The account's new fills on this market, from the one stream every market
+    shares."""
     return history.trades_stream(
-      self.shared, self.symbol, self.KIND, queue_size=queue_size, overflow=overflow
+      self.shared, self.symbol, queue_size=queue_size, overflow=overflow
     )
-
-
-@dataclass(frozen=True, kw_only=True)
-class OndoPerpMarket(NativeMarket, PerpMarket):
-  """A perpetual quoted in USD, settled in USDC, on cross margin."""
-
-  KIND = 'perp'
 
   async def row(self, *, refetch: bool = False) -> PerpsMarket:
     """Its listing.
@@ -366,7 +340,7 @@ class OndoPerpMarket(NativeMarket, PerpMarket):
     return await self.shared.leverage(self.symbol, ttl=ttl)
 
   async def collateral_id(self) -> str:
-    """The margin wallet, `<account_id>:perp`: separate from the spot wallet."""
+    """The margin wallet, `<account_id>:perp`: apart from Ondo Perps' spot wallet."""
     return f'{self.account_id}:perp'
 
   async def set_leverage(self, leverage: Decimal):
@@ -396,62 +370,4 @@ class OndoPerpMarket(NativeMarket, PerpMarket):
     positive when received, in USDC."""
     return PaginatedResponse(
       history.funding_payments(self.shared, self.symbol, start, end)
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class OndoSpotMarket(NativeMarket, SpotMarket):
-  """A spot market against USDC."""
-
-  KIND = 'spot'
-
-  async def row(self, *, refetch: bool = False) -> SpotRow:
-    """Its listing.
-
-    Raises:
-      ValueError: Ondo Perps does not list it.
-    """
-    rows = await self.shared.spot_markets(refetch=refetch)
-    if self.symbol in rows:
-      return rows[self.symbol]
-    raise ValueError(f'Unknown Ondo Perps spot market: {self.symbol!r}')
-
-  async def rules(self, *, refetch: bool = False) -> SpotRules:
-    """As a perpetual's, with the pair's assets. `fee_asset` is `None`: a buy pays its fee
-    in the asset bought, a sell in USDC."""
-    row = await self.row(refetch=refetch)
-    tier = await self.shared.standard_fees(refetch=refetch)
-    return SpotRules(
-      base=row['pair']['base'],
-      quote=row['pair']['quote'],
-      fee_asset=None,
-      tick_size=row['quoteIncrement'],
-      step_size=row['baseIncrement'],
-      fees=None if tier is None else standard_fees(tier['spotFees'], self.symbol),
-      api=row['tradingState'] == 'TRADING' and not row.get('disabled', False),
-      details=row,
-    )
-
-  async def fees(self, *, refetch: bool = False) -> Fees:
-    """The account's maker and taker rates in the market."""
-    found = await self.shared.account_fees()
-    return account_fees(found['spotFeesByMarket'], self.symbol)
-
-  def reduce_only(self, settings: Settings) -> bool:
-    """Always false.
-
-    Raises:
-      ValueError: The settings are not Ondo Perps', or ask for a reduce-only order.
-    """
-    if super().reduce_only(settings):
-      raise ValueError('Ondo Perps spot orders cannot be reduce-only')
-    return False
-
-  async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
-    """The spot wallet's balances of both assets, from one read."""
-    pair = (await self.row())['pair']
-    held = await self.shared.spot_balances(ttl=ttl)
-    return SpotBalances(
-      base=account.balance(held, pair['base']),
-      quote=account.balance(held, pair['quote']),
     )

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tribulnation-ondo-perps"
 version = "0.1.0"
-description = "Tribulnation SDK implementation for Ondo Perps spot and perpetuals."
+description = "Tribulnation SDK implementation for Ondo Perps perpetuals."
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"

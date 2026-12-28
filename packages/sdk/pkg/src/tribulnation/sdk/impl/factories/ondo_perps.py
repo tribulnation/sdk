@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 
 def market(account: OndoPerps, id: str) -> 'TradingVenue':
-  """Build Ondo Perps' perpetual and spot Market surface: market data, and with an
+  """Build Ondo Perps' perpetual Market surface: market data, and with an
   API key the account's reads and orders."""
   try:
     from tribulnation.ondo_perps import OndoPerpsMarket

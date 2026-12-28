@@ -23,17 +23,14 @@ from typed_ondo_perps import OndoPerps
 from typed_ondo_perps.fees.account_tier import AccountFeeTier
 from typed_ondo_perps.funding_rate.mark_prices import MarkPrice
 from typed_ondo_perps.market_data.contracts import Contract
-from typed_ondo_perps.markets.list import Markets, PerpsMarket, SpotMarket
+from typed_ondo_perps.markets.list import Markets, PerpsMarket
 from typed_ondo_perps.schemas import (
   FeeTier,
   FundingRate,
   MarginBalance,
   Position,
-  SpotBalance,
 )
-from typed_ondo_perps.spot.market_data.tickers import SpotTicker
 from typed_ondo_perps.streams.private.fills import FillsUpdate
-from typed_ondo_perps.streams.spot_private.fills import SpotFillsUpdate
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
   NetworkError,
@@ -47,8 +44,6 @@ from tribulnation.sdk.market import Book
 
 T = TypeVar('T')
 
-Kind = Literal['perp', 'spot']
-"""The two kinds of market, also the exchange ids."""
 VenueId = Literal['ondo-perps', 'ondo-perps-testnet']
 """Ondo Perps' venue IDs: production, and the sandbox as a separate venue."""
 
@@ -66,7 +61,7 @@ class Settings(TypedDict, total=False):
   """Ondo Perps order settings, under `settings['ondo-perps']`."""
 
   reduce_only: bool
-  """Only reduce the open position. Perpetuals only."""
+  """Only reduce the open position."""
 
 
 def missing(market: str, field: str) -> MissingData:
@@ -76,13 +71,9 @@ def missing(market: str, field: str) -> MissingData:
   )
 
 
-Fills = TypeVar('Fills', FillsUpdate, SpotFillsUpdate)
-"""A stream message of new fills, which are all of one market."""
-
-
 def fills_upstream(
-  manager: Callable[[], StreamManager[Fills, Any, Any]],
-) -> Subscription[Fills]:
+  manager: Callable[[], StreamManager[FillsUpdate, Any, Any]],
+) -> Subscription[FillsUpdate]:
   """Share one client subscription, opened with its first subscriber and closed with its
   last, translating its exceptions.
 
@@ -91,12 +82,12 @@ def fills_upstream(
   """
 
   @wrap_exceptions
-  async def connect() -> Subscription.Context[Fills]:
+  async def connect() -> Subscription.Context[FillsUpdate]:
     """Subscribe on the client's one WebSocket connection."""
     stream = await manager()
 
     @wrap_exceptions
-    async def items() -> AsyncIterator[Fills]:
+    async def items() -> AsyncIterator[FillsUpdate]:
       """Every message, as long as none is missing."""
       seen: dict[str, int] = {}
       async for update in stream:
@@ -142,14 +133,9 @@ class Shared(SDK):
     )
 
   @cached_property
-  def perp_fills(self) -> Subscription[FillsUpdate]:
-    """The account's one upstream of perpetual fills, every market."""
+  def fills(self) -> Subscription[FillsUpdate]:
+    """The account's one upstream of fills, every market."""
     return fills_upstream(self.client.streams.private.fills)
-
-  @cached_property
-  def spot_fills(self) -> Subscription[SpotFillsUpdate]:
-    """The account's one upstream of spot fills, every market."""
-    return fills_upstream(self.client.streams.spot_private.fills)
 
   def resources(self) -> Iterable[AsyncContextManager[object]]:
     """The client owns every connection."""
@@ -177,11 +163,6 @@ class Shared(SDK):
     found = await self.listed(refetch=refetch)
     return {m['market']: m for m in found['perps']['tradingPairs']}
 
-  async def spot_markets(self, *, refetch: bool = False) -> Mapping[str, SpotMarket]:
-    """Every listed spot market, by id."""
-    found = await self.listed(refetch=refetch)
-    return {m['market']: m for m in found['spot']['tradingPairs'] or []}
-
   async def standard_fees(self, *, refetch: bool = False) -> FeeTier | None:
     """The lowest tier of the fee schedule, or `None` while Ondo Perps does not apply it,
     as on the sandbox."""
@@ -203,14 +184,6 @@ class Shared(SDK):
       ('contracts',), lambda: self.call(self.client.market_data.contracts), ttl=ttl
     )
     return {c['market']: c for c in found}
-
-  async def spot_tickers(self, *, ttl: timedelta | None) -> Sequence[SpotTicker]:
-    """Every spot market's prices and volume."""
-    return await self.reads.read(
-      ('spot_tickers',),
-      lambda: self.call(self.client.spot.market_data.tickers),
-      ttl=ttl,
-    )
 
   async def mark_prices(self, *, ttl: timedelta | None) -> Mapping[str, MarkPrice]:
     """Every perpetual's mark and oracle price."""
@@ -254,10 +227,4 @@ class Shared(SDK):
     """The account's perpetual margin."""
     return await self.reads.read(
       ('margin',), lambda: self.call(self.client.margin_account.balance), ttl=ttl
-    )
-
-  async def spot_balances(self, *, ttl: timedelta | None) -> Sequence[SpotBalance]:
-    """The account's spot balances."""
-    return await self.reads.read(
-      ('spot_balances',), lambda: self.call(self.client.spot.balances.list), ttl=ttl
     )

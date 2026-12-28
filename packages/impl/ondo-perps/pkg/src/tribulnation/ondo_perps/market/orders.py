@@ -1,4 +1,4 @@
-"""Order placement, cancellation and lookup, of perpetual and spot markets."""
+"""Order placement, cancellation and lookup."""
 
 from uuid import uuid4
 
@@ -8,8 +8,7 @@ from typed_ondo_perps import BadRequest as ClientBadRequest
 from typed_ondo_perps import Error as ClientError
 from typed_ondo_perps import NetworkError as ClientNetworkError
 from typed_ondo_perps import RateLimited as ClientRateLimited
-from typed_ondo_perps.schemas import LimitOrder, Order as PerpRow, SpotLimitOrder
-from typed_ondo_perps.schemas import SpotOrder as SpotRow
+from typed_ondo_perps.schemas import LimitOrder, Order as Row
 from tribulnation.sdk.core import (
   BadRequest,
   OrderNotFound,
@@ -19,11 +18,8 @@ from tribulnation.sdk.core import (
 from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
 from tribulnation.sdk.util import to_decimal
 
-from ..core import Kind, Shared, wrap_exceptions
+from ..core import Shared, wrap_exceptions
 from .common import signed
-
-Row = PerpRow | SpotRow
-"""An order as Ondo Perps sends it."""
 
 NOT_FOUND = 'order_not_found'
 """The code of an id that is no order of the account."""
@@ -58,7 +54,7 @@ def random_client_order_id() -> str:
   return uuid4().hex
 
 
-def order_request(market: str, order: Order) -> SpotLimitOrder:
+def order_request(market: str, order: Order, *, reduce_only: bool) -> LimitOrder:
   """Ondo Perps' request for an SDK order: always a limit order, `IOC` for `MARKET`.
 
   Not Ondo Perps' own market order, which has no price limit. It always has a client order
@@ -70,7 +66,7 @@ def order_request(market: str, order: Order) -> SpotLimitOrder:
   qty, price = to_decimal(order['qty']), to_decimal(order['price'])
   if not (qty.is_finite() and price.is_finite() and qty != 0 and price > 0):
     raise BadRequest(f'Invalid order, not sent: size {qty}, price {price}')
-  request = SpotLimitOrder(
+  request = LimitOrder(
     type='limit',
     market=market,
     side='buy' if qty > 0 else 'sell',
@@ -78,6 +74,7 @@ def order_request(market: str, order: Order) -> SpotLimitOrder:
     size=abs(qty),
     timeInForce='IOC' if order['type'] == 'MARKET' else 'GTC',
     clientOrderId=order.get('client_order_id') or random_client_order_id(),
+    reduceOnly=reduce_only,
   )
   if order['type'] == 'POST_ONLY':
     request['postOnly'] = True
@@ -85,9 +82,7 @@ def order_request(market: str, order: Order) -> SpotLimitOrder:
 
 
 @wrap_exceptions
-async def place_order(
-  shared: Shared, kind: Kind, request: SpotLimitOrder, *, reduce_only: bool
-) -> Row:
+async def place_order(shared: Shared, request: LimitOrder) -> Row:
   """Send one order, once. The reply is the order after it met the book.
 
   Not an `SDK.method`, unlike `Shared.call`: a caller's retries would repeat it and place
@@ -102,11 +97,7 @@ async def place_order(
     Error: Any other: the order may rest, and the text says how to find it.
   """
   try:
-    if kind == 'perp':
-      perp: LimitOrder = {**request, 'reduceOnly': reduce_only}
-      return await shared.client.orders.create(perp)
-    else:
-      return await shared.client.spot.trading.place(request)
+    return await shared.client.orders.create(request)
   except ClientBadRequest as exc:
     # It proves nothing was placed. The client's own, for an invalid order it did not
     # send, has no code.
@@ -124,7 +115,7 @@ async def place_order(
     raise
 
 
-def in_doubt(request: SpotLimitOrder) -> str:
+def in_doubt(request: LimitOrder) -> str:
   """What to do about an order whose outcome is unknown."""
   id = request.get('clientOrderId')
   return (
@@ -143,7 +134,7 @@ def order_response(row: Row) -> OrderResponse:
   return OrderResponse(id=row['orderId'], filled_qty=row['filledSize'], details=row)
 
 
-async def cancel_order(shared: Shared, kind: Kind, id: str) -> Row:
+async def cancel_order(shared: Shared, id: str) -> Row:
   """Cancel one order.
 
   Raises:
@@ -154,10 +145,7 @@ async def cancel_order(shared: Shared, kind: Kind, id: str) -> Row:
   async def send() -> Row:
     """Send it, telling an order that is not open apart."""
     try:
-      if kind == 'perp':
-        return await shared.client.orders.cancel(id)
-      else:
-        return await shared.client.spot.trading.cancel(id)
+      return await shared.client.orders.cancel(id)
     except ClientBadRequest as exc:
       if exc.code in NOT_OPEN:
         raise OrderNotFound(*exc.args) from exc
@@ -166,11 +154,10 @@ async def cancel_order(shared: Shared, kind: Kind, id: str) -> Row:
   return await shared.call(send)
 
 
-async def cancel_open_orders(shared: Shared, market: str, kind: Kind):
+async def cancel_open_orders(shared: Shared, market: str):
   """Cancel every resting order of the account in the market, in one request. The take
   profit and stop loss of a position stay, and so does a running TWAP."""
-  api = shared.client.orders if kind == 'perp' else shared.client.spot.trading
-  await shared.call(lambda: api.cancel_all(market))
+  await shared.call(lambda: shared.client.orders.cancel_all(market))
 
 
 def order_state(row: Row) -> OrderState | None:
@@ -188,19 +175,14 @@ def order_state(row: Row) -> OrderState | None:
     )
 
 
-async def query_order(
-  shared: Shared, market: str, kind: Kind, id: str
-) -> OrderState | None:
+async def query_order(shared: Shared, market: str, id: str) -> OrderState | None:
   """Look an order up by id, open or closed; `None` when the account has none in the
   market, or it is a take profit or stop loss."""
 
   async def fetch() -> Row | None:
     """The order, `None` for an unknown id."""
     try:
-      if kind == 'perp':
-        return await shared.client.orders.get(id)
-      else:
-        return await shared.client.spot.trading.order(id)
+      return await shared.client.orders.get(id)
     except ClientBadRequest as exc:
       if exc.code != NOT_FOUND:
         raise
@@ -210,14 +192,9 @@ async def query_order(
     return order_state(row)
 
 
-async def open_orders(shared: Shared, market: str, kind: Kind) -> Sequence[OrderState]:
+async def open_orders(shared: Shared, market: str) -> Sequence[OrderState]:
   """The account's resting orders in the market, take profits and stop losses left out."""
-  if kind == 'perp':
-    pages = shared.client.orders.list_paged(market=market, status='open', limit=PAGE)
-  else:
-    pages = shared.client.spot.trading.orders_paged(
-      market=market, status='open', limit=PAGE
-    )
+  pages = shared.client.orders.list_paged(market=market, status='open', limit=PAGE)
   return [
     state
     async for page in pages.via(shared.call)

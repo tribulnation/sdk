@@ -1,4 +1,4 @@
-"""Balances, positions, margin, leverage, and the account's histories and fills."""
+"""Positions, margin, leverage, and the account's histories and fills."""
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -9,7 +9,7 @@ from typing_extensions import Any
 
 from tribulnation.ondo_perps import OndoPerpsMarket
 from tribulnation.sdk.core import ApiError, BadRequest, NetworkError
-from tribulnation.sdk.market import Balance, PerpPosition, Trade
+from tribulnation.sdk.market import PerpPosition, Trade
 
 from .conftest import Fake, fill_row, iso, result
 
@@ -56,25 +56,6 @@ def position(**changes: Any) -> dict[str, Any]:
     'returnOnEquity': '-0.0542',
   }
   return row | changes
-
-
-def coin(name: str, total: str, free: str) -> dict[str, Any]:
-  """One spot balance."""
-  held = {'coin': name, 'total': total, 'free': free}
-  return {**held, 'reserved': '0', 'usdValue': '0'}
-
-
-async def test_spot_balances(venue: OndoPerpsMarket, fake: Fake):
-  """Both assets from one read; an asset that is not listed is zero."""
-  fake.replies['/v1/spot/balances'] = result(
-    [coin('SPY', '2', '1.5'), coin('USDC', '6', '4')]
-  )
-  held = await (await venue.spot.market('SPY-USDC')).balances()
-  assert held.base == Balance(total=Decimal(2), free=Decimal('1.5'))
-  assert held.quote == Balance(total=Decimal(6), free=Decimal(4))
-  assert len(fake.asked('/v1/spot/balances')) == 1
-  assert await venue.spot.balance('USDC') == held.quote
-  assert await venue.spot.balance('NOPE') == Balance(total=Decimal(0), free=Decimal(0))
 
 
 @pytest.mark.parametrize(
@@ -188,19 +169,6 @@ async def test_trades_history(venue: OndoPerpsMarket, fake: Fake):
   assert first.fee == Trade.Fee(amount=Decimal('0.001117'), asset='USDC')
 
 
-async def test_spot_fees_are_in_the_asset_received(venue: OndoPerpsMarket, fake: Fake):
-  """The base of a buy, the quote of a sell."""
-  fake.rows['/v1/spot/fills'] = [
-    fill_row('1', START, market='SPY-USDC', side='buy'),
-    fill_row('2', START, market='SPY-USDC', side='sell'),
-  ]
-  market = await venue.spot.market('SPY-USDC')
-  buy, sell = await market.trades_history(START, START + HOUR)
-  assert buy.fee is not None and buy.fee.asset == 'SPY'
-  assert sell.fee is not None and sell.fee.asset == 'USDC'
-  assert (buy.qty, sell.qty) == (Decimal('0.002'), Decimal('-0.002'))
-
-
 async def test_exchange_wide_history(venue: OndoPerpsMarket, fake: Fake):
   """Every market of the exchange, one that is no longer listed included."""
   fake.rows['/v1/perps/fills'] = [
@@ -237,24 +205,17 @@ async def test_funding_payments(venue: OndoPerpsMarket, fake: Fake):
   assert [q.get('market') for q in fake.asked('/v1/perps/funding_fees')] == [None, BTC]
 
 
-@pytest.mark.parametrize(
-  'market,channel',
-  [('perp:BTC-USD.P', 'fillsPerps'), ('spot:SPY-USDC', 'fillsSpot')],
-)
-async def test_trades_stream(
-  venue: OndoPerpsMarket, fake: Fake, market: str, channel: str
-):
+async def test_trades_stream(venue: OndoPerpsMarket, fake: Fake):
   """One subscription for every consumer, each with only its market's fills."""
-  symbol = market.partition(':')[2]
-  found = await venue.market(market)
+  found = await venue.perp.market(BTC)
   async with found.trades_stream() as first, found.trades_stream() as second:
-    await fake.push(channel, fill_row('1', START, market='OTHER'))
-    await fake.push(channel, fill_row('2', START, market=symbol))
+    await fake.push('fillsPerps', fill_row('1', START, market='OTHER'))
+    await fake.push('fillsPerps', fill_row('2', START))
     for stream in (first, second):
       trade = await asyncio.wait_for(anext(aiter(stream)), 5)
       assert trade.id == '2'
   subscribed = [f['channel'] for f in fake.frames if f['op'] == 'subscribe']
-  assert subscribed == [channel]
+  assert subscribed == ['fillsPerps']
 
 
 @pytest.mark.parametrize('sequence', [8, 1])

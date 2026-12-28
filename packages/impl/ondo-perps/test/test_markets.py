@@ -9,36 +9,32 @@ import pytest
 from tribulnation.ondo_perps import OndoPerpsMarket
 from tribulnation.sdk import ApiError, AuthError
 from tribulnation.sdk.core import MissingData
-from tribulnation.sdk.market import Fees, SpotRules
+from tribulnation.sdk.market import Fees
 
 from .conftest import Fake
 
 BTC = 'perp:BTC-USD.P'
-SPY = 'spot:SPY-USDC'
 HOUR = timedelta(hours=1)
 
 
 async def test_markets(venue: OndoPerpsMarket, fake: Fake):
-  """Both exchanges come from one read."""
-  assert [e['id'] for e in await venue.exchanges()] == ['perp', 'spot']
+  """The one exchange, and its markets from one read."""
+  assert [e['id'] for e in await venue.exchanges()] == ['perp']
   assert await venue.perp.markets() == ['AAVE-USD.P', 'BNB-USD.P', 'BTC-USD.P']
-  assert await venue.spot.markets() == ['SPYon-USDC', 'QQQon-USDC', 'SPY-USDC']
   assert len(fake.asked('/v1/markets')) == 1
 
 
-@pytest.mark.parametrize('id', ['perp:SPY-USDC', 'spot:BTC-USD.P', 'swap:BTC-USD.P'])
+@pytest.mark.parametrize('id', ['perp:NOPE-USD.P', 'spot:BTC-USD.P'])
 async def test_unknown_market(venue: OndoPerpsMarket, id: str):
-  """A market is only on its own exchange."""
+  """Neither a market nor an exchange that does not exist."""
   with pytest.raises(ValueError, match='Unknown Ondo Perps'):
     await venue.market(id)
 
 
 async def test_ids(venue: OndoPerpsMarket):
-  """Perpetuals are margined from a wallet of their own."""
+  """They start with the account, here the venue's name."""
   assert (await venue.market(BTC)).id == 'ondo-perps:perp:BTC-USD.P'
   assert await venue.collateral_id(BTC) == 'ondo-perps:perp'
-  ids = await venue.collateral_ids(SPY)
-  assert (ids.base, ids.quote) == ('ondo-perps:spot:SPY', 'ondo-perps:spot:USDC')
 
 
 async def test_perp_rules(public: OndoPerpsMarket):
@@ -48,20 +44,6 @@ async def test_perp_rules(public: OndoPerpsMarket):
   btc = await public.rules(BTC)
   assert (btc.tick_size, btc.step_size) == (Decimal('1'), Decimal('0.0001'))
   assert rules.fees == Fees.symmetric(maker=Decimal('0.0002'), taker=Decimal('0.0005'))
-
-
-async def test_spot_rules(public: OndoPerpsMarket, fake: Fake):
-  """A market with rates of its own has those; a disabled one is not tradable."""
-  rows = fake.replies['/v1/markets']['result']['spot']['tradingPairs']
-  rows.append({**rows[2], 'market': 'OPAIPon-USDC', 'quoteIncrement': '0.1'})
-  rules = await public.rules(SPY)
-  assert isinstance(rules, SpotRules)
-  assert (rules.base, rules.quote, rules.fee_asset) == ('SPY', 'USDC', None)
-  assert rules.fees == Fees.symmetric(maker=Decimal('0.0002'), taker=Decimal('0.0006'))
-  own = await public.rules('spot:OPAIPon-USDC')
-  assert own.fees == Fees.symmetric(maker=Decimal('0.0025'), taker=Decimal('0.005'))
-  assert (own.tick_size, own.step_size) == (Decimal('0.1'), Decimal('0.01'))
-  assert not (await public.rules('spot:SPYon-USDC')).api
 
 
 async def test_a_disabled_perpetual_is_not_tradable(
@@ -75,11 +57,9 @@ async def test_a_disabled_perpetual_is_not_tradable(
 
 async def test_a_halted_market_is_not_tradable(public: OndoPerpsMarket, fake: Fake):
   """Whatever its `disabled` flag says."""
-  listed = fake.replies['/v1/markets']['result']
-  for kind, id in (('perps', BTC), ('spot', SPY)):
-    for row in listed[kind]['tradingPairs']:
-      row['tradingState'] = 'HALTED'
-    assert not (await public.rules(id, refetch=True)).api
+  for row in fake.replies['/v1/markets']['result']['perps']['tradingPairs']:
+    row['tradingState'] = 'HALTED'
+  assert not (await public.rules(BTC)).api
 
 
 async def test_rules_without_a_fee_schedule(public: OndoPerpsMarket, fake: Fake):
@@ -109,17 +89,18 @@ async def test_a_new_listing_is_found_within_the_hour(
   assert (await public.perp.market('NEW-USD.P')).market_id == 'NEW-USD.P'
 
 
-async def test_tickers(public: OndoPerpsMarket):
+async def test_tickers(public: OndoPerpsMarket, fake: Fake):
   """Zero prices mean there is none."""
-  tickers = await public.spot.tickers()
-  assert (tickers['SPYon-USDC'].last, tickers['SPYon-USDC'].bid) == (None, None)
-  spy = tickers['SPY-USDC']
-  assert (spy.bid, spy.ask) == (Decimal('737.28'), Decimal('737.29'))
-  assert (spy.last, spy.bid_qty) == (Decimal('737.29'), None)
-  volumes = (spy.base_volume_24h, spy.quote_volume_24h)
-  assert volumes == (Decimal('6.56'), Decimal('4835.66'))
+  [_, bnb, _] = fake.replies['/v1/perps/contracts']['result']
+  bnb |= {'lastPrice': '0', 'bid': '0'}
+  tickers = await public.perp.tickers()
+  assert (tickers['BNB-USD.P'].last, tickers['BNB-USD.P'].bid) == (None, None)
+  aave = tickers['AAVE-USD.P']
+  assert (aave.bid, aave.ask) == (Decimal('94.06'), Decimal('94.13'))
+  assert (aave.last, aave.bid_qty) == (Decimal('94.38'), None)
+  volumes = (aave.base_volume_24h, aave.quote_volume_24h)
+  assert volumes == (Decimal('26.44'), Decimal('2495.4072'))
   assert list(await public.perp.tickers(['BTC-USD.P'])) == ['BTC-USD.P']
-  assert list(await public.spot.tickers(['SPY-USDC'])) == ['SPY-USDC']
 
 
 async def test_perp_stats(public: OndoPerpsMarket, fake: Fake):
@@ -156,14 +137,10 @@ async def test_prices_are_read_afresh(public: OndoPerpsMarket, fake: Fake):
   assert await public.perp.perp_stats(ttl=HOUR) == old
   assert (await public.perp.perp_stats())['AAVE-USD.P'].index == Decimal('95')
   assert await market.index() == Decimal('95')
-  for exchange, path in (
-    (public.perp, '/v1/perps/contracts'),
-    (public.spot, '/v1/spot/ticker'),
-  ):
-    before = len(fake.asked(path))
-    for ttl in (None, HOUR, None):
-      await exchange.tickers(ttl=ttl)
-    assert len(fake.asked(path)) == before + 2
+  before = len(fake.asked('/v1/perps/contracts'))
+  for ttl in (None, HOUR, None):
+    await public.perp.tickers(ttl=ttl)
+  assert len(fake.asked('/v1/perps/contracts')) == before + 2
 
 
 async def test_a_reused_answer_is_the_markets_own(venue: OndoPerpsMarket, fake: Fake):
@@ -185,9 +162,6 @@ async def test_account_fees_and_leverage(venue: OndoPerpsMarket):
   market = await venue.perp.market('AAVE-USD.P')
   account = Fees.symmetric(maker=Decimal('0.00015'), taker=Decimal('0.00035'))
   assert await market.fees() == account
-  assert await (await venue.market(SPY)).fees() == Fees.symmetric(
-    maker=Decimal(0), taker=Decimal(0)
-  )
   assert await (await venue.perp.market('BTC-USD.P')).leverage() == Decimal('40')
 
 

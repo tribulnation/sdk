@@ -26,13 +26,8 @@ RECORDED = {
   '/v1/perps/funding_rates': 'next_funding',
   '/v1/perps/leverage': 'leverage',
   '/v1/perps/depth': 'depth',
-  '/v1/spot/depth': 'spot_depth',
-  '/v1/spot/ticker': 'spot_tickers',
 }
 """The recorded reply of each path."""
-
-FIRST_TRADE = datetime(2026, 9, 18, tzinfo=timezone.utc)
-"""When every market first traded."""
 
 ACKNOWLEDGED = {
   'login': 'loggedIn',
@@ -98,8 +93,8 @@ class Fake:
     """The status and body of one read."""
     if self.failures:
       return self.failures.popleft()
-    elif path.endswith('/history'):
-      return self.candles(path, query)
+    elif path == '/v1/perps/history':
+      return self.candles(query)
     elif path == '/v1/perps/funding_rate_history':
       return 200, self.funding(query)
     elif path in self.rows:
@@ -107,27 +102,24 @@ class Fake:
     else:
       return 200, self.replies[path]
 
-  def candles(self, path: str, query: dict[str, str]) -> tuple[int, Any]:
-    """Every bar from the one containing `from` to the last before `to`, opened or not,
-    and on spot one more: at most 5000, and none for a market the venue does not know.
-    Prices are zero before the first trade."""
+  def candles(self, query: dict[str, str]) -> tuple[int, Any]:
+    """Every bar from the one containing `from` to the last before `to`, opened or not:
+    at most 5000, and none for a market the venue does not know or has disabled."""
     width = 86400 if query['resolution'] == '1D' else 60 * int(query['resolution'])
     first = int(query['from']) // width
-    count = -(-int(query['to']) // width) - first + ('spot' in path)
+    count = -(-int(query['to']) // width) - first
     if count > 5000:
       return 400, {'s': 'error', 'errmsg': 'maximal number of bars exceeded (5000)'}
-    if query['symbol'] not in ('BTCUSD.P', 'SPYUSDC'):
+    if query['symbol'] != 'BTCUSD.P':
       count = 0
-    times = [(first + i) * width for i in range(count)]
-    traded = [time >= FIRST_TRADE.timestamp() for time in times]
     return 200, {
       's': 'ok',
-      't': times,
-      'o': [1 * t for t in traded],
-      'h': [4.1 * t for t in traded],
-      'l': [0.5 * t for t in traded],
-      'c': [2 * t for t in traded],
-      'v': [10 * t for t in traded],
+      't': [(first + i) * width for i in range(count)],
+      'o': [1] * count,
+      'h': [4.1] * count,
+      'l': [0.5] * count,
+      'c': [2] * count,
+      'v': [10] * count,
     }
 
   def funding(self, query: dict[str, str]) -> Any:
@@ -250,8 +242,7 @@ async def public(served: tuple[Fake, str, str]) -> AsyncIterator[OndoPerpsMarket
     yield venue
 
 
-PERP_ORDERS = '/v1/perps/orders'
-SPOT_ORDERS = '/v1/spot/orders'
+ORDERS = '/v1/perps/orders'
 
 
 def order_row(id: str = 'A1', **changes: Any) -> dict[str, Any]:

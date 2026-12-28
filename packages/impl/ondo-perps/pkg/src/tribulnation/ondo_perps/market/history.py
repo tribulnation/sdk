@@ -6,7 +6,6 @@ from decimal import Decimal
 
 from typing_extensions import AsyncIterable, AsyncIterator, Sequence
 from typed_ondo_perps.streams.private.fills import FillsUpdate
-from typed_ondo_perps.streams.spot_private.fills import SpotFillsUpdate
 from tribulnation.sdk.core import OverflowPolicy
 from tribulnation.sdk.market import (
   Candle,
@@ -18,7 +17,7 @@ from tribulnation.sdk.market import (
   candle_windows,
 )
 
-from ..core import Kind, Shared
+from ..core import Shared
 from .common import parse_trade
 
 RESOLUTIONS: dict[CandleInterval, str] = {
@@ -30,9 +29,8 @@ RESOLUTIONS: dict[CandleInterval, str] = {
   '1d': '1D',
 }
 """What Ondo Perps calls each candle interval it serves."""
-CANDLES = 4999
-"""Candles per request: Ondo Perps refuses more than 5000, and on spot adds the one at the
-end."""
+CANDLES = 5000
+"""Candles per request; Ondo Perps refuses more."""
 PAGE = 1000
 """Rows per page of the other histories."""
 MILLISECOND = timedelta(milliseconds=1)
@@ -42,7 +40,6 @@ MILLISECOND = timedelta(milliseconds=1)
 async def candles(
   shared: Shared,
   market: str,
-  kind: Kind,
   interval: CandleInterval,
   start: datetime,
   end: datetime,
@@ -50,15 +47,13 @@ async def candles(
   """Trade candles opening in `[start, end)`, oldest first.
 
   From Ondo Perps' TradingView call, which needs no API key. It names markets without the
-  dash and answers an unknown one with no candles. Left out are the ones it adds: not opened
-  yet, or from before the market's first trade, priced zero.
+  dash, answers an unknown one with no candles, and adds candles that have not opened yet.
   """
-  api = shared.client.market_data if kind == 'perp' else shared.client.spot.market_data
   for lower, upper in candle_windows(start, end, interval, size=CANDLES):
-    # Times are sent in whole seconds, and a perpetual's candle opening at `to` is not.
+    # Times are sent in whole seconds, and the candle opening at `to` is not.
     to = upper + timedelta(microseconds=-upper.microsecond % 1_000_000)
     found = await shared.call(
-      lambda: api.history(
+      lambda: shared.client.market_data.history(
         symbol=market.replace('-', ''),
         resolution=RESOLUTIONS[interval],
         from_=lower,
@@ -84,7 +79,7 @@ async def candles(
         found.get('v', []),
         strict=True,
       )
-      if lower <= time < opened and open
+      if lower <= time < opened
     ]
     if rows:
       yield rows
@@ -129,21 +124,16 @@ async def funding_payments(
 
 
 async def trades_history(
-  shared: Shared, market: str | None, kind: Kind, start: datetime, end: datetime
+  shared: Shared, market: str | None, start: datetime, end: datetime
 ) -> AsyncIterable[Sequence[ExchangeTrade]]:
-  """The account's fills of one kind with `start <= time <= end`, newest first; of every
+  """The account's fills with `start <= time <= end`, newest first; of every
   market if `market` is `None`."""
-  if kind == 'perp':
-    pages = shared.client.fills.list_paged(
-      market=market, limit=PAGE, start_time=start, end_time=end + MILLISECOND
-    )
-  else:
-    pages = shared.client.spot.trading.fills_paged(
-      market=market, limit=PAGE, start_time=start, end_time=end + MILLISECOND
-    )
+  pages = shared.client.fills.list_paged(
+    market=market, limit=PAGE, start_time=start, end_time=end + MILLISECOND
+  )
   async for page in pages.via(shared.call):
     rows = [
-      ExchangeTrade(**vars(parse_trade(f, kind)), market_id=f['market'])
+      ExchangeTrade(**vars(parse_trade(f)), market_id=f['market'])
       for f in page
       if start <= f['time'] <= end
     ]
@@ -153,9 +143,9 @@ async def trades_history(
 
 @asynccontextmanager
 async def trades_stream(
-  shared: Shared, market: str, kind: Kind, *, queue_size: int, overflow: OverflowPolicy
+  shared: Shared, market: str, *, queue_size: int, overflow: OverflowPolicy
 ):
-  """Fan out the account's new fills of one kind, filtered to one market.
+  """Fan out the account's new fills, filtered to one market.
 
   The bounded queue holds every market's fills, since they share one upstream.
 
@@ -164,15 +154,12 @@ async def trades_stream(
       Read the history to find out.
   """
 
-  async def trades(
-    stream: AsyncIterable[FillsUpdate | SpotFillsUpdate],
-  ) -> AsyncIterator[Trade]:
+  async def trades(stream: AsyncIterable[FillsUpdate]) -> AsyncIterator[Trade]:
     """The market's fills."""
     async for update in stream:
       for f in update['data']:
         if f['market'] == market:
-          yield parse_trade(f, kind)
+          yield parse_trade(f)
 
-  fills = shared.perp_fills if kind == 'perp' else shared.spot_fills
-  async with fills.subscribe(queue_size=queue_size, overflow=overflow) as stream:
+  async with shared.fills.subscribe(queue_size=queue_size, overflow=overflow) as stream:
     yield trades(stream)

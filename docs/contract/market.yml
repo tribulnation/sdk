@@ -935,7 +935,6 @@ methods:
         okx: {market_id: 'okx:spot:BTC-USDT', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         bitstamp: {market_id: 'bitstamp:spot:BTC/USD', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
         pacifica: {market_id: 'pacifica:spot:SOL-USDC', base_total: '40', base_free: '32', quote_total: '9875.20', quote_free: '7640.00'}
-        ondo-perps: {market_id: 'ondo-perps:spot:SPY-USDC', base_total: '40', base_free: '32', quote_total: '9875.20', quote_free: '7640.00'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base_total: '1200.0', base_free: '1000.0', quote_total: '9875.20', quote_free: '7640.00'}
         nado: {market_id: 'nado:spot:KBTC', base_total: '0.05', base_free: '0.05', quote_total: '9875.20', quote_free: '7640.00'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', base_total: '0.5', base_free: '0.4', quote_total: '9875.20', quote_free: '7640.00'}
@@ -962,7 +961,6 @@ methods:
         okx: {market_id: 'okx:spot:BTC-USDT', base: 'BTC', quote: 'USDT'}
         bitstamp: {market_id: 'bitstamp:spot:BTC/USD', base: 'BTC', quote: 'USD'}
         pacifica: {market_id: 'pacifica:spot:SOL-USDC', base: 'SOL', quote: 'USDC'}
-        ondo-perps: {market_id: 'ondo-perps:spot:SPY-USDC', base: 'SPY', quote: 'USDC'}
         grvt: {market_id: 'grvt:spot:GRVT_USDT_SpotSwap', base: 'GRVT', quote: 'USDT'}
         nado: {market_id: 'nado:spot:KBTC', base: 'KBTC', quote: 'USDT0'}
         hyperliquid: {market_id: 'hyperliquid:spot:UBTC/USDC:142', base: '197', quote: '0'}

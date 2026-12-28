@@ -1,4 +1,4 @@
-"""The Ondo Perps trading venue: perpetuals and spot markets."""
+"""The Ondo Perps trading venue."""
 
 from dataclasses import dataclass
 from functools import cached_property
@@ -9,12 +9,12 @@ from tribulnation.sdk.market import TradingVenue
 
 from ..core import Shared
 from .common import Public
-from .exchanges import OndoPerpExchange, OndoSpotExchange
+from .exchanges import OndoPerpExchange
 
 
 @dataclass(frozen=True, kw_only=True)
 class OndoPerpsMarket(Public, TradingVenue):
-  """Ondo Perps' perpetuals, settled in USDC, and its spot markets against USDC."""
+  """Ondo Perps' perpetuals, settled in USDC."""
 
   @classmethod
   def new(
@@ -55,27 +55,17 @@ class OndoPerpsMarket(Public, TradingVenue):
     """The perpetual exchange."""
     return OndoPerpExchange(shared=self.shared)
 
-  @cached_property
-  def spot(self) -> OndoSpotExchange:
-    """The spot exchange."""
-    return OndoSpotExchange(shared=self.shared)
-
   async def exchanges(self) -> Sequence[TradingVenue.ExchangeDescription]:
-    """The perpetual and spot exchanges."""
-    return [
-      {'id': 'perp', 'type': 'perp', 'name': 'Perpetuals'},
-      {'id': 'spot', 'type': 'spot', 'name': 'Spot'},
-    ]
+    """The perpetual exchange."""
+    return [{'id': 'perp', 'type': 'perp', 'name': 'Perpetuals'}]
 
-  async def exchange(self, exchange_id: str, /) -> OndoPerpExchange | OndoSpotExchange:
-    """An exchange by id: `perp` or `spot`.
+  async def exchange(self, exchange_id: str, /) -> OndoPerpExchange:
+    """The exchange by its id, `perp`.
 
     Raises:
       ValueError: The venue has no such exchange.
     """
     if exchange_id == 'perp':
       return self.perp
-    elif exchange_id == 'spot':
-      return self.spot
     else:
       raise ValueError(f'Unknown Ondo Perps exchange: {exchange_id!r}')
