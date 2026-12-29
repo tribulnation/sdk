@@ -10,6 +10,9 @@ Fixed:
    `BadRequest(40017)`: the range is split into requests that Bitget accepts.
 3. **Spot and margin daily candles over more than about 300 days are complete.** The oldest
    days of the range were missing, with no error.
+4. **Spot and margin `1h` and `4h` candles** return everything Bitget keeps, 60 and 240
+   days, when `start` is older than that. Up to hundreds of candles were missing, with no
+   error.
 
 # tribulnation-bitget 0.19.0
 

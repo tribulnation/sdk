@@ -12,6 +12,7 @@ from typed_bitget.classic.spot.candles import Candles
 from typed_bitget.schemas import MixCandle
 from typed_core.exceptions import BadRequest
 
+from tribulnation.sdk.market import CandleInterval
 from tribulnation.bitget.market import PerpMarket, SpotMarket
 from tribulnation.bitget.core import SdkMixin
 from tribulnation.bitget.market.impl.candles import SpotCandle
@@ -165,6 +166,44 @@ async def test_a_year_of_daily_candles(harness: Harness):
   harness.request.side_effect = answer
   rows = await harness.market.candles('1d', START, START + 365 * DAY)
   assert [c.time for c in rows] == [START + i * DAY for i in range(365)]
+
+
+@pytest.mark.parametrize(
+  ('interval', 'width', 'reach'),
+  [('1h', timedelta(hours=1), 60 * DAY), ('4h', timedelta(hours=4), 240 * DAY)],
+)
+async def test_spot_start_before_the_kept_history(
+  monkeypatch: pytest.MonkeyPatch,
+  interval: CandleInterval,
+  width: timedelta,
+  reach: timedelta,
+):
+  """Bitget leaves out candles it has when a request starts before those it keeps."""
+  market = SpotMarket(
+    account=SdkMixin(client=Bitget.new(public=True)), symbol='BTCUSDT'
+  )
+  harness = Harness(market, AsyncMock(), 999, True)
+  now = datetime.now(timezone.utc)
+  count = reach // width
+  offset = now.replace(hour=0, minute=0, second=0, microsecond=0) - START
+  kept = [harness.row(-i, width=width, offset=offset) for i in range(1, count)]
+  kept = [row for row in kept if row[0] >= now - reach + MINUTE]
+
+  async def answer(
+    *_: object, start_time: datetime, end_time: datetime, **__: object
+  ) -> list[SpotCandle | MixCandle]:
+    """Answer the rows in range, or none when the range starts too early."""
+    if start_time < now - reach - MINUTE:
+      return []
+    return [row for row in kept if start_time <= row[0] <= end_time]
+
+  harness.request.side_effect = answer
+  monkeypatch.setattr(Candles, 'candles', harness.request)
+  rows = await market.candles(interval, now - 2 * reach, now)
+  assert sorted(c.time for c in rows) == sorted(row[0] for row in kept)
+  harness.request.reset_mock()
+  assert await market.candles(interval, now - 3 * reach, now - 2 * reach) == []
+  harness.request.assert_not_awaited()
 
 
 async def test_empty_range_needs_no_request(harness: Harness):

@@ -1,14 +1,14 @@
 """Historical trade candles for spot pairs and perpetual contracts.
 
 Bitget serves candles from two endpoint families per product line: a recent one, kept
-for roughly the last two months, and a history one reaching back years. Spot's history
+for a time that depends on the interval, and a history one reaching back years. Spot's history
 endpoint has no paged walk in the typed client (it pages by `endTime` alone, 200 rows
 at a time), so spot candles come from the recent endpoint's walk and reach only as far
 as it does; futures history does have a walk and is used for every window.
 """
 
 from typing_extensions import AsyncIterator, Mapping, Sequence
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from tribulnation.sdk.market import Candle, CandleInterval, candle_width, candle_windows
@@ -49,6 +49,13 @@ SPOT_PAGE = 1000
 SPOT_DAILY_PAGE = 300
 """Rows per page of daily spot candles. Asked for more, the venue answers the newest 300
 of the window and no error (confirmed live)."""
+
+SPOT_REACH: Mapping[CandleInterval, timedelta] = {
+  '1h': timedelta(days=60),
+  '4h': timedelta(days=240),
+}
+"""How long before now a spot request may start. Starting earlier, it leaves out candles
+the venue does have, with no error (confirmed live). Other intervals have no such rule."""
 
 PERP_PAGE = 200
 """Rows per `classic.mix.market.candles.history` page.
@@ -116,9 +123,9 @@ async def spot_candles(
   response's order and only opening timestamps in the half-open window. Expanding
   wire bounds by a millisecond preserves submillisecond caller bounds.
 
-  The endpoint only keeps recent candles -- about two months of hourly ones, less at
-  finer intervals (confirmed live) -- and answers nothing older, so a `start` past
-  that horizon yields fewer candles than the window holds.
+  The endpoint only keeps recent candles -- about 30 days up to `15m`, 60 of `1h`, 240 of
+  `4h` and at least three years of `1d` (confirmed live) -- so a `start` past that
+  horizon yields fewer candles than the window holds.
   """
   granularity = SPOT_INTERVALS[interval]
 
@@ -133,6 +140,9 @@ async def spot_candles(
       validate=self.validate,
     ).via(self.call)
 
+  if interval in SPOT_REACH:
+    oldest = datetime.now(timezone.utc) - SPOT_REACH[interval]
+    start = max(start, min(oldest, end))
   page_size = SPOT_DAILY_PAGE if interval == '1d' else SPOT_PAGE
   for lower, upper in candle_windows(start, end, interval, size=page_size - 1):
     async for rows in walk(lower, upper):

@@ -169,7 +169,8 @@ dropped).
   `1d` (Bitget refuses a request of 91 days), back to
   the contract's listing. `spot` reads the recent endpoint in windows of 999 opens (299 for
   `1d`: Bitget answers at most 300 days), which only
-  keeps about two months of hourly candles (less at finer intervals): the spot history
+  keeps about 30 days up to `15m`, 60 days of `1h`, 240 of `4h` and at least three years of
+  `1d`: the spot history
   endpoint has no paged walk in the typed client yet, so a `start` past that horizon yields
   fewer candles than the window holds.
 - **`perp_stats`** joins the futures ticker listing (index, mark, current rate, open
