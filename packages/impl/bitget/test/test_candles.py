@@ -10,6 +10,7 @@ from typed_bitget import Bitget
 from typed_bitget.classic.mix.market.candles.history import History
 from typed_bitget.classic.spot.candles import Candles
 from typed_bitget.schemas import MixCandle
+from typed_core.exceptions import BadRequest
 
 from tribulnation.bitget.market import PerpMarket, SpotMarket
 from tribulnation.bitget.core import SdkMixin
@@ -148,6 +149,21 @@ async def test_daily_candles_open_at_midnight_utc(harness: Harness):
   harness.request.side_effect = answer
   rows = await harness.market.candles('1d', START, START + 3 * DAY)
   assert [c.time for c in rows] == [START + i * DAY for i in range(3)]
+
+
+async def test_a_year_of_daily_candles(harness: Harness):
+  """Bitget refuses a futures request of 91 days, so a year takes several."""
+
+  async def answer(*_: object, start_time: datetime, end_time: datetime, **__: object):
+    """Answer the days asked for, or refuse the range as Bitget does."""
+    if not harness.spot and end_time - start_time >= 91 * DAY:
+      raise BadRequest('40017', 'Parameter verification failed startTime || endTime')
+    days = [harness.row(i, width=DAY) for i in range(365)]
+    return [row for row in days if start_time <= row[0] <= end_time]
+
+  harness.request.side_effect = answer
+  rows = await harness.market.candles('1d', START, START + 365 * DAY)
+  assert [c.time for c in rows] == [START + i * DAY for i in range(365)]
 
 
 async def test_empty_range_needs_no_request(harness: Harness):

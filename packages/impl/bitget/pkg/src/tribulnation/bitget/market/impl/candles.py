@@ -8,7 +8,7 @@ as it does; futures history does have a walk and is used for every window.
 """
 
 from typing_extensions import AsyncIterator, Mapping, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from tribulnation.sdk.market import Candle, CandleInterval, candle_width, candle_windows
@@ -52,6 +52,12 @@ PERP_PAGE = 200
 The client declares a range of 1 to 1000, but the venue refuses anything past 200
 (`40053: limit should be between 1~200`, confirmed live), so the walk runs at the
 venue's cap.
+"""
+
+PERP_RANGE = timedelta(days=90)
+"""Longest time range of one history request. The venue refuses 91 days
+(`40017: Parameter verification failed startTime || endTime`, confirmed live), which only
+daily candles can reach within a page.
 """
 
 SpotCandle = tuple[
@@ -143,13 +149,15 @@ async def perp_candles(
   candles that *close* by `endTime`. Send the upper bound one width and one
   millisecond later so an opening before a fractional end is retained, then filter
   opening timestamps to `[lower, upper)`. Windows leave two boundary slots under
-  the page cap; neither rows nor pages are sorted or buffered across the history.
+  the page and time range caps; neither rows nor pages are sorted or buffered across
+  the history.
   """
   granularity = PERP_INTERVALS[interval]
   product = futures_product(self.product)
   width = candle_width(interval)
+  size = min(PERP_PAGE, PERP_RANGE // width) - 2
 
-  for lower, upper in candle_windows(start, end, interval, size=PERP_PAGE - 2):
+  for lower, upper in candle_windows(start, end, interval, size=size):
     # Wire rounding can add two rows, filling the cap even though this window is
     # complete. A generic backwards pager would then request an end before start.
     rows = await self.call(

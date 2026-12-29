@@ -165,7 +165,8 @@ dropped).
   00:00 UTC. Opening timestamps
   are filtered to `[start, end)`; responses retain their native order with no ordering
   guarantee across windows. Each futures product reads the futures history endpoint in windows of
-  198 opens (leaving two slots under the 200-row cap for boundary handling), back to
+  198 opens (leaving two slots under the 200-row cap for boundary handling), or of 88 for
+  `1d` (Bitget refuses a request of 91 days), back to
   the contract's listing. `spot` reads the recent endpoint in windows of 999 opens, which only
   keeps about two months of hourly candles (less at finer intervals): the spot history
   endpoint has no paged walk in the typed client yet, so a `start` past that horizon yields

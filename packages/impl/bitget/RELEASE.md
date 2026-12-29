@@ -6,6 +6,8 @@ Fixed:
    opened at 16:00 UTC, so each covered a different 24 hours. If you saved daily candles
    from Bitget, download them again: old and new ones do not line up. Other intervals are
    unchanged.
+2. **Futures daily candles over more than about 90 days** no longer fail with
+   `BadRequest(40017)`: the range is split into requests that Bitget accepts.
 
 # tribulnation-bitget 0.19.0
 
