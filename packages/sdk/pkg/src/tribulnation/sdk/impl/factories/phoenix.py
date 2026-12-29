@@ -22,6 +22,7 @@ def market(account: Phoenix, id: str) -> 'TradingVenue':
     address=account.resolved_address,
     private_key=account.resolved_private_key,
     rpc_url=account.resolved_rpc_url,
+    priority_fee=account.priority_fee,
     account_id=id,
   )
 

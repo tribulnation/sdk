@@ -2,6 +2,7 @@
 
 from typing_extensions import Literal
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from .base import VenueAccount, resolve_env_var
 
@@ -24,6 +25,9 @@ class Phoenix(VenueAccount):
   rpc_url: str | None = field(default=None, repr=False)
   """URL of a Solana node, which orders are sent through; defaults to `PHOENIX_RPC_URL`,
   unless `public`. Required with a key. A secret: it often carries one."""
+  priority_fee: Decimal = Decimal('0.00001')
+  """SOL that each transaction pays to land sooner, on top of Solana's own fee, unless the
+  `priority_fee` of its settings says otherwise."""
 
   @property
   def resolved_private_key(self) -> str | None:

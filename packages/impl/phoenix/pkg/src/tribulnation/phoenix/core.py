@@ -2,10 +2,13 @@
 
 from dataclasses import dataclass, field
 from datetime import timedelta
+from decimal import Decimal
 from functools import cached_property
 import asyncio
 
+from pydantic import Field, StrictBool, TypeAdapter, with_config
 from typing_extensions import (
+  Annotated,
   Any,
   AsyncContextManager,
   AsyncIterator,
@@ -36,18 +39,28 @@ from tribulnation.sdk.core import (
 )
 from tribulnation.sdk.market import Book
 
-from .sender import Sender
+from .sender import PRIORITY_FEE, Sender
 
 T = TypeVar('T')
 VenueId = Literal['phoenix']
 """Phoenix's venue ID."""
 
 
+@with_config({'extra': 'forbid'})
 class Settings(TypedDict, total=False):
-  """Phoenix order settings, under `settings['phoenix']`."""
+  """Phoenix settings, under `settings['phoenix']`. A cancel reads only `priority_fee`."""
 
-  reduce_only: bool
+  reduce_only: StrictBool
   """Only ever reduce the position. Defaults to false."""
+  valid_for: Annotated[timedelta, Field(gt=timedelta(0))]
+  """About how long the order is valid: what has not filled by then never will, resting
+  or not. Defaults to 10 seconds for `MARKET`, and to no limit for the others."""
+  priority_fee: Annotated[Decimal, Field(ge=0)]
+  """SOL to pay for each transaction to land sooner, on top of Solana's own fee. Defaults to
+  the account's."""
+
+
+settings_adapter = TypeAdapter(Settings)
 
 
 COLLATERAL = 'USDC'
@@ -91,6 +104,8 @@ class Shared(SDK):
   client: Phoenix = field(repr=False)
   address: str | None = None
   """The wallet that owns the account, which every account read is for."""
+  priority_fee: Decimal = PRIORITY_FEE
+  """SOL that each transaction pays to land sooner, unless its settings say otherwise."""
   account_id: str | None = None
   """Root SDK account key; `None` when built directly, reporting `venue_id` instead."""
   reads: SharedReads = field(default_factory=SharedReads)
@@ -107,6 +122,7 @@ class Shared(SDK):
     address: str | None = None,
     private_key: str | None = None,
     rpc_url: str | None = None,
+    priority_fee: Decimal = PRIORITY_FEE,
     account_id: str | None = None,
   ):
     """Build a client for one wallet; the environment is never read.
@@ -116,6 +132,7 @@ class Shared(SDK):
         own by default, so it is required with a position authority's key.
       private_key: The key that signs orders: a position authority's, or the wallet's own.
       rpc_url: URL of the Solana node that orders are sent through. Required with a key.
+      priority_fee: SOL that each transaction pays to land sooner.
       account_id: Root SDK account key, the first segment of every market ID;
         defaults to the venue ID.
 
@@ -132,7 +149,12 @@ class Shared(SDK):
     else:
       # Given only an address, the client would look for a node in the environment.
       client = Phoenix.new(public=True, rpc_url=rpc_url)
-    return cls(client=client, address=address or None, account_id=account_id)
+    return cls(
+      client=client,
+      address=address or None,
+      priority_fee=priority_fee,
+      account_id=account_id,
+    )
 
   @property
   def venue_id(self) -> VenueId:
@@ -189,7 +211,7 @@ class Shared(SDK):
   @cached_property
   def sender(self) -> Sender:
     """What signs, sends and remembers the wallet's orders."""
-    return Sender(client=self.client)
+    return Sender(client=self.client, priority_fee=self.priority_fee)
 
   def require_key(self):
     """Check that orders can be signed, before any request.

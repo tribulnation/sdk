@@ -1,6 +1,6 @@
 """Placing, cancelling and looking up orders, by what their transactions did."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import timedelta
 from decimal import Decimal
 from uuid import uuid4
@@ -32,13 +32,14 @@ from tribulnation.sdk.core import (
 from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
 from tribulnation.sdk.util import to_decimal
 
-from ..core import MARKETS_TTL, Shared
-from ..sender import KEEP, Expired, Sent, Terms
+from ..core import MARKETS_TTL, Settings as PhoenixSettings, Shared, settings_adapter
+from ..sender import KEEP, Deadline, Expired, Sent, Terms
 from . import account, history
 from .common import order_id, parse_id
 
-BATCH = 30
-"""Cancels in one transaction."""
+BATCH = 20
+"""Cancels in one transaction. Phoenix runs out of memory at about 28 that are gone."""
+MARKET_VALID_FOR = timedelta(seconds=10)
 CLIENT_ORDER_ID = re.compile(r'[0-9a-f]{32}')
 ANY_AGE = timedelta.max
 """How old the market list of a cancel may be while Phoenix does not answer: at worst, for a
@@ -66,29 +67,22 @@ def client_number(client_order_id: str) -> int:
   )
 
 
-def reduce_only(settings: Settings) -> bool:
-  """Whether `settings['phoenix']` asks for a reduce-only order.
+def own_settings(settings: Settings) -> PhoenixSettings:
+  """What `settings['phoenix']` asks for.
 
   Raises:
-    ValueError: It has another key, or a value that is not a bool: left out, an order meant
-      only to close a position could open one.
+    ValueError: It has another key or a wrong value: left out, an order meant only to close
+      a position could open one.
   """
-  venue = settings.get('phoenix', {})
-  if not isinstance(venue, Mapping):
-    raise ValueError(f'Phoenix settings must be a mapping, got {venue!r}')
-  value = venue.get('reduce_only', False)
-  if set(venue) - {'reduce_only'} or not isinstance(value, bool):
-    raise ValueError(f'Phoenix orders only take a bool `reduce_only`, got {venue}')
-  return value
+  return settings_adapter.validate_python(settings.get('phoenix', {}))
 
 
-def terms_of(symbol: str, order: Order, settings: Settings) -> Terms:
+def terms_of(symbol: str, order: Order, settings: PhoenixSettings) -> Terms:
   """What an order asks for: a copy, which changing the order later does not change.
 
   Raises:
     BadRequest: The type is none of the three, the size is zero, or the price is not
       positive.
-    ValueError: The settings are not Phoenix's.
   """
   if order['type'] not in ('LIMIT', 'POST_ONLY', 'MARKET'):
     raise BadRequest(f'Not an order type of Phoenix: {order["type"]!r}')
@@ -100,12 +94,20 @@ def terms_of(symbol: str, order: Order, settings: Settings) -> Terms:
     type=order['type'],
     qty=qty,
     price=price,
-    reduce_only=reduce_only(settings),
+    reduce_only=settings.get('reduce_only', False),
+    valid_for=settings.get(
+      'valid_for', MARKET_VALID_FOR if order['type'] == 'MARKET' else None
+    ),
   )
 
 
 def build(
-  shared: Shared, exchange: Exchange, terms: Terms, *, client_order_id: str
+  shared: Shared,
+  exchange: Exchange,
+  terms: Terms,
+  *,
+  client_order_id: str,
+  deadline: Deadline | None = None,
 ) -> Instruction:
   """The instruction of an order: Phoenix's market order with a worst price for `MARKET`,
   its limit order for the rest. Needs no network.
@@ -120,6 +122,7 @@ def build(
       raise NotSupported(f'Phoenix {terms.symbol} takes isolated positions only')
   side = 'bid' if terms.qty > 0 else 'ask'
   orders = shared.client.contract.orders
+  last_valid_slot = None if deadline is None else deadline.slot
   try:
     if terms.type == 'MARKET':
       return orders.place_market(
@@ -129,6 +132,7 @@ def build(
         size=abs(terms.qty),
         price=terms.price,
         reduce_only=terms.reduce_only,
+        last_valid_slot=last_valid_slot,
         client_id=client_number(client_order_id),
       )
     else:
@@ -140,6 +144,7 @@ def build(
         price=terms.price,
         post_only='reject' if terms.type == 'POST_ONLY' else None,
         reduce_only=terms.reduce_only,
+        last_valid_slot=last_valid_slot,
         client_id=client_number(client_order_id),
       )
   except ValueError as exc:
@@ -186,12 +191,16 @@ def outcome(shared: Shared, order: Sent, receipt: Receipt) -> OrderResponse | Er
     if isinstance(event, OrderPlaced) and event.client_id == number:
       id = order_id(event.price, event.sequence)
       return OrderResponse(id=id, filled_qty=filled, details=receipt)
-  if filled or order.terms.type == 'MARKET':
+  # In its last slot an order can still fill, but no longer rests.
+  late = order.deadline is not None and receipt.slot >= order.deadline.slot
+  if filled or (order.terms.type == 'MARKET' and not late):
     return OrderResponse(id=signature, filled_qty=filled, details=receipt)
   for event in events:
     if isinstance(event, RejectedEvent | OrderResidualDiscarded):
       if event.client_id == number:
         return OrderRejected(f'{signature} placed nothing: {event.reason}')
+  if late:
+    return Expired(f'{signature} landed too late: nothing was done')
   return ApiError(
     f'{signature} landed and Phoenix placed nothing, without a reason: nothing rests or '
     'filled'
@@ -239,15 +248,23 @@ async def place_order(
   """Place an order and wait until it lands. Phoenix takes a client order id twice, so one
   that was used here gives the first order and never sends a second."""
   shared.require_key()
-  terms = terms_of(symbol, order, settings)
+  own = own_settings(settings)
+  terms = terms_of(symbol, order, own)
   if (key := order.get('client_order_id')) is None:
     key = random_client_order_id()
   if (sent := shared.sender.sent.get(key)) is None:
     exchange = await shared.order_exchange(max_age=MARKETS_TTL)
-    built = build(shared, exchange, terms, client_order_id=key)
-    signed = await shared.sender.sign(built)
+    deadline = None
+    if terms.valid_for is not None:
+      deadline = await shared.sender.deadline(terms.valid_for)
+    built = build(shared, exchange, terms, client_order_id=key, deadline=deadline)
+    signed = await shared.sender.sign(
+      built, priority_fee=own.get('priority_fee'), deadline=deadline
+    )
     # Two calls with one id can both get here.
-    sent = shared.sender.remember(Sent(client_order_id=key, terms=terms, signed=signed))
+    sent = shared.sender.remember(
+      Sent(client_order_id=key, terms=terms, signed=signed, deadline=deadline)
+    )
   if sent.terms != terms:
     raise BadRequest(f'Client order id {key} is already of another order')
   return await follow(shared, sent)
@@ -262,7 +279,7 @@ async def check_new(shared: Shared, symbol: str, order: Order, *, settings: Sett
     ValueError: The settings are not Phoenix's.
   """
   shared.require_key()
-  terms = terms_of(symbol, order, settings)
+  terms = terms_of(symbol, order, own_settings(settings))
   key = order.get('client_order_id')
   build(
     shared,
@@ -291,18 +308,19 @@ def placed_in(
 
 
 async def cancel_orders(
-  shared: Shared, symbol: str, ids: Sequence[str]
+  shared: Shared, symbol: str, ids: Sequence[str], *, settings: Settings
 ) -> Sequence[Receipt]:
   """Cancel orders by id, following every transaction to its end. Phoenix skips an order
   that is not there, so only the event of its cancel proves one.
 
   Raises:
-    ValueError: An id is not one of Phoenix's. Nothing is sent.
+    ValueError: An id or the settings are not Phoenix's. Nothing is sent.
     OrderNotFound: Some do not rest, in the message; the others are cancelled.
     ApiError: Some still rest, in the message; the others are cancelled.
     NetworkError: Some may still rest, in the message; the others are cancelled.
   """
   shared.require_key()
+  fee = own_settings(settings).get('priority_fee')
   found = {id: parse_id(id) for id in ids}
   failures = list[BaseException]()
   for id, order in found.items():
@@ -320,7 +338,8 @@ async def cancel_orders(
       for i in range(0, len(resting), BATCH)
     ]
   results = await asyncio.gather(
-    *[shared.sender.run(cancel) for cancel in cancels], return_exceptions=True
+    *[shared.sender.run(cancel, priority_fee=fee) for cancel in cancels],
+    return_exceptions=True,
   )
   receipts = [result for result in results if isinstance(result, Receipt)]
   failures += [result for result in results if isinstance(result, BaseException)]
@@ -344,12 +363,15 @@ async def cancel_orders(
   return receipts
 
 
-async def cancel_open_orders(shared: Shared, symbol: str) -> Receipt:
+async def cancel_open_orders(
+  shared: Shared, symbol: str, *, settings: Settings
+) -> Receipt:
   """Cancel every resting order of the account in the market, in one transaction."""
   shared.require_key()
+  fee = own_settings(settings).get('priority_fee')
   exchange = await shared.order_exchange(max_age=ANY_AGE)
   cancel = shared.client.contract.orders.cancel_all(exchange, symbol)
-  return await shared.sender.run(cancel)
+  return await shared.sender.run(cancel, priority_fee=fee)
 
 
 async def query_order(shared: Shared, symbol: str, id: str) -> OrderState | None:

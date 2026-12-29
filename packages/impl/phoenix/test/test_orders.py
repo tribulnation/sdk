@@ -334,7 +334,16 @@ async def test_an_order_that_is_not_valid(trading: Trading, wrong: Order):
   assert len(trading.chain.calls) == calls
 
 
-@pytest.mark.parametrize('own', [{'nope': 1}, {'reduce_only': 'yes'}, None])
+@pytest.mark.parametrize(
+  'own',
+  [
+    {'nope': 1},
+    {'reduce_only': 'yes'},
+    {'valid_for': timedelta(0)},
+    {'priority_fee': D(-1)},
+    None,
+  ],
+)
 async def test_settings_that_are_not_phoenixs(trading: Trading, own: Any):
   """An order meant to only reduce is never sent as another."""
   settings: Any = {'phoenix': own}
@@ -342,6 +351,8 @@ async def test_settings_that_are_not_phoenixs(trading: Trading, own: Any):
   for call in (
     sol.place_order(limit(), settings=settings),
     sol.replace_order('20:7', limit(), settings=settings),
+    sol.cancel_order('20:7', settings=settings),
+    sol.cancel_open_orders(settings=settings),
   ):
     with pytest.raises(ValueError):
       await call
@@ -570,7 +581,7 @@ async def test_the_order_of_another_trader(trading: Trading):
 
 
 async def test_many_at_once(trading: Trading):
-  """Equal orders at once are as many orders, cancelled 30 at a time."""
+  """Equal orders at once are as many orders, cancelled 20 at a time."""
   sol = trading.market()
   placed = await asyncio.gather(*[sol.place_order(limit()) for _ in range(35)])
   ids = [response.id for response in placed]
@@ -596,7 +607,7 @@ async def test_a_cancel_that_fails_in_part(trading: Trading):
   with pytest.raises(ApiError) as raised:
     await sol.cancel_orders([response.id for response in placed])
   left = trading.chain.ids()
-  assert len(left) in (5, 30)
+  assert len(left) in (15, 20)
   named = {response.id for response in placed if response.id in str(raised.value)}
   assert named == set(left)
 

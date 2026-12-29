@@ -5,16 +5,17 @@ Nothing here imports `core`, which owns the sender.
 """
 
 from collections import deque
-from contextlib import suppress
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from itertools import count
+from math import ceil
 import asyncio
 import logging
 import time
 
-from typing_extensions import Awaitable, Literal, TypeVar
+from typing_extensions import Awaitable, Iterator, Literal, TypeVar
 from typed_phoenix import (
   ApiError as ClientApiError,
   AuthError as ClientAuthError,
@@ -28,6 +29,7 @@ from typed_phoenix import (
 )
 from typed_phoenix.core.instructions import ETERNAL
 from typed_phoenix.core.program_errors import PROGRAM_ERRORS
+from typed_phoenix.core.replies import EpochInfo, read
 from tribulnation.sdk.core import (
   ApiError,
   AuthError,
@@ -48,12 +50,17 @@ RESEND = 2.0
 POLL = 0.25
 """Seconds between two reads of its receipt."""
 GIVE_UP = 120.0
-"""Seconds after which the outcome is left unknown. A transaction expires in 60 to 90."""
+"""Seconds after which the outcome is left unknown. A transaction expires in about 35."""
 KEEP = 24 * 3600.0
 """Seconds an order is remembered once its outcome is known."""
-UNITS = 1_399_000
-"""Compute units a transaction may use, nearly the most Solana gives: a market order needs
-more when the book gains levels before it lands. The fee does not depend on it."""
+UNITS = 1_000_000
+"""Compute units a transaction may use. Most need under 500,000, and cancelling the 128
+orders that a market allows, with 108 positions open, 850,000. A priority fee is spread over
+what is asked, so asking for less goes further."""
+SLOT = timedelta(milliseconds=220)
+"""About how long a Solana slot lasts, as measured in December 2026."""
+PRIORITY_FEE = Decimal('0.00001')
+"""SOL that a transaction pays to land sooner, by default."""
 REJECTIONS = frozenset(name for name, _ in PROGRAM_ERRORS[ETERNAL].values())
 """The errors of Phoenix's exchange program."""
 numbers = count()
@@ -61,8 +68,9 @@ numbers = count()
 
 
 class Expired(NetworkError):
-  """The transaction never landed and never will: nothing was done, so it is safe to place
-  the order again."""
+  """It ran out of time: nothing was done and nothing will be, so it is safe to place the
+  order again. The transaction of an order with a `valid_for` may still land, do nothing and
+  pay its fee."""
 
 
 def refusal(code: object, message: str) -> Error:
@@ -88,6 +96,17 @@ def refused(exc: ClientApiError, message: str) -> Error:
     return refusal(exc.code, message)
 
 
+@contextmanager
+def unsent() -> Iterator[None]:
+  """Translate the errors of a call made before anything is sent, and say so."""
+  try:
+    yield
+  except (ClientNetworkError, ClientValidationError) as exc:
+    raise NetworkError(f'Nothing was sent: {exc}') from exc
+  except ClientApiError as exc:
+    raise refused(exc, f'Nothing was sent: {exc}') from exc
+
+
 async def maybe(call: Awaitable[T]) -> T | None:
   """The answer of a read; `None` when it fails, to be asked again."""
   with suppress(ClientApiError, ClientNetworkError, ClientValidationError):
@@ -104,6 +123,16 @@ class Terms:
   """Negative to sell."""
   price: Decimal
   reduce_only: bool
+  valid_for: timedelta | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class Deadline:
+  """The last slot an order is valid in."""
+
+  slot: int
+  height: int
+  """A block height that is only passed after that slot: a slot has one block at most."""
 
 
 @dataclass(kw_only=True)
@@ -113,6 +142,7 @@ class Sent:
   client_order_id: str
   terms: Terms
   signed: SignedTransaction
+  deadline: Deadline | None = None
   signed_at: float = field(default_factory=time.monotonic)
   signed_on: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
   """The same by the clock on the wall."""
@@ -128,12 +158,14 @@ class Sent:
 class Sender:
   """The transactions of one key.
 
-  A signed transaction runs at most once, however often it is sent, and expires about a
-  minute later. So while its outcome is open the same bytes are sent again, and a new one is
+  A signed transaction runs at most once, however often it is sent, and expires about 35
+  seconds later. So while its outcome is open the same bytes are sent again, and a new one is
   never signed in its place.
   """
 
   client: Phoenix = field(repr=False)
+  priority_fee: Decimal = PRIORITY_FEE
+  """SOL that each transaction pays to land sooner, unless its call says otherwise."""
   sent: dict[str, Sent] = field(default_factory=dict[str, Sent])
   """Orders by client order id: those that placed something, and those whose outcome is
   unknown."""
@@ -183,21 +215,55 @@ class Sender:
       return Decimal(0)
 
   @exception_wrapper()
-  async def sign(self, instruction: Instruction) -> SignedTransaction:
+  async def deadline(self, valid_for: timedelta) -> Deadline:
+    """The last slot of an order that is valid for about this long from now.
+
+    Raises:
+      NetworkError: The node did not answer. Nothing was sent.
+      ApiError: The node refused. Nothing was sent.
+    """
+    node = self.client.transactions.node
+    # Both numbers are of one confirmed block, which later ones build on.
+    with unsent():
+      reply = await node.call('getEpochInfo', {'commitment': 'confirmed'})
+      now = read(EpochInfo, reply)
+    slots = ceil(valid_for / SLOT)
+    return Deadline(slot=now['absoluteSlot'] + slots, height=now['blockHeight'] + slots)
+
+  @exception_wrapper()
+  async def sign(
+    self,
+    instruction: Instruction,
+    *,
+    priority_fee: Decimal | None,
+    deadline: Deadline | None = None,
+  ) -> SignedTransaction:
     """Sign, without sending. Each asks for its own number of compute units: equal ones
     signed in the same block would be one transaction, and run once.
+
+    Args:
+      instruction: What to do.
+      priority_fee: SOL for the whole transaction; by default the client's own.
+      deadline: After which it does nothing, so that it counts as expired.
 
     Raises:
       NetworkError: The node did not answer. Nothing was sent.
       ApiError: The node refused. Nothing was sent.
     """
     units = UNITS + next(numbers) % 1000
-    try:
-      return await self.client.transactions.sign(instruction, compute_unit_limit=units)
-    except (ClientNetworkError, ClientValidationError) as exc:
-      raise NetworkError(f'Nothing was sent: {exc}') from exc
-    except ClientApiError as exc:
-      raise refused(exc, f'Nothing was sent: {exc}') from exc
+    fee = self.priority_fee if priority_fee is None else priority_fee
+    with unsent():
+      signed = await self.client.transactions.sign(
+        instruction,
+        compute_unit_limit=units,
+        # In millionths of a lamport for each unit, rounded down.
+        compute_unit_price=int(fee * 10**15 / units),
+      )
+    if deadline is None:
+      return signed
+    else:
+      height = min(signed.last_valid_block_height, deadline.height)
+      return replace(signed, last_valid_block_height=height)
 
   async def land(self, signed: SignedTransaction, *, new: bool) -> Receipt | Error:
     """Follow a transaction until it lands, sending it as often as it takes.
@@ -238,13 +304,15 @@ class Sender:
         )
         return refusal(receipt.error.code, message)
       if await maybe(transactions.expired(signed)):
-        return Expired(f'{signed.signature} expired without landing: nothing was done')
+        return Expired(f'{signed.signature} ran out of time: nothing was done')
       send = True
     raise NetworkError(
       f'Outcome unknown: transaction {signed.signature} may still land'
     )
 
-  async def run(self, instruction: Instruction) -> Receipt:
+  async def run(
+    self, instruction: Instruction, *, priority_fee: Decimal | None
+  ) -> Receipt:
     """Sign and follow an instruction that places no order.
 
     Raises:
@@ -252,7 +320,8 @@ class Sender:
         cancel is gone.
       NetworkError: It did nothing if it says so; otherwise its outcome is unknown.
     """
-    landed = await self.land(await self.sign(instruction), new=True)
+    signed = await self.sign(instruction, priority_fee=priority_fee)
+    landed = await self.land(signed, new=True)
     if isinstance(landed, OrderRejected):
       raise ApiError(*landed.args)
     elif isinstance(landed, Error):

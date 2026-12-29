@@ -2,16 +2,18 @@
 
 import asyncio
 import time
+from datetime import timedelta
 from decimal import Decimal
 from itertools import count
 from types import SimpleNamespace
 
 import pytest
 from typing_extensions import Any
-from tribulnation.phoenix import Expired, sender
+from tribulnation.sdk import MarketSDK, accounts
+from tribulnation.phoenix import Expired, PhoenixMarket, sender
 from tribulnation.phoenix.market import orders
 from tribulnation.sdk.core import ApiError, NetworkError, OrderNotFound
-from tribulnation.sdk.market import Order
+from tribulnation.sdk.market import Order, Settings
 
 from .chain import Chain, Fault, Reply, node_error
 from .fake import Trading
@@ -33,6 +35,19 @@ def losing(chain: Chain, *, blocks: int = 0) -> Fault:
     if method == 'sendTransaction':
       chain.pass_blocks(blocks)
       return chain.lose(params)
+
+  return fault
+
+
+def landing_first(chain: Chain, *, blocks: int) -> Fault:
+  """A node through which a transaction lands at once, before so many blocks pass."""
+
+  def fault(method: str, params: list[Any]) -> Reply | None:
+    """Run it, then let them pass."""
+    if method == 'sendTransaction':
+      reply = chain.truth(method, params)
+      chain.pass_blocks(blocks)
+      return reply
 
   return fault
 
@@ -64,14 +79,13 @@ def lose_answer(chain: Chain) -> Fault:
   return fault
 
 
-async def test_every_transaction_asks_for_the_most_compute(trading: Trading):
-  """A market order needs more when the book gains levels before it lands. No trial run is
-  asked for, and no two ask for the same."""
+async def test_the_compute_that_a_transaction_asks_for(trading: Trading):
+  """No trial run is asked for, and no two ask for the same."""
   sol = trading.market()
   placed = await sol.place_order(ORDER)
   await sol.cancel_order(placed.id)
   first, second = trading.chain.units
-  assert 1_399_000 <= min(first, second) and max(first, second) <= 1_400_000
+  assert 1_000_000 <= min(first, second) and max(first, second) < 1_001_000
   assert first != second
   assert trading.chain.count('simulateTransaction') == 0
 
@@ -132,6 +146,139 @@ async def test_one_that_expires(trading: Trading):
   trading.chain.faults.clear()
   placed = await sol.place_order(ORDER)
   assert trading.chain.ids() == [placed.id]
+
+
+def valid_for(seconds: float) -> Settings:
+  """Settings of an order that is valid for so long."""
+  return {'phoenix': {'valid_for': timedelta(seconds=seconds)}}
+
+
+def late(chain: Chain, *, blocks: int) -> Fault:
+  """A node through which a transaction lands so many blocks after it was signed."""
+
+  def fault(method: str, params: list[Any]) -> Reply | None:
+    """Let them pass, once."""
+    if method == 'sendTransaction':
+      chain.faults.clear()
+      chain.pass_blocks(blocks)
+
+  return fault
+
+
+async def test_how_long_an_order_is_valid(trading: Trading):
+  """A market order for 10 seconds, the others for ever, and any as long as it says."""
+  sol, chain = trading.market(), trading.chain
+  chain.pass_blocks(1000)
+  for kind in ('MARKET', 'LIMIT', 'POST_ONLY'):
+    order: Order = {**ORDER, 'type': kind, 'client_order_id': None}
+    await sol.place_order(order)
+    await sol.place_order(order, settings=valid_for(60))
+  assert [order.last_slot for order in chain.orders] == [
+    1046,
+    1273,
+    None,
+    1273,
+    None,
+    1273,
+  ]
+
+
+@pytest.mark.parametrize('kind', ['MARKET', 'LIMIT', 'POST_ONLY'])
+async def test_an_order_that_lands_too_late(trading: Trading, kind: Any):
+  """It did nothing, although its transaction succeeded: no fill of zero and no rejection.
+  Its id is free."""
+  sol, order = trading.market(), Order({**ORDER, 'type': kind})
+  trading.chain.offered = Decimal('0.05')
+  trading.chain.faults.append(late(trading.chain, blocks=47))
+  with pytest.raises(Expired, match='too late: nothing was done'):
+    await sol.place_order(order, settings=valid_for(10))
+  assert len(trading.chain.landed) == 1
+  assert (await sol.place_order(order)).filled_qty == Decimal('0.05')
+
+
+async def test_an_order_that_lands_in_its_last_slot(trading: Trading):
+  """It can still fill, and nothing of it rests."""
+  sol, chain = trading.market(), trading.chain
+  chain.faults.append(late(chain, blocks=46))
+  with pytest.raises(Expired):
+    await sol.place_order(ORDER, settings=valid_for(10))
+  chain.offered = Decimal('0.05')
+  chain.faults.append(late(chain, blocks=46))
+  placed = await sol.place_order(ORDER, settings=valid_for(10))
+  assert (placed.id in chain.landed, placed.filled_qty) == (True, chain.offered)
+
+
+async def test_a_deadline_that_passes(trading: Trading):
+  """The outcome is known long before the transaction expires. Should it land after all, it
+  does nothing."""
+  sol, chain = trading.market(), trading.chain
+  chain.faults.append(losing(chain, blocks=47))
+  with pytest.raises(Expired, match='ran out of time: nothing was done'):
+    await sol.place_order(ORDER, settings=valid_for(10))
+  assert len(chain.sent) == 1
+  chain.faults.clear()
+  placed = await sol.place_order(ORDER)
+  assert 'result' in chain.send(chain.sent[0])
+  assert chain.ids() == [placed.id]
+
+
+async def test_a_deadline_that_has_not_passed(trading: Trading):
+  """In its last slot the order can still land."""
+  sol, chain = trading.market(), trading.chain
+  chain.pass_blocks(1000)
+  fault = losing(chain, blocks=46)
+  chain.faults.append(lambda m, p: fault(m, p) if len(chain.sent) < 2 else None)
+  chain.offered = Decimal(1)
+  placed = await sol.place_order(ORDER, settings=valid_for(10))
+  assert placed.filled_qty == ORDER['qty']
+
+
+@pytest.mark.parametrize(
+  ('method', 'answer'),
+  [
+    ('getTransaction', {'result': None}),
+    ('getSignatureStatuses', {'result': {'context': {'slot': 1}, 'value': [None]}}),
+  ],
+)
+async def test_a_node_behind_proves_nothing(
+  trading: Trading, method: str, answer: Reply
+):
+  """Past the deadline, an order whose receipt is missing may have landed in time."""
+  chain = trading.chain
+  chain.faults.append(lambda called, _: answer if called == method else None)
+  if method == 'getSignatureStatuses':
+    chain.faults.append(losing(chain, blocks=60))
+  else:
+    chain.faults.append(landing_first(chain, blocks=60))
+  with pytest.raises(NetworkError, match='Outcome unknown') as raised:
+    await trading.market().place_order(ORDER, settings=valid_for(10))
+  assert not isinstance(raised.value, Expired)
+
+
+async def test_the_priority_fee(trading: Trading):
+  """The account's for every transaction, unless the call has its own. Never more than was
+  asked, and less only by a rounding."""
+  sol, chain = trading.market(), trading.chain
+  order: Order = {**ORDER, 'client_order_id': None}
+  own: Settings = {'phoenix': {'priority_fee': Decimal('0.0003')}}
+  free: Settings = {'phoenix': {'priority_fee': Decimal(0)}}
+  await sol.cancel_order((await sol.place_order(order)).id)
+  await sol.cancel_open_orders()
+  placed = await sol.place_order(order, settings=free)
+  await sol.replace_order(placed.id, order, settings=own)
+  await sol.cancel_open_orders(settings=own)
+  default = int(sender.PRIORITY_FEE * 10**9)
+  asked = [default] * 3 + [0] + [300_000] * 3
+  assert all(0 <= fee - paid <= 2 for fee, paid in zip(asked, chain.fees, strict=True))
+
+
+async def test_settings_from_a_gateway(trading: Trading):
+  """JSON has neither durations nor decimals: they come as text."""
+  sol, chain = trading.market(), trading.chain
+  settings: Any = {'phoenix': {'valid_for': 'PT60S', 'priority_fee': '0.0003'}}
+  await sol.place_order(ORDER, settings=settings)
+  assert chain.orders[0].last_slot == 273
+  assert chain.fees[0] in range(299_998, 300_001)
 
 
 async def test_an_unknown_outcome(trading: Trading):
@@ -314,3 +461,15 @@ async def test_an_unknown_outcome_is_never_forgotten(
   assert not isinstance(raised.value, Expired)
   trading.chain.landed.update(kept)
   assert (await sol.place_order(ORDER)).id in trading.chain.ids()
+
+
+def test_the_priority_fee_of_an_account():
+  """What is configured is what the sender pays, and the defaults are the same."""
+  for account in (
+    accounts.Phoenix(public=True),
+    accounts.Phoenix(public=True, priority_fee=Decimal('0.002')),
+  ):
+    venue = MarketSDK({'main': account}).all['main']
+    assert isinstance(venue, PhoenixMarket)
+    assert venue.shared.sender.priority_fee == account.priority_fee
+  assert accounts.Phoenix().priority_fee == sender.PRIORITY_FEE

@@ -105,6 +105,7 @@ class Ordered:
   post_only: bool
   client: bytes
   reduce_only: bool
+  last_slot: int | None
 
 
 def parse_order(data: bytes) -> Ordered:
@@ -113,10 +114,10 @@ def parse_order(data: bytes) -> Ordered:
   if kind == 2:
     has_price, ticks, lots = unpack_from('<BQQ', data, 2)
     assert has_price
-    client = data[38:54]
+    client, tail = data[38:54], data[54:]
   else:
     ticks, lots = unpack_from('<QQ', data, 2)
-    client = data[18:34] if kind == 0 else data[20:36]
+    client, tail = (data[18:34], data[35:]) if kind == 0 else (data[20:36], data[36:])
   return Ordered(
     market=kind == 2,
     side=side,
@@ -125,6 +126,7 @@ def parse_order(data: bytes) -> Ordered:
     post_only=kind == 0,
     client=client,
     reduce_only=data[-2] == 128,
+    last_slot=int.from_bytes(tail[1:9], 'little') if tail[0] else None,
   )
 
 
@@ -155,9 +157,11 @@ class Chain:
   """The book: account and lots, by price in ticks and sequence number."""
   units: list[int] = field(default_factory=list[int])
   """The compute units that each transaction that ran asked for."""
+  fees: list[int] = field(default_factory=list[int])
+  """The priority fee that each of them paid, in lamports."""
   landed: dict[str, Json] = field(default_factory=dict[str, Json])
   height: int = 0
-  """The finalized block."""
+  """The finalized block, which is also the slot."""
 
   def count(self, method: str) -> int:
     """How often a method was called."""
@@ -231,12 +235,13 @@ class Chain:
     elif self.error is not None:
       return program_error(self.error)
     keys = [str(key) for key in message.account_keys]
-    budget = next(
-      bytes(item.data)
+    limit, price = [
+      int.from_bytes(bytes(item.data)[1:], 'little')
       for item in message.instructions
       if keys[item.program_id_index] == COMPUTE_BUDGET
-    )
-    self.units.append(int.from_bytes(budget[1:5], 'little'))
+    ]
+    self.units.append(limit)
+    self.fees.append(-(-limit * price // 10**6))
     inner = list[Json]()
     for index, item in enumerate(message.instructions):
       if keys[item.program_id_index] == ETERNAL:
@@ -293,10 +298,12 @@ class Chain:
       return self.cancel([(ticks, sequence) for ticks, sequence in keys], trader)
 
   def place(self, trader: str, order: Ordered) -> list[bytes]:
-    """Trade what is offered, and leave the rest in the book."""
+    """Trade what is offered, and leave the rest in the book. In the last slot of an order
+    nothing goes to rest, and later nothing is done, without an event that says so."""
     self.orders.append(order)
     packet = event('OrderPacket', b'')
-    if self.drops == 'silence':
+    left = 1 if order.last_slot is None else order.last_slot - self.height
+    if self.drops == 'silence' or left < 0:
       return [packet]
     elif self.drops == 'reject':
       body = REJECTED.pack(0, order.client, order.ticks, order.side, order.lots, b'Why')
@@ -308,7 +315,7 @@ class Chain:
     taken = min(order.lots, int(self.offered * 100))
     if taken:
       events.append(summary(trader, side=order.side, lots=taken))
-    if (rest := order.lots - taken) and not order.market:
+    if (rest := order.lots - taken) and not order.market and left:
       number = len(self.orders)
       sequence = 2**64 - 1 - number if order.side == 0 else number
       self.resting[order.ticks, sequence] = trader, rest

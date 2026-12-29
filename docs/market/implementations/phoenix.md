@@ -20,7 +20,7 @@ covers only what is Phoenix-specific.
 Phoenix is a program on Solana. Its API answers reads, and an order is a Solana transaction
 that you sign with your key and send through your own node. So an order waits until its
 transaction lands, costs a little SOL, and can have an [unknown outcome](#unknown-outcomes)
-for a minute or two.
+for a minute or so.
 
 **No order has been sent to Solana with it yet.** Orders were tested only on Phoenix's real
 programs, copied to a local virtual machine; the client under it, `typed-phoenix`, has traded
@@ -64,6 +64,9 @@ data only.
 `private_key` and `rpc_url` are for orders. Unless the account is `public`, they default to
 `PHOENIX_PRIVATE_KEY` and `PHOENIX_RPC_URL`, and a key without a node fails when the account
 loads.
+
+`priority_fee` is the SOL that each transaction pays to land sooner, on top of Solana's own
+fee. It defaults to 0.00001.
 
 ## Examples
 
@@ -125,12 +128,33 @@ asyncio.run(main())
 
 ## Settings
 
-`place_order` reads `settings['phoenix']`, and raises `ValueError` on a key it does not have;
-other venues' keys are ignored.
+Placing, cancelling and replacing read `settings['phoenix']`, and raise `ValueError` on a key
+it does not have; other venues' keys are ignored. A cancel uses only `priority_fee`.
 
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `reduce_only` | `bool` | Only reduce the position: what exceeds it is not traded, and an order that would increase it raises `OrderRejected`. |
+| `valid_for` | `timedelta` | About how long the order is valid. Defaults to 10 seconds for `MARKET`, and to no limit for `LIMIT` and `POST_ONLY`. |
+| `priority_fee` | `Decimal` | SOL that each transaction of the call pays to land sooner. Defaults to the account's. |
+
+```python
+from datetime import timedelta
+from decimal import Decimal
+from tribulnation.sdk.market import Settings
+
+settings: Settings = {
+  'phoenix': {'valid_for': timedelta(seconds=30), 'priority_fee': Decimal('0.0001')}
+}
+```
+
+- **`valid_for` also ends an order that rests.** Past it the order no longer fills, but
+  until another order reaches it or you cancel it, `open_orders` can show it and `confirm`
+  does not see it end.
+- It is approximate: Phoenix counts Solana's slots, taken here as 0.22 seconds each, as
+  measured in December 2026. When slots get slower, the order lasts longer.
+- An order that lands too late does nothing, pays its fee and raises `Expired`.
+- The fee is for the whole transaction, whatever the order's size. `replace_order` pays it
+  twice, and `cancel_orders` once for every 20 orders.
 
 ## Orders
 
@@ -139,8 +163,8 @@ node, and follows it until it lands. It never signs a transaction that Phoenix's
 and it has no withdrawals or transfers.
 
 - `place_order` returns once the transaction has landed, and raises after up to two minutes.
-- There is no priority fee in this version. When Solana is busy a transaction can land late,
-  or expire without landing.
+- When Solana is busy a transaction can land late, or expire without landing: after about 35
+  seconds, or once its `valid_for` has passed.
 - `POST_ONLY` never takes: one that would raises `OrderRejected`. `MARKET` is Phoenix's own
   market order with `price` as the worst price: what cannot fill at it is dropped, and
   `filled_qty` can be 0.
@@ -150,7 +174,7 @@ and it has no withdrawals or transfers.
 - Phoenix can drop what is left of an order that is too far from the market to rest. When
   nothing of it filled, it raises `OrderRejected`.
 - `place_orders` sends one transaction for each order, at once, so the order in which they
-  arrive is not fixed. `cancel_orders` cancels 30 in each. `cancel_open_orders` is one
+  arrive is not fixed. `cancel_orders` cancels 20 in each. `cancel_open_orders` is one
   transaction, and leaves take profits and stop losses.
 - `cancel_orders` waits for every transaction. When some orders are not proven cancelled, the
   error names them, and the others are.
@@ -162,8 +186,9 @@ and it has no withdrawals or transfers.
 - Before each order or cancel the package reads the market list again, once for those that
   come within a second. While Phoenix refuses that read or does not answer, the last list
   serves: for a minute to place, and at any age to cancel.
-- A size far above what the book holds can be refused with a Solana error, with nothing sent:
-  the program runs out of computation.
+- An order that takes a great many levels of the book, such as $1,000,000 in a thin market,
+  can be refused with a Solana error, with nothing sent: it needs more computation than the
+  package asks for. Split it.
 
 ### Unknown outcomes
 
@@ -171,7 +196,7 @@ and it has no withdrawals or transfers.
 | --- | --- |
 | `OrderRejected` | Phoenix refused the order, by its own error: nothing rests or filled |
 | `RateLimited` | Phoenix or the node limits calls: nothing was sent of that order |
-| `Expired`, a `NetworkError` | The transaction never landed and never will: safe to place again |
+| `Expired`, a `NetworkError` | It ran out of time, landing too late or not at all: nothing was done, and it is safe to place again |
 | `NetworkError`: nothing was sent | The node or Phoenix did not answer before the order was sent |
 | `NetworkError`: outcome unknown | The order may rest, have filled or still land. The message names the transaction and the client order id |
 | `ApiError` | Solana refused the transaction, as without SOL for the fee, or the order landed and placed nothing. The message says that nothing was done, or else that the order may rest |

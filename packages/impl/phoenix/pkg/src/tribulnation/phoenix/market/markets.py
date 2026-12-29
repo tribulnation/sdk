@@ -154,7 +154,10 @@ class PhoenixPerpMarket(Public, PerpMarket):
   ) -> OrderResponse:
     """Sign an order, send it through the Solana node and wait until it lands, for up to two
     minutes. `POST_ONLY` never takes, and `MARKET` never fills worse than `price`.
-    `settings={'phoenix': {'reduce_only': True}}` makes it reduce-only.
+
+    `settings['phoenix']` takes `reduce_only`, `valid_for` and `priority_fee`. A `MARKET`
+    order is valid for 10 seconds by default. One that lands later does nothing and raises
+    `Expired`.
 
     The id is `<price>:<sequence>` for an order that rests, with what it filled on arrival
     in `filled_qty`; otherwise it is the signature of the transaction, and `filled_qty` is
@@ -188,25 +191,26 @@ class PhoenixPerpMarket(Public, PerpMarket):
 
   async def cancel_order(self, id: str, *, settings: Settings = {}) -> Any:
     """Cancel an order by id, and wait until the cancel lands; see `cancel_orders`."""
-    return await self.cancel_orders([id])
+    return await self.cancel_orders([id], settings=settings)
 
   async def cancel_orders(self, ids: Sequence[str], *, settings: Settings = {}) -> Any:
-    """Cancel orders by id, 30 in each transaction, and wait until all have landed. The
-    signature of a transaction cancels the order that it left resting.
+    """Cancel orders by id, 20 in each transaction, and wait until all have landed. The
+    signature of a transaction cancels the order that it left resting. The `priority_fee` of
+    `settings['phoenix']` is for each transaction.
 
     Raises:
       AuthError: There is no key.
-      ValueError: An id is not one of Phoenix's. Nothing is sent.
+      ValueError: An id or the settings are not Phoenix's. Nothing is sent.
       OrderNotFound: The orders it names do not rest. The others are cancelled.
       ApiError: The orders it names may still rest, as with a `NetworkError`. The others are
         cancelled. A signature that the node does not know is one of them.
     """
-    return await orders.cancel_orders(self.shared, self.symbol, ids)
+    return await orders.cancel_orders(self.shared, self.symbol, ids, settings=settings)
 
   async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
     """Cancel every resting order of the account in the market, in one transaction. Take
     profits and stop losses stay."""
-    return await orders.cancel_open_orders(self.shared, self.symbol)
+    return await orders.cancel_open_orders(self.shared, self.symbol, settings=settings)
 
   async def replace_order(
     self, id: str, order: Order, *, settings: Settings = {}

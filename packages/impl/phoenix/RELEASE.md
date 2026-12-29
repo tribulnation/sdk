@@ -9,9 +9,11 @@ First release. Requires SDK >=5.1.0,<6 and typed-phoenix >=0.1.0.
    cancels and replacements ran only on Phoenix's real programs, copied to a local virtual
    machine. `typed-phoenix`, which builds them, has traded small SOL orders on mainnet. Start
    with small ones.
-3. Orders are Solana transactions: `LIMIT`, `POST_ONLY` and `MARKET`, which take
-   `settings['phoenix']['reduce_only']`. Use a separate trading key, which cannot withdraw,
-   and send it a little SOL for the fees. There is no priority fee in this version.
+3. Orders are Solana transactions: `LIMIT`, `POST_ONLY` and `MARKET`. Use a separate trading
+   key, which cannot withdraw, and send it a little SOL for the fees. `settings['phoenix']`
+   takes `reduce_only`, `valid_for` (about how long the order is valid: 10 seconds for
+   `MARKET` by default, no limit for the others) and `priority_fee` (SOL for each
+   transaction, cancels included: 0.00001 by default).
 4. `place_order` waits until the transaction lands, for up to two minutes. `OrderRejected` is
    always Phoenix's own refusal, `Expired` means that nothing was done, and any other
    `NetworkError` that nothing was sent or that the outcome is unknown, as it says. Place the

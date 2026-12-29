@@ -1,12 +1,14 @@
 """The Phoenix trading venue: one exchange of perpetuals, for one wallet."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import cached_property
 
 from typing_extensions import Sequence
 from tribulnation.sdk.market import TradingVenue
 
 from ..core import Shared
+from ..sender import PRIORITY_FEE
 from .common import Public
 from .exchanges import PhoenixPerpExchange
 
@@ -22,6 +24,7 @@ class PhoenixMarket(Public, TradingVenue):
     address: str | None = None,
     private_key: str | None = None,
     rpc_url: str | None = None,
+    priority_fee: Decimal = PRIORITY_FEE,
     account_id: str | None = None,
   ):
     """Build a venue for one wallet; the environment is never read.
@@ -35,6 +38,8 @@ class PhoenixMarket(Public, TradingVenue):
       private_key: The key that signs orders: a position authority's, which can trade and
         not withdraw, or the wallet's own.
       rpc_url: URL of the Solana node that orders are sent through. Required with a key.
+      priority_fee: SOL that each transaction pays to land sooner, unless its settings say
+        otherwise.
       account_id: Root SDK account key, the first segment of every market ID;
         defaults to the venue ID.
 
@@ -46,6 +51,7 @@ class PhoenixMarket(Public, TradingVenue):
         address=address,
         private_key=private_key,
         rpc_url=rpc_url,
+        priority_fee=priority_fee,
         account_id=account_id,
       )
     )

@@ -99,9 +99,14 @@ signs only transactions it built.
 
 ## What is different here
 
-1. `place_order` returns once its transaction lands, and gives up after two minutes. There is
-   no priority fee, so it can land late or not at all when Solana is busy. How long it
-   takes on Solana has not been measured.
+1. `place_order` returns once its transaction lands, and gives up after two minutes. It can
+   land late or not at all when Solana is busy; how long it takes there has not been measured.
+   Two keys of `settings['phoenix']` help:
+   - `valid_for`, a `timedelta`: about how long the order is valid, resting or not. It
+     defaults to 10 seconds for `MARKET` and to no limit for the others. An order that lands
+     later does nothing and raises `Expired`.
+   - `priority_fee`, a `Decimal`: SOL that each transaction pays to land sooner, cancels
+     included. It defaults to the `priority_fee` of `PhoenixMarket.new`, 0.00001.
 2. `OrderRejected` is always Phoenix's own refusal. A `NetworkError` leaves the outcome
    unknown, unless it is `Expired` or says that nothing was sent. Place the same order again
    with the same `client_order_id` to find out: it never sends a second one. The client
