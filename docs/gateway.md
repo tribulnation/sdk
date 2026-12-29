@@ -40,11 +40,60 @@ private_key = "$HYPERLIQUID_PRIVATE_KEY"
 
 1. `--config/-c` defaults to `sdk.toml`; `.env` beside that file is loaded first.
    Accounts use the existing SDK `[accounts.<id>]` model and environment checks.
-2. `--socket/-s` overrides `[gateway].socket`. The default is
-   `/tmp/tribulnation-sdk.sock`.
+2. `--socket/-s` overrides the configured socket. The default gateway's is
+   `/tmp/tribulnation-sdk.sock` when `[gateway].socket` is omitted. `ProxySDK.load` reads
+   the socket from the file, so with [several gateways](#several-gateways) set it there.
 3. `--verbose/-v` enables gateway debug logging, with the [order timings](#order-timings);
    `-vv` enables all debug logging.
 4. SIGINT/SIGTERM closes the gateway and SDK resources and removes the socket.
+
+## Several gateways
+
+A gateway runs in one Python thread, so a venue with a lot of traffic delays the orders and
+books of all the others in it. Give that venue a gateway of its own: each one is a separate
+process, at a cost of about 100 MB of memory.
+
+```toml
+[gateway]
+socket = "/tmp/tribulnation-sdk.sock"
+
+[gateway.bitget]
+socket = "/tmp/tribulnation-bitget.sock"
+accounts = ["bitget1"]
+```
+
+```sh
+tn gateway          # every account that no other gateway lists
+tn gateway bitget   # only bitget1
+```
+
+1. Any table inside `[gateway]` is one more gateway. Its name is free, and `socket` and
+   `accounts` are required.
+2. `[gateway]` serves the rest. If the others list every account, it need not run.
+3. Keep all accounts of a venue in one gateway. Venues limit requests per machine, and two
+   gateways do not know what the other has used.
+4. An account that is unknown or in two gateways, or a socket used twice, is refused at
+   start.
+5. An EVEDEX account with [browser login](#evedex-browser-login) logs in through the gateway
+   that serves it: that one prints the link and listens on the `[auth.browser]` port. There
+   is one port, so keep all such accounts in one gateway.
+
+A client reads the same file and reaches each account through its gateway:
+
+```python
+from tribulnation.sdk.gateway import ProxySDK
+
+async def read_books():
+    async with ProxySDK.load('sdk.toml') as sdk:
+        hyperliquid = await sdk.market('hl::BTC')
+        bitget = await sdk.market('bitget1:usdt:BTCUSDT')  # through the bitget gateway
+        return await hyperliquid.depth(), await bitget.depth()
+```
+
+It connects to a gateway on the first request for one of its accounts. When a gateway is
+down, requests for its accounts raise, and no other gateway is tried; the other accounts
+keep working. `venues()` asks all of them, so it needs all of them up. Credentials are not
+read.
 
 ## Python API
 
@@ -86,7 +135,7 @@ the venue the gateway-side object reports, so a market resolved as
    `account_id`; replies carry `venue_id` as a `VenueId`. Upgrade the client and
    the gateway together: older peers name the account field `venue_id`.
 
-`ProxySDK.at(url, timeout=timedelta(minutes=1))` sets how long connecting, and
+`ProxySDK.at(url, timeout=timedelta(minutes=1))`, like `ProxySDK.load`, sets how long connecting, and
 each request, waits for the gateway; `None` waits for ever.
 
 1. A request without a reply in time raises `NetworkError`, and its outcome is unknown: an
@@ -102,7 +151,8 @@ each request, waits for the gateway; `None` waits for ever.
    and earlier do not answer it, so it times out.
 
 Clients need the `gateway` extra but do not need installed venue adapters or
-credentials. The server needs the adapters and credentials for the accounts used.
+credentials. Each gateway needs the adapters for the accounts it
+serves, and the credentials of every account in the file: all are checked at start.
 The server binds a Unix socket and exposes `/debug/memory` diagnostics.
 It does not configure authentication or a TCP listener. Treat access to the socket
 as access to the configured accounts, including their trading operations.
@@ -210,7 +260,8 @@ host = "127.0.0.1"
 port = 3122
 ```
 
-Start `tn gateway --config accounts.toml`. The gateway prints a temporary wallet-login
+Start `tn gateway --config accounts.toml`, with the gateway's name if the account is in one
+of [several](#several-gateways). The gateway prints a temporary wallet-login
 URL. On a VM, forward the port from your laptop:
 
 ```sh

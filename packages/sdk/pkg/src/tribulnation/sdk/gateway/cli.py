@@ -20,12 +20,18 @@ _DATEFMT = '%H:%M:%S'
 
 @app.command()
 def gateway(
+  name: Annotated[
+    str | None,
+    typer.Argument(
+      help='Gateway to start, from [gateway.<name>]. Omit it for the default one.'
+    ),
+  ] = None,
   socket: Annotated[
     str | None,
     typer.Option(
       '--socket',
       '-s',
-      help='Unix socket path (overrides gateway.socket).',
+      help='Unix socket path (overrides the configured one).',
     ),
   ] = None,
   config: Annotated[
@@ -51,12 +57,16 @@ def gateway(
       'Install gateway dependencies with: pip install "tribulnation-sdk[gateway]"'
     ) from error
 
-  from .config import gateway_socket, browser_config
+  from .config import gateway_configs, browser_config
 
   _configure_logging(verbose)
   load_dotenv(config.parent / '.env')
-  sdk = MarketSDK.load(config)
-  sock = socket or gateway_socket(config)
+  configs = gateway_configs(config)
+  if name not in configs:
+    raise typer.BadParameter(f'No [gateway.{name}] in {config}')
+  accounts = MarketSDK.load(config).accounts
+  sdk = MarketSDK(accounts={id: accounts[id] for id in configs[name].accounts})
+  sock = socket or configs[name].socket
   asyncio.run(run_gateway(sock, sdk, browser=browser_config(config)))
 
 

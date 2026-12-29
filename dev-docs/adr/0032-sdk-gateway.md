@@ -7,6 +7,7 @@
 
 Amended by [ADR 0033](0033-change-scoped-release-evidence.md): release evidence is
 required only for venues affected since the previous package release.
+Amended by [ADR 0097](0097-several-gateways.md): a config file can name several gateways.
 
 ## Context
 

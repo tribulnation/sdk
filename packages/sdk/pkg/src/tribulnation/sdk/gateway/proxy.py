@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
 from datetime import datetime, timedelta
+from pathlib import Path
 import asyncio
 import logging
 from uuid import uuid4
@@ -22,6 +23,7 @@ import aiohttp
 import msgspec
 
 from tribulnation.sdk.core import (
+  managed_tasks,
   NetworkError,
   PaginatedResponse,
   StreamInbox,
@@ -76,7 +78,7 @@ from tribulnation.sdk.market import (
 )
 
 from . import codec
-from .config import DEFAULT_SOCKET
+from .config import DEFAULT_SOCKET, gateway_configs
 
 log = logging.getLogger(__name__)
 T = TypeVar('T')
@@ -112,6 +114,8 @@ class Connection:
   url: str
   timeout: timedelta | None
   """How long to wait for each reply; `None` waits for ever."""
+  lazy: bool = False
+  """Connect on the first request instead of on entering."""
   _ctx: Context | None = None
   lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False, repr=False)
 
@@ -179,8 +183,9 @@ class Connection:
           self._ctx = None
 
   async def __aenter__(self):
-    """Open the gateway connection."""
-    await self.timed('the connection', self.connect())
+    """Open the gateway connection, unless it is `lazy`."""
+    if not self.lazy:
+      await self.timed('the connection', self.connect())
     return self
 
   async def __aexit__(
@@ -1026,7 +1031,8 @@ class ProxySDK(TradingMarkets):
   cached per address for the lifetime of this object.
   """
 
-  _conn: Connection
+  _conn: Connection | Mapping[str, Connection]
+  """The gateway of every account, or each account's own."""
   _venues: dict[str, ProxyVenue] = field(
     default_factory=dict[str, ProxyVenue], init=False, repr=False
   )
@@ -1047,27 +1053,70 @@ class ProxySDK(TradingMarkets):
 
     Args:
       timeout: How long connecting, and each request, waits for the gateway before
-        raising `NetworkError`; `None` waits for ever. An order's `confirm` is added to it. An open stream is
-        not timed.
+        raising `NetworkError`; `None` waits for ever. An order's `confirm` is added to
+        it. An open stream is not timed.
     """
     return cls(Connection(url, timeout))
 
+  @classmethod
+  def load(
+    cls,
+    path: Path | str = 'sdk.toml',
+    *,
+    timeout: timedelta | None = timedelta(minutes=1),
+  ) -> 'ProxySDK':
+    """Construct a remote SDK over the gateways of a config file, each account through
+    the one that serves it.
+
+    Each gateway is connected to on its first request, so one that is down fails the
+    requests of its own accounts only. Credentials are not read.
+
+    Args:
+      path: The TOML file the gateways were started with.
+      timeout: As in `at`.
+    """
+    conns: dict[str, Connection] = {}
+    for config in gateway_configs(Path(path)).values():
+      conn = Connection(f'unix://{config.socket}', timeout, lazy=True)
+      conns |= {account: conn for account in config.accounts}
+    return cls(conns)
+
+  def _connections(self) -> list[Connection]:
+    """Every gateway's connection, once."""
+    if isinstance(self._conn, Connection):
+      return [self._conn]
+    else:
+      return list({conn.url: conn for conn in self._conn.values()}.values())
+
+  def _connection(self, account_id: str) -> Connection:
+    """The connection of the gateway that serves the account."""
+    if isinstance(self._conn, Connection):
+      return self._conn
+    elif account_id in self._conn:
+      return self._conn[account_id]
+    else:
+      raise ValueError(f'No account found for venue id: {account_id}')
+
   def resources(self):
-    """Own the gateway connection through the SDK lifecycle."""
-    yield self._conn
+    """Own the gateway connections through the SDK lifecycle."""
+    return self._connections()
 
   async def venues(self) -> Sequence[str]:
-    """Forward venues through the gateway."""
-    resp: codec.VenuesResp = await self._conn.call(codec.VenuesReq(id=str(uuid4())))
-    return resp.venues
+    """Join the venues of every gateway."""
+    async with managed_tasks(
+      conn.call(codec.VenuesReq(id=str(uuid4()))) for conn in self._connections()
+    ) as calls:
+      replies: list[codec.VenuesResp] = await asyncio.gather(*calls)
+    return [venue for reply in replies for venue in reply.venues]
 
   async def venue(self, id: str, /) -> TradingVenue:
     """Resolve an account's venue at the gateway once, then reuse the proxy."""
     if (venue := self._venues.get(id)) is None:
-      resp: codec.VenueResp = await self._conn.call(
+      conn = self._connection(id)
+      resp: codec.VenueResp = await conn.call(
         codec.VenueReq(id=str(uuid4()), account_id=id)
       )
-      venue = ProxyVenue(self._conn, id, resp.venue_id, self._exchanges)
+      venue = ProxyVenue(conn, id, resp.venue_id, self._exchanges)
       self._venues[id] = venue
     return venue
 
@@ -1075,7 +1124,7 @@ class ProxySDK(TradingMarkets):
     """Resolve an exchange in one round trip, skipping venue resolution."""
     qualified = QualifiedExchangeId.parse(id)
     return await resolve_exchange(
-      self._conn,
+      self._connection(qualified.account_id),
       self._exchanges,
       account_id=qualified.account_id,
       exchange_id=qualified.exchange_id,
@@ -1086,7 +1135,7 @@ class ProxySDK(TradingMarkets):
     qualified = QualifiedExchangeId.parse(id)
     return require_perp(
       await resolve_exchange(
-        self._conn,
+        self._connection(qualified.account_id),
         self._exchanges,
         account_id=qualified.account_id,
         exchange_id=qualified.exchange_id,
@@ -1098,7 +1147,7 @@ class ProxySDK(TradingMarkets):
     qualified = QualifiedExchangeId.parse(id)
     return require_spot(
       await resolve_exchange(
-        self._conn,
+        self._connection(qualified.account_id),
         self._exchanges,
         account_id=qualified.account_id,
         exchange_id=qualified.exchange_id,
@@ -1110,7 +1159,7 @@ class ProxySDK(TradingMarkets):
     qualified = QualifiedMarketId.parse(id)
     exchange = require_spot(
       await resolve_exchange(
-        self._conn,
+        self._connection(qualified.account_id),
         self._exchanges,
         account_id=qualified.account_id,
         exchange_id=qualified.exchange_id,
@@ -1122,7 +1171,7 @@ class ProxySDK(TradingMarkets):
     """Resolve a market through its exchange: one round trip, then cached."""
     qualified = QualifiedMarketId.parse(id)
     exchange = await resolve_exchange(
-      self._conn,
+      self._connection(qualified.account_id),
       self._exchanges,
       account_id=qualified.account_id,
       exchange_id=qualified.exchange_id,
@@ -1134,7 +1183,7 @@ class ProxySDK(TradingMarkets):
     qualified = QualifiedMarketId.parse(id)
     exchange = require_perp(
       await resolve_exchange(
-        self._conn,
+        self._connection(qualified.account_id),
         self._exchanges,
         account_id=qualified.account_id,
         exchange_id=qualified.exchange_id,
