@@ -220,9 +220,10 @@ already final, and otherwise reads the order back until it is with
 confirms a batch); a Market that does not trade raises `NotImplementedError`
 ([ADR 0083](dev-docs/adr/0083-confirm-is-a-place-order-parameter.md)).
 
-Only the SDK's own errors leave a venue package: raise the class from
-`tribulnation.sdk.core` itself and never subclass one. A signal the package needs for
-itself is an ordinary `Exception`, caught before it reaches the caller.
+No exception class of its own leaves a venue package: raise the SDK's errors from
+`tribulnation.sdk.core` (or a built-in the contract names, such as `ValueError`) and never
+subclass them. A signal the package needs for itself is an ordinary `Exception`, caught
+before it reaches the caller.
 
 For Market, declare `kinds = ["spot"]`, `["perp"]` or `["spot", "perp"]`: the kinds of
 market the venue serves. A contract method with a `kind` (`docs/contract/market.yml`)
