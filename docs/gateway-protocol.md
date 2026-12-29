@@ -64,7 +64,11 @@ The remaining fields depend on the kind. Field order is not significant.
    The gateway sends `depth_data` or `trades_data` items with that `id` until the
    stream ends, then one `end`. The client stops a stream with `unsub` carrying the
    stream's `id`; no `end` follows a cancelled stream.
-3. A connection drop ends every call and stream on it. Nothing is replayed after a
+3. **Requests the gateway cannot read.** A frame of an unknown kind or with invalid fields
+   is answered with a `ValueError`: `end` when its `tag` ends in `_stream`, else `err`. A
+   frame without a readable string `id` is logged and not answered. Gateways of SDK 5.3
+   and earlier answer none of them, so give every request a timeout.
+4. A connection drop ends every call and stream on it. Nothing is replayed after a
    reconnect.
 
 ## Values
@@ -109,7 +113,7 @@ requests address a market as `<account_id>:<exchange_id>:<market_id>`, e.g.
 | `exchange_collateral` | `account_id`, `exchange_id`, `ttl`? | Fetch a perpetual exchange's pool as generic collateral. |
 | `balance` | `account_id`, `exchange_id`, `asset`, `ttl`? | Fetch one asset's balance on a spot exchange. |
 | `exchange_perp_collateral` | `account_id`, `exchange_id`, `ttl`? | Fetch a perpetual exchange's margin bucket. |
-| `volume_quota` | `account_id`, `exchange_id`, `ttl`? | Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`). A gateway older than this request drops it unanswered; the Python proxy answers `null` after 10 s without a reply. |
+| `volume_quota` | `account_id`, `exchange_id`, `ttl`? | Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`). |
 | `depth` | `market_id`, `levels`?, `settings`? | Fetch one order book snapshot. |
 | `rules` | `market_id`, `refetch`? | Fetch trading rules. |
 | `fees` | `market_id`, `refetch`? | Fetch account-specific trading fees. |
@@ -129,7 +133,7 @@ requests address a market as `<account_id>:<exchange_id>:<market_id>`, e.g.
 | `replace_order` | `market_id`, `order_id`, `order`, `settings`? | Replace one resting order with `order`, shaped as for `place_order`. |
 | `replace_orders` | `market_id`, `orders`, `settings`? | Replace several resting orders in one venue call; `orders` is a list of `{"order_id", "order"}`. |
 | `cancel_open_orders` | `market_id`, `settings`? | Cancel every open order on the market. |
-| `cancel_all_after` | `market_id`, `after` | Set the venue's cancel-all timer to fire `after` (an ISO 8601 duration, e.g. `"PT30S"`, with microsecond precision, so a shorter one decodes as zero) from now; a zero duration (`"PT0S"`, which the Python proxy writes as `"P0D"`) disarms it (`Market.cancel_all_after`). A gateway older than this request drops it unanswered: deploy gateways before clients call it (the Python proxy gives up after 30 s with `NetworkError`). |
+| `cancel_all_after` | `market_id`, `after` | Set the venue's cancel-all timer to fire `after` (an ISO 8601 duration, e.g. `"PT30S"`, with microsecond precision, so a shorter one decodes as zero) from now; a zero duration (`"PT0S"`, which the Python proxy writes as `"P0D"`) disarms it (`Market.cancel_all_after`). |
 | `index` | `market_id`, `settings`? | Fetch the index price. |
 | `next_funding` | `market_id`, `ttl`? | Fetch the upcoming funding rate. |
 | `funding_rates` | `market_id`, `start`?, `end`? | Fetch historical funding rates. |

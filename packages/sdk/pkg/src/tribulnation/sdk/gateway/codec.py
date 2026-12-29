@@ -516,11 +516,7 @@ class ExchangeCollateralReq(Msg, kw_only=True, tag='exchange_collateral'):
 
 
 class VolumeQuotaReq(Msg, kw_only=True, tag='volume_quota'):
-  """Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`).
-
-  A gateway that predates it fails to decode it and drops it unanswered; the Python
-  proxy then answers `None` after `proxy.VOLUME_QUOTA_TIMEOUT`.
-  """
+  """Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`)."""
 
   account_id: str
   """Account key addressing the venue, e.g. `\'hl\'`."""
@@ -932,6 +928,23 @@ def decode_client(data: str | bytes) -> ClientMsg:
     msgspec.ValidationError: if the frame does not match any client message.
   """
   return client_decoder.decode(data)
+
+
+def refuse_client(data: str | bytes) -> ErrMsg | EndMsg | None:
+  """The reply to a frame `decode_client` refused: `end` for a stream, `err` otherwise.
+
+  `None` when the frame has no readable `id`. The reply does not quote the frame.
+  """
+  error = 'The gateway cannot read this request: unknown type or invalid fields'
+  try:
+    frame = msgspec.json.decode(data)
+  except (msgspec.DecodeError, RecursionError):
+    frame = None
+  match frame:
+    case {'id': str(id), 'tag': str(tag)} if tag.endswith('_stream'):
+      return EndMsg(id=id, error=error, exc='ValueError')
+    case {'id': str(id)}:
+      return ErrMsg(id=id, error=error, exc='ValueError')
 
 
 def encode_server(msg: ServerMsg) -> bytes:

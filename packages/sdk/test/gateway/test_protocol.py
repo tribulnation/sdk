@@ -575,6 +575,53 @@ async def test_proxy_negotiates_the_protocol(gateway_socket: Path):
     assert ctx.ws.protocol == codec.PROTOCOL
 
 
+@pytest.mark.parametrize(
+  ('frame', 'tag'),
+  [
+    (b'{"tag":"secret","id":"a"}', 'err'),
+    (b'{"id":"a"}', 'err'),
+    (b'{"tag":5,"id":"a"}', 'err'),
+    (b'{"tag":"place_order","id":"a","market_id":"secret"}', 'err'),
+    (b'{"tag":"depth_stream","id":"a","market_id":5}', 'end'),
+    (b'{"tag":"secret_stream","id":"a"}', 'end'),
+  ],
+)
+async def test_gateway_answers_frames_it_cannot_read(
+  gateway_socket: Path, frame: bytes, tag: str
+):
+  """`err`, or `end` for a stream, with the frame's ID and none of its content."""
+  connector = aiohttp.UnixConnector(path=str(gateway_socket))
+  async with aiohttp.ClientSession(connector=connector) as session:
+    async with session.ws_connect(
+      'http://localhost/', protocols=(codec.PROTOCOL,)
+    ) as ws:
+      await ws.send_bytes(frame)
+      reply = await ws.receive_bytes(timeout=5)
+  assert b'secret' not in reply
+  reply = json.loads(reply)
+  assert (reply['tag'], reply['id'], reply['exc']) == (tag, 'a', 'ValueError')
+
+
+async def test_gateway_ignores_frames_without_an_id(gateway_socket: Path):
+  """They are not answered, and the connection goes on serving requests."""
+  connector = aiohttp.UnixConnector(path=str(gateway_socket))
+  async with aiohttp.ClientSession(connector=connector) as session:
+    async with session.ws_connect(
+      'http://localhost/', protocols=(codec.PROTOCOL,)
+    ) as ws:
+      for frame in (
+        b'nope',
+        b'\xff',
+        b'[1]',
+        b'{"tag":"venues","id":5}',
+        b'[' * 100_000,
+      ):
+        await ws.send_bytes(frame)
+      await ws.send_bytes(codec.encode_client(codec.VenuesReq(id='b')))
+      reply = codec.decode_server(await ws.receive_bytes(timeout=5))
+  assert reply == codec.VenuesResp(id='b', venues=['hl'])
+
+
 async def test_gateway_refuses_another_protocol(gateway_socket: Path):
   """A client offering only another protocol version is refused before upgrading."""
   connector = aiohttp.UnixConnector(path=str(gateway_socket))

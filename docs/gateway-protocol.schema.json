@@ -757,7 +757,7 @@
     },
     "VolumeQuotaReq": {
       "title": "VolumeQuotaReq",
-      "description": "Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`).\n\nA gateway that predates it fails to decode it and drops it unanswered; the Python\nproxy then answers `None` after `proxy.VOLUME_QUOTA_TIMEOUT`.",
+      "description": "Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`).",
       "type": "object",
       "properties": {
         "tag": {

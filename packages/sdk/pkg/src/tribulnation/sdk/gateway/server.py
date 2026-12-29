@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from collections import defaultdict
+from contextlib import suppress
 from datetime import timedelta
 import asyncio
 import logging
@@ -141,6 +142,9 @@ class Gateway:
                 task.add_done_callback(call_tasks.discard)
           except Exception as e:
             log.warning('malformed message: %s', e)
+            if (reply := codec.refuse_client(msg.data)) is not None:
+              with suppress(ConnectionError):
+                await _send(ws, reply)
         elif msg.type == aiohttp.WSMsgType.ERROR:
           break
     finally:
