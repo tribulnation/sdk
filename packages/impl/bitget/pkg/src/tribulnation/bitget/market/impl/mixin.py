@@ -508,12 +508,18 @@ class MarketMixin(VenueMixin):
 
   symbol: str
 
-  def require_account_surface(self):
-    """Keep newly added public products out of unqualified account-data adapters."""
-    if self.product not in ('SPOT', MARGIN, PERP):
+  async def market_uta(self) -> bool:
+    """Whether the account is in UTA mode, for a read or order on this market.
+
+    Raises:
+      NotImplementedError: A USDC-margined perpetual on a Classic account.
+    """
+    uta = await self.is_uta()
+    if not uta and self.product == 'USDC-FUTURES':
       raise NotImplementedError(
-        'Bitget USDC and coin futures support public market data only.'
+        'Bitget USDC futures accounts are implemented for Unified Trading Accounts only.'
       )
+    return uta
 
   def random_client_order_id(self) -> str:
     """A fresh 32-character client order ID, Bitget's maximum."""
@@ -532,9 +538,8 @@ class MarketMixin(VenueMixin):
     Raises:
       MissingData: Bitget lists no UTA rate for the symbol.
     """
-    self.require_account_surface()
     ttl = timedelta(0) if refetch else FEES_TTL
-    if await self.is_uta():
+    if await self.market_uta():
 
       async def fee_table(ttl: timedelta):
         rows = await self.cache.reads.read(
@@ -605,7 +610,6 @@ class MarketMixin(VenueMixin):
     self, *, queue_size: int = 1000, overflow: OverflowPolicy = 'fail'
   ):
     """Subscribe to this market's Classic-mode fill stream."""
-    self.require_account_surface()
     if self.product == MARGIN:
       raise NotImplementedError('Bitget spot margin is UTA-only: no Classic fills.')
     return self.classic_fill_subscription(self.product, self.symbol).subscribe(
@@ -616,7 +620,6 @@ class MarketMixin(VenueMixin):
     self, *, queue_size: int = 1000, overflow: OverflowPolicy = 'fail'
   ):
     """Subscribe to the account-wide UTA-mode fill stream."""
-    self.require_account_surface()
     return self.uta_fill_subscription().subscribe(
       queue_size=queue_size, overflow=overflow
     )

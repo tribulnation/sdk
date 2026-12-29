@@ -25,6 +25,7 @@ from typed_core.http import HttpClient
 from tribulnation.bitget.core import SdkMixin
 from tribulnation.bitget.market.impl import Cache
 from tribulnation.bitget.market import BitgetMarket, MarginMarket, SpotMarket
+from tribulnation.bitget.market.impl.parse import MARGIN, PerpProduct, Product
 from tribulnation.bitget.market.perp_market import PerpMarket
 
 ACCESS_KEY = 'fake-access'
@@ -60,14 +61,16 @@ class Resting:
   tif: str
   filled: Decimal = Decimal(0)
   status: str = 'new'
+  category: str = 'USDT-FUTURES'
+  symbol: str = SYMBOL
 
   def info(self) -> dict[str, Any]:
     """As `order-info` answers it."""
     return {
       'orderId': self.id,
       'clientOid': self.client_oid,
-      'category': 'USDT-FUTURES',
-      'symbol': SYMBOL,
+      'category': self.category,
+      'symbol': self.symbol,
       'orderType': 'limit',
       'side': self.side,
       'price': str(self.price),
@@ -108,6 +111,11 @@ class FakeBitget:
   depth: Decimal = Decimal(10000)
   """Size available at the best bid and at the best ask."""
   position: Decimal = Decimal(0)
+  product: Product = 'USDT-FUTURES'
+  symbol: str = SYMBOL
+  """The one contract it trades."""
+  ledger: list[dict[str, str]] = field(default_factory=list[dict[str, str]])
+  """The rows `account/financial-records` lists."""
   orders: dict[str, Resting] = field(default_factory=dict[str, Resting])
   symbol_configs: list[dict[str, str]] = field(
     default_factory=lambda: [
@@ -148,6 +156,8 @@ class FakeBitget:
     endpoint = url.path.removeprefix('/api/v3/')
     self.requests.append((request.method, endpoint, params))
     match endpoint:
+      case 'account/financial-records':
+        return self.financial_records(params)
       case 'trade/place-order':
         return self.place(params)
       case 'trade/order-info':
@@ -166,6 +176,7 @@ class FakeBitget:
       case 'trade/modify-order':
         return self.modify(params)
       case 'trade/unfilled-orders':
+        assert (params['category'], params['symbol']) == (self.product, self.symbol)
         rows = [
           o.unfilled()
           for o in self.orders.values()
@@ -179,13 +190,14 @@ class FakeBitget:
       case 'account/assets':
         return self.answer(ASSETS)
       case 'position/current-position':
+        assert (params['category'], params['symbol']) == (self.product, self.symbol)
         return self.answer({'list': self.positions()})
       case _:
         raise AssertionError(f'unexpected request {request.method} {url.path}')
 
   def set_leverage(self, params: dict[str, Any]) -> httpx.Response:
     """Set a symbol's cross leverage, replacing its cross row."""
-    assert params['category'] == 'USDT-FUTURES' and params['marginMode'] == 'crossed'
+    assert params['category'] == self.product and params['marginMode'] == 'crossed'
     self.symbol_configs[:] = [
       c
       for c in self.symbol_configs
@@ -193,13 +205,24 @@ class FakeBitget:
     ]
     self.symbol_configs.append(
       {
-        'category': 'USDT-FUTURES',
+        'category': self.product,
         'symbol': params['symbol'],
         'marginMode': 'crossed',
         'leverage': params['leverage'],
       }
     )
     return self.answer('success')
+
+  def financial_records(self, params: dict[str, Any]) -> httpx.Response:
+    """The ledger rows of one category and type inside the window."""
+    rows = [
+      r
+      for r in self.ledger
+      if r['category'] == params['category']
+      and r['type'] == params['type']
+      and int(params['startTime']) <= int(r['ts']) <= int(params['endTime'])
+    ]
+    return self.answer({'list': rows or None, 'cursor': None})
 
   def answer(self, data: Any) -> httpx.Response:
     """A successful envelope."""
@@ -217,7 +240,7 @@ class FakeBitget:
     """Place an order: match what crosses, rest the rest unless immediate."""
     if self.reject_code is not None:
       return self.error(self.reject_code, self.reject_msg)
-    assert params['category'] == 'USDT-FUTURES' and params['symbol'] == SYMBOL
+    assert (params['category'], params['symbol']) == (self.product, self.symbol)
     assert params['orderType'] == 'limit' and params['marginMode'] == 'crossed'
     order = Resting(
       id=str(next(self.ids)),
@@ -226,6 +249,8 @@ class FakeBitget:
       price=Decimal(params['price']),
       qty=Decimal(params['qty']),
       tif=params['timeInForce'],
+      category=self.product,
+      symbol=self.symbol,
     )
     self.orders[order.id] = order
     crosses = (
@@ -303,9 +328,9 @@ class FakeBitget:
       return None
     return [
       {
-        'category': 'USDT-FUTURES',
-        'symbol': SYMBOL,
-        'marginCoin': 'USDT',
+        'category': self.product,
+        'symbol': self.symbol,
+        'marginCoin': 'USDC' if self.product == 'USDC-FUTURES' else 'USDT',
         'holdMode': 'one_way_mode',
         'posSide': 'long' if self.position > 0 else 'short',
         'marginMode': 'crossed',
@@ -351,7 +376,9 @@ ASSETS: dict[str, Any] = {
 """A pool with 1000 USD of effective equity, 200 of it initial margin in use."""
 
 
-def market_on(fake: FakeBitget, *, uta: bool = True) -> PerpMarket:
+def market_on(
+  fake: FakeBitget, *, uta: bool = True, product: PerpProduct = 'USDT-FUTURES'
+) -> PerpMarket:
   """A market whose client talks to `fake`."""
   http = HttpClient()
   http._client = httpx.AsyncClient(transport=fake.transport())  # type: ignore[attr-defined]
@@ -360,11 +387,14 @@ def market_on(fake: FakeBitget, *, uta: bool = True) -> PerpMarket:
   )
   cache = Cache(
     account_id='bg',
-    perp={'USDT-FUTURES': {SYMBOL: CONTRACT}},  # type: ignore[dict-item]
-    read_at={'USDT-FUTURES': time.monotonic()},
+    perp={product: {fake.symbol: {**CONTRACT, 'symbol': fake.symbol}}},  # type: ignore[dict-item]
+    read_at={product: time.monotonic()},
   )
   return PerpMarket(
-    account=SdkMixin(client=client, uta=uta), cache=cache, symbol=SYMBOL
+    account=SdkMixin(client=client, uta=uta),
+    cache=cache,
+    symbol=fake.symbol,
+    perp_product=product,
   )
 
 
@@ -384,6 +414,24 @@ def market(fake: FakeBitget) -> PerpMarket:
 def classic_market(fake: FakeBitget) -> PerpMarket:
   """A Classic-account market on the fake venue."""
   return market_on(fake, uta=False)
+
+
+@pytest.fixture
+def usdc_fake() -> FakeBitget:
+  """A fresh venue trading `ENAPERP`, margined in USDC, with no leverage set."""
+  return FakeBitget(product='USDC-FUTURES', symbol='ENAPERP', symbol_configs=[])
+
+
+@pytest.fixture
+def enaperp(usdc_fake: FakeBitget) -> PerpMarket:
+  """`ENAPERP` on a Unified Trading Account."""
+  return market_on(usdc_fake, product='USDC-FUTURES')
+
+
+@pytest.fixture
+def classic_enaperp(usdc_fake: FakeBitget) -> PerpMarket:
+  """`ENAPERP` on a Classic account."""
+  return market_on(usdc_fake, uta=False, product='USDC-FUTURES')
 
 
 # --- Spot margin (UTA `MARGIN` category) -------------------------------------------
@@ -448,6 +496,8 @@ class Coin:
 class FakeMargin(FakeBitget):
   """`FakeBitget`, trading the `MARGIN` category of one spot pair on a unified pool."""
 
+  product: Product = MARGIN
+  symbol: str = PAIR
   bid: Decimal = Decimal('2.3000')
   ask: Decimal = Decimal('2.3010')
   lit: Coin = field(default_factory=Coin)
@@ -592,6 +642,7 @@ CLASSIC_LIT: dict[str, str] = {
 class FakeSpot(FakeMargin):
   """`FakeBitget`, trading the `SPOT` category of one pair with owned coins only."""
 
+  product: Product = 'SPOT'
   fee: Decimal = Decimal('0.001')
 
   def handle(self, request: httpx.Request) -> httpx.Response:

@@ -133,10 +133,6 @@ class PerpExchange(VenueMixin, _PerpExchange):
     A Classic account reports no margin requirement figures at all, so it raises
     `NotImplementedError`.
     """
-    if self.product != PERP:
-      raise NotImplementedError(
-        'Bitget USDC and coin futures support public market data only.'
-      )
     if market_id is not None:
       market = await self.market(market_id)
       return await market.perp_collateral(ttl=ttl)

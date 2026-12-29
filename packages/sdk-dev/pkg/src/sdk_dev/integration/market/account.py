@@ -173,8 +173,13 @@ def account_exclusion(
   if (
     venue == 'bitget'
     and bitget_uta is False
-    and exchange_id != 'spot'
-    and method in ('collateral', 'perp_collateral')
+    and (
+      exchange_id == 'usdc'
+      or (
+        exchange_id != 'spot'
+        and method in ('collateral', 'perp_collateral', 'funding_payments')
+      )
+    )
   ):
     return 'bitget_classic'
   if apply_waivers:

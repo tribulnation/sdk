@@ -415,9 +415,12 @@ def test_perp_collateral(bitget: Results):
     assert pool.margin_mode == 'cross'
 
 
-def test_perp_funding_payments_unsupported(bitget: Results):
-  """Funding payments are not supported: no documented ledger type to filter on."""
-  bitget.expect('perp.funding_payments', NotImplementedError)
+def test_perp_funding_payments(bitget: Results):
+  """UTA reads its ledger, empty when nothing was held; Classic is not implemented."""
+  if is_classic(bitget):
+    bitget.expect('perp.funding_payments', NotImplementedError)
+  else:
+    assert isinstance(bitget.check('perp.funding_payments'), list)
 
 
 def test_perp_trades_stream(bitget: Results):

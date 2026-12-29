@@ -1616,6 +1616,7 @@ methods:
       constants:
         aster: {market_id: 'aster:perp:BTCUSDT', amount1: '0.25', amount2: '-0.10'}
         bingx: {market_id: 'bingx:perp:BTC-USDT', amount1: '0.25', amount2: '-0.10'}
+        bitget: {market_id: 'bitget:usdt:BTCUSDT', amount1: '0.25', amount2: '-0.10'}
         kucoin: {market_id: 'kucoin:perp:XBTUSDTM', amount1: '0.25', amount2: '-0.10'}
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', amount1: '0.25', amount2: '-0.10'}
         gate: {market_id: 'gate:perp:BTC_USDT', amount1: '0.25', amount2: '-0.10'}

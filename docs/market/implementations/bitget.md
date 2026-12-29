@@ -12,9 +12,8 @@
 
 # Bitget Market
 
-> Spot, spot margin and USDT-, USDC- and coin-margined perpetuals. Trading covers spot,
-> USDT-margined perpetuals and cross spot-margin pairs on a Unified Trading Account;
-> everything else is read-only. `tribulnation-bitget`, venue name
+> Spot, spot margin and USDT- and USDC-margined perpetuals. Trading covers all of them on
+> a Unified Trading Account; a Classic account is read-only. `tribulnation-bitget`, venue name
 > `bitget`.
 
 See the [generic market interface](../index.md) for the shared method surface. This page
@@ -27,8 +26,8 @@ the account is a Unified Trading Account (`True`), a Classic account (`False`), 
 be auto-detected on the first account-scoped call (`None`, the default). `validate`
 toggles pydantic validation of API responses. On a public
 `accounts.Bitget(public=True)` account every public method works and implemented account-scoped methods raise `AuthError`.
-USDC futures expose public data only; their account methods raise
-`NotImplementedError`, including when credentials are configured.
+USDC futures need a Unified Trading Account: on a Classic one their account methods raise
+`NotImplementedError`.
 
 ## Exchanges & ID conventions
 
@@ -100,14 +99,16 @@ dropped).
   `rules`, `perp_stats`, `index`, `next_funding` and `funding_rates` read the venue's public
   endpoints, so they answer the same on a Classic account, a UTA account and a
   `public=True` one. Account-scoped reads on `spot` and `usdt` dispatch on the account's mode;
-  `usdc` account reads are not implemented.
-- **Trading is implemented for UTA `spot`, `usdt` and `margin`**; `usdt` on cross margin in one-way position mode.
-  On a Classic account and on `usdc`, `place_order` and `cancel_order` raise
+  `usdc` account reads need a UTA.
+- **Trading is implemented for UTA `spot`, `usdt`, `usdc` and `margin`**; `usdt` and `usdc` on cross margin in one-way position mode.
+  On a Classic account, `place_order` and `cancel_order` raise
   `NotImplementedError`, and so does `leverage` on a perpetual. Bitget itself refuses
-  `usdt` orders from an account in hedge mode.
+  futures orders from an account in hedge mode.
+  - `usdc` contracts charge fees and settle funding and P&L in USDC. An account without
+    enough of it borrows USDC from Bitget, which charges interest on it.
   - `LIMIT` is sent `gtc`, or with `settings['bitget']['time_in_force']` (`ioc` or `fok`).
     `POST_ONLY` is `post_only`, and `MARKET` is an `ioc` limit at the order's price, which
-    bounds it. `settings['bitget']['reduce_only']` sends `reduceOnly` on `usdt`; `spot`
+    bounds it. `settings['bitget']['reduce_only']` sends `reduceOnly` on `usdt` and `usdc`; `spot`
     and `margin` refuse it.
   - A `spot` order spends only coins the pool owns and never borrows. `qty` is in the base
     coin for buys and sells alike, `MARKET` buys included. Unless the account pays its fees
@@ -128,14 +129,14 @@ dropped).
   - `cancel_order` of an order Bitget does not know (`25204`) raises `OrderNotFound`.
     `cancel_open_orders` cancels the symbol in one request, and with nothing open it
     returns an empty result.
-  - On `spot` and `usdt`, `replace_order` modifies an order in place (with `autoCancel`) when nothing of it is
+  - On `spot`, `usdt` and `usdc`, `replace_order` modifies an order in place (with `autoCancel`) when nothing of it is
     filled and the side and time in force are unchanged. Otherwise it cancels the order
     and places the new one, because Bitget's modified `qty` includes the filled part. A modified order keeps its
     client order ID, so a `spot` order replaced under a different one is cancelled and
     placed too.
   - `leverage` is the symbol's cross row of the account settings. It raises `ValueError`
     until a cross leverage has been set for the symbol. `collateral_id` is the unified
-    pool `<account>:usdt`.
+    pool `<account>:usdt`, on `usdc` too.
 - **`rules`** come from the public symbol and contract catalogues, cached after the first
   call. `refetch=True` reads only that market's row again. `markets()` reads the whole
   catalogue again once it is 15 minutes old, which also refreshes every market's rules.
@@ -144,10 +145,10 @@ dropped).
   rates are the venue's default tier, not the account's; nonzero `feeRateUpRatio`
   leaves public contract fees unknown until its composition is verified. Active futures
   products use the quote coin as `fee_asset`; on `spot` it is `None`, since a fill is
-  charged in the coin it delivers, or in BGB. On
-  `spot` and futures, `min_value` is reported only for pairs quoted in USDT: Bitget's
-  `minTradeUSDT` is a USDT amount, so elsewhere it is `None`, and an order under it is
-  refused by Bitget.
+  charged in the coin it delivers, or in BGB. `min_value` is
+  Bitget's `minTradeUSDT`, a USDT amount: `usdc` takes it as USDC, and `spot` reports it
+  only for pairs quoted in USDT. Elsewhere it is `None`, and an order under it is refused
+  by Bitget.
 - **`depth`** and **`depth_stream`** read Bitget's v3 API on every market and account mode;
   a `margin` pair's book is its `spot` pair's. `depth` takes any `levels` up to 1000 and
   defaults to 150 a side. `depth_stream` folds the `books` channel (a full snapshot, then
@@ -174,9 +175,12 @@ dropped).
   for the whole universe. Funding intervals vary per contract (1, 4 or 8 hours).
 - **`funding_rates`** walks the venue's page-numbered history newest-first and stops once a
   page reaches back past `start`; a call with no `start` walks the whole history.
-- **`funding_payments`** is not supported on either mode: Bitget publishes no closed set of
-  futures ledger types (`businessType`, `futureTaxType`, `type` are all free text), so
-  there is no documented settlement value to filter on.
+- **`funding_payments`** on a UTA are the ledger's funding settlements
+  (`/api/v3/account/financial-records`, types `CONTRACT_MAIN_SETTLE_FEE_USER_IN`/`_OUT` on
+  cross and `MARGIN_SETTLE_FEE_USER_IN`/`_OUT` on isolated margin), in the contract's quote
+  coin. Bitget documents no sign for the amount, so `_IN` is taken as received and `_OUT`
+  as paid; not yet checked against a live settlement. Cash dividends of stock contracts
+  (`RWA_*`) are left out. The ledger keeps 90 days. Classic raises `NotImplementedError`.
 - **`trades_history`** is served in 90-day windows, the widest the venue accepts. Classic
   spot and UTA fills reach back roughly 90 days and the venue rejects a window older than
   that (`43111` / `25200`); Classic futures fills reach further back. UTA's fill history has
@@ -199,7 +203,7 @@ dropped).
   exchange-level pool). `free_collateral` is `effEquity - imr`, never negative: `effEquity`
   alone counts margin already in use as free.
   On Classic it is unsupported: the futures wallet reports no initial or maintenance
-  margin. **`available_notional`** on `usdt` is the free margin times the contract's
+  margin. **`available_notional`** is the free margin times the contract's
   maximum leverage (`available` of the futures wallet on Classic, the pool's
   `free_collateral` on UTA).
   **`remaining_position_limit`** reads no limits and returns `None` both ways (the SDK default, ADR 0062); Bitget's position tiers are not read.

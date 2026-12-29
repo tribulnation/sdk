@@ -1,10 +1,10 @@
-"""Trading a USDT-margined perpetual, a spot-margin pair or a spot pair on a Unified
-Trading Account (UTA).
+"""Trading a USDT- or USDC-margined perpetual, a spot-margin pair or a spot pair on a
+Unified Trading Account (UTA).
 
 Perpetual orders go on cross margin in one-way position mode, the account's settings
-this adapter supports: a Classic account and the USDC product line raise
-`NotImplementedError` rather than place an order whose margin bucket is a guess, and a
-hedge-mode account is refused by Bitget itself (it requires a `posSide`).
+this adapter supports: a Classic account raises `NotImplementedError` rather than place
+an order whose margin bucket is a guess, and a hedge-mode account is refused by Bitget
+itself (it requires a `posSide`).
 
 Spot-margin (`MARGIN`) orders trade the pair's spot book on the unified pool: a sell of
 more base than the pool holds auto-borrows the rest at placement, and a buy repays
@@ -32,7 +32,10 @@ from typed_bitget.uta.trade.order.place import LimitOrderRequest
 
 from .mixin import MarketMixin
 from .orders import open_orders
-from .parse import MARGIN, PERP
+from .parse import MARGIN, PERP_PRODUCTS, Product, futures_product
+
+PERP_LINES = frozenset(PERP_PRODUCTS.values())
+"""The categories traded on margin set per symbol, with a reduce-only flag."""
 
 SETTINGS = 'uta.account.settings'
 """Key of the account-wide `account.settings` read in `Cache.reads`."""
@@ -62,9 +65,6 @@ service unavailable to the account for regulatory or eligibility reasons (`40092
 seen live), size over the balance (`40762`), insufficient balance (`43012`), under the
 minimum order value (`45110`). Malformed requests (`BadRequest`) are refusals too; any other
 error stays an ambiguous `ApiError`."""
-
-TradingProduct = Literal['USDT-FUTURES', 'MARGIN', 'SPOT']
-"""The categories this adapter trades."""
 
 TERMINAL_STATUSES = frozenset({'filled', 'cancelled', 'canceled', 'rejected'})
 """`orderStatus` values of an order that no longer rests; any other (`live`,
@@ -97,19 +97,6 @@ def time_in_force(order: Order, settings: BitgetSettings) -> TimeInForce:
       return settings.get('time_in_force', 'gtc')
 
 
-def trading_product(market: MarketMixin) -> TradingProduct:
-  """The market's category, when it is one this adapter trades.
-
-  Raises:
-    NotImplementedError: A USDC-margined perpetual.
-  """
-  product = market.product
-  if product == 'USDC-FUTURES':
-    raise NotImplementedError(f'Trading is not implemented for Bitget {product}.')
-  else:
-    return product
-
-
 def order_request(
   market: MarketMixin, order: Order, settings: BitgetSettings
 ) -> LimitOrderRequest:
@@ -121,7 +108,7 @@ def order_request(
       Bitget does not take: sending the order without it would place a different order.
   """
   qty = to_decimal(order['qty'])
-  product = trading_product(market)
+  product = market.product
   request: LimitOrderRequest = {
     'category': product,
     'symbol': market.symbol,
@@ -131,12 +118,12 @@ def order_request(
     'orderType': 'limit',
     'timeInForce': time_in_force(order, settings),
   }
-  if product == PERP:
+  if product in PERP_LINES:
     request['marginMode'] = 'crossed'
   if (client_oid := order.get('client_order_id')) is not None:
     request['clientOid'] = client_oid
   if (reduce_only := settings.get('reduce_only')) is not None:
-    if product != PERP:
+    if product not in PERP_LINES:
       raise NotImplementedError(f'Bitget {product} orders take no reduce-only flag.')
     request['reduceOnly'] = 'yes' if reduce_only else 'no'
   return request
@@ -155,29 +142,17 @@ def parse_order_info(info: OrderInfo) -> OrderState:
   )
 
 
-async def require_trading(self: MarketMixin) -> TradingProduct:
-  """Refuse to trade a USDC-margined perpetual or on a Classic account; the market's
-  category otherwise.
+async def require_trading(self: MarketMixin) -> Product:
+  """The market's category, on an account this adapter trades.
 
   Raises:
-    NotImplementedError: A USDC-margined perpetual, or a Classic account.
+    NotImplementedError: A Classic account.
   """
-  product = trading_product(self)
   if not await self.is_uta():
     raise NotImplementedError(
       'Bitget trading is implemented for Unified Trading Accounts only.'
     )
-  return product
-
-
-async def require_perp_trading(self: MarketMixin):
-  """`require_trading`, narrowed to a UTA account's USDT-margined perpetuals.
-
-  Raises:
-    NotImplementedError: Not a `USDT-FUTURES` market, or a Classic account.
-  """
-  if await require_trading(self) != PERP:
-    raise NotImplementedError('Bitget per-symbol leverage is a perpetual setting.')
+  return self.product
 
 
 def refusal(e: ApiError) -> ApiError:
@@ -306,7 +281,9 @@ async def replace_order(
     and info['cumExecQty'] == 0
     and info['side'] == ('buy' if qty > 0 else 'sell')
     and info['timeInForce'] == time_in_force(order, venue_settings(settings))
-    and (product == PERP or order.get('client_order_id') in (None, info['clientOid']))
+    and (
+      product in PERP_LINES or order.get('client_order_id') in (None, info['clientOid'])
+    )
   )
   if modifiable:
     try:
@@ -340,8 +317,7 @@ async def query_order(self: MarketMixin, id: str) -> OrderState | None:
 
   A Classic account finds resting orders only (the scan of `open_orders`).
   """
-  self.require_account_surface()
-  if await self.is_uta():
+  if await self.market_uta():
     info = await order_info(self, id)
     return None if info is None else parse_order_info(info)
   else:
@@ -358,10 +334,10 @@ async def cross_leverage(self: MarketMixin, *, ttl: timedelta | None = None) -> 
   cross row raises rather than guess the venue's default.
 
   Raises:
-    NotImplementedError: Not a UTA account's `USDT-FUTURES` market.
+    NotImplementedError: A Classic account.
     LeverageNotSet: No cross leverage is set for the symbol.
   """
-  await require_perp_trading(self)
+  product = futures_product(await require_trading(self))
   settings = await self.cache.reads.read(
     SETTINGS,
     lambda: self.call(lambda: self.client.uta.account.settings(validate=self.validate)),
@@ -371,7 +347,7 @@ async def cross_leverage(self: MarketMixin, *, ttl: timedelta | None = None) -> 
     Decimal(c['leverage'])
     for c in settings['symbolConfigList']
     if c['symbol'] == self.symbol
-    and c['category'] == PERP
+    and c['category'] == product
     and c['marginMode'] == 'crossed'
   ]
   if rows:
@@ -393,11 +369,11 @@ async def set_cross_leverage(self: MarketMixin, leverage: Decimal) -> int:
 
   Raises:
     ValueError: `leverage` is not a positive whole number, or exceeds `maxLever`.
-    NotImplementedError: Not a UTA account's `USDT-FUTURES` market.
+    NotImplementedError: A Classic account.
   """
   value = whole_leverage(leverage)
-  await require_perp_trading(self)
-  contracts = await self.perp_contracts(PERP)
+  product = futures_product(await require_trading(self))
+  contracts = await self.perp_contracts(product)
   max_leverage = contracts[self.symbol]['maxLever']
   if value > max_leverage:
     raise ValueError(
@@ -405,7 +381,7 @@ async def set_cross_leverage(self: MarketMixin, leverage: Decimal) -> int:
     )
   await self.call(
     lambda: self.client.uta.account.leverage.set(
-      PERP,
+      product,
       symbol=self.symbol,
       leverage=str(value),
       margin_mode='crossed',

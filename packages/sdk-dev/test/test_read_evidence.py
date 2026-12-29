@@ -407,6 +407,8 @@ def account_cases(venue: str, mode: AccountMode | None = None) -> dict[str, str 
 
 def test_account_inventory_follows_support_modes_and_exchanges():
   """Exclusions come from impl.toml support, the recorded mode and the market kind."""
+  from sdk_dev.integration.market.account import ACCOUNT_READS
+
   hl = account_cases('hyperliquid')
   assert hl[':BTC fees'] is None and hl['xyz:xyz:SILVER leverage'] is None
   assert hl['spot:UBTC/USDC:142 fees'] is None
@@ -431,13 +433,23 @@ def test_account_inventory_follows_support_modes_and_exchanges():
   assert bitget['usdt:BTCUSDT collateral'] is None
   assert bitget['spot:BTCUSDT collateral'] == 'perp_only'
   assert bitget['usdt:BTCUSDT balances'] == 'spot_only'
-  assert bitget['usdc:BTCPERP fees'] == 'unsupported'
+  assert bitget['usdc:BTCPERP fees'] is None
+  assert bitget['usdc:BTCPERP leverage'] is None
   classic = evidence.inventory(repo_root(), 'bitget', mode='private', bitget_uta=False)
   assert {
     f'{case.market} {case.method}'
     for case in classic.values()
-    if case.exclusion == 'bitget_classic'
-  } == {'usdt:BTCUSDT collateral', 'usdt:BTCUSDT perp_collateral'}
+    if case.exclusion == 'bitget_classic' and case.market != 'usdc:BTCPERP'
+  } == {
+    'usdt:BTCUSDT collateral',
+    'usdt:BTCUSDT perp_collateral',
+    'usdt:BTCUSDT funding_payments',
+  }
+  assert all(
+    case.exclusion is not None
+    for case in classic.values()
+    if case.market == 'usdc:BTCPERP' and case.method in ACCOUNT_READS
+  )
   codes = set(account_cases('deribit').values())
   assert codes == {'unsupported', 'order_lifecycle', 'perp_only', 'spot_only'}
   kucoin = account_cases('kucoin')
