@@ -13,6 +13,15 @@ Fixed:
 4. **Spot and margin `1h` and `4h` candles** return everything Bitget keeps, 60 and 240
    days, when `start` is older than that. Up to hundreds of candles were missing, with no
    error.
+5. **`query_order` on `margin` with a Classic account** raises `NotImplementedError`, like
+   the other margin calls, and no longer `ValueError: MARGIN is not a futures product`.
+
+Changed:
+
+1. **A Classic account with API keys can no longer open a `margin` market**, not even for
+   public data: `market()` raises `NotImplementedError`, instead of each account call.
+   Read the pair on `spot`: it is the same book. Unified accounts, and clients without
+   keys, are unchanged.
 
 # tribulnation-bitget 0.19.0
 

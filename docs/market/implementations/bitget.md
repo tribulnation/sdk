@@ -93,13 +93,16 @@ dropped).
     grew the debt without any ledger row, so it may answer empty until Bitget books
     the settlement.
   - `rules()` reads the `MARGIN` rows of `uta.market.instruments` unvalidated: the typed
-    client's schema refuses them (`areaSymbol` is `null`). Classic accounts raise
-    `NotImplementedError` on every account read and order.
+    client's schema refuses them (`areaSymbol` is `null`).
+  - A Classic account with credentials cannot open a `margin` market: `market()`, and
+    every call by market ID, raises `NotImplementedError`, public data included. The
+    pair's book, candles and tickers are the `spot` market's: read them there. Unless
+    `uta` is given, opening the first one asks Bitget for the account's mode.
 
 - **Public data is mode-independent.** `markets`, `depth`, `depth_stream`, `tickers`,
   `rules`, `perp_stats`, `index`, `next_funding` and `funding_rates` read the venue's public
   endpoints, so they answer the same on a Classic account, a UTA account and a
-  `public=True` one. Account-scoped reads on `spot` and `usdt` dispatch on the account's mode;
+  `public=True` one, except that a Classic account cannot open `margin` markets. Account-scoped reads on `spot` and `usdt` dispatch on the account's mode;
   `usdc` account reads are not implemented.
 - **Trading is implemented for UTA `spot`, `usdt` and `margin`**; `usdt` on cross margin in one-way position mode.
   On a Classic account and on `usdc`, `place_order` and `cancel_order` raise
