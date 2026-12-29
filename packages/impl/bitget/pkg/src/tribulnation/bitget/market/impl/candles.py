@@ -24,9 +24,10 @@ SPOT_INTERVALS: Mapping[CandleInterval, SpotKlineInterval] = {
   '15m': '15min',
   '1h': '1h',
   '4h': '4h',
-  '1d': '1day',
+  '1d': '1Dutc',
 }
-"""Bitget spot's name for each contract interval: minutes spelt out, days as `1day`."""
+"""Bitget spot's name for each contract interval. `1Dutc` days open at 00:00 UTC; plain
+`1day` ones open at 16:00 UTC."""
 
 PERP_INTERVALS: Mapping[CandleInterval, MixKlineInterval] = {
   '1m': '1m',
@@ -34,9 +35,10 @@ PERP_INTERVALS: Mapping[CandleInterval, MixKlineInterval] = {
   '15m': '15m',
   '1h': '1H',
   '4h': '4H',
-  '1d': '1D',
+  '1d': '1Dutc',
 }
-"""Bitget futures' name for each contract interval: hours and days in capitals."""
+"""Bitget futures' name for each contract interval. `1Dutc` days open at 00:00 UTC; plain
+`1D` ones open at 16:00 UTC."""
 
 CANDLE_INTERVALS = frozenset(SPOT_INTERVALS)
 """Every contract interval has a Bitget interval on both product lines."""

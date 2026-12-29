@@ -17,6 +17,7 @@ from tribulnation.bitget.market.impl.candles import SpotCandle
 
 START = datetime(2026, 1, 1, tzinfo=timezone.utc)
 MINUTE = timedelta(minutes=1)
+DAY = timedelta(days=1)
 
 
 @dataclass
@@ -28,10 +29,12 @@ class Harness:
   window: int
   spot: bool
 
-  def row(self, index: int) -> SpotCandle | MixCandle:
+  def row(
+    self, index: int, *, width: timedelta = MINUTE, offset: timedelta = timedelta(0)
+  ) -> SpotCandle | MixCandle:
     """Build one parsed venue row at a known opening time."""
     values: MixCandle = (
-      START + index * MINUTE,
+      START + offset + index * width,
       Decimal(1),
       Decimal(2),
       Decimal(1),
@@ -132,6 +135,19 @@ async def test_first_page_does_not_fetch_later_windows(harness: Harness):
     assert [c.time for c in page] == [START]
     break
   assert harness.request.await_count == 1
+
+
+async def test_daily_candles_open_at_midnight_utc(harness: Harness):
+  """Bitget's plain daily interval opens at 16:00 UTC, only its `utc` one at 00:00."""
+
+  async def answer(*_: object, granularity: str, **__: object):
+    """Answer three days on the grid that `granularity` names."""
+    offset = timedelta(0) if granularity.endswith('utc') else timedelta(hours=-8)
+    return [harness.row(i, width=DAY, offset=offset) for i in range(3)]
+
+  harness.request.side_effect = answer
+  rows = await harness.market.candles('1d', START, START + 3 * DAY)
+  assert [c.time for c in rows] == [START + i * DAY for i in range(3)]
 
 
 async def test_empty_range_needs_no_request(harness: Harness):

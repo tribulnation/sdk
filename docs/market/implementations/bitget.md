@@ -161,7 +161,8 @@ dropped).
     `depth` shows orders, until Bitget pushes a book. Do not wait for a first book
     without a timeout.
 - **`candles`** serves every `CandleInterval` (`CANDLE_INTERVALS` is the full set) on all three
-  exchanges, with required timezone-aware `start` and `end` bounds. Opening timestamps
+  exchanges, with required timezone-aware `start` and `end` bounds. `1d` candles open at
+  00:00 UTC. Opening timestamps
   are filtered to `[start, end)`; responses retain their native order with no ordering
   guarantee across windows. Each futures product reads the futures history endpoint in windows of
   198 opens (leaving two slots under the 200-row cap for boundary handling), back to

@@ -1,3 +1,12 @@
+# Unreleased
+
+Fixed:
+
+1. **Daily candles (`1d`) open at 00:00 UTC**, on `spot`, `margin`, `usdt` and `usdc`. They
+   opened at 16:00 UTC, so each covered a different 24 hours. If you saved daily candles
+   from Bitget, download them again: old and new ones do not line up. Other intervals are
+   unchanged.
+
 # tribulnation-bitget 0.19.0
 
 Requires typed-bitget >=0.6.5 (was 0.6.4) and SDK >=5.0.0,<6. A minor release: every order
