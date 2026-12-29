@@ -8,6 +8,8 @@ from pathlib import Path
 from typing_extensions import Sequence, TypedDict, cast, get_args
 import json
 import os
+import subprocess
+import sys
 
 
 import aiohttp
@@ -600,6 +602,22 @@ async def test_gateway_answers_frames_it_cannot_read(
   assert b'secret' not in reply
   reply = json.loads(reply)
   assert (reply['tag'], reply['id'], reply['exc']) == (tag, 'a', 'ValueError')
+
+
+def test_refusing_a_deeply_nested_frame_does_not_crash():
+  """Not even where a dependency raised the recursion limit, as `py_ecc` does.
+
+  In a process of its own: a stack overflow would take the test run down.
+  """
+  code = """
+import sys
+from tribulnation.sdk.gateway import codec
+sys.setrecursionlimit(100_000)
+deep = b'[' * 90_000 + b']' * 90_000
+for frame in (deep, b'{"id":"a","tag":%b}' % deep, b'{"id":"a","x":%b}' % deep):
+  codec.refuse_client(frame)
+"""
+  subprocess.run([sys.executable, '-c', code], check=True, timeout=30)
 
 
 async def test_gateway_ignores_frames_without_an_id(gateway_socket: Path):

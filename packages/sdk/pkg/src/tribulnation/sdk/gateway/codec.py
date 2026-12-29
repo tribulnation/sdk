@@ -930,6 +930,14 @@ def decode_client(data: str | bytes) -> ClientMsg:
   return client_decoder.decode(data)
 
 
+class FrameHead(msgspec.Struct):
+  """What `refuse_client` reads of a frame. The rest is skipped, never built: a deeply
+  nested value would overflow the stack where a venue raised the recursion limit."""
+
+  id: str
+  tag: msgspec.Raw = msgspec.Raw()
+
+
 def refuse_client(data: str | bytes) -> ErrMsg | EndMsg | None:
   """The reply to a frame `decode_client` refused: `end` for a stream, `err` otherwise.
 
@@ -937,14 +945,14 @@ def refuse_client(data: str | bytes) -> ErrMsg | EndMsg | None:
   """
   error = 'The gateway cannot read this request: unknown type or invalid fields'
   try:
-    frame = msgspec.json.decode(data)
+    head = msgspec.json.decode(data, type=FrameHead)
   except (msgspec.DecodeError, RecursionError):
-    frame = None
-  match frame:
-    case {'id': str(id), 'tag': str(tag)} if tag.endswith('_stream'):
-      return EndMsg(id=id, error=error, exc='ValueError')
-    case {'id': str(id)}:
-      return ErrMsg(id=id, error=error, exc='ValueError')
+    head = None
+  if head is not None:
+    if bytes(head.tag).endswith(b'_stream"'):
+      return EndMsg(id=head.id, error=error, exc='ValueError')
+    else:
+      return ErrMsg(id=head.id, error=error, exc='ValueError')
 
 
 def encode_server(msg: ServerMsg) -> bytes:
