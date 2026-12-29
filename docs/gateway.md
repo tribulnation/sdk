@@ -91,9 +91,9 @@ async def read_books():
 ```
 
 It connects to a gateway on the first request for one of its accounts. When a gateway is
-down, requests for its accounts raise, and no other gateway is tried; the other accounts
-keep working. `venues()` asks all of them, so it needs all of them up. Credentials are not
-read.
+down, requests for its accounts raise `NetworkError`, and no other gateway is tried; the
+other accounts keep working. `venues()` asks all of them, so it needs all of them up.
+Credentials are not read.
 
 ## Python API
 
@@ -140,7 +140,9 @@ each request, waits for the gateway; `None` waits for ever.
 
 1. A request without a reply in time raises `NetworkError`, and its outcome is unknown: an
    order may be live, so check `open_orders` or your fills before sending another. The
-   proxy never sends a request again by itself.
+   proxy never sends a request again by itself. The same goes for a connection that drops
+   before the reply. When the gateway cannot be reached at all, the `NetworkError` says that
+   nothing was sent.
 2. `place_order` waits for its `confirm` on top of the timeout.
 3. `cancel_all_after` waits as long as any other request, a minute by default. Set a
    shorter timeout if you need to know sooner that the timer may not be set.

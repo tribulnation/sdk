@@ -21,7 +21,10 @@ books of all the others.
    a plain lookup: a gateway that is down is an error for its accounts, and no other is
    tried. It connects on the first request, so entering the client needs no gateway up.
    `ProxySDK.at(url)` is unchanged.
-4. An unknown account, one in two gateways, and two gateways on one socket are refused at
+4. A gateway that cannot be reached raises `NetworkError`, saying that nothing was sent. A
+   connection that drops before the reply raises it too, with the outcome unknown.
+   `GatewayError` is left for a gateway of another protocol version.
+5. An unknown account, one in two gateways, and two gateways on one socket are refused at
    load.
 
 ## Alternatives considered

@@ -85,7 +85,7 @@ T = TypeVar('T')
 
 
 class GatewayError(Exception):
-  """Report a gateway connection failure."""
+  """The gateway does not speak this client's protocol version."""
 
   def __init__(self, message: str, exc_type: str | None = None):
     """Initialize the gateway error."""
@@ -139,6 +139,7 @@ class Connection:
 
     Raises:
       GatewayError: if the gateway refuses the protocol or answers with another.
+      NetworkError: if the gateway cannot be reached.
     """
     timeout = aiohttp.ClientTimeout()  # none of aiohttp's own: `timed` is the limit
     if self.url.startswith('unix://'):
@@ -162,6 +163,11 @@ class Connection:
       raise GatewayError(
         f'gateway refused the {codec.PROTOCOL} handshake ({e.status}): '
         'upgrade the gateway and its clients together'
+      ) from e
+    except aiohttp.ClientConnectionError as e:
+      await session.close()
+      raise NetworkError(
+        f'Cannot reach the gateway at {self.url}: nothing was sent'
       ) from e
     except BaseException:
       await session.close()
@@ -203,7 +209,8 @@ class Connection:
     """Await `work` for at most the timeout plus `extra`; the error names `what`.
 
     Raises:
-      NetworkError: Time is up. The gateway may still have done what was asked.
+      NetworkError: Time is up, or the connection dropped. The gateway may still have
+        done what was asked.
     """
     seconds = None if self.timeout is None else (self.timeout + extra).total_seconds()
     try:
@@ -211,6 +218,10 @@ class Connection:
     except asyncio.TimeoutError as e:
       raise NetworkError(
         f'No gateway answer to {what} in time: its outcome is unknown'
+      ) from e
+    except ConnectionError as e:
+      raise NetworkError(
+        f'The gateway connection dropped during {what}: its outcome is unknown'
       ) from e
 
   async def call(self, req: codec.CallReq, *, extra: timedelta = timedelta(0)) -> Any:
@@ -297,7 +308,9 @@ class Connection:
       if self._ctx is ctx:
         self._ctx = None
       # Unblock all callers so they don't hang forever.
-      err = GatewayError('WebSocket connection closed')
+      err = NetworkError(
+        'The gateway connection dropped: the outcome of an unanswered request is unknown'
+      )
       for fut in ctx.pending.values():
         if not fut.done():
           fut.set_exception(err)

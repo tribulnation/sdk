@@ -7,11 +7,11 @@ from pathlib import Path
 from typing_extensions import Sequence, cast
 import asyncio
 
-from aiohttp import ClientConnectionError, web
+from aiohttp import web
 import pytest
 from typer.testing import CliRunner
 
-from tribulnation.sdk import MarketSDK
+from tribulnation.sdk import MarketSDK, NetworkError
 from tribulnation.sdk.gateway import ProxySDK
 from tribulnation.sdk.gateway.cli import app
 from tribulnation.sdk.gateway.config import gateway_configs
@@ -118,9 +118,9 @@ async def test_a_gateway_that_is_down_fails_only_its_accounts(config: Path):
   """No other gateway is asked instead, and it is reached once it is up."""
   async with serving(config, None), ProxySDK.load(config) as sdk:
     hl = await sdk.venue('hl')
-    with pytest.raises(ClientConnectionError):
+    with pytest.raises(NetworkError, match='nothing was sent'):
       await sdk.venue('bitget1')
-    with pytest.raises(ClientConnectionError):
+    with pytest.raises(NetworkError, match='nothing was sent'):
       await sdk.venues()
     assert len(await hl.exchanges()) == 1
     async with serving(config, 'busy'):
@@ -132,7 +132,7 @@ async def test_a_failed_first_call_leaves_no_connection_open(config: Path):
   async with serving(config, None):
     before = asyncio.all_tasks()
     async with ProxySDK.load(config) as sdk:
-      with pytest.raises(ClientConnectionError):
+      with pytest.raises(NetworkError, match='nothing was sent'):
         await sdk.venues()
     await asyncio.sleep(0.1)
     assert asyncio.all_tasks() == before
