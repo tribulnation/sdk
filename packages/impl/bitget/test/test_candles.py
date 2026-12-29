@@ -152,14 +152,15 @@ async def test_daily_candles_open_at_midnight_utc(harness: Harness):
 
 
 async def test_a_year_of_daily_candles(harness: Harness):
-  """Bitget refuses a futures request of 91 days, so a year takes several."""
+  """A year takes several requests: Bitget refuses one of 91 days on futures, and answers
+  only the newest 300 days of one on spot."""
 
   async def answer(*_: object, start_time: datetime, end_time: datetime, **__: object):
     """Answer the days asked for, or refuse the range as Bitget does."""
     if not harness.spot and end_time - start_time >= 91 * DAY:
       raise BadRequest('40017', 'Parameter verification failed startTime || endTime')
     days = [harness.row(i, width=DAY) for i in range(365)]
-    return [row for row in days if start_time <= row[0] <= end_time]
+    return [row for row in days if start_time <= row[0] <= end_time][-300:]
 
   harness.request.side_effect = answer
   rows = await harness.market.candles('1d', START, START + 365 * DAY)

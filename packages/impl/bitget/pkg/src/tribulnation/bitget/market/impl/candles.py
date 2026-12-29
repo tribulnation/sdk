@@ -46,6 +46,10 @@ CANDLE_INTERVALS = frozenset(SPOT_INTERVALS)
 SPOT_PAGE = 1000
 """Rows per `classic.spot.candles` page; the cap the venue enforces (confirmed live)."""
 
+SPOT_DAILY_PAGE = 300
+"""Rows per page of daily spot candles. Asked for more, the venue answers the newest 300
+of the window and no error (confirmed live)."""
+
 PERP_PAGE = 200
 """Rows per `classic.mix.market.candles.history` page.
 
@@ -129,7 +133,8 @@ async def spot_candles(
       validate=self.validate,
     ).via(self.call)
 
-  for lower, upper in candle_windows(start, end, interval, size=SPOT_PAGE - 1):
+  page_size = SPOT_DAILY_PAGE if interval == '1d' else SPOT_PAGE
+  for lower, upper in candle_windows(start, end, interval, size=page_size - 1):
     async for rows in walk(lower, upper):
       page = [parse_spot_candle(r) for r in rows if lower <= r[0] < upper]
       if page:

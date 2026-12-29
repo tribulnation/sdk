@@ -8,6 +8,8 @@ Fixed:
    unchanged.
 2. **Futures daily candles over more than about 90 days** no longer fail with
    `BadRequest(40017)`: the range is split into requests that Bitget accepts.
+3. **Spot and margin daily candles over more than about 300 days are complete.** The oldest
+   days of the range were missing, with no error.
 
 # tribulnation-bitget 0.19.0
 
