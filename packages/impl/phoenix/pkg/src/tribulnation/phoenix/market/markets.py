@@ -157,7 +157,7 @@ class PhoenixPerpMarket(Public, PerpMarket):
 
     `settings['phoenix']` takes `reduce_only`, `valid_for` and `priority_fee`. A `MARKET`
     order is valid for 10 seconds by default. One that lands later does nothing and raises
-    `Expired`.
+    `NetworkError`.
 
     The id is `<price>:<sequence>` for an order that rests, with what it filled on arrival
     in `filled_qty`; otherwise it is the signature of the transaction, and `filled_qty` is
@@ -174,8 +174,8 @@ class PhoenixPerpMarket(Public, PerpMarket):
       NotSupported: The market takes isolated positions only.
       ValueError: The settings are not Phoenix's.
       RateLimited: Nothing was sent.
-      NetworkError: The outcome is unknown, unless it is `Expired` or says that nothing was
-        sent. Placing the same order again with the same client order id finds out.
+      NetworkError: The outcome is unknown, unless it says that nothing was sent or done.
+        Placing the same order again with the same client order id finds out.
       ApiError: Solana refused the transaction, as without SOL for its fee, and the message
         says that nothing was done; or that the outcome cannot be read.
     """

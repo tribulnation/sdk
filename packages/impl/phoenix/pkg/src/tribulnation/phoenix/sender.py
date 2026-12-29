@@ -67,10 +67,15 @@ numbers = count()
 """Tells apart the transactions of this process."""
 
 
-class Expired(NetworkError):
-  """It ran out of time: nothing was done and nothing will be, so it is safe to place the
-  order again. The transaction of an order with a `valid_for` may still land, do nothing and
-  pay its fee."""
+EXPIRED: Literal['expired'] = 'expired'
+"""What following a transaction gives once it ran out of time: it did nothing, and never
+will."""
+
+
+def out_of_time(signed: SignedTransaction) -> NetworkError:
+  """The error for a transaction that `EXPIRED`. That of an order with a `valid_for` may
+  still land, do nothing and pay its fee."""
+  return NetworkError(f'{signed.signature} ran out of time: nothing was done')
 
 
 def refusal(code: object, message: str) -> Error:
@@ -265,7 +270,9 @@ class Sender:
       height = min(signed.last_valid_block_height, deadline.height)
       return replace(signed, last_valid_block_height=height)
 
-  async def land(self, signed: SignedTransaction, *, new: bool) -> Receipt | Error:
+  async def land(
+    self, signed: SignedTransaction, *, new: bool
+  ) -> Receipt | Error | Literal['expired']:
     """Follow a transaction until it lands, sending it as often as it takes.
 
     Args:
@@ -274,7 +281,8 @@ class Sender:
         not sent; otherwise it proves nothing, and the receipt is read first.
 
     Returns:
-      Its receipt, or the error that proves that it did nothing and never will.
+      Its receipt, or the error that proves that it did nothing and never will, or
+      `EXPIRED`.
 
     Raises:
       NetworkError: The outcome is unknown.
@@ -304,7 +312,7 @@ class Sender:
         )
         return refusal(receipt.error.code, message)
       if await maybe(transactions.expired(signed)):
-        return Expired(f'{signed.signature} ran out of time: nothing was done')
+        return EXPIRED
       send = True
     raise NetworkError(
       f'Outcome unknown: transaction {signed.signature} may still land'
@@ -326,6 +334,8 @@ class Sender:
       raise ApiError(*landed.args)
     elif isinstance(landed, Error):
       raise landed
+    elif landed == EXPIRED:
+      raise out_of_time(signed)
     else:
       return landed
 

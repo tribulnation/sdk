@@ -33,7 +33,7 @@ from tribulnation.sdk.market import Order, OrderResponse, OrderState, Settings
 from tribulnation.sdk.util import to_decimal
 
 from ..core import MARKETS_TTL, Settings as PhoenixSettings, Shared, settings_adapter
-from ..sender import KEEP, Deadline, Expired, Sent, Terms
+from ..sender import EXPIRED, KEEP, Deadline, Sent, Terms, out_of_time
 from . import account, history
 from .common import order_id, parse_id
 
@@ -200,7 +200,7 @@ def outcome(shared: Shared, order: Sent, receipt: Receipt) -> OrderResponse | Er
       if event.client_id == number:
         return OrderRejected(f'{signature} placed nothing: {event.reason}')
   if late:
-    return Expired(f'{signature} landed too late: nothing was done')
+    return NetworkError(f'{signature} landed too late: nothing was done')
   return ApiError(
     f'{signature} landed and Phoenix placed nothing, without a reason: nothing rests or '
     'filled'
@@ -221,12 +221,17 @@ async def settle(shared: Shared, order: Sent) -> OrderResponse | Error:
       f'{exc.args[0]}. To find out, place the same order again with the '
       f'client_order_id {order.client_order_id}'
     ) from exc
-  if isinstance(landed, Expired) and time.monotonic() - order.signed_at > KEEP:
+  if isinstance(landed, Receipt):
+    result = outcome(shared, order, landed)
+  elif landed != EXPIRED:
+    result = landed
+  elif time.monotonic() - order.signed_at <= KEEP:
+    result = out_of_time(order.signed)
+  else:
     raise NetworkError(
       f'Outcome unknown: transaction {order.signed.signature} was signed over a day ago, '
       'and the node may have dropped the block it landed in'
     )
-  result = outcome(shared, order, landed) if isinstance(landed, Receipt) else landed
   shared.sender.settle(order, result)
   return result
 

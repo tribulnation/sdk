@@ -152,7 +152,8 @@ settings: Settings = {
   does not see it end.
 - It is approximate: Phoenix counts Solana's slots, taken here as 0.22 seconds each, as
   measured in December 2026. When slots get slower, the order lasts longer.
-- An order that lands too late does nothing, pays its fee and raises `Expired`.
+- An order that lands too late does nothing, pays its fee and raises a `NetworkError` that
+  says so.
 - The fee is for the whole transaction, whatever the order's size. `replace_order` pays it
   twice, and `cancel_orders` once for every 20 orders.
 
@@ -196,12 +197,10 @@ and it has no withdrawals or transfers.
 | --- | --- |
 | `OrderRejected` | Phoenix refused the order, by its own error: nothing rests or filled |
 | `RateLimited` | Phoenix or the node limits calls: nothing was sent of that order |
-| `Expired`, a `NetworkError` | It ran out of time, landing too late or not at all: nothing was done, and it is safe to place again |
+| `NetworkError`: nothing was done | It ran out of time, landing too late or not at all: nothing was done, and it is safe to place again |
 | `NetworkError`: nothing was sent | The node or Phoenix did not answer before the order was sent |
 | `NetworkError`: outcome unknown | The order may rest, have filled or still land. The message names the transaction and the client order id |
 | `ApiError` | Solana refused the transaction, as without SOL for the fee, or the order landed and placed nothing. The message says that nothing was done, or else that the order may rest |
-
-`Expired` is in `tribulnation.phoenix`.
 
 **Bots should always pass their own `client_order_id`.** Phoenix accepts the same one twice,
 so the client remembers those it sent: placing the same order again with the same id returns

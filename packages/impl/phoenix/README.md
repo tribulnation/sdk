@@ -104,13 +104,13 @@ signs only transactions it built.
    Two keys of `settings['phoenix']` help:
    - `valid_for`, a `timedelta`: about how long the order is valid, resting or not. It
      defaults to 10 seconds for `MARKET` and to no limit for the others. An order that lands
-     later does nothing and raises `Expired`.
+     later does nothing and raises a `NetworkError` that says that nothing was done.
    - `priority_fee`, a `Decimal`: SOL that each transaction pays to land sooner, cancels
      included. It defaults to the `priority_fee` of `PhoenixMarket.new`, 0.00001.
 2. `OrderRejected` is always Phoenix's own refusal. A `NetworkError` leaves the outcome
-   unknown, unless it is `Expired` or says that nothing was sent. Place the same order again
-   with the same `client_order_id` to find out: it never sends a second one. The client
-   forgets the id when the program ends, and a day after the outcome is known.
+   unknown, unless it says that nothing was sent or done. Place the same order again with the
+   same `client_order_id` to find out: it never sends a second one. The client forgets the id
+   when the program ends, and a day after the outcome is known.
 3. The id of an order that rests is its price and sequence number, such as `100.5:2804`, and
    that of one that never rested is the signature of its transaction.
 4. In `trades_stream`, only the taker fills of this client's own orders name their order:

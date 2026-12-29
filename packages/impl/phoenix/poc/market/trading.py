@@ -167,10 +167,6 @@ PROGRAM_CODES = {
 """The errors of Phoenix's own programs."""
 
 
-class Expired(NetworkError):
-  """The transaction never landed and never will: nothing was done, so it can be sent anew."""
-
-
 def refusal(code: object, message: str) -> Error:
   """The SDK error for a transaction that failed, or would have: it changed nothing."""
   if code == 'OrderOpenInterestCapExceeded':
@@ -245,7 +241,9 @@ async def land(signed: SignedTransaction, *, new: bool) -> Receipt | Error:
       message = f'{signed.signature} failed on the chain and did nothing: {error}'
       return refusal(error.code, message)
     if await maybe(client.transactions.expired(signed)):
-      return Expired(f'{signed.signature} expired without landing: nothing was done')
+      return NetworkError(
+        f'{signed.signature} expired without landing: nothing was done'
+      )
     send = True
   raise NetworkError(f'Outcome unknown: transaction {signed.signature} may still land')
 
@@ -438,8 +436,8 @@ async def place_order(
   Raises:
     OrderRejected: Phoenix refused it: nothing rests or filled.
     BadRequest: It is not valid, or its client order id is another order's.
-    NetworkError: The outcome is unknown, unless it is `Expired` or says that nothing was
-      sent. Placing it again with the same client order id finds out, and never places a
+    NetworkError: The outcome is unknown, unless it says that nothing was sent or
+      done. Placing it again with the same client order id finds out, and never places a
       second one.
   """
   terms = terms_of(symbol, order, settings)

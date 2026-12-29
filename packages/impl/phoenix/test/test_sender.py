@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from typing_extensions import Any
 from tribulnation.sdk import MarketSDK, accounts
-from tribulnation.phoenix import Expired, PhoenixMarket, sender
+from tribulnation.phoenix import PhoenixMarket, sender
 from tribulnation.phoenix.market import orders
 from tribulnation.sdk.core import ApiError, NetworkError, OrderNotFound
 from tribulnation.sdk.market import Order, Settings
@@ -140,9 +140,9 @@ async def test_one_that_expires(trading: Trading):
   """Nothing was done, so the same id places anew. It is no rejection."""
   sol = trading.market()
   trading.chain.faults.append(losing(trading.chain, blocks=200))
-  with pytest.raises(Expired, match='nothing was done') as raised:
+  with pytest.raises(NetworkError, match='ran out of time: nothing was done') as raised:
     await sol.place_order(ORDER)
-  assert isinstance(raised.value, NetworkError)
+  assert type(raised.value) is NetworkError
   trading.chain.faults.clear()
   placed = await sol.place_order(ORDER)
   assert trading.chain.ids() == [placed.id]
@@ -190,7 +190,7 @@ async def test_an_order_that_lands_too_late(trading: Trading, kind: Any):
   sol, order = trading.market(), Order({**ORDER, 'type': kind})
   trading.chain.offered = Decimal('0.05')
   trading.chain.faults.append(late(trading.chain, blocks=47))
-  with pytest.raises(Expired, match='too late: nothing was done'):
+  with pytest.raises(NetworkError, match='too late: nothing was done'):
     await sol.place_order(order, settings=valid_for(10))
   assert len(trading.chain.landed) == 1
   assert (await sol.place_order(order)).filled_qty == Decimal('0.05')
@@ -200,7 +200,7 @@ async def test_an_order_that_lands_in_its_last_slot(trading: Trading):
   """It can still fill, and nothing of it rests."""
   sol, chain = trading.market(), trading.chain
   chain.faults.append(late(chain, blocks=46))
-  with pytest.raises(Expired):
+  with pytest.raises(NetworkError, match='nothing was done'):
     await sol.place_order(ORDER, settings=valid_for(10))
   chain.offered = Decimal('0.05')
   chain.faults.append(late(chain, blocks=46))
@@ -213,7 +213,7 @@ async def test_a_deadline_that_passes(trading: Trading):
   does nothing."""
   sol, chain = trading.market(), trading.chain
   chain.faults.append(losing(chain, blocks=47))
-  with pytest.raises(Expired, match='ran out of time: nothing was done'):
+  with pytest.raises(NetworkError, match='ran out of time: nothing was done'):
     await sol.place_order(ORDER, settings=valid_for(10))
   assert len(chain.sent) == 1
   chain.faults.clear()
@@ -250,9 +250,8 @@ async def test_a_node_behind_proves_nothing(
     chain.faults.append(losing(chain, blocks=60))
   else:
     chain.faults.append(landing_first(chain, blocks=60))
-  with pytest.raises(NetworkError, match='Outcome unknown') as raised:
+  with pytest.raises(NetworkError, match='Outcome unknown'):
     await trading.market().place_order(ORDER, settings=valid_for(10))
-  assert not isinstance(raised.value, Expired)
 
 
 async def test_the_priority_fee(trading: Trading):
@@ -288,7 +287,6 @@ async def test_an_unknown_outcome(trading: Trading):
   trading.chain.faults.append(going_dark(trading.chain))
   with pytest.raises(NetworkError, match='Outcome unknown') as raised:
     await sol.place_order({**ORDER, 'client_order_id': None})
-  assert not isinstance(raised.value, Expired)
   signature = next(iter(trading.chain.landed))
   assert signature in str(raised.value)
   used = str(raised.value).split('client_order_id ')[1][:32]
@@ -387,7 +385,7 @@ async def test_one_id_at_once_that_expires(trading: Trading):
 
   async def stubborn() -> str:
     """Place it until it lands."""
-    with pytest.raises(Expired):
+    with pytest.raises(NetworkError, match='nothing was done'):
       await sol.place_order(ORDER)
     trading.chain.faults.clear()
     return (await sol.place_order(ORDER)).id
@@ -456,9 +454,8 @@ async def test_an_unknown_outcome_is_never_forgotten(
   trading.chain.pass_blocks()
   clock.ahead = 2 * sender.KEEP
   await sol.place_order({**ORDER, 'client_order_id': None})
-  with pytest.raises(NetworkError, match='over a day ago') as raised:
+  with pytest.raises(NetworkError, match='over a day ago'):
     await sol.place_order(ORDER)
-  assert not isinstance(raised.value, Expired)
   trading.chain.landed.update(kept)
   assert (await sol.place_order(ORDER)).id in trading.chain.ids()
 

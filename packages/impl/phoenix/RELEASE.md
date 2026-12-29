@@ -15,10 +15,9 @@ First release. Requires SDK >=5.1.0,<6 and typed-phoenix >=0.1.0.
    `MARKET` by default, no limit for the others) and `priority_fee` (SOL for each
    transaction, cancels included: 0.00001 by default).
 4. `place_order` waits until the transaction lands, for up to two minutes. `OrderRejected` is
-   always Phoenix's own refusal, `Expired` means that nothing was done, and any other
-   `NetworkError` that nothing was sent or that the outcome is unknown, as it says. Place the
-   same order again with the same `client_order_id` to find out: it never sends a second one,
-   as long as the same client runs.
+   always Phoenix's own refusal. A `NetworkError` says that nothing was sent or done, or
+   that the outcome is unknown. Place the same order again with the same `client_order_id` to
+   find out: it never sends a second one, as long as the same client runs.
 5. Maker fills in `trades_stream` have no order id: Phoenix does not say it there.
    `trades_history` has it.
 6. The market surface is the wallet's cross-margin account. Orders on markets that take
