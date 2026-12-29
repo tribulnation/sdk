@@ -136,15 +136,23 @@ class Connection:
     Raises:
       GatewayError: if the gateway refuses the protocol or answers with another.
     """
+    timeout = aiohttp.ClientTimeout()  # none of aiohttp's own: `timed` is the limit
     if self.url.startswith('unix://'):
       path = self.url[len('unix://') :]
-      session = aiohttp.ClientSession(connector=aiohttp.UnixConnector(path=path))
+      session = aiohttp.ClientSession(
+        connector=aiohttp.UnixConnector(path=path), timeout=timeout
+      )
       url = 'http://localhost/'
     else:
-      session = aiohttp.ClientSession()
+      session = aiohttp.ClientSession(timeout=timeout)
       url = self.url
     try:
       ws = await session.ws_connect(url, protocols=(codec.PROTOCOL,))
+      if ws.protocol != codec.PROTOCOL:
+        raise GatewayError(
+          f'gateway answered with protocol {ws.protocol or "none (v1)"}, '
+          f'expected {codec.PROTOCOL}: upgrade the gateway and its clients together'
+        )
     except aiohttp.WSServerHandshakeError as e:
       await session.close()
       raise GatewayError(
@@ -154,13 +162,6 @@ class Connection:
     except BaseException:
       await session.close()
       raise
-    if ws.protocol != codec.PROTOCOL:
-      await ws.close()
-      await session.close()
-      raise GatewayError(
-        f'gateway answered with protocol {ws.protocol or "none (v1)"}, '
-        f'expected {codec.PROTOCOL}: upgrade the gateway and its clients together'
-      )
 
     self._ctx = self.Context(
       ws=ws, session=session, recv_task=asyncio.create_task(self._recv_loop())
@@ -249,7 +250,7 @@ class Connection:
 
     A stream whose connection is gone has nothing to cancel.
     """
-    if (ctx := self._ctx) is not None and mid in ctx.subs:
+    if (ctx := self._ctx) is not None:
       # Send before removing so the server frame doesn't arrive after we've
       # already dropped the queue reference.
       req = codec.UnsubMsg(id=mid)

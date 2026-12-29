@@ -937,6 +937,24 @@ async def test_an_open_stream_is_not_timed(
 
 
 @pytest.mark.asyncio
+async def test_a_stream_that_overflows_is_still_cancelled(
+  gateway_url: str, mock_state: MockState
+) -> None:
+  """A consumer that falls behind leaves no stream running in the gateway."""
+  mock_state.depth_stream_items = [book('100')] * 5
+  mock_state.depth_stream_wait = True
+  async with ProxySDK.at(gateway_url) as sdk:
+    market = await sdk.perp_market(MARKET_ID)
+    with pytest.raises(NetworkError, match='fell behind'):
+      async with market.depth_stream(queue_size=1, overflow='fail') as stream:
+        await asyncio.sleep(0.1)
+        async for _ in stream:
+          pass
+    await market.index()
+    assert mock_state.depth_stream_unsubscribed == 1
+
+
+@pytest.mark.asyncio
 async def test_a_lost_stream_raises_without_reconnecting(tmp_path: Path) -> None:
   """Leaving a stream whose connection dropped reports the drop, and opens no other."""
   connections = 0
