@@ -1,6 +1,14 @@
 """Gateway WebSocket proxy: Connection, ProxySDK/Market/Exchange/Venue."""
 
-from typing_extensions import Any, AsyncIterable, Sequence, Collection, Mapping
+from typing_extensions import (
+  Any,
+  AsyncIterable,
+  Awaitable,
+  Collection,
+  Mapping,
+  Sequence,
+  TypeVar,
+)
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -71,14 +79,7 @@ from . import codec
 from .config import DEFAULT_SOCKET
 
 log = logging.getLogger(__name__)
-
-CANCEL_AFTER_TIMEOUT = 30.0
-"""Seconds `ProxyMarket.cancel_all_after` waits for its reply: a dead man's switch must
-not hang silently on a gateway that drops the request."""
-
-VOLUME_QUOTA_TIMEOUT = 10.0
-"""Seconds `ProxyExchange.volume_quota` waits for its reply before answering `None`: a
-gateway that predates the request drops it unanswered."""
+T = TypeVar('T')
 
 
 class GatewayError(Exception):
@@ -109,6 +110,8 @@ class Connection:
     )
 
   url: str
+  timeout: timedelta | None
+  """How long to wait for each reply; `None` waits for ever."""
   _ctx: Context | None = None
   lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False, repr=False)
 
@@ -133,31 +136,32 @@ class Connection:
     Raises:
       GatewayError: if the gateway refuses the protocol or answers with another.
     """
+    timeout = aiohttp.ClientTimeout()  # none of aiohttp's own: `timed` is the limit
     if self.url.startswith('unix://'):
       path = self.url[len('unix://') :]
-      session = aiohttp.ClientSession(connector=aiohttp.UnixConnector(path=path))
+      session = aiohttp.ClientSession(
+        connector=aiohttp.UnixConnector(path=path), timeout=timeout
+      )
       url = 'http://localhost/'
     else:
-      session = aiohttp.ClientSession()
+      session = aiohttp.ClientSession(timeout=timeout)
       url = self.url
     try:
       ws = await session.ws_connect(url, protocols=(codec.PROTOCOL,))
+      if ws.protocol != codec.PROTOCOL:
+        raise GatewayError(
+          f'gateway answered with protocol {ws.protocol or "none (v1)"}, '
+          f'expected {codec.PROTOCOL}: upgrade the gateway and its clients together'
+        )
     except aiohttp.WSServerHandshakeError as e:
       await session.close()
       raise GatewayError(
         f'gateway refused the {codec.PROTOCOL} handshake ({e.status}): '
         'upgrade the gateway and its clients together'
       ) from e
-    except Exception:
+    except BaseException:
       await session.close()
       raise
-    if ws.protocol != codec.PROTOCOL:
-      await ws.close()
-      await session.close()
-      raise GatewayError(
-        f'gateway answered with protocol {ws.protocol or "none (v1)"}, '
-        f'expected {codec.PROTOCOL}: upgrade the gateway and its clients together'
-      )
 
     self._ctx = self.Context(
       ws=ws, session=session, recv_task=asyncio.create_task(self._recv_loop())
@@ -176,7 +180,7 @@ class Connection:
 
   async def __aenter__(self):
     """Open the gateway connection."""
-    await self.connect()
+    await self.timed('the connection', self.connect())
     return self
 
   async def __aexit__(
@@ -188,13 +192,33 @@ class Connection:
     """Close the gateway connection."""
     await self.close()
 
-  async def call(self, req: codec.CallReq) -> Any:
+  async def timed(
+    self, what: str, work: Awaitable[T], *, extra: timedelta = timedelta(0)
+  ) -> T:
+    """Await `work` for at most the timeout plus `extra`; the error names `what`.
+
+    Raises:
+      NetworkError: Time is up. The gateway may still have done what was asked.
+    """
+    seconds = None if self.timeout is None else (self.timeout + extra).total_seconds()
+    try:
+      return await asyncio.wait_for(work, seconds)
+    except asyncio.TimeoutError as e:
+      raise NetworkError(
+        f'No gateway answer to {what} in time: its outcome is unknown'
+      ) from e
+
+  async def call(self, req: codec.CallReq, *, extra: timedelta = timedelta(0)) -> Any:
+    """Send one request, once, and await its reply for the timeout plus `extra`."""
+    return await self.timed(codec.tag(req), self._call(req), extra=extra)
+
+  async def _call(self, req: codec.CallReq) -> Any:
     """Send one request and await its correlated response."""
     ctx = await self.ctx
     fut: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
     ctx.pending[req.id] = fut
-    await ctx.ws.send_bytes(codec.encode_client(req))
     try:
+      await ctx.ws.send_bytes(codec.encode_client(req))
       return await fut
     finally:
       ctx.pending.pop(req.id, None)
@@ -206,20 +230,32 @@ class Connection:
     queue_size: int = 1000,
     overflow: OverflowPolicy = 'fail',
   ) -> tuple[StreamInbox[Any], str]:
-    """Open a bounded inbox for a remote stream."""
-    ctx = await self.ctx
+    """Open a bounded inbox for a remote stream. Only opening it is timed."""
     inbox = StreamInbox[Any].new(queue_size=queue_size, overflow=overflow)
-    ctx.subs[req.id] = inbox
-    await ctx.ws.send_bytes(codec.encode_client(req))
+    await self.timed(codec.tag(req), self._subscribe(req, inbox))
     return inbox, req.id
 
-  async def unsubscribe(self, mid: str) -> None:
-    """Cancel a remote stream and remove its local inbox."""
+  async def _subscribe(self, req: codec.StreamReq, inbox: StreamInbox[Any]):
+    """Register the inbox and send the stream request."""
     ctx = await self.ctx
-    # Send before removing so the server frame doesn't arrive after we've
-    # already dropped the queue reference.
-    await ctx.ws.send_bytes(codec.encode_client(codec.UnsubMsg(id=mid)))
-    ctx.subs.pop(mid, None)
+    ctx.subs[req.id] = inbox
+    try:
+      await ctx.ws.send_bytes(codec.encode_client(req))
+    except BaseException:
+      ctx.subs.pop(req.id, None)
+      raise
+
+  async def unsubscribe(self, mid: str) -> None:
+    """Cancel a remote stream and remove its local inbox.
+
+    A stream whose connection is gone has nothing to cancel.
+    """
+    if (ctx := self._ctx) is not None:
+      # Send before removing so the server frame doesn't arrive after we've
+      # already dropped the queue reference.
+      req = codec.UnsubMsg(id=mid)
+      await self.timed(codec.tag(req), ctx.ws.send_bytes(codec.encode_client(req)))
+      ctx.subs.pop(mid, None)
 
   async def _recv_loop(self) -> None:
     """Dispatch incoming replies and stream messages to their consumers."""
@@ -233,14 +269,12 @@ class Connection:
           case codec.ErrMsg():
             fut = ctx.pending.pop(m.id, None)
             if fut and not fut.done():
-              exc_cls = codec.decode_exception(m.exc or '')
-              fut.set_exception(exc_cls(m.error))
+              fut.set_exception(codec.decode_exception(m))
           case codec.EndMsg():
             inbox = ctx.subs.pop(m.id, None)
             if inbox:
               if m.error:
-                exc_cls = codec.decode_exception(m.exc or '')
-                inbox.fail(exc_cls(m.error))
+                inbox.fail(codec.decode_exception(m))
               else:
                 inbox.close()
           case codec.DepthDataMsg() | codec.TradesDataMsg():
@@ -462,7 +496,11 @@ class ProxyMarket(Market):
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
   ) -> OrderResponse:
-    """Forward place order through the gateway; the gateway's market confirms."""
+    """Forward place order through the gateway; the gateway's market confirms.
+
+    Raises:
+      NetworkError: No reply within the timeout plus `confirm`; the order may be live.
+    """
     resp: codec.PlaceOrderResp = await self._conn.call(
       codec.PlaceOrderReq(
         id=self._mid(),
@@ -470,7 +508,8 @@ class ProxyMarket(Market):
         order=order,
         settings=settings,
         confirm=confirm.total_seconds() if confirm is not None else msgspec.UNSET,
-      )
+      ),
+      extra=confirm or timedelta(0),
     )
     return resp.response
 
@@ -525,18 +564,11 @@ class ProxyMarket(Market):
     """Forward cancel all after through the gateway.
 
     Raises:
-      NetworkError: No reply within `CANCEL_AFTER_TIMEOUT`, e.g. from a gateway that
-        predates the request and drops it; the timer's state is then unknown.
+      NetworkError: No reply within the timeout; the timer's state is unknown.
     """
-    req = codec.CancelAfterReq(id=self._mid(), market_id=self.id, after=after)
-    try:
-      resp: codec.CancelAfterResp = await asyncio.wait_for(
-        self._conn.call(req), CANCEL_AFTER_TIMEOUT
-      )
-    except TimeoutError as e:
-      raise NetworkError(
-        f'No cancel_all_after reply in {CANCEL_AFTER_TIMEOUT:g} s: {self.id}'
-      ) from e
+    resp: codec.CancelAfterResp = await self._conn.call(
+      codec.CancelAfterReq(id=self._mid(), market_id=self.id, after=after)
+    )
     return resp.timer
 
 
@@ -769,29 +801,15 @@ class ProxyExchange(Exchange):
     return resp.tickers
 
   async def volume_quota(self, *, ttl: timedelta | None = None) -> VolumeQuota | None:
-    """Forward the account's volume quota through the gateway.
-
-    A gateway that predates the request drops it unanswered, so no reply within
-    `VOLUME_QUOTA_TIMEOUT` answers `None`, as for a venue without a quota; errors the
-    gateway answers are raised.
-    """
-    req = codec.VolumeQuotaReq(
-      id=str(uuid4()),
-      account_id=self._account_id,
-      exchange_id=self._exchange_id,
-      ttl=ttl,
+    """Forward the account's volume quota through the gateway."""
+    resp: codec.VolumeQuotaResp = await self._conn.call(
+      codec.VolumeQuotaReq(
+        id=str(uuid4()),
+        account_id=self._account_id,
+        exchange_id=self._exchange_id,
+        ttl=ttl,
+      )
     )
-    try:
-      resp: codec.VolumeQuotaResp = await asyncio.wait_for(
-        self._conn.call(req), VOLUME_QUOTA_TIMEOUT
-      )
-    except TimeoutError:
-      log.warning(
-        'No volume_quota reply in %g s from the gateway (older than the request?): %s',
-        VOLUME_QUOTA_TIMEOUT,
-        self.id,
-      )
-      return None
     return resp.quota
 
 
@@ -1019,9 +1037,20 @@ class ProxySDK(TradingMarkets):
   """Resolved exchanges by `<account_id>:<exchange_id>`."""
 
   @classmethod
-  def at(cls, url: str = f'unix://{DEFAULT_SOCKET}') -> 'ProxySDK':
-    """Construct a remote SDK at a Unix socket or WebSocket URL."""
-    return cls(Connection(url))
+  def at(
+    cls,
+    url: str = f'unix://{DEFAULT_SOCKET}',
+    *,
+    timeout: timedelta | None = timedelta(minutes=1),
+  ) -> 'ProxySDK':
+    """Construct a remote SDK at a Unix socket or WebSocket URL.
+
+    Args:
+      timeout: How long connecting, and each request, waits for the gateway before
+        raising `NetworkError`; `None` waits for ever. An order's `confirm` is added to it. An open stream is
+        not timed.
+    """
+    return cls(Connection(url, timeout))
 
   def resources(self):
     """Own the gateway connection through the SDK lifecycle."""
@@ -1119,4 +1148,4 @@ def replace_outcome(result: codec.ReplaceResult) -> OrderResponse | Exception:
   if result.response is not None:
     return result.response
   else:
-    return codec.decode_exception(result.exc or '')(result.error)
+    return codec.decode_exception(result)

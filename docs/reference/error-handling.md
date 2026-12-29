@@ -80,7 +80,8 @@ When `place_order` fails, the question that matters is whether the order exists.
 refused the order, so it is dead and can be sent again, e.g. an IOC with nothing to
 match against. Every other error may be ambiguous. A `NetworkError` or a 5xx `ApiError`
 can arrive after the venue accepted the order, so check `open_orders` or your fills
-before re-sending. Venues raise `OrderRejected` only where their answer makes the
+before re-sending. The same goes for an order through the [gateway](../gateway.md) that
+gets no reply in time: it raises `NetworkError` and may be live. Venues raise `OrderRejected` only where their answer makes the
 refusal certain (currently Hyperliquid, Aster, Lighter, GRVT, Extended, Nado, OKX, BingX,
 edgeX, Pacifica, Bitstamp, Gate, Backpack, GMX and Ondo Perps); elsewhere refusals stay `ApiError` or `BadRequest`.
 
