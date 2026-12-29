@@ -85,8 +85,8 @@ the venue the gateway-side object reports, so a market resolved as
    `account_id`; replies carry `venue_id` as a `VenueId`. Upgrade the client and
    the gateway together: older peers name the account field `venue_id`.
 
-`ProxySDK.at(url, timeout=timedelta(minutes=1))` sets how long each request waits for its
-reply; `None` waits for ever.
+`ProxySDK.at(url, timeout=timedelta(minutes=1))` sets how long connecting, and
+each request, waits for the gateway; `None` waits for ever.
 
 1. A request without a reply in time raises `NetworkError`, and its outcome is unknown: an
    order may be live, so check `open_orders` or your fills before sending another. The

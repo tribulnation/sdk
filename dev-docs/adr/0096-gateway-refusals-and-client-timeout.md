@@ -19,8 +19,8 @@ its gateway, or one sending a bad field, waited for ever. Only `cancel_all_after
    readable string `id`: `end` when its `tag` ends in `_stream`, which is what a stream's
    client listens to, else `err`. New stream requests must keep that suffix. The answer never
    quotes the frame. Without an `id`, the gateway only logs.
-2. `ProxySDK.at(url, timeout=timedelta(minutes=1))` is one timeout for every request. `None`
-   waits for ever. An order's `confirm` is added to it. An open stream is not timed.
+2. `ProxySDK.at(url, timeout=timedelta(minutes=1))` is one timeout for connecting and for
+   every request. `None` waits for ever. An order's `confirm` is added to it. An open stream is not timed.
 3. A request that times out raises `NetworkError` and says that its outcome is unknown. The
    proxy never sends it again: an order may be live.
 4. `cancel_all_after` and `volume_quota` have no timeout of their own.

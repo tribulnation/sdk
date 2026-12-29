@@ -179,7 +179,7 @@ class Connection:
 
   async def __aenter__(self):
     """Open the gateway connection."""
-    await self.connect()
+    await self.timed('the connection', self.connect())
     return self
 
   async def __aexit__(
@@ -192,24 +192,24 @@ class Connection:
     await self.close()
 
   async def timed(
-    self, req: codec.ClientMsg, work: Awaitable[T], *, extra: timedelta = timedelta(0)
+    self, what: str, work: Awaitable[T], *, extra: timedelta = timedelta(0)
   ) -> T:
-    """Await `work` on `req` for at most the timeout plus `extra`.
+    """Await `work` for at most the timeout plus `extra`; the error names `what`.
 
     Raises:
-      NetworkError: Time is up. The gateway may still have done what `req` asks.
+      NetworkError: Time is up. The gateway may still have done what was asked.
     """
     seconds = None if self.timeout is None else (self.timeout + extra).total_seconds()
     try:
       return await asyncio.wait_for(work, seconds)
     except asyncio.TimeoutError as e:
       raise NetworkError(
-        f'No answer to {codec.tag(req)} in time: its outcome is unknown'
+        f'No gateway answer to {what} in time: its outcome is unknown'
       ) from e
 
   async def call(self, req: codec.CallReq, *, extra: timedelta = timedelta(0)) -> Any:
     """Send one request, once, and await its reply for the timeout plus `extra`."""
-    return await self.timed(req, self._call(req), extra=extra)
+    return await self.timed(codec.tag(req), self._call(req), extra=extra)
 
   async def _call(self, req: codec.CallReq) -> Any:
     """Send one request and await its correlated response."""
@@ -231,7 +231,7 @@ class Connection:
   ) -> tuple[StreamInbox[Any], str]:
     """Open a bounded inbox for a remote stream. Only opening it is timed."""
     inbox = StreamInbox[Any].new(queue_size=queue_size, overflow=overflow)
-    await self.timed(req, self._subscribe(req, inbox))
+    await self.timed(codec.tag(req), self._subscribe(req, inbox))
     return inbox, req.id
 
   async def _subscribe(self, req: codec.StreamReq, inbox: StreamInbox[Any]):
@@ -245,12 +245,16 @@ class Connection:
       raise
 
   async def unsubscribe(self, mid: str) -> None:
-    """Cancel a remote stream and remove its local inbox."""
-    ctx = await self.ctx
-    # Send before removing so the server frame doesn't arrive after we've
-    # already dropped the queue reference.
-    await ctx.ws.send_bytes(codec.encode_client(codec.UnsubMsg(id=mid)))
-    ctx.subs.pop(mid, None)
+    """Cancel a remote stream and remove its local inbox.
+
+    A stream whose connection is gone has nothing to cancel.
+    """
+    if (ctx := self._ctx) is not None and mid in ctx.subs:
+      # Send before removing so the server frame doesn't arrive after we've
+      # already dropped the queue reference.
+      req = codec.UnsubMsg(id=mid)
+      await self.timed(codec.tag(req), ctx.ws.send_bytes(codec.encode_client(req)))
+      ctx.subs.pop(mid, None)
 
   async def _recv_loop(self) -> None:
     """Dispatch incoming replies and stream messages to their consumers."""
@@ -1043,8 +1047,8 @@ class ProxySDK(TradingMarkets):
     """Construct a remote SDK at a Unix socket or WebSocket URL.
 
     Args:
-      timeout: How long each request waits for its reply before raising `NetworkError`;
-        `None` waits for ever. An order's `confirm` is added to it. An open stream is
+      timeout: How long connecting, and each request, waits for the gateway before
+        raising `NetworkError`; `None` waits for ever. An order's `confirm` is added to it. An open stream is
         not timed.
     """
     return cls(Connection(url, timeout))

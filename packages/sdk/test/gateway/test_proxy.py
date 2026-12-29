@@ -16,7 +16,7 @@ from aiohttp import web
 
 from tribulnation.sdk.gateway import codec
 from tribulnation.sdk.impl.accounts import VenueId
-from tribulnation.sdk.gateway.proxy import ProxyMarket, ProxySDK
+from tribulnation.sdk.gateway.proxy import GatewayError, ProxyMarket, ProxySDK
 from tribulnation.sdk.gateway.server import Gateway
 from tribulnation.sdk import (
   ApiError,
@@ -937,9 +937,42 @@ async def test_an_open_stream_is_not_timed(
 
 
 @pytest.mark.asyncio
+async def test_a_lost_stream_raises_without_reconnecting(tmp_path: Path) -> None:
+  """Leaving a stream whose connection dropped reports the drop, and opens no other."""
+  connections = 0
+
+  async def drop(request: web.Request) -> web.WebSocketResponse:
+    """Take one request, then hang up."""
+    nonlocal connections
+    connections += 1
+    ws = web.WebSocketResponse(protocols=(codec.PROTOCOL,))
+    await ws.prepare(request)
+    await ws.receive()
+    await ws.close()
+    return ws
+
+  app = web.Application()
+  app.router.add_get('/', drop)
+  runner = web.AppRunner(app, shutdown_timeout=1.0)
+  await runner.setup()
+  path = tmp_path / 'drop.sock'
+  await web.UnixSite(runner, str(path)).start()
+  try:
+    async with ProxySDK.at(f'unix://{path}') as sdk:
+      market = ProxyMarket(sdk._conn, 'mock', 'perp', 'BTC-USD', VENUE)
+      with pytest.raises(GatewayError):
+        async with market.depth_stream() as stream:
+          async for _ in stream:
+            pass
+  finally:
+    await runner.cleanup()
+  assert connections == 1
+
+
+@pytest.mark.asyncio
 async def test_a_gateway_that_never_connects_times_out(tmp_path: Path) -> None:
-  """Requests and streams give up on a socket that accepts and says nothing; without a
-  timeout they wait."""
+  """Entering, requests and streams give up on a socket that accepts and says nothing;
+  without a timeout they wait."""
   path = tmp_path / 'silent.sock'
 
   async def silent(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
@@ -949,6 +982,9 @@ async def test_a_gateway_that_never_connects_times_out(tmp_path: Path) -> None:
 
   async with await asyncio.start_unix_server(silent, path):
     sdk = ProxySDK.at(f'unix://{path}', timeout=TIMEOUT)
+    with pytest.raises(NetworkError, match='connection'):
+      async with sdk:
+        pass
     with pytest.raises(NetworkError, match='venues'):
       await sdk.venues()
     market = ProxyMarket(sdk._conn, 'mock', 'perp', 'BTC-USD', VENUE)
