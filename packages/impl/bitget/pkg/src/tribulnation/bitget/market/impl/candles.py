@@ -53,9 +53,10 @@ of the window and no error (confirmed live)."""
 SPOT_REACH: Mapping[CandleInterval, timedelta] = {
   '1h': timedelta(days=60),
   '4h': timedelta(days=240),
+  '1d': timedelta(days=1440),
 }
 """How long before now a spot request may start. Starting earlier, it leaves out candles
-the venue does have, with no error (confirmed live). Other intervals have no such rule."""
+the venue does have, with no error (confirmed live). Shorter intervals have no such rule."""
 
 PERP_PAGE = 200
 """Rows per `classic.mix.market.candles.history` page.
@@ -124,7 +125,7 @@ async def spot_candles(
   wire bounds by a millisecond preserves submillisecond caller bounds.
 
   The endpoint only keeps recent candles -- about 30 days up to `15m`, 60 of `1h`, 240 of
-  `4h` and at least three years of `1d` (confirmed live) -- so a `start` past that
+  `4h` and 1440 of `1d` (confirmed live) -- so a `start` past that
   horizon yields fewer candles than the window holds.
   """
   granularity = SPOT_INTERVALS[interval]
@@ -141,7 +142,8 @@ async def spot_candles(
     ).via(self.call)
 
   if interval in SPOT_REACH:
-    oldest = datetime.now(timezone.utc) - SPOT_REACH[interval]
+    # A minute inside, for a slow clock or request: the venue's limit moves with time.
+    oldest = datetime.now(timezone.utc) - SPOT_REACH[interval] + timedelta(minutes=1)
     start = max(start, min(oldest, end))
   page_size = SPOT_DAILY_PAGE if interval == '1d' else SPOT_PAGE
   for lower, upper in candle_windows(start, end, interval, size=page_size - 1):

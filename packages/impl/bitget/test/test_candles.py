@@ -170,7 +170,11 @@ async def test_a_year_of_daily_candles(harness: Harness):
 
 @pytest.mark.parametrize(
   ('interval', 'width', 'reach'),
-  [('1h', timedelta(hours=1), 60 * DAY), ('4h', timedelta(hours=4), 240 * DAY)],
+  [
+    ('1h', timedelta(hours=1), 60 * DAY),
+    ('4h', timedelta(hours=4), 240 * DAY),
+    ('1d', DAY, 1440 * DAY),
+  ],
 )
 async def test_spot_start_before_the_kept_history(
   monkeypatch: pytest.MonkeyPatch,
@@ -178,7 +182,8 @@ async def test_spot_start_before_the_kept_history(
   width: timedelta,
   reach: timedelta,
 ):
-  """Bitget leaves out candles it has when a request starts before those it keeps."""
+  """Bitget leaves out candles it has when a request starts before those it keeps, by its
+  own clock, here half a minute ahead."""
   market = SpotMarket(
     account=SdkMixin(client=Bitget.new(public=True)), symbol='BTCUSDT'
   )
@@ -187,13 +192,13 @@ async def test_spot_start_before_the_kept_history(
   count = reach // width
   offset = now.replace(hour=0, minute=0, second=0, microsecond=0) - START
   kept = [harness.row(-i, width=width, offset=offset) for i in range(1, count)]
-  kept = [row for row in kept if row[0] >= now - reach + MINUTE]
+  kept = [row for row in kept if row[0] >= now - reach + 2 * MINUTE]
 
   async def answer(
     *_: object, start_time: datetime, end_time: datetime, **__: object
   ) -> list[SpotCandle | MixCandle]:
     """Answer the rows in range, or none when the range starts too early."""
-    if start_time < now - reach - MINUTE:
+    if start_time < now - reach + MINUTE / 2:
       return []
     return [row for row in kept if start_time <= row[0] <= end_time]
 
