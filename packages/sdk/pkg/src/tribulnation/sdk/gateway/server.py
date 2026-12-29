@@ -191,12 +191,8 @@ class Gateway:
           log.debug('→ end   [%s]', msg.id[:8])
           await _send(ws, codec.EndMsg(id=msg.id))
         else:
-          error = _error_message(exc)
-          log.debug('→ end   [%s] %s', msg.id[:8], error)
-          await _send(
-            ws,
-            codec.EndMsg(id=msg.id, error=error, exc=codec.encode_exception(exc)),
-          )
+          log.debug('→ end   [%s] %s', msg.id[:8], exc)
+          await _send(ws, codec.EndMsg(id=msg.id, **codec.encode_exception(exc)))
         return True
       except ClientConnectionResetError:
         log.debug('stream end skipped on closing transport [%s]', msg.id[:8])
@@ -278,10 +274,7 @@ class Gateway:
       await _send(ws, resp)
     except Exception as e:
       log.debug('→ err   [%s] %s', msg.id[:8], e)
-      await _send(
-        ws,
-        codec.ErrMsg(id=msg.id, error=_error_message(e), exc=codec.encode_exception(e)),
-      )
+      await _send(ws, codec.ErrMsg(id=msg.id, **codec.encode_exception(e)))
 
   async def _dispatch(self, msg: codec.CallReq) -> codec.ServerMsg:
     """Route a wire request to the owned SDK."""
@@ -528,19 +521,10 @@ async def _send(ws: web.WebSocketResponse, msg: codec.ServerMsg):
     await ws.send_bytes(codec.encode_server(msg))
 
 
-def _error_message(exc: Exception) -> str:
-  """Extract a printable remote error message."""
-  if exc.args:
-    return ', '.join(str(arg) for arg in exc.args if arg is not None)
-  return str(exc)
-
-
 def _replace_result(result: OrderResponse | Exception) -> codec.ReplaceResult:
   """Carry one `replace_orders` entry's response or error over the wire."""
   if isinstance(result, Exception):
-    return codec.ReplaceResult(
-      error=_error_message(result), exc=codec.encode_exception(result)
-    )
+    return codec.ReplaceResult(**codec.encode_exception(result))
   else:
     return codec.ReplaceResult(response=result)
 

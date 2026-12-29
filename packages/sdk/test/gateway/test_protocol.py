@@ -311,6 +311,9 @@ SERVER_MESSAGES: list[codec.ServerMsg] = [
   codec.DepthDataMsg(id='r', book=BOOK),
   codec.TradesDataMsg(id='r', trade=TRADE),
   codec.ErrMsg(id='r', error='boom', exc='ApiError'),
+  codec.ErrMsg(
+    id='r', error='no bid', exc='MissingData', missing=codec.MissingField('BTC', 'bid')
+  ),
   codec.EndMsg(id='r'),
   codec.EndMsg(id='r', exc='NetworkError', error='gone'),
   codec.FeesResp(id='r', fees=FEES),

@@ -21,6 +21,7 @@ from tribulnation.sdk.gateway.server import Gateway
 from tribulnation.sdk import (
   ApiError,
   AuthError,
+  Error,
   LeverageNotSet,
   NetworkError,
   NotSupported,
@@ -29,7 +30,7 @@ from tribulnation.sdk import (
   OrderRejected,
   PositionLimitExceeded,
 )
-from tribulnation.sdk.core import PaginatedResponse, OverflowPolicy
+from tribulnation.sdk.core import MissingData, PaginatedResponse, OverflowPolicy
 from tribulnation.sdk.market import (
   Book,
   CancelAfter,
@@ -795,19 +796,41 @@ async def test_connection_reconnects_after_recv_loop_dies(
   assert new_ctx is not ctx
 
 
-def test_exception_codec_roundtrip() -> None:
-  exc_cls = codec.decode_exception(codec.encode_exception(ApiError('boom')))
-  exc = exc_cls('boom')
+def sdk_errors(cls: type[Error] = Error) -> list[Error]:
+  """One of every SDK error, found by its base class: a new one is tested by itself."""
+  if cls is MissingData:
+    error = MissingData('no bid', market_id='BTC-USD', field='bid')
+  else:
+    error = cls('boom')
+  subclasses = [c for c in cls.__subclasses__() if c.__module__ == Error.__module__]
+  return [error, *(e for c in subclasses for e in sdk_errors(c))]
 
-  assert isinstance(exc, ApiError)
-  assert str(exc) == 'ApiError(boom)'
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize('error', sdk_errors(), ids=lambda e: type(e).__name__)
+async def test_every_sdk_error_survives_the_gateway(
+  sdk: ProxySDK, mock_state: MockState, error: Error
+) -> None:
+  """From a call, a stream and a batch entry: same class, message and attributes."""
+  mock_state.depth_error = error
+  mock_state.depth_stream_items = [error]
+  mock_state.place_errors = {Decimal('100'): error}
+  market = await sdk.perp_market(MARKET_ID)
+  order: Order = {'type': 'LIMIT', 'qty': Decimal('1'), 'price': Decimal('100')}
 
-def test_order_rejected_codec_roundtrip() -> None:
-  exc_cls = codec.decode_exception(codec.encode_exception(OrderRejected('no match')))
+  with pytest.raises(Error) as call:
+    await market.depth()
+  with pytest.raises(Error) as stream:
+    async with market.depth_stream() as books:
+      async for _ in books:
+        pass
+  [entry] = await market.replace_orders([('live', order)])
 
-  assert exc_cls is OrderRejected
-  assert issubclass(exc_cls, ApiError)
+  for received in (call.value, stream.value, entry):
+    assert isinstance(received, Error)
+    assert type(received) is type(error)
+    assert received.args == error.args
+    assert vars(received) == vars(error)
 
 
 @pytest.mark.asyncio
@@ -1244,12 +1267,6 @@ async def test_replace_orders_keeps_per_entry_errors_through_gateway(
 
   assert [type(r) for r in results] == [OrderResponse, OrderResponse, ApiError]
   assert str(results[2]) == 'ApiError(timeout)'
-
-
-def test_order_not_found_codec_roundtrip() -> None:
-  exc_cls = codec.decode_exception(codec.encode_exception(OrderNotFound('gone')))
-
-  assert exc_cls is OrderNotFound
 
 
 def test_error_messages_share_exception_field_shape() -> None:

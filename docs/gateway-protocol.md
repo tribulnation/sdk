@@ -182,7 +182,7 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `remaining_position_limit` | `limit`: `RemainingPositionLimit`, `{"long", "short"}`, each a Decimal or `null` when no limit is known |
 | `place_order` | `response`: `OrderResponse` |
 | `replace_order` | `response`: `OrderResponse` |
-| `replace_orders` | `results`: list of `{"response"?, "error"?, "exc"?}`, one per entry in request order: the order now resting, or the entry's error and exception class |
+| `replace_orders` | `results`: list of `{"response"?, "error"?, "exc"?}`, one per entry in request order: the order now resting, or the entry's error and exception class, with `missing` as in `err` |
 | `cancel_order`, `cancel_open_orders` | `result`: venue-specific JSON |
 | `cancel_all_after` | `timer`: `CancelAfter`, `{"scope", "deadline", "min_after", "max_after"}`; `scope` is `"market"` or `"account"`, `deadline` a time or `null` when disarmed, the bounds durations or `null` |
 | `next_funding` | `rate`: `NextFunding` |
@@ -192,13 +192,14 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `perp_collateral` | `collateral`: `PerpCollateral` |
 | `depth_data` | `book`: `Book` |
 | `trades_data` | `trade`: `Trade` |
-| `err` | `error`: message, `exc`: exception class or `null` |
-| `end` | `error`: message or `null`, `exc`: exception class or `null` |
+| `err` | `error`: message, `exc`: exception class or `null`, `missing`?: `{market_id, field}`, only with `MissingData` |
+| `end` | `error`: message or `null`, `exc`: exception class or `null`, `missing`? as in `err` |
 
 `exc` names the SDK exception the gateway caught: `Error`, `NetworkError`,
-`ValidationError`, `ApiError`, `BadRequest`, `AuthError`, `RateLimited`,
+`ValidationError`, `ApiError`, `MissingData`, `BadRequest`, `AuthError`, `RateLimited`,
 `OrderRejected`, `PositionLimitExceeded`, `OpenInterestCapped`, `OrderNotFound`, `LeverageNotSet`, `NotSupported`, `LogicError`, `ValueError` or `NotImplementedError`. Clients map any
-other name to a generic error. An `end` without `error` is a clean end of the stream.
+other name to a generic error, and so `MissingData` from a gateway of SDK 5.3 or earlier,
+which does not send `missing`. An `end` without `error` is a clean end of the stream.
 
 ## Examples
 

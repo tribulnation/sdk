@@ -2882,9 +2882,29 @@
             }
           ],
           "default": null
+        },
+        "missing": {
+          "$ref": "#/$defs/MissingField"
         }
       },
       "required": []
+    },
+    "MissingField": {
+      "title": "MissingField",
+      "description": "What a `MissingData` error says beyond its message.",
+      "type": "object",
+      "properties": {
+        "market_id": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "market_id",
+        "field"
+      ]
     },
     "CancelOpenOrdersResp": {
       "title": "CancelOpenOrdersResp",
@@ -3740,6 +3760,9 @@
             }
           ],
           "default": null
+        },
+        "missing": {
+          "$ref": "#/$defs/MissingField"
         }
       },
       "required": [
@@ -3782,6 +3805,9 @@
             }
           ],
           "default": null
+        },
+        "missing": {
+          "$ref": "#/$defs/MissingField"
         }
       },
       "required": [

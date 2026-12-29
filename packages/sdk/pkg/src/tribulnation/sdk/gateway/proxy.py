@@ -269,14 +269,12 @@ class Connection:
           case codec.ErrMsg():
             fut = ctx.pending.pop(m.id, None)
             if fut and not fut.done():
-              exc_cls = codec.decode_exception(m.exc or '')
-              fut.set_exception(exc_cls(m.error))
+              fut.set_exception(codec.decode_exception(m))
           case codec.EndMsg():
             inbox = ctx.subs.pop(m.id, None)
             if inbox:
               if m.error:
-                exc_cls = codec.decode_exception(m.exc or '')
-                inbox.fail(exc_cls(m.error))
+                inbox.fail(codec.decode_exception(m))
               else:
                 inbox.close()
           case codec.DepthDataMsg() | codec.TradesDataMsg():
@@ -1150,4 +1148,4 @@ def replace_outcome(result: codec.ReplaceResult) -> OrderResponse | Exception:
   if result.response is not None:
     return result.response
   else:
-    return codec.decode_exception(result.exc or '')(result.error)
+    return codec.decode_exception(result)
