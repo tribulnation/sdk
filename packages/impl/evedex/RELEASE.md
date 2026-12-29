@@ -1,3 +1,17 @@
+# tribulnation-evedex 0.4.1
+
+Requires SDK >=5.0.0,<6 and typed-evedex >=0.4.0 (unchanged).
+
+Changed:
+
+1. **The browser login's own exceptions are internal.** `SessionHeld`, `WrongWallet` and
+   `WrongApiKey` no longer extend `AuthError`. SDK calls raise the SDK's `AuthError` with
+   the same messages, as in 0.4.0; code that uses `BrowserSession` directly now gets
+   typed-evedex's plain `AuthError`.
+
+Unchanged: the login itself, its renewal, when a saved session is dropped, and the
+gateway's warning when another process holds the session file.
+
 # tribulnation-evedex 0.4.0
 
 Requires SDK >=5.0.0,<6 (was >=4.6.0) and typed-evedex >=0.4.0 (unchanged). A minor

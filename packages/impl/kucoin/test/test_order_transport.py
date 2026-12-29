@@ -403,8 +403,8 @@ async def test_unanswered_order_not_found_stays_unknown():
   fake.rest.detail.side_effect = refused('116102', 'Client order ID not found')
   with pytest.raises(NetworkError) as error:
     await fake.uta_perp().place_order(POST_ONLY)
-  assert isinstance(error.value, transport.Unacknowledged)
-  assert not isinstance(error.value, OrderRejected)
+  assert type(error.value) is NetworkError
+  assert error.value.args == ('No reply to uta.order within 10s',)
   assert fake.rest.place.await_count == 0 and fake.ws.order.await_count == 1
 
 
@@ -516,7 +516,7 @@ async def test_classic_futures_unanswered_order_not_found_stays_unknown():
   """A `data: null` lookup by clientOid is "not found": the NetworkError stands."""
   fake = Fake(mode='classic')
   fake.trade_ws.futures_order.side_effect = TypedNetworkError('connection closed')
-  with pytest.raises(transport.Unacknowledged):
+  with pytest.raises(NetworkError):
     await fake.classic_perp().place_order(POST_ONLY)
   assert fake.futures.get_by_client_oid.await_args.args == ('mine',)
   assert fake.futures.add.await_count == 0
