@@ -16,6 +16,7 @@ from typing_extensions import (
 from typed_kucoin import KuCoin
 from tribulnation.sdk.core import (
   Error,
+  NetworkError,
   OrderNotFound,
   OrderRejected,
   OverflowPolicy,
@@ -200,14 +201,14 @@ class NativeMarket(Public, Market):
 
     Raises:
       OrderRejected: The order exists but already ended with nothing filled.
-      Unacknowledged: `exc`, when the lookup finds nothing or fails.
+      NetworkError: The lookup finds nothing or fails; the order may still arrive.
     """
     try:
       state = await self.fetch_client_order(order.client_oid)
     except Error:
       state = None
     if state is None:
-      raise exc
+      raise NetworkError(*exc.args) from exc
     elif not state.active and state.filled_qty == 0:
       raise OrderRejected(f'Order {state.id} ended with nothing filled', state.details)
     else:

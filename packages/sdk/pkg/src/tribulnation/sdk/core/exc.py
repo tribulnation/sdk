@@ -1,4 +1,4 @@
-from typing_extensions import Any, Callable, Generator, TypeVar
+from typing_extensions import Any, Callable, Generator, TypeVar, final
 from functools import wraps
 import inspect
 import typed_core
@@ -14,6 +14,7 @@ class Error(Exception):
     return f'{self.__class__.__name__}({args})'
 
 
+@final
 class NetworkError(Error):
   """Error reaching the server."""
 
@@ -21,6 +22,7 @@ class NetworkError(Error):
     return super().__str__()
 
 
+@final
 class ValidationError(Error):
   """Invalid response format."""
 
@@ -35,6 +37,7 @@ class ApiError(Error):
     return super().__str__()
 
 
+@final
 class MissingData(ApiError):
   """A successful venue response omitted a required field for a native market ID."""
 
@@ -45,6 +48,7 @@ class MissingData(ApiError):
     self.field = field
 
 
+@final
 class BadRequest(ApiError):
   """Bad request: invalid request, invalid input, etc."""
 
@@ -52,6 +56,7 @@ class BadRequest(ApiError):
     return super().__str__()
 
 
+@final
 class AuthError(ApiError):
   """Authentication error: invalid API key, invalid API secret, etc."""
 
@@ -59,6 +64,7 @@ class AuthError(ApiError):
     return super().__str__()
 
 
+@final
 class RateLimited(ApiError):
   """Rate limited: the API has reached the rate limit."""
 
@@ -94,6 +100,7 @@ class PositionLimitExceeded(OrderRejected):
     return super().__str__()
 
 
+@final
 class OpenInterestCapped(PositionLimitExceeded):
   """
   The venue refused the order because the market's open interest is at its cap.
@@ -107,6 +114,7 @@ class OpenInterestCapped(PositionLimitExceeded):
     return super().__str__()
 
 
+@final
 class OrderNotFound(ApiError):
   """
   The venue answered that the order doesn't exist: it filled, was cancelled, or never rested.
@@ -119,6 +127,7 @@ class OrderNotFound(ApiError):
     return super().__str__()
 
 
+@final
 class LeverageNotSet(Error, ValueError):
   """
   The account has no leverage set on this market, and the venue applies none by default.
@@ -133,6 +142,7 @@ class LeverageNotSet(Error, ValueError):
     return super().__str__()
 
 
+@final
 class NotSupported(Error, NotImplementedError):
   """
   The market has no such feature, e.g. no cancel-all timer for `Market.cancel_all_after`.
@@ -146,6 +156,7 @@ class NotSupported(Error, NotImplementedError):
     return super().__str__()
 
 
+@final
 class LogicError(Error):
   """Logic error: invalid assumptions, logic, or other bugs on the SDK side."""
 

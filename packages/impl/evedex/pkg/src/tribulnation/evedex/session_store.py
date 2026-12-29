@@ -13,8 +13,9 @@ from pydantic import TypeAdapter, ValidationError
 from typed_evedex.core.exc import AuthError
 
 
-class SessionHeld(AuthError):
-  """Another process holds the session file's lease."""
+class SessionHeld(Exception):
+  """Another process holds the session file's lease; `BrowserSession.lifetime` raises it
+  as an `AuthError`."""
 
 
 @dataclass
@@ -27,7 +28,11 @@ class SessionStore:
   lease: int | None = field(default=None, init=False, repr=False)
 
   def acquire(self):
-    """Hold an advisory lease until the owning client exits."""
+    """Hold an advisory lease until the owning client exits.
+
+    Raises:
+      SessionHeld: Another process holds it.
+    """
     import fcntl
 
     if self.lease is not None:
