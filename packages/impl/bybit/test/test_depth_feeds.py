@@ -139,6 +139,18 @@ async def test_rest_books_have_the_snapshot_time(
   assert (await market(scope).depth()).time == PUSHED
 
 
+@pytest.mark.parametrize('scope', ['spot', 'linear'])
+async def test_an_estimate_reads_the_three_feeds(
+  scope: Scope, monkeypatch: pytest.MonkeyPatch
+):
+  """`orderbook.1`, `orderbook.50` and `orderbook.200`."""
+  feeds = Feeds(monkeypatch)
+  async with market(scope).estimated_depth_stream() as depths:
+    await anext(aiter(depths))
+    await asyncio.sleep(0.01)
+  assert feeds.subscribed == [f'{scope}:orderbook.{n}.BTCUSDT' for n in (1, 50, 200)]
+
+
 async def test_one_level_pushes_replace_each_other(monkeypatch: pytest.MonkeyPatch):
   """`orderbook.1` sends only snapshots: a new best bid leaves no old level behind."""
   Feeds(monkeypatch)

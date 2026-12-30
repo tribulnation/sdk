@@ -158,7 +158,9 @@ dropped).
   by default, when it gives 200 a side. Asking for more, up to 1000, costs much more CPU on
   busy markets. The last two send a full snapshot, then deltas, and fail with `NetworkError`
   on a broken `seq`/`pseq` chain, so be ready to subscribe again. `Book.time` is the matching
-  engine's, on streams and `depth`.
+  engine's on `depth_stream`, and the snapshot's on `depth`.
+  - **`books1` can send nothing on subscribe**, so the first `levels=1` book of a quiet market
+    can take minutes: read `depth(levels=1)` first if you need a quote at once.
   - Neither includes Bitget's RPI (retail price improvement) orders.
   - Bitget holds at most about 50 levels a side for most stock tokens (e.g. `RMSTRUSDT`).
     Many of their books are empty while US markets are closed: `depth` then answers an

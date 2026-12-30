@@ -114,9 +114,12 @@ async def test_levels_choose_the_channel(
   assert {book.time for book in books} == {SENT}
 
 
-async def test_an_estimate_reads_the_three_channels():
+@pytest.mark.parametrize('cls', [SpotMarket, MarginMarket, PerpMarket])
+async def test_an_estimate_reads_the_three_channels(
+  cls: type[SpotMarket] | type[MarginMarket] | type[PerpMarket],
+):
   """`books1`, `books50` and `books`, each level with Bitget's own time."""
-  async with markets(PerpMarket) as [market]:
+  async with markets(cls) as [market]:
     async with market.estimated_depth_stream() as depths:
       depth = await anext(aiter(depths))
       while len(depth.asks) < 100:

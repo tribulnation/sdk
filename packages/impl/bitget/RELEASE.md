@@ -27,9 +27,10 @@ Changed:
    `books1`, the best bid and ask on change, and 2 to 50 `books50`, every 20 ms, where both were
    cut from the full book, every 50 ms. More levels, and none given, are as before. With
    `overflow='fail'`, the first two deliver more books. An estimate (`estimated_depth_stream`)
-   reads all three.
-3. **Books have a time**: `Book.time` is the matching engine's, on `depth_stream` and `depth`. It
-   was `None`.
+   reads all three. `books1` can send nothing on subscribe, so on a quiet market the first
+   `levels=1` book can take minutes; the other channels still send a book at once.
+3. **Books have a time**: `Book.time` is the matching engine's on `depth_stream`, and the
+   snapshot's on `depth`. It was `None`.
 
 # tribulnation-bitget 0.19.0
 

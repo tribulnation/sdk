@@ -30,7 +30,7 @@ levels, though it pushes 50 as often, and Aster's perpetuals every 250 ms, thoug
    and Aster's 100 ms.
 4. On Bitget, Bybit and Gate an estimate combines all three feeds. On Aster it no longer reads
    the 5 levels: they come as often as the 20.
-5. Bitget's books have the matching engine's time, so its feeds are ordered by it.
+5. Bitget's streamed books have the matching engine's time, so its feeds are ordered by it.
 
 ## Consequences
 
@@ -38,7 +38,8 @@ levels, though it pushes 50 as often, and Aster's perpetuals every 250 ms, thoug
    20 ms. One who wants the speed asks for 50.
 2. A Bitget or Gate reader asking for 2 to 50 levels gets up to five times as many books. The
    default `queue_size=1, overflow='latest'` keeps only the newest.
-3. An estimate opens one more subscription per market on Bitget, Bybit and Gate. On Gate, over a
+3. An estimate opens one more subscription per market on Bybit and Gate, and two more on
+   Bitget, where `levels=1` had none of its own. On Gate, over a
    long round trip, some connections ran 1 to 5 s late, with two feeds as with three.
 4. The estimates of five perpetuals per venue over 45 s, against a REST book of each every 4 s, as
    in ADR 0100, replaying the same messages with the feeds read before and now. Share of the
