@@ -43,6 +43,7 @@ from tribulnation.sdk.market import (
   CancelAfter,
   Candle,
   CandleInterval,
+  Depth,
   Fees,
   NextFunding,
   Ticker,
@@ -453,6 +454,12 @@ class DepthStreamReq(Msg, kw_only=True, tag='depth_stream'):
   settings: WireSettings = msgspec.field(default_factory=no_settings)
 
 
+class EstimatedDepthStreamReq(Msg, kw_only=True, tag='estimated_depth_stream'):
+  """Subscribe to depth estimates; items arrive as `estimated_depth_data`."""
+
+  market_id: str
+
+
 class TradesStreamReq(Msg, kw_only=True, tag='trades_stream'):
   """Subscribe to the account's fills; items arrive as `trades_data`."""
 
@@ -607,7 +614,7 @@ CallReq = (
   | VenuesReq
 )
 
-StreamReq = DepthStreamReq | TradesStreamReq
+StreamReq = DepthStreamReq | EstimatedDepthStreamReq | TradesStreamReq
 
 ClientMsg = CallReq | StreamReq | UnsubMsg
 
@@ -808,6 +815,12 @@ class DepthDataMsg(Msg, kw_only=True, tag='depth_data'):
   book: Book
 
 
+class EstimatedDepthDataMsg(Msg, kw_only=True, tag='estimated_depth_data'):
+  """One estimate of an `estimated_depth_stream` subscription."""
+
+  depth: Depth
+
+
 class TradesDataMsg(Msg, kw_only=True, tag='trades_data'):
   """One fill of a `trades_stream` subscription."""
 
@@ -924,6 +937,7 @@ ServerMsg = (
   | VenueResp
   | VenuesResp
   | DepthDataMsg
+  | EstimatedDepthDataMsg
   | TradesDataMsg
   | ErrMsg
   | EndMsg

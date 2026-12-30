@@ -98,7 +98,8 @@ class Market(SDK):
 
   ESTIMATE_FEEDS: ClassVar[Sequence[Settings]] = ({},)
   """The feeds `estimated_depth_stream` combines, shallowest first, each as the settings
-  selecting it in `depth_stream`. Set by venues with several; the default is one feed."""
+  selecting it in `depth_stream`. Set by venues with several; the default is one feed.
+  Empty where depth is indicative: no estimate, since nobody quotes those prices."""
 
   @property
   def market_id(self) -> str:
@@ -186,9 +187,15 @@ class Market(SDK):
 
     The best levels are the freshest feed's. Deeper ones come from older, deeper feeds,
     moved to meet the freshest best price. The first estimates may be shallow, until
-    every feed has sent a book. Only the newest estimate is kept for a slow reader. If a
+    every feed has sent a book, and never use more than 100 levels per side of a feed.
+    Only the newest estimate is kept for a slow reader. If a
     feed ends or fails, so does the stream, as `depth_stream` does.
+
+    Raises:
+      NotImplementedError: The market's depth is indicative.
     """
+    if not self.ESTIMATE_FEEDS:
+      raise NotImplementedError(f'Depth is indicative, not estimated: {self.id}')
     return estimated_depth_stream(self, self.ESTIMATE_FEEDS)
 
   @SDK.method

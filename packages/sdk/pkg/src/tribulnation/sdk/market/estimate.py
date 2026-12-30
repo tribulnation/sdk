@@ -9,9 +9,15 @@ from tribulnation.sdk.core import SkippingView, StreamInbox
 from tribulnation.sdk.core.concurrency import managed_tasks
 from .settings import Settings
 from .types import Book, Depth
+from .types.book import reading_books_only
 
 if TYPE_CHECKING:
   from .market import Market
+
+
+LEVELS = 100
+"""Levels per side read from each feed. Full books can have thousands, and every estimate
+walks them all."""
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -101,6 +107,7 @@ async def estimated_depth_stream(market: 'Market', feeds: Sequence[Settings]):
 
   async def read(i: int, books: AsyncIterable[Book]):
     """Keep feed `i`'s latest book, ignoring one older than what it already sent."""
+    reading_books_only.set(True)
     try:
       async for book in books:
         snapshot = Snapshot.of(book)
@@ -118,7 +125,9 @@ async def estimated_depth_stream(market: 'Market', feeds: Sequence[Settings]):
 
   async with AsyncExitStack() as stack:
     streams = [
-      await stack.enter_async_context(market.depth_stream(settings=settings))
+      await stack.enter_async_context(
+        market.depth_stream(levels=LEVELS, settings=settings)
+      )
       for settings in feeds
     ]
     async with managed_tasks(read(i, books) for i, books in enumerate(streams)):

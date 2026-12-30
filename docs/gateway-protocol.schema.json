@@ -131,6 +131,9 @@
           "$ref": "#/$defs/DepthStreamReq"
         },
         {
+          "$ref": "#/$defs/EstimatedDepthStreamReq"
+        },
+        {
           "$ref": "#/$defs/TradesStreamReq"
         },
         {
@@ -179,6 +182,7 @@
           "venue": "#/$defs/VenueReq",
           "venues": "#/$defs/VenuesReq",
           "depth_stream": "#/$defs/DepthStreamReq",
+          "estimated_depth_stream": "#/$defs/EstimatedDepthStreamReq",
           "trades_stream": "#/$defs/TradesStreamReq",
           "unsub": "#/$defs/UnsubMsg"
         }
@@ -298,6 +302,9 @@
           "$ref": "#/$defs/DepthDataMsg"
         },
         {
+          "$ref": "#/$defs/EstimatedDepthDataMsg"
+        },
+        {
           "$ref": "#/$defs/TradesDataMsg"
         },
         {
@@ -347,6 +354,7 @@
           "venue": "#/$defs/VenueResp",
           "venues": "#/$defs/VenuesResp",
           "depth_data": "#/$defs/DepthDataMsg",
+          "estimated_depth_data": "#/$defs/EstimatedDepthDataMsg",
           "trades_data": "#/$defs/TradesDataMsg",
           "err": "#/$defs/ErrMsg",
           "end": "#/$defs/EndMsg"
@@ -1744,6 +1752,29 @@
             "type": "object"
           },
           "default": {}
+        }
+      },
+      "required": [
+        "tag",
+        "id",
+        "market_id"
+      ]
+    },
+    "EstimatedDepthStreamReq": {
+      "title": "EstimatedDepthStreamReq",
+      "description": "Subscribe to depth estimates; items arrive as `estimated_depth_data`.",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "enum": [
+            "estimated_depth_stream"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "market_id": {
+          "type": "string"
         }
       },
       "required": [
@@ -3711,6 +3742,74 @@
         "tag",
         "id",
         "book"
+      ]
+    },
+    "EstimatedDepthDataMsg": {
+      "title": "EstimatedDepthDataMsg",
+      "description": "One estimate of an `estimated_depth_stream` subscription.",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "enum": [
+            "estimated_depth_data"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "depth": {
+          "$ref": "#/$defs/Depth"
+        }
+      },
+      "required": [
+        "tag",
+        "id",
+        "depth"
+      ]
+    },
+    "Depth": {
+      "title": "Depth",
+      "description": "An estimate of what trading a size would cost now, and how old that answer is.\n\nNot an observed book: that is `Book`. The best levels come from the market's freshest\nfeed as observed; deeper ones may come from an older feed, moved to meet the freshest\nbest price, so their prices need not be on the tick size nor hold any order. Fees are\nnot included.",
+      "type": "object",
+      "properties": {
+        "bids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Level"
+          }
+        },
+        "asks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Level"
+          }
+        },
+        "as_of": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bids",
+        "asks",
+        "as_of"
+      ]
+    },
+    "Level": {
+      "title": "Level",
+      "type": "object",
+      "properties": {
+        "price": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "qty": {
+          "type": "string",
+          "format": "decimal"
+        }
+      },
+      "required": [
+        "price",
+        "qty"
       ]
     },
     "TradesDataMsg": {

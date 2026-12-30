@@ -58,6 +58,10 @@ class MarketBase(Public, Market):
   market_index: int
   """The venue's market id."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
+  ESTIMATE_FEEDS = (
+    {'lighter': {'depth_source': 'bbo'}},
+    {'lighter': {'depth_source': 'order_book'}},
+  )
 
   @property
   def market_id(self) -> str:

@@ -58,8 +58,9 @@ class FeedsMarket(Market):
   ):
     source = settings.get('hyperliquid', {}).get('depth_source', 'only')
     self.feeds[source] = StreamInbox[Book].new(queue_size, overflow)
+    inbox = self.feeds[source]
     try:
-      yield self.feeds[source]
+      yield (book if levels is None else book.limit(levels) async for book in inbox)
     finally:
       del self.feeds[source]
 
@@ -275,6 +276,15 @@ async def test_unmoved_levels_are_reused():
   assert [e.qty for e in (first.asks[0], second.asks[0])] == [2, 3]
 
 
+async def test_a_long_book_is_cut():
+  """At most 100 levels per side are read from a feed."""
+  market = OneFeedMarket()
+  async with market.estimated_depth_stream() as depths:
+    market.push('only', asks=[(str(100 + i), '1') for i in range(150)], at=1)
+    depth = await newest(depths)
+  assert depth.asks[-1].price == 199
+
+
 async def test_an_estimate_is_immutable():
   """Neither the estimate nor its levels can be changed."""
   market = OneFeedMarket()
@@ -331,6 +341,22 @@ async def test_a_feed_that_cannot_open_closes_the_others():
 
   market = Broken()
   with pytest.raises(NetworkError, match='refused'):
+    async with market.estimated_depth_stream():
+      pass
+  assert not market.feeds
+
+
+async def test_indicative_depth_is_not_estimated():
+  """A market declaring no feed refuses, before opening anything."""
+
+  @dataclass(frozen=True)
+  class Indicative(FeedsMarket):
+    """A market nobody quotes."""
+
+    ESTIMATE_FEEDS = ()
+
+  market = Indicative()
+  with pytest.raises(NotImplementedError, match='indicative'):
     async with market.estimated_depth_stream():
       pass
   assert not market.feeds

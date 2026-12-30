@@ -60,9 +60,9 @@ The remaining fields depend on the kind. Field order is not significant.
 1. **Calls.** The client sends a request with a fresh `id`. The gateway answers exactly
    once with the reply kind of the same `id`, or with `err`. Replies may arrive in any
    order.
-2. **Streams.** The client sends `depth_stream` or `trades_stream` with a fresh `id`.
-   The gateway sends `depth_data` or `trades_data` items with that `id` until the
-   stream ends, then one `end`. The client stops a stream with `unsub` carrying the
+2. **Streams.** The client sends `depth_stream`, `estimated_depth_stream` or `trades_stream`
+   with a fresh `id`. The gateway sends `depth_data`, `estimated_depth_data` or
+   `trades_data` items with that `id` until the stream ends, then one `end`. The client stops a stream with `unsub` carrying the
    stream's `id`; no `end` follows a cancelled stream.
 3. **Requests the gateway cannot read.** A frame of an unknown kind or with invalid fields
    is answered with a `ValueError`: `end` when its `tag` ends in `_stream`, else `err`. A
@@ -142,6 +142,7 @@ requests address a market as `<account_id>:<exchange_id>:<market_id>`, e.g.
 | `collateral` | `market_id`, `ttl`? | Fetch the margin bucket backing a margin market. |
 | `perp_collateral` | `market_id`, `ttl`? | Fetch the perpetual margin bucket backing the market. |
 | `depth_stream` | `market_id`, `levels`?, `queue_size`?, `overflow`?, `settings`? | Subscribe to order books. |
+| `estimated_depth_stream` | `market_id` | Subscribe to estimates of the depth, combined by the gateway from the market's feeds (`Market.estimated_depth_stream`). |
 | `trades_stream` | `market_id`, `queue_size`?, `overflow`?, `settings`? | Subscribe to the account's fills. |
 | `unsub` | none | Stop the stream whose `id` this carries. |
 
@@ -191,6 +192,7 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `collateral` | `collateral`: `PerpCollateral` or `Collateral` |
 | `perp_collateral` | `collateral`: `PerpCollateral` |
 | `depth_data` | `book`: `Book` |
+| `estimated_depth_data` | `depth`: `Depth`, `{"bids", "asks", "as_of"}`; levels as in `Book`, `as_of` a time |
 | `trades_data` | `trade`: `Trade` |
 | `err` | `error`: message, `exc`: exception class or `null`, `missing`?: `{market_id, field}`, only with `MissingData` |
 | `end` | `error`: message or `null`, `exc`: exception class or `null`, `missing`? as in `err` |
