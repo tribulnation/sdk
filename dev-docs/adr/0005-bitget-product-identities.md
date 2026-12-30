@@ -2,7 +2,8 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: accepted; coin identity amended by [ADR 0008](0008-bitget-classic-and-uta-coin.md)
+1. Status: accepted; coin identity amended by [ADR 0008](0008-bitget-classic-and-uta-coin.md);
+   `usdc` accounts and `min_value` amended by [ADR 0098](0098-bitget-trades-usdc-futures.md)
 2. Date: 2026-09-10
 
 ## Context

@@ -32,7 +32,8 @@ FUNDING: Mapping[str, Literal[1, -1]] = {
   'MARGIN_SETTLE_FEE_USER_OUT': -1,
 }
 """The UTA ledger types of a funding settlement, on cross then isolated margin, and
-their sign (Bitget's UTA enumeration of financial-record types)."""
+their sign (Bitget's UTA enumeration of financial-record types). Cash dividends of stock
+contracts (`RWA_*`) are left out."""
 LEDGER_CATEGORIES: Sequence[
   Literal['SPOT', 'MARGIN', 'USDT-FUTURES', 'COIN-FUTURES', 'USDC-FUTURES']
 ] = ('MARGIN', 'SPOT', 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES')

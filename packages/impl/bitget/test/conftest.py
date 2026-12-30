@@ -7,7 +7,7 @@ calls, so the order lifecycle can be exercised end to end without the venue.
 """
 
 from typing_extensions import Any, Literal
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from urllib.parse import parse_qsl, urlsplit
 import base64
@@ -116,6 +116,12 @@ class FakeBitget:
   """The one contract it trades."""
   ledger: list[dict[str, str]] = field(default_factory=list[dict[str, str]])
   """The rows `account/financial-records` lists."""
+  fills: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+  """The rows `trade/fills` lists, of every category and symbol."""
+  fee_rates: dict[str, list[dict[str, str]]] = field(
+    default_factory=dict[str, list[dict[str, str]]]
+  )
+  """The rows `account/all-fee-rate` lists, by category."""
   orders: dict[str, Resting] = field(default_factory=dict[str, Resting])
   symbol_configs: list[dict[str, str]] = field(
     default_factory=lambda: [
@@ -158,6 +164,18 @@ class FakeBitget:
     match endpoint:
       case 'account/financial-records':
         return self.financial_records(params)
+      case 'account/all-fee-rate':
+        return self.answer(self.fee_rates[params['category']])
+      case 'trade/fills':
+        rows = [
+          f
+          for f in self.fills
+          if f['category'] == params['category']
+          and int(params['startTime'])
+          <= int(f['createdTime'])
+          <= int(params['endTime'])
+        ]
+        return self.answer({'list': rows or None, 'cursor': None})
       case 'trade/place-order':
         return self.place(params)
       case 'trade/order-info':
@@ -298,13 +316,13 @@ class FakeBitget:
     if old is None or old.status not in ('new', 'partially_filled'):
       return self.error('25204', 'Order does not exist')
     old.status = 'cancelled'
-    new = Resting(
+    new = replace(
+      old,
       id=str(next(self.ids)),
-      client_oid=old.client_oid,
-      side=old.side,
       price=Decimal(params.get('price', old.price)),
       qty=Decimal(params.get('qty', old.qty)),
-      tif=old.tif,
+      filled=Decimal(0),
+      status='new',
     )
     self.orders[new.id] = new
     return self.answer({'orderId': new.id, 'clientOid': new.client_oid})

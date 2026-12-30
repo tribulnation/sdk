@@ -246,8 +246,7 @@ def parse_perp_rules(contract: MixContract) -> Rules:
     tick_size=contract['priceEndStep'] * Decimal(10) ** -contract['pricePlace'],
     step_size=contract['sizeMultiplier'],
     fixed_min_qty=contract['minTradeNum'],
-    # A USDT amount on USDC contracts too, taken there as USDC: left out, orders under
-    # it would be sent and refused.
+    # In the quote coin, despite its name: USDC on USDC contracts.
     min_value=contract['minTradeUSDT'],
     max_qty=Decimal(contract['maxOrderQty']),
     rel_min_price=1 - contract['sellLimitPriceRatio'],

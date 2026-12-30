@@ -26,8 +26,8 @@ the account is a Unified Trading Account (`True`), a Classic account (`False`), 
 be auto-detected on the first account-scoped call (`None`, the default). `validate`
 toggles pydantic validation of API responses. On a public
 `accounts.Bitget(public=True)` account every public method works and implemented account-scoped methods raise `AuthError`.
-USDC futures need a Unified Trading Account: on a Classic one their account methods raise
-`NotImplementedError`.
+USDC futures need a Unified Trading Account: on a Classic one, orders and every method that
+reads the account raise `NotImplementedError`.
 
 ## Exchanges & ID conventions
 
@@ -146,9 +146,8 @@ dropped).
   leaves public contract fees unknown until its composition is verified. Active futures
   products use the quote coin as `fee_asset`; on `spot` it is `None`, since a fill is
   charged in the coin it delivers, or in BGB. `min_value` is
-  Bitget's `minTradeUSDT`, a USDT amount: `usdc` takes it as USDC, and `spot` reports it
-  only for pairs quoted in USDT. Elsewhere it is `None`, and an order under it is refused
-  by Bitget.
+  Bitget's `minTradeUSDT` (`minOrderAmount` on `margin`), in the quote coin. On `spot` pairs not quoted
+  in USDT it is `None`, and an order under it is refused by Bitget.
 - **`depth`** and **`depth_stream`** read Bitget's v3 API on every market and account mode;
   a `margin` pair's book is its `spot` pair's. `depth` takes any `levels` up to 1000 and
   defaults to 150 a side. `depth_stream` folds the `books` channel (a full snapshot, then
