@@ -17,7 +17,7 @@ gateway wire and resource-ownership contracts remain in their corresponding ADRs
 
 | Module | Responsibility | Allowed dependencies |
 | --- | --- | --- |
-| `sdk.gateway.config` | Shared listener configuration and safe origin validation | Standard library |
+| `sdk.gateway.config` | Gateways, shared listener configuration and safe origin validation | Standard library, pydantic |
 | `sdk.gateway.browser` | One-time login capabilities, HTTP routes, listener lifetime | Gateway config/page, SDK routing/accounts, optional EVEDEX adapter |
 | `sdk.gateway.login_page` | Self-contained browser wallet interaction | No imports from the SDK or adapters |
 | `evedex.browser_session` | Ownerless login, account validation, refresh ownership | Typed EVEDEX, token store, standard library, pydantic/eth-account |

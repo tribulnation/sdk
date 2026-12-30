@@ -16,7 +16,7 @@ from aiohttp import web
 
 from tribulnation.sdk.gateway import codec
 from tribulnation.sdk.impl.accounts import VenueId
-from tribulnation.sdk.gateway.proxy import GatewayError, ProxyMarket, ProxySDK
+from tribulnation.sdk.gateway.proxy import ProxyMarket, ProxySDK
 from tribulnation.sdk.gateway.server import Gateway
 from tribulnation.sdk import (
   ApiError,
@@ -978,8 +978,9 @@ async def test_a_stream_that_overflows_is_still_cancelled(
 
 
 @pytest.mark.asyncio
-async def test_a_lost_stream_raises_without_reconnecting(tmp_path: Path) -> None:
-  """Leaving a stream whose connection dropped reports the drop, and opens no other."""
+async def test_a_lost_connection_raises_without_reconnecting(tmp_path: Path) -> None:
+  """A stream and an order whose connection dropped report it, and are not sent again."""
+  order: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('100')}
   connections = 0
 
   async def drop(request: web.Request) -> web.WebSocketResponse:
@@ -1001,13 +1002,71 @@ async def test_a_lost_stream_raises_without_reconnecting(tmp_path: Path) -> None
   try:
     async with ProxySDK.at(f'unix://{path}') as sdk:
       market = ProxyMarket(sdk._conn, 'mock', 'perp', 'BTC-USD', VENUE)
-      with pytest.raises(GatewayError):
+      with pytest.raises(NetworkError, match='dropped'):
         async with market.depth_stream() as stream:
           async for _ in stream:
             pass
+      with pytest.raises(NetworkError, match='dropped.*unknown'):
+        await market.place_order(order)
   finally:
     await runner.cleanup()
-  assert connections == 1
+  assert connections == 2
+
+
+@pytest.mark.asyncio
+async def test_an_order_on_a_connection_that_just_dropped(sdk: ProxySDK) -> None:
+  """Dropped but not yet noticed: the outcome is unknown. Later calls reconnect."""
+  market = await sdk.market(MARKET_ID)
+  ctx = await sdk._conn.ctx
+  order: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('100')}
+  ctx.ws._writer.transport.close()
+  with pytest.raises(NetworkError, match='place_order: its outcome is unknown'):
+    await market.place_order(order)
+  await ctx.recv_task
+  assert (await market.depth()).best_bid.price == Decimal('99')
+
+
+@pytest.mark.asyncio
+async def test_a_connection_that_drops_during_a_send(tmp_path: Path) -> None:
+  """A gateway that stops reading and then dies: the order may have arrived."""
+
+  async def stall(request: web.Request) -> web.WebSocketResponse:
+    """Stop reading, let the client's buffer fill, then die."""
+    ws = web.WebSocketResponse(protocols=(codec.PROTOCOL,))
+    await ws.prepare(request)
+    assert isinstance(request.transport, asyncio.Transport)
+    request.transport.pause_reading()
+    await asyncio.sleep(0.2)
+    request.transport.abort()
+    return ws
+
+  app = web.Application()
+  app.router.add_get('/', stall)
+  runner = web.AppRunner(app, shutdown_timeout=1.0)
+  await runner.setup()
+  path = tmp_path / 'stall.sock'
+  await web.UnixSite(runner, str(path)).start()
+  order: Order = {
+    'type': 'MARKET',
+    'qty': Decimal('1'),
+    'price': Decimal('100'),
+    'client_order_id': 'x' * 8_000_000,
+  }
+  try:
+    async with ProxySDK.at(f'unix://{path}') as sdk:
+      market = ProxyMarket(sdk._conn, 'mock', 'perp', 'BTC-USD', VENUE)
+      with pytest.raises(NetworkError, match='place_order: its outcome is unknown'):
+        await market.place_order(order)
+  finally:
+    await runner.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_a_gateway_that_cannot_be_reached(tmp_path: Path) -> None:
+  """Entering `ProxySDK.at` says that nothing was sent."""
+  with pytest.raises(NetworkError, match='Cannot reach.*nothing was sent'):
+    async with ProxySDK.at(f'unix://{tmp_path / "missing.sock"}'):
+      pass
 
 
 @pytest.mark.asyncio

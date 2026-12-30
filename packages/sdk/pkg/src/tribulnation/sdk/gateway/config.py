@@ -1,10 +1,14 @@
-"""Read SDK gateway socket configuration."""
+"""Read SDK gateway configuration."""
 
+from typing_extensions import Annotated
 from pathlib import Path
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 import ipaddress
+import os
 import sys
+
+import pydantic
 
 if sys.version_info >= (3, 11):
   import tomllib
@@ -15,15 +19,45 @@ else:
 DEFAULT_SOCKET = '/tmp/tribulnation-sdk.sock'
 
 
-def gateway_socket(path: Path) -> str:
-  """Read gateway.socket or use the SDK default."""
+@dataclass(frozen=True)
+class GatewayConfig:
+  """One gateway process: where it listens and the accounts it serves."""
+
+  __pydantic_config__ = pydantic.ConfigDict(extra='forbid')
+
+  socket: Annotated[str, pydantic.Field(min_length=1)]
+  accounts: Annotated[list[str], pydantic.Field(min_length=1)]
+
+
+def gateway_configs(path: Path) -> dict[str | None, GatewayConfig]:
+  """Read every gateway by name: `None` is `[gateway]`, which serves the accounts that no
+  `[gateway.<name>]` lists.
+
+  Raises:
+    ValueError: An account is unknown or in two gateways, or two share a socket.
+  """
   with path.open('rb') as stream:
     data = tomllib.load(stream)
   gateway = data.get('gateway', {})
   socket = gateway.get('socket', DEFAULT_SOCKET)
   if not isinstance(socket, str) or not socket:
     raise ValueError('Gateway socket must be a non-empty string')
-  return socket
+  named = pydantic.TypeAdapter(dict[str, GatewayConfig]).validate_python(
+    {name: table for name, table in gateway.items() if isinstance(table, dict)}
+  )
+  unlisted = list(data.get('accounts', {}))
+  for name, config in named.items():
+    for account in config.accounts:
+      if account not in data.get('accounts', {}):
+        raise ValueError(f'Gateway {name!r} lists an unknown account: {account!r}')
+      if account not in unlisted:
+        raise ValueError(f'Account {account!r} is listed twice in the gateways')
+      unlisted.remove(account)
+  configs: dict[str | None, GatewayConfig] = {None: GatewayConfig(socket, unlisted)}
+  configs |= named
+  if len({os.path.abspath(c.socket) for c in configs.values()}) < len(configs):
+    raise ValueError('Two gateways have the same socket')
+  return configs
 
 
 @dataclass(frozen=True)

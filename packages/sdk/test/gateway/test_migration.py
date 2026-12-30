@@ -15,7 +15,7 @@ from typer.testing import CliRunner
 from tribulnation.sdk import TradingMarkets
 from tribulnation.sdk.gateway import codec
 from tribulnation.sdk.gateway.cli import app
-from tribulnation.sdk.gateway.config import gateway_socket
+from tribulnation.sdk.gateway.config import gateway_configs
 from tribulnation.sdk.gateway.server import gateway_app
 
 
@@ -82,7 +82,7 @@ def test_socket_configuration(tmp_path: Path, contents: str, expected: str):
   """Read SDK socket configuration and its default."""
   path = tmp_path / 'sdk.toml'
   path.write_text(contents)
-  assert gateway_socket(path) == expected
+  assert gateway_configs(path)[None].socket == expected
 
 
 def test_cli_defaults_overrides_and_account_loading(tmp_path: Path, monkeypatch):
@@ -164,4 +164,4 @@ def test_socket_rejects_invalid_values(tmp_path: Path, value: str):
   path = tmp_path / 'sdk.toml'
   path.write_text(f'[gateway]\nsocket={value}\n')
   with pytest.raises(ValueError, match='non-empty string'):
-    gateway_socket(path)
+    gateway_configs(path)
