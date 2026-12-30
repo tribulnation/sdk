@@ -398,6 +398,19 @@ async def test_book_stream(venue: Venue):
 
 
 @pytest.mark.asyncio
+async def test_reopened_book_waits_for_its_snapshot(venue: Venue):
+  """Updates of the closed subscription that arrive late don't fail the new one."""
+  _, market_on = venue
+  market = market_on()
+  async with market:
+    for _ in range(3):
+      async with market.depth_stream(queue_size=10, overflow='fail') as books:
+        first = await asyncio.wait_for(anext(aiter(books)), 5)
+      assert first.best_bid.price == Decimal('0.0276')
+      assert first.best_ask.price == Decimal('0.0277')
+
+
+@pytest.mark.asyncio
 async def test_book_gap_fails_the_stream():
   """A skipped `seq` fails the stream rather than serving a wrong book."""
 

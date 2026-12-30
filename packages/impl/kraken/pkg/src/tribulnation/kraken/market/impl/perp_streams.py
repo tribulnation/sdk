@@ -21,10 +21,11 @@ async def fold_futures_books(
   Each update carries one level's new size (0 removes it) and the product's next
   `seq`. A skipped `seq` means a lost update: the stream fails with `NetworkError`, so
   subscribers reconnect and start from a fresh snapshot rather than a wrong book.
-  Each yielded book is `Book.frozen`.
+  Updates before the snapshot are skipped: after reopening a book, those of the previous
+  subscription can still be on their way. Each yielded book is `Book.frozen`.
 
   Raises:
-    NetworkError: An update arrived out of sequence, or before the snapshot.
+    NetworkError: An update arrived out of sequence.
   """
   book: Book | None = None
   seq = 0
@@ -36,7 +37,9 @@ async def fold_futures_books(
         time=message['timestamp'],
       )
       seq = message['seq']
-    elif book is None or message['seq'] != seq + 1:
+    elif book is None:
+      continue
+    elif message['seq'] != seq + 1:
       raise NetworkError(
         f'Kraken Futures book {symbol} out of sequence: got {message["seq"]} after {seq}'
       )
