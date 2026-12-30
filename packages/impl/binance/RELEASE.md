@@ -15,8 +15,10 @@ Changed:
    both feeds. It was `None`. Spot sends no time on either feed, so it stays `None` there.
 
 `bookTicker` is a heavy feed on busy markets: hundreds of messages a second on BTCUSDT
-perpetuals. Over a distant or lossy connection it can fall behind, by seconds, and delay the other
-streams of the client, which share the connection. Partial depth sends ten a second.
+perpetuals. On a host far from Binance (round trips of 300 ms and more) it can fall behind, by 5
+to 15 seconds on BTCUSDT and more with time, and delay the other streams of the client, which
+share the connection. Compare `Book.time` with your clock, and read `levels=2` if it lags:
+partial depth sends ten messages a second.
 
 With `overflow='fail'`, `levels=1` delivers many more books than before. The default keeps only
 the newest one.

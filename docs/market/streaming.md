@@ -124,6 +124,11 @@ Except on Bybit and Lighter, which send the current quote on subscribe, the firs
 for the next change of the best bid or offer. On a quiet market that can take minutes: read
 `depth(levels=1)` first if you need a quote at once.
 
+**Far from Binance, `levels=1` can fall behind.** On busy USD-M markets `bookTicker` sends
+hundreds of messages a second, and over a long round trip (300 ms and more) BTCUSDT books
+arrived 5 to 15 seconds late, getting later with time. Compare `Book.time` with your clock, and
+read `levels=2` if it lags: that is partial depth, ten messages a second.
+
 Any other `levels` trims the depth feed. It is an upper bound: a venue serves at most
 `levels` per side, and fewer when it publishes fewer, so a `levels` above a venue's maximum
 is served at that maximum rather than refused.

@@ -40,8 +40,13 @@ only the top of the book matters, got the slower feed trimmed to one level.
   the newest book; `overflow='fail'` needs a larger `queue_size` than before.
 - Binance's USD-M `bookTicker` sends hundreds of messages a second on busy markets. On one
   connection with partial depth it showed 148 of 149 new quotes first, by 44 ms at the median.
-  Over a distant connection (310 ms round trip) with packets out of order it also fell seconds
-  behind, and delayed partial depth on the same connection. `levels=2` reads partial depth.
+- **Limit: on a host far from Binance, that `bookTicker` can fall behind.** Over long round
+  trips (300 ms and more) BTCUSDT arrived 5 to 15 s late, more so as time went on, also on a
+  connection of its own, while partial depth on another was about 0.1 s late. The client was
+  idle, so the likely cause is the message rate over such a connection. It also delays
+  partial depth when both share a connection. The feed choice doesn't detect this: callers
+  compare `Book.time` with the clock, and `levels=2` reads partial depth. Closer hosts are
+  not measured yet.
 - Binance, Aster and Hyperliquid send no quote on subscribe, so on a quiet market the first
   `levels=1` book can take minutes. Binance's and Aster's depth feeds also wait for a change,
   though of any of their levels; Hyperliquid's `l2Book` sends a book at once and repeats it.
