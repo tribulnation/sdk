@@ -1,6 +1,7 @@
 """Mapping between Bybit v5 payloads and the SDK's market types."""
 
 from typing_extensions import Literal, Sequence
+from datetime import datetime
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from tribulnation.sdk.market import Book, Order, OrderState, Trade
@@ -27,11 +28,17 @@ unknown one included (read with `validate=False`), counts as still working, so
 confirmation never reads an order as final before Bybit says it is."""
 
 
-def parse_book(bids: Sequence[OrderbookLevel], asks: Sequence[OrderbookLevel]) -> Book:
+def parse_book(
+  bids: Sequence[OrderbookLevel],
+  asks: Sequence[OrderbookLevel],
+  *,
+  time: datetime | None = None,
+) -> Book:
   """Build a `Book` from Bybit's `b`/`a` level arrays."""
   return Book(
     bids=[Book.Entry(price, qty) for price, qty in bids],
     asks=[Book.Entry(price, qty) for price, qty in asks],
+    time=time,
   )
 
 

@@ -49,7 +49,8 @@ async def test_a_zero_size_removes_the_level():
       pushes(
         update([('100', '1'), ('99', '2')], [], u=7),
         update([('99', '0')], [], u=8),
-      )
+      ),
+      clock='cts',
     )
   ]
   assert [e.price for e in books[1].bids] == [Decimal(100)]
@@ -67,7 +68,8 @@ async def test_a_restart_snapshot_replaces_the_book_instead_of_merging():
       pushes(
         update([('100', '1'), ('99', '2')], [], u=7, kind='delta'),
         update([('50', '4')], [], u=8, kind='snapshot'),
-      )
+      ),
+      clock='cts',
     )
   ]
   assert [e.price for e in books[1].bids] == [Decimal(50)]
@@ -86,7 +88,8 @@ async def test_a_push_without_a_type_falls_back_to_the_update_id():
       pushes(
         update([('100', '1'), ('99', '2')], [], u=7),
         update([('50', '4')], [], u=1),
-      )
+      ),
+      clock='cts',
     )
   ]
   assert [e.price for e in books[1].bids] == [Decimal(50)]
