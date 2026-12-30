@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 import asyncio
 
-from tribulnation.sdk.core import ManagedResource, SDK, exception_wrapper
+from tribulnation.sdk.core import ManagedResource, SDK, Subscription, exception_wrapper
 from tribulnation.sdk.market import Book
 
 from typed_binance import Binance
@@ -54,6 +54,13 @@ class Shared:
   perp_symbols_lock: asyncio.Lock = field(
     default_factory=asyncio.Lock, init=False, repr=False
   )
+
+  depth: dict[tuple[str, str, int], Subscription[Book]] = field(
+    default_factory=dict[tuple[str, str, int], Subscription[Book]],
+    init=False,
+    repr=False,
+  )
+  """Shared order book feeds, keyed as in `shared_books`."""
 
   @wrap_exceptions
   async def load_perp_symbols(

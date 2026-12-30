@@ -101,12 +101,9 @@ enough cases, 3 to 5 per venue. It is one short sample.
    a reader sets its limit per venue. Hiding it behind the time of the last connection check
    would also hide a stalled feed.
 3. A moved level need not be on the tick size, nor hold any order.
-4. Binance's streams are not shared between subscribers, and one connection refuses a second
-   subscription to a feed. So an estimate and a `depth_stream` of the same market can fail on
-   one SDK object, as two `depth_stream`s already do.
-5. Two feeds of one venue may share a connection, and a burst on one then delays both. The age
+4. Two feeds of one venue may share a connection, and a burst on one then delays both. The age
    shows it; choosing by exchange time cannot repair it.
-6. Sizes can arrive late. When Hyperliquid's 5-level feed pushed, its best price was the one of
+5. Sizes can arrive late. When Hyperliquid's 5-level feed pushed, its best price was the one of
    the best bid and ask feed in 95% of the cases, but in 14% of all with another quantity. A
    level's quantity may therefore still include an order that has just been cancelled or
    filled, the reader's own included. The SDK does not track orders here.

@@ -13,6 +13,12 @@ Changed:
    brings it back.
 2. **USD-M stream books have a time**: `Book.time` is the exchange's transaction time `T`, on
    both feeds. It was `None`. Spot sends no time on either feed, so it stays `None` there.
+3. **Readers of one feed share its subscription**, per symbol, on spot and USD-M. Two
+   `depth_stream`s of the same feed, or one beside an `estimated_depth_stream`, failed with
+   `RuntimeError: Already subscribed to channel …`, also through a gateway.
+4. **`queue_size` and `overflow` are honoured.** Any value but the default used to buffer without
+   limit. Now `overflow='fail'` ends a reader that falls more than `queue_size` books behind with
+   `NetworkError`, and `'latest'` keeps its newest `queue_size` books.
 
 `bookTicker` is a heavy feed on busy markets: hundreds of messages a second on BTCUSDT
 perpetuals. On a host far from Binance (round trips of 300 ms and more) it can fall behind, by 5
