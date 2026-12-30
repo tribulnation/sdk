@@ -12,9 +12,8 @@ async def open_orders(self: MarketMixin) -> list[OrderState]:
 
   Every page is its own `call`, so a throttled page retries alone.
   """
-  self.require_account_surface()
   out: list[OrderState] = []
-  if await self.is_uta():
+  if await self.market_uta():
     paging = self.client.uta.trade.order.unfilled_paged(
       self.product, symbol=self.symbol, limit=PAGE, validate=self.validate
     )

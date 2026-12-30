@@ -6,7 +6,13 @@ from .account import (
   uta_perp_collateral,
 )
 from .candles import CANDLE_INTERVALS, perp_candles, spot_candles
-from .history import funding_rates, interest_pair, interest_payments, trades_history
+from .history import (
+  funding_payments,
+  funding_rates,
+  interest_pair,
+  interest_payments,
+  trades_history,
+)
 from .mixin import CATALOGUE_TTL, Cache, MarketMixin, VenueMixin, merged_books
 from .orders import open_orders
 from .parse import (
@@ -32,6 +38,7 @@ __all__ = [
   'classic_mix_account',
   'coin_balance',
   'depth_stream',
+  'funding_payments',
   'funding_rates',
   'interest_pair',
   'interest_payments',

@@ -21,7 +21,7 @@ class BitgetMarket(VenueMixin, TradingVenue):
   the account's mode, except that a Classic account cannot open `margin` markets;
   account-scoped reads dispatch on the mode -- Classic or Unified
   Trading Account (UTA) -- which is auto-detected on first use unless `uta` was given.
-  Exchanges share one connection and product-keyed caches and streams. USDC futures currently expose public market data only.
+  Exchanges share one connection and product-keyed caches and streams.
   """
 
   async def exchange(

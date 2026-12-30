@@ -15,8 +15,8 @@ from tribulnation.sdk.market import Balance, PerpCollateral, PerpPosition, Posit
 from typed_bitget.classic.mix.account.get import MixAccountAsset
 from typed_bitget.uta.account.assets import AccountAsset, AccountAssets
 
-from .mixin import VenueMixin
-from .parse import MARGIN_COIN, PERP
+from .mixin import MarketMixin, VenueMixin
+from .parse import MARGIN_COIN, PERP, futures_product
 
 
 async def uta_assets(self: VenueMixin) -> AccountAssets:
@@ -119,17 +119,17 @@ async def classic_mix_account(self: VenueMixin, symbol: str) -> MixAccountAsset:
   )
 
 
-async def perp_position(self: VenueMixin, symbol: str) -> PerpPosition:
+async def perp_position(self: MarketMixin) -> PerpPosition:
   """The net position in one contract: signed size and average entry price.
 
   A hedge-mode account may hold a long and a short row at once; they are netted, with
   the entry price averaged by size.
   """
   rows: list[tuple[Literal['long', 'short'], Decimal, Decimal]] = []
-  if await self.is_uta():
+  if await self.market_uta():
     positions = await self.call(
       lambda: self.client.uta.position.current_positions(
-        PERP, symbol=symbol, validate=self.validate
+        futures_product(self.product), symbol=self.symbol, validate=self.validate
       )
     )
     rows = [
@@ -139,7 +139,7 @@ async def perp_position(self: VenueMixin, symbol: str) -> PerpPosition:
   else:
     positions = await self.call(
       lambda: self.client.classic.mix.position.get(
-        PERP, symbol=symbol, margin_coin=MARGIN_COIN, validate=self.validate
+        PERP, symbol=self.symbol, margin_coin=MARGIN_COIN, validate=self.validate
       )
     )
     rows = [(p['holdSide'], p['total'], p['openPriceAvg']) for p in positions]

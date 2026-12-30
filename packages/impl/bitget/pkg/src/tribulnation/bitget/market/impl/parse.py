@@ -234,7 +234,7 @@ def parse_margin_rules(instrument: MarginInstrument) -> Rules:
   )
 
 
-def parse_perp_rules(contract: MixContract, *, product: PerpProduct = PERP) -> Rules:
+def parse_perp_rules(contract: MixContract) -> Rules:
   """Map one futures contract's trading rules onto `Rules`.
 
   The tick is `priceEndStep` ticks of `10 ** -pricePlace` (every live contract has
@@ -246,9 +246,8 @@ def parse_perp_rules(contract: MixContract, *, product: PerpProduct = PERP) -> R
     tick_size=contract['priceEndStep'] * Decimal(10) ** -contract['pricePlace'],
     step_size=contract['sizeMultiplier'],
     fixed_min_qty=contract['minTradeNum'],
-    # This endpoint denominates its minimum in USDT, not the contract's quote.
-    # Do not assume USDT and USDC are interchangeable units.
-    min_value=contract['minTradeUSDT'] if product == PERP else None,
+    # In the quote coin, despite its name: USDC on USDC contracts.
+    min_value=contract['minTradeUSDT'],
     max_qty=Decimal(contract['maxOrderQty']),
     rel_min_price=1 - contract['sellLimitPriceRatio'],
     rel_max_price=1 + contract['buyLimitPriceRatio'],

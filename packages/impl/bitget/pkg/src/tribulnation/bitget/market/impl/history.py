@@ -7,7 +7,8 @@ failed rather than the whole sweep.
 from typing_extensions import AsyncIterator, Literal, Mapping, Sequence
 from datetime import datetime, timedelta
 
-from tribulnation.sdk.market import FundingRate, InterestPayment, Trade
+from tribulnation.sdk.core import MissingData
+from tribulnation.sdk.market import FundingPayment, FundingRate, InterestPayment, Trade
 from typed_bitget.uta.account.financial_records import FinancialRecord
 
 from .mixin import MarketMixin, VenueMixin
@@ -24,6 +25,15 @@ from .util import HISTORY_WINDOW, PAGE, windows
 INTEREST = 'INTEREST_SETTLEMENT_OUT'
 """The UTA ledger type of a borrow-interest charge ("interest deducted from the
 account", Bitget's UTA enumeration of financial-record types)."""
+FUNDING: Mapping[str, Literal[1, -1]] = {
+  'CONTRACT_MAIN_SETTLE_FEE_USER_IN': 1,
+  'CONTRACT_MAIN_SETTLE_FEE_USER_OUT': -1,
+  'MARGIN_SETTLE_FEE_USER_IN': 1,
+  'MARGIN_SETTLE_FEE_USER_OUT': -1,
+}
+"""The UTA ledger types of a funding settlement, on cross then isolated margin, and
+their sign (Bitget's UTA enumeration of financial-record types). Cash dividends of stock
+contracts (`RWA_*`) are left out."""
 LEDGER_CATEGORIES: Sequence[
   Literal['SPOT', 'MARGIN', 'USDT-FUTURES', 'COIN-FUTURES', 'USDC-FUTURES']
 ] = ('MARGIN', 'SPOT', 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES')
@@ -41,8 +51,7 @@ async def trades_history(
 
   UTA's fill history has no symbol filter, so its rows are narrowed here.
   """
-  self.require_account_surface()
-  uta = await self.is_uta()
+  uta = await self.market_uta()
   for lower, upper in windows(start, end, HISTORY_WINDOW):
     if uta:
       paging = self.client.uta.trade.order.fills_paged(
@@ -107,6 +116,47 @@ async def funding_rates(
     ]
     if start is not None and rows and rows[-1]['fundingTime'] < start:
       break
+
+
+async def funding_payments(
+  self: MarketMixin, start: datetime, end: datetime
+) -> AsyncIterator[Sequence[FundingPayment]]:
+  """Walk this market's funding settlements in the UTA ledger, one page at a time.
+
+  Bitget documents no sign for `amount`, so it is taken from the ledger type. The
+  ledger has no symbol filter, so its rows are narrowed here.
+
+  Raises:
+    MissingData: A settlement names no contract.
+    NotImplementedError: A Classic account.
+  """
+  if not await self.market_uta():
+    raise NotImplementedError(
+      'Bitget funding payments are implemented for Unified Trading Accounts only.'
+    )
+  product = futures_product(self.product)
+  for type, sign in FUNDING.items():
+    for lower, upper in windows(start, end, LEDGER_WINDOW):
+      paging = self.client.uta.account.financial_records_paged(
+        product,
+        type=type,
+        start_time=lower,
+        end_time=upper,
+        limit=PAGE,
+        validate=self.validate,
+      )
+      async for rows in paging.via(self.call):
+        if any(not r['symbol'] for r in rows):
+          raise MissingData(
+            f'A Bitget {product} funding payment names no contract',
+            market_id=self.symbol,
+            field='symbol',
+          )
+        yield [
+          FundingPayment(amount=sign * abs(r['amount']), time=r['ts'])
+          for r in rows
+          if r['symbol'] == self.symbol
+        ]
 
 
 def parse_interest(record: FinancialRecord) -> InterestPayment:

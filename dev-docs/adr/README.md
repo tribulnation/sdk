@@ -27,7 +27,7 @@ not a changelog or a substitute for API documentation and tests.
 | [0002](0002-combined-side-specific-fees.md) | Combined maker/taker and buy/sell rates, without optional payment discounts | Accepted; amended by 0039 |
 | [0003](0003-local-consistency-release-evidence.md) | Local consistency checks and offline release evidence | Accepted; amended by 0004, 0006, 0009 |
 | [0004](0004-empty-book-consistency-coverage.md) | Empty books without invented price coverage | Amended by 0011 |
-| [0005](0005-bitget-product-identities.md) | Explicit Bitget futures product identities | Accepted; amended by 0008 |
+| [0005](0005-bitget-product-identities.md) | Explicit Bitget futures product identities | Accepted; amended by 0008 and 0098 |
 | [0006](0006-release-evidence-scope.md) | Separate exact coverage and add non-market release evidence | Accepted; amended by 0009 |
 | [0007](0007-dydx-quote-asset.md) | dYdX quote and fee assets are USDC | Accepted; quote field removed by 0009 |
 | [0008](0008-bitget-classic-and-uta-coin.md) | Coexisting Classic and UTA Bitget coin perpetuals | Accepted; UTA support deferred by 0010; Classic retired by 0018 |
@@ -85,7 +85,7 @@ not a changelog or a substitute for API documentation and tests.
 | [0060](0060-bitget-qualifies-uta.md) | Bitget qualifies with its UTA account | Accepted; amends 0042 |
 | [0061](0061-risex-unordered-native-candles.md) | RISEx native candles pass through unordered, as an accepted venue limitation | Accepted; implemented, not release-verified |
 | [0062](0062-remaining-position-limit-and-limit-refusals.md) | Remaining position limit, and position-limit refusals as typed errors | Proposed; implemented for Aster, Hyperliquid, Extended, GRVT, RISEx, Lighter and Nado, not release-verified; reads and default `ttl` amended by 0069 |
-| [0064](0064-bitget-uta-perpetual-trading.md) | Bitget trades USDT-margined perpetuals on a Unified Trading Account | Proposed; amended by 0088; builds on 0043 and 0060; implemented, not release-verified |
+| [0064](0064-bitget-uta-perpetual-trading.md) | Bitget trades USDT-margined perpetuals on a Unified Trading Account | Proposed; amended by 0088 and 0098; builds on 0043 and 0060; implemented, not release-verified |
 | [0065](0065-kraken-futures-and-spot-trading.md) | Kraken Futures and Spot trading | Proposed; implemented, not release-verified; amends 0020 |
 | [0066](0066-set-leverage-and-leverage-not-set.md) | `set_leverage` and `LeverageNotSet` | Proposed; implemented for ten venues, not release-verified |
 | [0067](0067-risex-quoteless-ticker-limitation.md) | RISEx tickers without a top of book, as a visible limitation | Accepted; implemented, not release-verified; amends 0048; amended by 0077 and 0085 |
@@ -116,3 +116,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0094](0094-backpack-quoteless-ticker-limitation.md) | Backpack tickers without a top of book, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
 | [0095](0095-gate-tickers-inside-the-book.md) | Gate tickers inside the book's spread, as a visible limitation | Accepted; amends 0067; implemented, not release-verified |
 | [0096](0096-gateway-refusals-and-client-timeout.md) | The gateway answers requests it cannot read, and one client timeout covers every request | Accepted; amends 0078; implemented, not release-verified |
+| [0098](0098-bitget-trades-usdc-futures.md) | Bitget trades USDC-margined futures on a Unified Trading Account | Proposed; amends 0005 and 0064; implemented, not release-verified |

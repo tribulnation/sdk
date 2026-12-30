@@ -1,4 +1,4 @@
-"""Product-local discovery, public routing and account boundaries for Bitget futures."""
+"""Product-local discovery and public routing for Bitget futures."""
 
 import asyncio
 from datetime import datetime, timedelta, timezone
@@ -80,13 +80,13 @@ async def test_product_caches_are_independent(venue: BitgetMarket):
     await asyncio.gather(*(exchange.markets() for exchange in exchanges))
     == [['SAME']] * 2
   )
-  for exchange, quote, fee_asset in zip(exchanges, ('USDT', 'USDC'), ('USDT', 'USDC')):
+  for exchange, fee_asset in zip(exchanges, ('USDT', 'USDC')):
     market = await exchange.market('SAME')
     assert market.exchange_id == exchange.exchange_id
     assert market.product == exchange.product
     rules = await market.rules()
     assert rules.fee_asset == fee_asset
-    assert rules.min_value == (Decimal(5) if quote == 'USDT' else None)
+    assert rules.min_value == 5
     with pytest.raises(ValueError, match='Unknown'):
       await exchange.market('DELIVERY')
   requests = cast(AsyncMock, venue.client.classic.mix.market.contracts)
@@ -148,34 +148,6 @@ async def test_public_requests_address_the_product(
     assert endpoint.await_args.kwargs['symbol'] == 'SAME'
   assert await exchange.tickers([]) == {}
   assert await exchange.perp_stats([]) == {}
-
-
-@pytest.mark.parametrize('exchange_id', ['usdc'])
-async def test_new_products_cannot_enter_account_adapters(
-  venue: BitgetMarket, exchange_id: str, monkeypatch: pytest.MonkeyPatch
-):
-  """New product support makes no account-data guarantee and never tries account auth."""
-  mode = AsyncMock(side_effect=AssertionError('account mode must not be queried'))
-  monkeypatch.setattr(type(venue.account), 'is_uta', mode)
-  exchange = await venue.perp_exchange(exchange_id)
-  market = await exchange.market('SAME')
-  for method in (
-    market.fees,
-    market.open_orders,
-    market.perp_position,
-    market.perp_collateral,
-    market.available_notional,
-    exchange.perp_collateral,
-  ):
-    with pytest.raises(NotImplementedError, match='public market data only'):
-      await method()
-  now = datetime.now(timezone.utc)
-  with pytest.raises(NotImplementedError, match='public market data only'):
-    await market.trades_history(now - timedelta(days=1), now)
-  with pytest.raises(NotImplementedError, match='public market data only'):
-    async with market.trades_stream():
-      pass
-  mode.assert_not_called()
 
 
 async def test_retired_classic_coin_is_rejected_without_requests(venue: BitgetMarket):

@@ -33,6 +33,7 @@ from .impl import (
   classic_mix_account,
   depth_stream,
   perp_candles,
+  funding_payments,
   funding_rates,
   open_orders,
   parse_perp_rules,
@@ -50,10 +51,11 @@ log = logging.getLogger(__name__)
 
 @dataclass(kw_only=True, frozen=True)
 class PerpMarket(MarketMixin, _PerpMarket):
-  """One Bitget perpetual contract; USDC and coin products are public-data only.
+  """One Bitget perpetual contract, margined in USDT or USDC.
 
-  Trading needs a Unified Trading Account (UTA): `USDT-FUTURES` orders go on cross
-  margin, in the account's one-way position mode (see `impl.trading`).
+  Trading needs a Unified Trading Account (UTA): orders go on cross margin, in the
+  account's one-way position mode (see `impl.trading`). A Classic account reads its
+  USDT-margined contracts only.
   """
 
   perp_product: PerpProduct = PERP
@@ -91,7 +93,7 @@ class PerpMarket(MarketMixin, _PerpMarket):
       refetch: Read this market's row again instead of using the cached one.
     """
     contract = await self.perp_contract(self.product, self.symbol, refetch=refetch)
-    return parse_perp_rules(contract, product=self.product)
+    return parse_perp_rules(contract)
 
   def candles(
     self,
@@ -123,8 +125,7 @@ class PerpMarket(MarketMixin, _PerpMarket):
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
     """Fetch your open position in the market."""
-    self.require_account_surface()
-    return await perp_position(self, self.symbol)
+    return await perp_position(self)
 
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
     """Fetch the collateral bucket backing this market.
@@ -133,8 +134,7 @@ class PerpMarket(MarketMixin, _PerpMarket):
     margin mode configured for this symbol. A Classic account reports no margin
     requirement figures at all, so it raises `NotImplementedError`.
     """
-    self.require_account_surface()
-    if await self.is_uta():
+    if await self.market_uta():
       return await uta_perp_collateral(self, self.symbol)
     raise not_supported_classic_collateral()
 
@@ -144,10 +144,9 @@ class PerpMarket(MarketMixin, _PerpMarket):
     Classic reads the futures wallet's `available`; UTA the unified pool's effective
     equity.
     """
-    self.require_account_surface()
     contracts = await self.perp_contracts(self.product)
     max_leverage = contracts[self.symbol]['maxLever']
-    if await self.is_uta():
+    if await self.market_uta():
       collateral = await uta_perp_collateral(self, self.symbol)
       return collateral.free_collateral * max_leverage
     account = await classic_mix_account(self, self.symbol)
@@ -190,20 +189,9 @@ class PerpMarket(MarketMixin, _PerpMarket):
   def funding_payments(
     self, start: datetime, end: datetime
   ) -> PaginatedResponse[FundingPayment]:
-    """Not supported: Bitget publishes no closed set of futures ledger types.
-
-    Neither ledger that would carry the settlements filters on a documented value --
-    `classic.mix.account.bills`' `businessType` and `classic.tax.futures_records`'
-    `futureTaxType` on Classic, `uta.account.financial_records`' `type` on UTA are all
-    free text the venue documents as open-ended -- so there is no funding-fee value to
-    filter on without guessing.
-    """
-    raise NotImplementedError(
-      'not supported: Bitget publishes no closed set of futures ledger types '
-      '(`classic.mix.account.bills` `businessType`, `classic.tax.futures_records` '
-      '`futureTaxType`, `uta.account.financial_records` `type`), so there is no '
-      'documented funding-fee value to filter on'
-    )
+    """Fetch your funding payments, from the UTA ledger's last 90 days; see
+    `impl.history.funding_payments`."""
+    return PaginatedResponse(funding_payments(self, start, end))
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None
@@ -243,7 +231,7 @@ class PerpMarket(MarketMixin, _PerpMarket):
     spot balances. So the ID names the pool, which `TradingMarkets.collateral`
     resolves to `perp_collateral()`. No request is made.
     """
-    return f'{self.account_id}:{self.exchange_id}'
+    return f'{self.account_id}:{perp_exchange_id(PERP)}'
 
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
     """The cross leverage set for this symbol; see `impl.trading.cross_leverage`."""
