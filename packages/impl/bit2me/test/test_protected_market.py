@@ -29,7 +29,7 @@ def order_row(status: str, filled: float, side: str = 'buy') -> dict[str, Any]:
     'side': side,
     'symbol': 'BTC/EUR',
     'price': 100.5,
-    'amount': Decimal('0.2'),
+    'orderAmount': 0.2,
     'filledAmount': filled,
     'status': status,
     'orderType': 'limit',
@@ -110,7 +110,7 @@ async def test_final_reply_confirms_without_a_query():
 
 
 async def test_filled_reply_without_filled_amount_is_its_whole_amount():
-  """A `filled` reply that omits `filledAmount` filled its whole `amount`, not zero."""
+  """A `filled` reply that omits `filledAmount` filled its whole `orderAmount`, not zero."""
   row = order_row('filled', 0.0)
   del row['filledAmount']
   get = AsyncMock()
@@ -156,7 +156,7 @@ async def test_reads_never_showing_the_fill_give_no_fill():
 
 
 async def test_filled_read_without_filled_amount_is_its_whole_amount():
-  """A `filled` read that omits `filledAmount` filled its whole `amount`."""
+  """A `filled` read that omits `filledAmount` filled its whole `orderAmount`."""
   row = order_row('filled', 0.0)
   del row['filledAmount']
   m = market(
