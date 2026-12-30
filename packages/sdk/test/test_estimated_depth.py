@@ -196,6 +196,18 @@ async def test_a_newer_deeper_feed_replaces_the_shallower():
   assert depth.as_of == T0 + timedelta(seconds=6)
 
 
+async def test_a_lagging_best_bid_and_ask_does_not_replace_a_newer_book():
+  """Exchange time decides, not arrival: the late message of the other feed adds nothing."""
+  market = FeedsMarket()
+  async with market.estimated_depth_stream() as depths:
+    market.push('fast', bids=[('99', '1')], asks=[('100', '1'), ('101', '1')], at=5)
+    await newest(depths)
+    market.push('bbo', bids=[('89', '1')], asks=[('90', '1')], at=3)
+    depth = await newest(depths)
+  assert side(depth.asks) == [('100', '1'), ('101', '1')]
+  assert depth.as_of == T0 + timedelta(seconds=5)
+
+
 @pytest.mark.parametrize(
   ('stale', 'as_of'),
   [

@@ -197,8 +197,9 @@ shifted to the freshest best price. It takes no parameters: the venue declares i
 - **The first estimate waits for the first push of any feed.** Aster's and Binance's feeds may
   send nothing on subscribe: 5 of Aster's 6 quietest spot pairs gave no estimate in that
   minute, and one Binance contract took 48 s.
-- **On Bybit and Binance spot, `age` counts from arrival**, without the network delay: their
-  books carry no exchange time.
+- **On Bybit and Binance spot, the order and the `age` go by arrival**: their books carry no
+  exchange time. The age leaves out the network delay, and a feed that lags can replace a
+  newer one. Elsewhere, exchange time decides.
 - **On Binance, one connection takes each feed once.** A `depth_stream` and an
   `estimated_depth_stream` of the same market, or two of either, need separate SDK objects:
   the second raises `RuntimeError` when both read the same feed.
