@@ -95,8 +95,7 @@ class MarketBase(Public, Market):
     source share a single upstream subscription.
 
     Args:
-      levels: Keep at most this many levels per side; `1` selects `'bbo'` when no
-        source is set.
+      levels: Keep at most this many levels per side.
       queue_size: Books buffered for this subscriber.
       overflow: What to do when the buffer is full.
       settings: Venue settings; `lighter.depth_source` selects the channel.

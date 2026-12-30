@@ -592,8 +592,7 @@ class NativeMarket(Public, Market):
     converted; the yielded stream's `skipped` counts the books this consumer never saw.
 
     Args:
-      levels: Keep at most this many levels per side; it selects the `'depth'` tier,
-        and `1` the `'bbo'` source when none is set.
+      levels: Keep at most this many levels per side; it selects the `'depth'` tier.
       queue_size: Books buffered for this subscriber.
       overflow: What to do when the buffer is full.
       settings: Venue settings; `aster.depth_source` selects the feed.

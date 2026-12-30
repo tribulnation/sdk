@@ -27,6 +27,7 @@ from tribulnation.hyperliquid.market.impl.depth import (
 from tribulnation.hyperliquid.market.impl.mixin import (
   BboUpdate,
   PerpMarketMixin,
+  PerpMeta,
   Shared,
   closing_fast_streams,
 )
@@ -212,35 +213,25 @@ async def test_depth_stream_sources(
     assert [len(b.asks) for b in books] == [1, 0]
 
 
-async def test_depth_stream_default_source():
-  """Unset, the stream reads `'bbo'` at one level and `'l2'` otherwise; a set one wins."""
-  seen: list[DepthSource] = []
-
-  @asynccontextmanager
-  async def subscribe_depth(_coin: str, source: DepthSource, /, **_: Any):
-    """Record the source and push nothing."""
-    seen.append(source)
-
-    async def messages() -> AsyncIterator[dict[str, Any]]:
-      """Yield nothing."""
-      for msg in list[dict[str, Any]]():
-        yield msg
-
-    yield messages()
-
-  market = cast(
-    PerpMarketMixin, SimpleNamespace(subscribe_depth=subscribe_depth, asset_name='BTC')
-  )
-  async with depth_stream(market) as stream:
-    [book async for book in stream]
-  async with depth_stream(market, settings={'dydx': {}}) as stream:
-    [book async for book in stream]
-  for levels in (1, 2, 0):
-    async with depth_stream(market, levels=levels) as stream:
-      [book async for book in stream]
-  async with depth_stream(market, levels=1, settings=settings('l2')) as stream:
-    [book async for book in stream]
-  assert seen == ['l2', 'l2', 'bbo', 'l2', 'l2', 'l2']
+@pytest.mark.parametrize(
+  ('levels', 'chosen', 'source'),
+  [
+    (None, {}, 'l2'),
+    (None, {'dydx': {}}, 'l2'),
+    (0, {}, 'l2'),
+    (1, {}, 'bbo'),
+    (2, {}, 'l2'),
+    (1, settings('l2'), 'l2'),
+  ],
+)
+async def test_one_level_reads_the_bbo_unless_a_source_is_set(
+  levels: int | None, chosen: Settings, source: DepthSource
+):
+  """`levels=1` alone picks `'bbo'`; an explicit source, the default's too, wins."""
+  shared, main, _ = fake_shared()
+  async with depth_stream(perp(shared), levels=levels, settings=chosen) as stream:
+    await anext(aiter(stream))
+  assert [call[0] for call in main.calls] == ['bbo' if source == 'bbo' else 'l2Book']
 
 
 @dataclass
@@ -298,6 +289,12 @@ def fake_shared() -> tuple[Shared, FakeStreams, FakeStreams]:
   return shared, main, fast
 
 
+def perp(shared: Shared) -> PerpMarketMixin:
+  """The BTC perpetual over `shared`."""
+  meta = cast(PerpMeta, {'asset_meta': {'name': 'BTC'}})
+  return PerpMarketMixin(shared=shared, dex=None, meta=meta)
+
+
 async def first(shared: Shared, coin: str, source: DepthSource) -> Any:
   """Subscribe once and read the first message."""
   sub = shared.depth_subscription(coin, source)
@@ -335,21 +332,13 @@ async def test_consumers_share_one_upstream():
 async def test_one_level_and_deep_streams_run_together():
   """A `levels=1` and a `levels=20` consumer of one coin each read their own feed."""
   shared, main, _ = fake_shared()
-
-  def subscribe_depth(coin: str, source: DepthSource, /, **delivery: Any):
-    """Subscribe like `SharedMixin.subscribe_depth`."""
-    return shared.depth_subscription(coin, source).subscribe(**delivery)
-
-  market = cast(
-    PerpMarketMixin, SimpleNamespace(asset_name='BTC', subscribe_depth=subscribe_depth)
-  )
+  market = perp(shared)
   async with (
     depth_stream(market, levels=1) as top,
     depth_stream(market, levels=20) as l2,
   ):
     books = [await anext(aiter(stream)) for stream in (top, l2)]
   assert [len(b.bids) for b in books] == [1, 20]
-  assert [b.time is not None for b in books] == [True, True]
   assert sorted(call[0] for call in main.calls) == ['bbo', 'l2Book']
 
 

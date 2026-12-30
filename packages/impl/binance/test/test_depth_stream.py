@@ -37,7 +37,14 @@ def depth_push() -> dict[str, Any]:
 
 def ticker_push(scope: Scope, **fields: str) -> dict[str, Any]:
   """One `bookTicker` push; only perpetuals send times."""
-  push = {'u': 7, 's': 'BTCUSDT', 'b': '100', 'B': '1.5', 'a': '101', 'A': '2'}
+  push: dict[str, Any] = {
+    'u': 7,
+    's': 'BTCUSDT',
+    'b': '100',
+    'B': '1.5',
+    'a': '101',
+    'A': '2',
+  }
   times = {'E': TIME_MS + 5, 'T': TIME_MS} if scope == 'perp' else {}
   return push | times | fields
 
@@ -54,29 +61,22 @@ class Feeds:
   def install(self, monkeypatch: pytest.MonkeyPatch):
     """Route both exchanges' `partial_depth` and `book_ticker` to this fake."""
 
-    def partial_depth(
-      endpoint: object, symbol: str, *, keep_latest: bool = False, **_: Any
-    ) -> StreamManager:
-      """Replace the typed `partial_depth`."""
-      return self.subscribe('depth', depth_push(), keep_latest=keep_latest)
+    def patch(endpoint: type, method: str, feed: str, push: dict[str, Any]):
+      """Replace one typed stream method."""
 
-    monkeypatch.setattr(SpotPartialDepth, 'partial_depth', partial_depth)
-    monkeypatch.setattr(PerpPartialDepth, 'partial_depth', partial_depth)
-
-    def install_ticker(scope: Scope, endpoint: type):
-      """Replace one exchange's `book_ticker`."""
-
-      def book_ticker(
+      def stream(
         endpoint: object, symbol: str, *, keep_latest: bool = False, **_: Any
       ) -> StreamManager:
-        """Replace the typed `book_ticker`."""
-        push = ticker_push(scope, **self.ticker)
-        return self.subscribe('bookTicker', push, keep_latest=keep_latest)
+        """Subscribe to the fake feed."""
+        return self.subscribe(feed, push, keep_latest=keep_latest)
 
-      monkeypatch.setattr(endpoint, 'book_ticker', book_ticker)
+      monkeypatch.setattr(endpoint, method, stream)
 
-    install_ticker('spot', SpotBookTicker)
-    install_ticker('perp', PerpBookTicker)
+    patch(SpotPartialDepth, 'partial_depth', 'depth', depth_push())
+    patch(PerpPartialDepth, 'partial_depth', 'depth', depth_push())
+    spot, perp = (ticker_push(scope, **self.ticker) for scope in ('spot', 'perp'))
+    patch(SpotBookTicker, 'book_ticker', 'bookTicker', spot)
+    patch(PerpBookTicker, 'book_ticker', 'bookTicker', perp)
 
   def subscribe(
     self, feed: str, push: dict[str, Any], *, keep_latest: bool

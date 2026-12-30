@@ -18,11 +18,11 @@ from tribulnation.sdk.core import skipped
 Scope = Literal['spot', 'linear']
 
 
-def push(kind: str, *bids: tuple[int, str], ask: str = '1') -> dict[str, Any]:
+def push(*bids: tuple[int, str], ask: str = '1') -> dict[str, Any]:
   """One order book push: `(price, size)` bids, and one ask at 101."""
   levels = [(Decimal(price), Decimal(size)) for price, size in bids]
   asks = [(Decimal(101), Decimal(ask))] if ask else []
-  return {'type': kind, 's': 'BTCUSDT', 'b': levels, 'a': asks, 'u': 2, 'seq': 1}
+  return {'type': 'snapshot', 's': 'BTCUSDT', 'b': levels, 'a': asks, 'u': 2, 'seq': 1}
 
 
 class Feeds:
@@ -32,8 +32,8 @@ class Feeds:
     self.subscribed: list[str] = []
     self.unsubscribed: list[str] = []
     self.pushes: dict[int, list[dict[str, Any]]] = {
-      1: [push('snapshot', (100, '1')), push('snapshot', (99, '2'))],
-      50: [push('snapshot', *((100 - i, '1') for i in range(50)))],
+      1: [push((100, '1')), push((99, '2'))],
+      50: [push(*((100 - i, '1') for i in range(50)))],
     }
     self.install('spot', SpotOrderbook, monkeypatch)
     self.install('linear', LinearOrderbook, monkeypatch)
@@ -114,7 +114,7 @@ async def test_one_level_keeps_only_the_latest(monkeypatch: pytest.MonkeyPatch):
 async def test_one_level_empty_side(monkeypatch: pytest.MonkeyPatch):
   """A side Bybit sends empty is empty."""
   feeds = Feeds(monkeypatch)
-  feeds.pushes[1] = [push('snapshot', (100, '1'), ask='')]
+  feeds.pushes[1] = [push((100, '1'), ask='')]
   async with market('linear').depth_stream(levels=1) as books:
     book = await anext(aiter(books))
   assert len(book.bids) == 1 and book.asks == []

@@ -137,8 +137,7 @@ async def depth_stream(
   stream's `skipped` counts the books this consumer never saw.
 
   Args:
-    levels: Keep at most this many levels per side; `1` selects `'bbo'` when no source
-      is set.
+    levels: Keep at most this many levels per side.
     queue_size: Books buffered for this subscriber.
     overflow: What to do when the buffer is full.
     settings: Venue settings; `hyperliquid.depth_source` selects the feed.
