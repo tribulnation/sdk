@@ -1,4 +1,4 @@
-"""Bybit streams `orderbook.1` at one level and the 50-level feed otherwise, and times every book."""
+"""Bybit streams `orderbook.1` at one level, the 200-level feed above 50 and the 50-level one otherwise, and times every book."""
 
 import asyncio
 from datetime import datetime, timedelta, timezone
@@ -50,6 +50,7 @@ class Feeds:
     self.pushes: dict[int, list[dict[str, Any]]] = {
       1: [push((100, '1')), push((99, '2'))],
       50: [push(*((100 - i, '1') for i in range(50)))],
+      200: [push(*((1000 - i, '1') for i in range(200)))],
     }
     self.install('spot', SpotOrderbook, monkeypatch)
     self.install('linear', LinearOrderbook, monkeypatch)
@@ -92,18 +93,33 @@ def market(scope: Scope) -> SpotMarket | PerpMarket:
 
 
 @pytest.mark.parametrize('scope', ['spot', 'linear'])
-@pytest.mark.parametrize(('levels', 'depth'), [(1, 1), (2, 50), (None, 50), (0, 50)])
-async def test_one_level_reads_the_one_level_feed(
-  scope: Scope, levels: int | None, depth: int, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+  ('levels', 'depth', 'served'),
+  [
+    (1, 1, 1),
+    (2, 50, 2),
+    (50, 50, 50),
+    (51, 200, 51),
+    (10**6, 200, 200),
+    (None, 50, 50),
+    (0, 50, 0),
+  ],
+)
+async def test_levels_choose_the_feed(
+  scope: Scope,
+  levels: int | None,
+  depth: int,
+  served: int,
+  monkeypatch: pytest.MonkeyPatch,
 ):
-  """`levels=1` subscribes to `orderbook.1`; every other value to `orderbook.50`."""
+  """One level reads `orderbook.1`, more than 50 `orderbook.200`, the rest `orderbook.50`."""
   feeds = Feeds(monkeypatch)
   async with market(scope).depth_stream(levels=levels) as books:
     book = await anext(aiter(books))
   assert (
     feeds.subscribed == feeds.unsubscribed == [f'{scope}:orderbook.{depth}.BTCUSDT']
   )
-  assert len(book.bids) == (50 if levels is None else levels)
+  assert len(book.bids) == served
   assert book.time == (PUSHED if levels == 1 else MATCHED)
 
 

@@ -20,12 +20,20 @@ async def depth_stream(
 ) -> AsyncGenerator[AsyncIterable[Book]]:
   """Subscribe to this market's order book.
 
-  The shared subscription runs at full depth, up to 1000 levels a side, for every
-  consumer of this symbol; `levels` trims each delivered book. It is 200 when omitted:
-  Bitget pushes a busy book 20 times a second, and copying all its levels each time took
-  most of a CPU core at 30 markets.
+  `levels=1` reads Bitget's best bid and ask, up to 50 its 50 levels, sent every 20 ms, and
+  more the full depth of up to 1000 levels, every 50 ms. Consumers of one symbol and channel
+  share a subscription; `levels` trims each delivered book. It is 200 when omitted: copying
+  all 1000 levels each time took most of a CPU core at 30 markets.
   """
-  async with self.subscribe_depth(queue_size=queue_size, overflow=overflow) as stream:
+  if levels == 1:
+    depth = '1'
+  elif levels is not None and levels <= 50:
+    depth = '50'
+  else:
+    depth = ''
+  async with self.subscribe_depth(
+    depth=depth, queue_size=queue_size, overflow=overflow
+  ) as stream:
     yield detached_books(stream, 200 if levels is None else levels)
 
 

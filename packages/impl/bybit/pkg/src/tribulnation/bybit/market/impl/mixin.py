@@ -37,9 +37,6 @@ from .parse import Category, parse_book
 Depth = Literal[1, 50, 200]
 """Order book depths every category this package covers supports."""
 
-DEFAULT_DEPTH: Depth = 50
-"""Depth of the shared order book subscription for any `levels` but 1."""
-
 INSTRUMENTS_PAGE = 1000
 """Rows per `market.instruments_paged` page; Bybit's documented maximum."""
 

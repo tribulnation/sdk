@@ -4,7 +4,7 @@ reads that serve several markets."""
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from typing_extensions import Awaitable, Callable, Mapping, Sequence, TypeVar
+from typing_extensions import Awaitable, Callable, Literal, Mapping, Sequence, TypeVar
 from typed_gate import Gate
 from typed_gate.futures.schemas import Contract, FuturesAccount, FuturesOrder, Position
 from typed_gate.spot.accounts import SpotAccount
@@ -18,6 +18,9 @@ from .errors import NO_ACCOUNT, error_code
 from .parse import Fill
 
 T = TypeVar('T')
+
+BookLevel = Literal[50, 400]
+"""Levels per side of Gate's channels of books."""
 
 LISTING_TTL = timedelta(hours=1)
 """How long the lists of markets are reused."""
@@ -49,10 +52,10 @@ class Cache:
   """Root SDK account key; `None` when built directly, reporting the venue ID instead."""
   reads: SharedReads = field(default_factory=SharedReads)
   """Reads shared between markets and concurrent callers."""
-  books: dict[str, Subscription[Book]] = field(
-    default_factory=dict[str, Subscription[Book]]
+  books: dict[tuple[str, BookLevel], Subscription[Book]] = field(
+    default_factory=dict[tuple[str, BookLevel], Subscription[Book]]
   )
-  """One upstream book per market, by full market ID."""
+  """One upstream book per market and channel, by full market ID and levels per side."""
   quotes: dict[str, Subscription[Book]] = field(
     default_factory=dict[str, Subscription[Book]]
   )

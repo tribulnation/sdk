@@ -494,11 +494,6 @@ class NativeMarket(Public, Market):
   CANDLE_INTERVALS: ClassVar[frozenset[CandleInterval]] = frozenset(
     ('1m', '5m', '15m', '1h', '4h', '1d')
   )
-  ESTIMATE_FEEDS = (
-    {'levels': 1},
-    {'settings': {'aster': {'depth_source': 'fast'}}},
-    {'settings': {'aster': {'depth_source': 'depth'}}},
-  )
 
   @property
   @abstractmethod
@@ -607,9 +602,7 @@ class NativeMarket(Public, Market):
     """
     if levels is not None and levels < 1:
       raise ValueError('levels must be at least 1')
-    source, served = book_feed(
-      self.scope, depth_source(settings, levels=levels), levels
-    )
+    source, served = book_feed(depth_source(settings, levels=levels), levels)
     tier = depth_tier(served)
     return self.shared.stream(
       self.shared.books,

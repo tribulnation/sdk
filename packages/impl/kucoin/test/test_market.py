@@ -326,7 +326,7 @@ async def test_stream_fans_out_once_and_unsubscribes_after_last_reader():
 
   connect = AsyncMock(return_value=Stream())
   shared = shared_client(
-    streams=SimpleNamespace(futures_public=SimpleNamespace(orderbook_level5=connect))
+    streams=SimpleNamespace(futures_public=SimpleNamespace(orderbook_level50=connect))
   )
   a = LinearPerpMarket(shared=shared, symbol='XBTUSDTM', contract_multiplier=D('.001'))
   b = LinearPerpMarket(shared=shared, symbol='XBTUSDTM', contract_multiplier=D('.001'))
@@ -343,8 +343,8 @@ async def test_stream_fans_out_once_and_unsubscribes_after_last_reader():
   Stream.unsubscribe.assert_awaited_once()
 
 
-async def test_stream_above_five_levels_serves_the_five_level_feed():
-  """`levels` above the stream's five-level maximum serves the five-level snapshot."""
+async def test_stream_above_50_levels_serves_the_50_level_feed():
+  """`levels` above the stream's 50-level maximum serves the 50-level snapshot."""
   queue: asyncio.Queue[dict[str, object]] = asyncio.Queue()
 
   async def iterate() -> AsyncIterator[dict[str, object]]:
@@ -363,21 +363,21 @@ async def test_stream_above_five_levels_serves_the_five_level_feed():
 
   connect = AsyncMock(return_value=Stream())
   shared = shared_client(
-    streams=SimpleNamespace(futures_public=SimpleNamespace(orderbook_level5=connect))
+    streams=SimpleNamespace(futures_public=SimpleNamespace(orderbook_level50=connect))
   )
   market = LinearPerpMarket(
     shared=shared, symbol='XBTUSDTM', contract_multiplier=D('.001')
   )
-  async with market.depth_stream(levels=50) as books:
+  async with market.depth_stream(levels=51) as books:
     queue.put_nowait(
       {
-        'bids': [(D(99 - i), 1) for i in range(5)],
-        'asks': [(D(101 + i), 1) for i in range(5)],
+        'bids': [(D(99 - i), 1) for i in range(50)],
+        'asks': [(D(101 + i), 1) for i in range(50)],
         'timestamp': NOW,
       }
     )
     book = await asyncio.wait_for(anext(aiter(books)), 1)
-  assert len(book.bids) == len(book.asks) == 5
+  assert len(book.bids) == len(book.asks) == 50
   with pytest.raises(ValueError):
     async with market.depth_stream(levels=0):
       pass

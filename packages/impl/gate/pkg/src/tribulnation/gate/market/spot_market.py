@@ -34,7 +34,7 @@ from tribulnation.gate.core import wrap_exceptions
 from .impl import account, history, parse, trading
 from .impl.errors import GONE, NO_ORDER, translated
 from .impl.market import FEES_TTL, GateTradingMarket, check_levels
-from .impl.mixin import LISTING_TTL, find
+from .impl.mixin import LISTING_TTL, BookLevel, find
 from .impl.orders import gate_settings, native_order, spot_request
 from .impl.rules import spot_rules
 from .impl.streams import merged_books, quotes, spot_fills
@@ -98,10 +98,10 @@ class GateSpotMarket(GateTradingMarket, SpotMarket):
 
   @wrap_exceptions
   async def open_book(
-    self,
+    self, level: BookLevel
   ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
     """Open the pair's channel of books."""
-    stream = await self.client.streams.spot.obu(self.symbol, level=400)
+    stream = await self.client.streams.spot.obu(self.symbol, level=level)
     return merged_books(stream, UNIT), stream.unsubscribe
 
   @wrap_exceptions

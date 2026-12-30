@@ -76,11 +76,15 @@ CONTRACT: dict[str, Any] = {
 """The BTCUSDT contract row, narrowed to the fields the mapping reads."""
 
 
+NOW = datetime(2026, 12, 30, tzinfo=timezone.utc)
+
+
 def test_a_spot_book_keeps_the_venue_digits():
   """Spot levels arrive as decimal strings and must survive untouched."""
   book = parse_book(
     [(Decimal('78405'), Decimal('0.0199830000000000'))],
     [(Decimal('78406'), Decimal('1'))],
+    time=NOW,
   )
   assert book.bids[0].qty == Decimal('0.0199830000000000')
   assert str(book.bids[0].qty) == '0.0199830000000000'
@@ -89,7 +93,7 @@ def test_a_spot_book_keeps_the_venue_digits():
 def test_a_requested_book_converts_floats_through_their_repr():
   """Requested levels arrive as JSON numbers; `Decimal(float)` would expand the binary
   fraction (`78381.6` -> `78381.600000000005820766...`), so the repr is what's kept."""
-  book = parse_book([(78381.5, 0.0205)], [(78381.6, 0.0205)])
+  book = parse_book([(78381.5, 0.0205)], [(78381.6, 0.0205)], time=NOW)
   assert book.best_ask.price == Decimal('78381.6')
   assert str(book.best_ask.price) == '78381.6'
   assert book.best_bid.qty == Decimal('0.0205')
@@ -97,7 +101,7 @@ def test_a_requested_book_converts_floats_through_their_repr():
 
 def test_a_book_is_sorted_best_first_whatever_the_wire_order():
   """`Book` sorts on construction, so an unordered push cannot invert the spread."""
-  book = parse_book([(1, 1), (3, 1), (2, 1)], [(6, 1), (4, 1), (5, 1)])
+  book = parse_book([(1, 1), (3, 1), (2, 1)], [(6, 1), (4, 1), (5, 1)], time=NOW)
   assert [e.price for e in book.bids] == [3, 2, 1]
   assert [e.price for e in book.asks] == [4, 5, 6]
 

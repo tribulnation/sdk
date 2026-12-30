@@ -1,4 +1,4 @@
-"""KuCoin streams its best bid/offer feeds at one level, and five levels otherwise."""
+"""KuCoin streams its best bid/offer feeds at one level, and 50 levels otherwise."""
 
 import asyncio
 from datetime import datetime, timezone
@@ -38,9 +38,9 @@ def perp_quote(bid: int, bid_size: int = 2) -> dict[str, Any]:
   }
 
 
-FIVE: dict[str, Any] = {
-  'bids': [(D(99 - i), 2) for i in range(5)],
-  'asks': [(D(101 + i), 3) for i in range(5)],
+DEEP: dict[str, Any] = {
+  'bids': [(D(99 - i), 2) for i in range(50)],
+  'asks': [(D(101 + i), 3) for i in range(50)],
   'timestamp': TIME,
 }
 
@@ -54,7 +54,7 @@ class Feeds:
     best = 'orderbook_level1' if scope == 'spot' else 'ticker_v2'
     feeds = {
       best: self.feed('best', quotes),
-      'orderbook_level5': self.feed('five', [FIVE]),
+      'orderbook_level50': self.feed('deep', [DEEP]),
     }
     group = 'spot_margin_public' if scope == 'spot' else 'futures_public'
     streams = SimpleNamespace(**{group: SimpleNamespace(**feeds)})
@@ -93,7 +93,7 @@ class Feeds:
   ('scope', 'quote'), [('spot', spot_quote), ('perp', perp_quote)]
 )
 @pytest.mark.parametrize(
-  ('levels', 'feed'), [(1, 'best'), (2, 'five'), (None, 'five'), (50, 'five')]
+  ('levels', 'feed'), [(1, 'best'), (2, 'deep'), (None, 'deep'), (500, 'deep')]
 )
 async def test_one_level_reads_the_best_quote(
   scope: Scope, quote: Any, levels: int | None, feed: str
@@ -103,7 +103,7 @@ async def test_one_level_reads_the_best_quote(
   async with asyncio.timeout(2), feeds.market.depth_stream(levels=levels) as books:
     book = await anext(aiter(books))
   assert [name for name, _ in feeds.subscribed] == [feed]
-  assert len(book.bids) == len(book.asks) == min(levels or 5, 5)
+  assert len(book.bids) == len(book.asks) == min(levels or 50, 50)
   unit = 1 if scope == 'spot' else D('.001')
   assert (book.bids[0].price, book.bids[0].qty) == (99, 2 * unit)
   assert (book.asks[0].price, book.asks[0].qty) == (101, 3 * unit)
@@ -127,7 +127,7 @@ async def test_an_empty_side_has_no_entry(scope: Scope, quote: Any):
 @pytest.mark.parametrize(
   ('scope', 'quote'), [('spot', spot_quote), ('perp', perp_quote)]
 )
-async def test_one_level_runs_beside_five(scope: Scope, quote: Any):
+async def test_one_level_runs_beside_the_deep_feed(scope: Scope, quote: Any):
   """Two readers of one level share an upstream of their own, and get the newest."""
   feeds = Feeds(scope, quote(97), quote(98), quote(99))
   market = feeds.market
@@ -142,6 +142,6 @@ async def test_one_level_runs_beside_five(scope: Scope, quote: Any):
         assert (await anext(aiter(stream))).bids[0].price == 99
         assert skipped(stream) == 2
     assert feeds.unsubscribed == []
-    assert len((await anext(aiter(deep))).bids) == 5
-  assert [name for name, _ in feeds.subscribed] == ['five', 'best']
+    assert len((await anext(aiter(deep))).bids) == 50
+  assert [name for name, _ in feeds.subscribed] == ['deep', 'best']
   assert sorted(feeds.unsubscribed) == sorted(feeds.subscribed)
