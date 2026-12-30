@@ -1,4 +1,4 @@
-"""Bybit streams `orderbook.1` at one level and the 50-level feed otherwise."""
+"""Bybit streams `orderbook.1` at one level and the 50-level feed otherwise, and times every book."""
 
 import asyncio
 from datetime import datetime, timedelta, timezone
@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 from typed_bybit import Bybit
 from typed_bybit.linear.orderbook import Orderbook as LinearOrderbook
+from typed_bybit.market.orderbook import OrderbookEndpoint
 from typed_bybit.spot.orderbook import Orderbook as SpotOrderbook
 from typed_core.util import Stream, StreamManager
 from typing_extensions import Any, AsyncIterator, Literal
@@ -104,6 +105,22 @@ async def test_one_level_reads_the_one_level_feed(
   )
   assert len(book.bids) == (50 if levels is None else levels)
   assert book.time == (PUSHED if levels == 1 else MATCHED)
+
+
+@pytest.mark.parametrize('scope', ['spot', 'linear'])
+@pytest.mark.parametrize('raw', [False, True])
+async def test_rest_books_have_the_snapshot_time(
+  scope: Scope, raw: bool, monkeypatch: pytest.MonkeyPatch
+):
+  """REST `depth` is timed by `ts`, decoded or, unvalidated, in milliseconds."""
+
+  async def orderbook(self_: object, *_: Any, **kwargs: Any) -> dict[str, Any]:
+    """Replace the typed `orderbook`."""
+    ts = int(PUSHED.timestamp() * 1000) if raw else PUSHED
+    return {**push((100, '1')), 'ts': ts}
+
+  monkeypatch.setattr(OrderbookEndpoint, 'orderbook', orderbook)
+  assert (await market(scope).depth()).time == PUSHED
 
 
 async def test_one_level_pushes_replace_each_other(monkeypatch: pytest.MonkeyPatch):
