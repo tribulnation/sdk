@@ -10,7 +10,7 @@ from .mixin import (
 )
 from tribulnation.hyperliquid.core import Settings
 
-from .depth import depth, depth_stream
+from .depth import FAST, depth, depth_stream
 from .orders import (
   cancel_all_after,
   open_orders,
@@ -47,6 +47,7 @@ from .leverage import (
 )
 
 __all__ = [
+  'FAST',
   'PerpMarketMixin',
   'PerpMeta',
   'PerpMixin',

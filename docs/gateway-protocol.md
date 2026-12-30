@@ -60,10 +60,11 @@ The remaining fields depend on the kind. Field order is not significant.
 1. **Calls.** The client sends a request with a fresh `id`. The gateway answers exactly
    once with the reply kind of the same `id`, or with `err`. Replies may arrive in any
    order.
-2. **Streams.** The client sends `depth_stream`, `estimated_depth_stream` or `trades_stream`
-   with a fresh `id`. The gateway sends `depth_data`, `estimated_depth_data` or
-   `trades_data` items with that `id` until the stream ends, then one `end`. The client stops a stream with `unsub` carrying the
-   stream's `id`; no `end` follows a cancelled stream.
+2. **Streams.** The client sends `depth_stream`, `estimated_depth_stream` or
+   `trades_stream` with a fresh `id`. The gateway sends `depth_data`,
+   `estimated_depth_data` or `trades_data` items with that `id` until the stream ends,
+   then one `end`. The client stops a stream with `unsub` carrying the stream's `id`; no
+   `end` follows a cancelled stream.
 3. **Requests the gateway cannot read.** A frame of an unknown kind or with invalid fields
    is answered with a `ValueError`: `end` when its `tag` ends in `_stream`, else `err`. A
    frame without a readable string `id` is logged and not answered. Gateways of SDK 5.3

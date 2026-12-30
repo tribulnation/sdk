@@ -29,8 +29,11 @@ from tribulnation.hyperliquid.market.impl.mixin import (
   PerpMarketMixin,
   PerpMeta,
   Shared,
+  SpotMeta,
   closing_fast_streams,
 )
+from tribulnation.hyperliquid.market.perps_market import PerpMarket
+from tribulnation.hyperliquid.market.spot_market import SpotMarket
 
 TIME_MS = 1791370594322
 TIME = datetime(2026, 10, 7, 10, 56, 34, 322000, tzinfo=timezone.utc)
@@ -473,3 +476,18 @@ async def test_skipped_reports_upstream_skips():
   async with depth_stream(cast(PerpMarketMixin, market)) as books:
     await anext(aiter(books))
     assert skipped(books) == 2
+
+
+@pytest.mark.parametrize('kind', ['perp', 'spot'])
+async def test_an_estimate_reads_the_two_fast_feeds(kind: str):
+  """`estimated_depth_stream` combines `'bbo'` and `'fast'`, never the slow `'l2'`."""
+  shared, main, fast = fake_shared()
+  meta = {'asset_meta': {'name': 'BTC'}}
+  if kind == 'perp':
+    market = PerpMarket(shared=shared, dex=None, meta=cast(PerpMeta, meta))
+  else:
+    market = SpotMarket(shared=shared, meta=cast(SpotMeta, meta))
+  async with market.estimated_depth_stream():
+    pass
+  assert [call[0] for call in main.calls] == ['bbo']
+  assert [(call[0], call[2].get('fast')) for call in fast.calls] == [('l2Book', True)]

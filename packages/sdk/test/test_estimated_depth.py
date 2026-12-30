@@ -360,6 +360,15 @@ async def test_a_failed_feed_ends_the_stream_and_a_new_one_starts_empty():
   assert side(depth.asks) == [('101', '1')]
 
 
+async def test_a_feed_that_ends_ends_the_stream():
+  """The reader is not left waiting on the other feeds."""
+  market = FeedsMarket()
+  async with market.estimated_depth_stream() as depths:
+    market.feeds['fast'].close()
+    async with asyncio.timeout(1):
+      assert [depth async for depth in depths] == []
+
+
 async def test_a_feed_that_cannot_open_closes_the_others():
   """The failure leaves the `async with`, and no feed stays open."""
 

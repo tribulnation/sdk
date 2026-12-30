@@ -5,7 +5,8 @@ Added:
 1. **`market.estimated_depth_stream()`** combines a market's order book feeds into a `Depth`:
    what a size would cost now, and how old that answer is
    ([Streaming](../../docs/market/streaming.md#estimating-what-a-size-costs-now)). Through a
-   gateway, upgrade the gateway first.
+   gateway, upgrade the gateway first: one of SDK 5.3 or earlier ignores the request, and
+   the stream stays silent without an error.
 
 Changed:
 

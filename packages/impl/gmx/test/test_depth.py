@@ -125,3 +125,10 @@ async def test_leaving_the_client_ends_its_books(venue: Venue):
     await best_ask(books)
   await stream.__aexit__(None, None, None)
   assert venue.connects == 1
+
+
+async def test_indicative_prices_are_not_estimated(eth: GMXPerpMarket):
+  """Nobody's orders rest at the book's prices."""
+  with pytest.raises(NotImplementedError, match='indicative'):
+    async with eth.estimated_depth_stream():
+      pass

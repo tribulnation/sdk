@@ -135,6 +135,7 @@ def rules() -> Rules:
 @dataclass
 class MockMarket(PerpMarket):
   state: MockState
+  ESTIMATE_FEEDS = ({'levels': 1}, {})
 
   @property
   def venue_id(self) -> VenueId:
@@ -549,7 +550,8 @@ async def test_depth_stream_clean_completion(
 async def test_estimated_depth_stream_is_combined_by_the_gateway(
   sdk: ProxySDK, mock_state: MockState
 ) -> None:
-  """The estimate arrives as a `Depth`, and leaving it frees the gateway's feeds."""
+  """The estimate arrives as a `Depth`, from both of the gateway-side market's feeds, which
+  the client doesn't know of. Leaving it frees them."""
   now = datetime.now(timezone.utc)
   mock_state.depth_stream_items = [replace(book('100'), time=now)]
   mock_state.depth_stream_wait = True
@@ -563,7 +565,7 @@ async def test_estimated_depth_stream_is_combined_by_the_gateway(
   assert depth.as_of == now
   assert depth.buy_price(qty=depth.asks[0].qty) == 101
   async with asyncio.timeout(1):
-    while not mock_state.depth_stream_unsubscribed:
+    while mock_state.depth_stream_unsubscribed < 2:
       await asyncio.sleep(0)
 
 

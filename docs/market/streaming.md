@@ -185,7 +185,7 @@ shifted to the freshest best price. It takes no parameters: the venue declares i
 | Aster spot | `'bbo'`, `'fast'`, `'depth'` | **grows**: every feed pushes only on change | 44 s |
 | Lighter | `'bbo'`, `'order_book'` | **grows**: both feeds push only on change | 73 s |
 | Binance USD-M | `bookTicker`, 20 levels | **grows**: both feeds push only on change | 16 s |
-| Binance spot | `bookTicker`, 20 levels | **grows**: both feeds push only on change | 61 s |
+| Binance spot | `bookTicker`, 20 levels | **grows**: both feeds push only on change | 28 s |
 | Bybit | 1 level, 50 levels | **grows**: the 50 levels push only on change | 59 s |
 | Others | the default feed | depends on that feed | not measured |
 
@@ -197,12 +197,15 @@ shifted to the freshest best price. It takes no parameters: the venue declares i
 - **The first estimate waits for the first push of any feed.** Aster's and Binance's feeds may
   send nothing on subscribe: 5 of Aster's 6 quietest spot pairs gave no estimate in that
   minute, and one Binance contract took 48 s.
-- **On Bybit and Binance spot, the order and the `age` go by arrival**: their books carry no
-  exchange time. The age leaves out the network delay, and a feed that lags can replace a
-  newer one. Elsewhere, exchange time decides.
+- **Books without an exchange time** (`Book.time` is `None`) are dated by their arrival, so
+  `age` leaves out the network delay: Bybit, Binance spot, dYdX, Kraken spot, MEXC and Bitget,
+  among others. If one of several feeds sends none, all are ordered by arrival, and a feed
+  that lags can replace a newer one: always on Bybit and Binance spot, and on Aster spot when
+  a `bookTicker` push omits its time.
 - **On Binance, one connection takes each feed once.** A `depth_stream` and an
   `estimated_depth_stream` of the same market, or two of either, need separate SDK objects:
-  the second raises `RuntimeError` when both read the same feed.
+  the second raises `RuntimeError` when both read the same feed. Through a gateway they share
+  its connection whatever you do, and the error arrives as a plain `Exception`.
 - **The first estimates can be shallow**, until every feed has pushed.
 - **Hyperliquid holds 5 levels per side**, so larger sizes often have no price.
 - **Quantities can be late**: a level may still include an order just cancelled or filled,

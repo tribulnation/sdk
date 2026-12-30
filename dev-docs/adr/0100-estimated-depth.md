@@ -59,7 +59,6 @@ one short sample of a calm market.
    ([ADR 0099](0099-one-level-streams-read-the-bbo-feed.md)); one that declares none
    estimates from its default feed. An estimate is built when it is read, so a slow reader
    gets the newest and queues nothing.
-
 8. **Hyperliquid combines its best bid and ask and its 5 levels.** The 20-level feed stays
    available through `depth_stream`, but not here: it would set the age, at 8 s at the median
    and 19 s at most on healthy markets.
@@ -97,7 +96,7 @@ one short sample of a calm market.
    | Aster, 6 spot pairs | no | 44 s; 5 of the 6 pushed nothing at all |
    | Lighter, 6 perpetuals and 6 spot markets | no | 73 s, on a book already old when subscribed |
    | Binance, 5 USD-M contracts | no | 16 s |
-   | Binance, 3 spot pairs | no | 61 s, from arrival |
+   | Binance, 6 spot pairs | no | 28 s, from arrival; 1 of the 6 pushed nothing at all |
    | Bybit, 5 perpetuals and 5 spot pairs | the single level, every 3 s; the 50 levels, no | 59 s, from arrival |
 
    The age is reported as it is, and a reader sets its limit per venue. Hiding it behind the

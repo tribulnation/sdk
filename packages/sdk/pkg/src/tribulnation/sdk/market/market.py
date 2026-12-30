@@ -188,8 +188,8 @@ class Market(SDK):
     The best levels are the freshest feed's. Deeper ones come from older, deeper feeds,
     moved to meet the freshest best price. The first estimates may be shallow, until
     every feed has sent a book, and never use more than 100 levels per side of a feed.
-    Only the newest estimate is kept for a slow reader. If a
-    feed ends or fails, so does the stream, as `depth_stream` does.
+    Only the newest estimate is kept for a slow reader. If a feed ends or fails, so does
+    the stream, as `depth_stream` does.
 
     Raises:
       NotImplementedError: The market's depth is indicative.
