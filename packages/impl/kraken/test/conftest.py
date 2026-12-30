@@ -98,6 +98,7 @@ class FakeFutures:
   )
   sockets: set[ServerConnection] = field(default_factory=set[ServerConnection])
   fill_subscribers: set[ServerConnection] = field(default_factory=set[ServerConnection])
+  book_subscribers: set[ServerConnection] = field(default_factory=set[ServerConnection])
   ids: 'itertools.count[int]' = field(default_factory=lambda: itertools.count(1))
   loop: asyncio.AbstractEventLoop | None = None
   edit_refusal: str | None = None
@@ -383,29 +384,37 @@ class FakeFutures:
           self.fill_subscribers.add(ws)
         elif msg['event'] == 'subscribe' and msg['feed'] == 'book':
           product = msg['product_ids'][0]
+          if ws in self.book_subscribers:
+            # Kraken still sends the previous subscription's updates here.
+            await ws.send(json.dumps(self.book_update(product, 104, BOOK_UPDATES[0])))
+          self.book_subscribers.add(ws)
           await ws.send(
             json.dumps(
               {'event': 'subscribed', 'feed': 'book', 'product_ids': [product]}
             )
           )
           await ws.send(json.dumps(self.book_snapshot(product)))
-          for seq, (side, price, qty) in enumerate(BOOK_UPDATES, start=101):
-            await ws.send(
-              json.dumps(
-                {
-                  'feed': 'book',
-                  'product_id': product,
-                  'side': side,
-                  'seq': seq,
-                  'price': price,
-                  'qty': qty,
-                  'timestamp': 1700000000100 + seq,
-                }
-              )
-            )
+          for seq, update in enumerate(BOOK_UPDATES, start=101):
+            await ws.send(json.dumps(self.book_update(product, seq, update)))
     finally:
       self.sockets.discard(ws)
       self.fill_subscribers.discard(ws)
+      self.book_subscribers.discard(ws)
+
+  def book_update(
+    self, product: str, seq: int, update: tuple[str, float, float]
+  ) -> dict[str, Any]:
+    """One `book` frame: a level's new size."""
+    side, price, qty = update
+    return {
+      'feed': 'book',
+      'product_id': product,
+      'side': side,
+      'seq': seq,
+      'price': price,
+      'qty': qty,
+      'timestamp': 1700000000100 + seq,
+    }
 
   def book_snapshot(self, product: str) -> dict[str, Any]:
     """The `book_snapshot` frame."""
