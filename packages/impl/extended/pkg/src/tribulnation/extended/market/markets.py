@@ -79,8 +79,9 @@ class ExtendedPerpMarket(Public, PerpMarket):
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
     """Maintain the full book (indicative on an RFQ market) from the venue's snapshot,
-    100 ms deltas and minute snapshots; a `seq` gap fails the stream. Consumers of one
-    market share a single upstream subscription.
+    100 ms deltas and minute snapshots; a `seq` gap fails the stream. `levels=1`
+    reads the best bid and ask instead, sent up to every 10 ms. Consumers of one market
+    and feed share a single upstream subscription, each a connection of its own.
 
     Args:
       levels: Keep at most this many levels per side.

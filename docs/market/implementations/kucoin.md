@@ -78,6 +78,15 @@ that adds `hosts`, over a typed-kucoin release with host overrides.
   SDK side is always base units: rules, books, orders, positions and fills are
   converted, and an order that is not a whole number of contracts raises `ValueError`.
 
+## Depth streams
+
+- `depth_stream` serves up to 5 levels, sent every 100 ms. `levels=1` reads KuCoin's faster
+  feed of the best bid and offer instead: `level1` on spot, at most every 10 ms, and
+  `tickerV2` on perpetuals, in real time. Each is one subscription, shared by its readers.
+- **The feeds of `levels=1` send nothing on subscribe**, so the first book of a quiet market
+  can take minutes: read `depth(levels=1)` first if you need a quote at once.
+- `Book.time` is KuCoin's time of the push. REST `depth` books have none.
+
 ## Orders
 
 - `LIMIT` rests (GTC), `POST_ONLY` sets `postOnly`, and `MARKET` is an IOC limit at the

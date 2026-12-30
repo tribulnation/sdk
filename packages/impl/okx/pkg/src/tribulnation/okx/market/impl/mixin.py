@@ -42,6 +42,9 @@ ACCOUNT_INSTRUMENTS = 'account_instruments'
 """First part of the `SharedReads` key of the account's own instruments, with what is left
 of its limits: `(ACCOUNT_INSTRUMENTS, <type>)`."""
 
+BookChannel = Literal['books', 'bbo-tbt']
+"""OKX's channels of 400 levels, and of the best bid and ask."""
+
 
 @dataclass
 class Cache:
@@ -51,10 +54,10 @@ class Cache:
   """Root SDK account key; `None` when built directly, reporting the venue ID instead."""
   reads: SharedReads = field(default_factory=SharedReads)
   """Reads shared between markets and concurrent callers."""
-  books: dict[str, Subscription[Book]] = field(
-    default_factory=dict[str, Subscription[Book]]
+  books: dict[tuple[str, BookChannel], Subscription[Book]] = field(
+    default_factory=dict[tuple[str, BookChannel], Subscription[Book]]
   )
-  """One upstream book per instrument: the client refuses a second one."""
+  """One upstream per instrument and channel: the client refuses a second one."""
   orders: Subscription[OrderUpdate] | None = None
   """The account's one upstream of order events."""
 

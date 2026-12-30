@@ -64,7 +64,9 @@ async with KucoinMarket.new(public=True) as venue:
 - Perpetual support covers open linear contracts. Inverse and dated contracts are
   excluded. Quantities use base units, converted from contract lots where necessary.
 - REST depth accepts 1–100 levels (default 20); streams accept 1–5 (default 5).
-  Streams share an upstream and honor SDK queue/overflow settings.
+  `levels=1` streams read the faster best bid/offer feeds (`level1`, `tickerV2`), which
+  send nothing until the quote changes.
+  Streams share an upstream per feed and honor SDK queue/overflow settings.
 - Candles support `1m`, `5m`, `15m`, `1h`, `4h`, `1d`, require aware `[start, end)`
   bounds, and page by time at 1,500 spot/200 futures rows. Gaps remain gaps; historical
   availability differs by product and interval and does not guarantee an archive.

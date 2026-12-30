@@ -175,6 +175,9 @@ want a disclaimer accepted on OKX's site first. Candles keep the prices as they 
 - `depth` and `depth_stream` hold at most 400 levels a side: OKX's deeper `books-full`, at a
   lower rate limit, is not used. The stream sends changes every 100 ms, and all readers of a
   market share it.
+- `depth_stream(levels=1)` reads `bbo-tbt` instead: the best bid and ask on subscribe, then at
+  most every 10 ms when they change. Its `time` is the matching engine's. It is a subscription
+  of its own, shared by its readers.
 - `trades_stream` is one subscription for the whole account, shared by every market.
 - **Subscribe again on any SDK `Error`**, not only on `NetworkError`. A stream ends for all its
   readers when the connection drops, a message is lost, OKX closes the channel (`ApiError`),

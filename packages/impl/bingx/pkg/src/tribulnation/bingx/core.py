@@ -48,6 +48,8 @@ ExchangeId = Literal['spot', 'perp']
 """The exchanges that list markets. The same symbol can be on both."""
 BookLevels = Literal[5, 10, 20, 50, 100, 500, 1000]
 """The depths BingX serves a book at. Streams of perpetuals end at 100."""
+BookFeed = BookLevels | Literal[1]
+"""A depth, or 1 for the best bid/offer channel."""
 
 wrap_exceptions = exception_wrapper()
 
@@ -135,8 +137,8 @@ class Shared(SDK):
   """Root SDK account key; `None` when built directly, reporting `venue_id` instead."""
   reads: SharedReads = field(default_factory=SharedReads)
   """Reads shared between markets and concurrent callers."""
-  books: dict[tuple[ExchangeId, str, BookLevels], Subscription[Book]] = field(
-    default_factory=dict[tuple[ExchangeId, str, BookLevels], Subscription[Book]]
+  books: dict[tuple[ExchangeId, str, BookFeed], Subscription[Book]] = field(
+    default_factory=dict[tuple[ExchangeId, str, BookFeed], Subscription[Book]]
   )
   """One shared upstream book per market and depth."""
   leverage_reads: Paced = field(default_factory=Paced)

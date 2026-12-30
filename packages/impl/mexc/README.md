@@ -26,6 +26,9 @@ prices, next funding, funding-rate history and `perp_stats`. Native symbols such
 `BTC_USDT` are preserved. Perpetual streams, rules and private/trading methods remain
 unimplemented; discovering public futures does not enable futures account access.
 
+Spot `depth_stream` keeps the full book; at `levels=1` it reads MEXC's faster best
+bid/offer feed instead, whose first book waits for the next change.
+
 Volumes and open interest are converted from contracts to base units with the
 contract's `contractSize`. Bulk `perp_stats` does not invent a funding interval or
 settlement timestamp missing from the ticker response: use `next_funding()` for

@@ -86,6 +86,9 @@ variable, fails when the account loads.
 
 - `depth` and `depth_stream` hold at most 10 levels a side. Every stream message is a whole
   book, and consumers of one market share one subscription.
+- `depth_stream(levels=1)` reads the `bbo` channel instead, sent on every change of the best
+  bid or ask, ahead of the book channel. It sends nothing on subscribe: on a quiet market the
+  first book can take tens of seconds or more, where the book channel sends one at once.
 - Tickers carry only the 24h quote volume: Pacifica publishes no last price, bid or ask in
   bulk. Use `depth` for the top of the book.
 - Pacifica counts both sides of each trade and position. Candle volume, 24h volume and open

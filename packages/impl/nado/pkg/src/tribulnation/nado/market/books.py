@@ -1,11 +1,13 @@
-"""Order books: REST snapshots of up to 100 levels per side, and one shared stream per
-product maintaining the book from a snapshot and the `book_depth` diffs."""
+"""Order books: REST snapshots of up to 100 levels per side, and two shared streams per
+product: the book maintained from a snapshot and the `book_depth` diffs, and the best bid
+and offer."""
 
 from contextlib import asynccontextmanager
 from datetime import datetime
 
 from typing_extensions import AsyncIterator, Sequence
 from typed_nado.gateway.market_liquidity import MarketLiquidity
+from typed_nado.streams.best_bid_offer import BestBidOfferEvent
 from typed_nado.streams.book_depth import BookDepthEvent
 from tribulnation.sdk.core import NetworkError, OverflowPolicy, Subscription
 from tribulnation.sdk.market import Book, detached_books
@@ -25,6 +27,20 @@ def parse_book(raw: MarketLiquidity) -> Book:
   """A snapshot, timed by its `timestamp`."""
   return Book(
     bids=entries(raw['bids']), asks=entries(raw['asks']), time=raw['timestamp']
+  )
+
+
+def parse_quote(event: BestBidOfferEvent) -> Book:
+  """A `best_bid_offer` push as a one-level book, timed by the change.
+
+  A side with quantity 0 is empty, whatever its price: Nado sends a huge ask price then.
+  """
+  bids = entries([(event['bid_price'], event['bid_qty'])])
+  asks = entries([(event['ask_price'], event['ask_qty'])])
+  return Book(
+    bids=[e for e in bids if e.qty > 0],
+    asks=[e for e in asks if e.qty > 0],
+    time=event['timestamp'],
   )
 
 
@@ -113,6 +129,27 @@ def subscription(shared: Shared, product_id: int) -> Subscription[Book]:
   return shared.books[product_id]
 
 
+def quote_subscription(shared: Shared, product_id: int) -> Subscription[Book]:
+  """One `best_bid_offer` upstream per product; it sends nothing until the first change."""
+  if product_id not in shared.quotes:
+
+    @wrap_exceptions
+    async def connect() -> Subscription.Context[Book]:
+      """Subscribe on the client's connection."""
+      stream = await shared.client.streams.best_bid_offer(product_id)
+
+      @wrap_exceptions
+      async def books() -> AsyncIterator[Book]:
+        """Every push is the whole best bid and offer."""
+        async for event in stream:
+          yield parse_quote(event)
+
+      return Subscription.Context(books(), wrap_exceptions(stream.unsubscribe))
+
+    shared.quotes[product_id] = Subscription(connect)
+  return shared.quotes[product_id]
+
+
 @asynccontextmanager
 async def depth_stream(
   shared: Shared,
@@ -122,7 +159,9 @@ async def depth_stream(
   queue_size: int = 1,
   overflow: OverflowPolicy = 'latest',
 ):
-  """Fan out the shared book; each subscriber gets its own copy, trimmed to `levels`.
+  """Fan out a shared book; each subscriber gets its own copy, trimmed to `levels`.
+
+  `levels=1` reads `best_bid_offer`, any other `levels` the book kept from the diffs.
 
   Args:
     shared: The owner of the client and its fan-outs.
@@ -131,6 +170,9 @@ async def depth_stream(
     queue_size: Books buffered for this subscriber.
     overflow: What to do when the buffer is full.
   """
-  upstream = subscription(shared, product_id)
+  if levels == 1:
+    upstream = quote_subscription(shared, product_id)
+  else:
+    upstream = subscription(shared, product_id)
   async with upstream.subscribe(queue_size=queue_size, overflow=overflow) as stream:
     yield detached_books(stream, levels)

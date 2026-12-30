@@ -4,7 +4,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from typing_extensions import Iterable
+from typing_extensions import Iterable, Literal, TypedDict
+from typed_gate.core import TimestampMillis
 from typed_gate.futures.candlesticks import FuturesCandlestick
 from typed_gate.futures.my_trades_timerange import MyFuturesTradeTimeRange
 from typed_gate.futures.schemas import Contract, FuturesOrder
@@ -47,6 +48,41 @@ def book(
     bids=[Book.Entry(price, qty * size) for price, qty in bids],
     asks=[Book.Entry(price, qty * size) for price, qty in asks],
     time=time,
+  )
+
+
+Number = Decimal | Literal['']
+"""A number, or the empty string Gate sends for none."""
+
+
+class Quote(TypedDict):
+  """A best bid and ask. An empty side has empty strings, or a size of 0."""
+
+  b: Number
+  B: Number
+  a: Number
+  A: Number
+  t: TimestampMillis
+
+
+class QuoteMessage(TypedDict):
+  """A message of the channel of the best bid and ask, of a pair or a contract."""
+
+  result: Quote
+
+
+def side(price: Number, qty: Number) -> list[tuple[Decimal, Decimal]]:
+  """One side of a best bid and ask, empty when Gate sends an empty string or 0."""
+  return [(price, qty)] if price and qty else []
+
+
+def quote(row: Quote, size: Decimal) -> Book:
+  """A best bid and ask, as a book of one level."""
+  return book(
+    bids=side(row['b'], row['B']),
+    asks=side(row['a'], row['A']),
+    time=row['t'],
+    size=size,
   )
 
 

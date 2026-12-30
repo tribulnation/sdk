@@ -49,6 +49,10 @@ accounts and API keys.
 
 - `depth` and `depth_stream` hold at most 100 levels a side. Every stream message is a whole
   book, and consumers of one market share one subscription.
+- `depth_stream(levels=1)` reads the top-of-book channel (`topOfBooksPerps`) instead, sent on
+  subscribe and on every change of the best bid or ask, where books come every 250 ms. Its
+  `Book.time` is the last change, so on a quiet market it is old, even in the first book: that
+  means unchanged, not late. A deeper stream's `time` moves with every message.
 - `tickers` come from one request, with 24h base and quote volume and without
   the sizes at the best prices. A `last`, `bid` or `ask` is `None` when there is none.
 - `rules().fees` is the lowest tier of the fee schedule, `None` while Ondo Perps

@@ -1,5 +1,7 @@
-"""REST depth, and the book maintained from stream snapshots and deltas."""
+"""REST depth, the book maintained from stream snapshots and deltas, and the best bid and
+ask of one-level streams."""
 
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -12,7 +14,7 @@ from typed_extended import Extended
 from tribulnation.extended.core import Shared
 from tribulnation.extended.market import books
 from tribulnation.extended.market.markets import ExtendedPerpMarket
-from tribulnation.sdk.core import MissingData, NetworkError
+from tribulnation.sdk.core import MissingData, NetworkError, skipped
 from tribulnation.sdk.market import Book
 
 T0 = datetime(2026, 10, 22, 12, tzinfo=timezone.utc)
@@ -205,6 +207,81 @@ async def test_rfq_streams_maintain_the_indicative_book(shared: Shared):
   async with market.depth_stream(levels=1) as updates:
     book = await anext(aiter(updates))
   assert [(e.price, e.qty) for e in book.bids] == [(Decimal('0.12'), Decimal('5'))]
+
+
+class Feeds:
+  """Both `orderbooks` feeds of the client, recording the depth of each connection."""
+
+  def __init__(self, shared: Shared, *tops: dict[str, Any]):
+    self.opened: list[tuple[str, str | None]] = []
+    bids = [level(str(100 - i), '1') for i in range(5)]
+    asks = [level(str(101 + i), '1') for i in range(5)]
+    deep = [frame('SNAPSHOT', 1, bids, asks)]
+
+    def orderbooks(market: str, *, depth: str | None = None) -> Manager:
+      """Open a connection."""
+      self.opened.append((market, depth))
+      return Manager(Stream(list(tops) if depth == '1' else deep))
+
+    shared.client.streams.orderbooks = orderbooks  # type: ignore[method-assign]
+
+
+@pytest.mark.parametrize(
+  ('levels', 'depth', 'served'), [(1, '1', 1), (2, None, 2), (None, None, 5)]
+)
+async def test_one_level_reads_the_best_bid_and_ask(
+  shared: Shared, levels: int | None, depth: str | None, served: int
+):
+  """`levels=1` asks the venue for depth 1, anything else for the full book."""
+  feeds = Feeds(shared, snapshot(1, '100', '101'))
+  market = ExtendedPerpMarket(shared=shared, name='BTC-USD')
+  async with market.depth_stream(levels=levels) as updates:
+    book = await anext(aiter(updates))
+  assert feeds.opened == [('BTC-USD', depth)]
+  assert (book.best_bid.price, book.best_bid.qty) == (100, 1)
+  assert len(book.bids) == len(book.asks) == served
+  assert book.time == T0 + timedelta(seconds=1)
+
+
+async def test_one_level_snapshots_replace_each_other(shared: Shared):
+  """No old quote stays behind, and a missing or zero-size side is an empty list."""
+  Feeds(
+    shared,
+    snapshot(1, '100', '101'),
+    frame('SNAPSHOT', 2, [level('99', '3')], []),
+    frame('SNAPSHOT', 3, [level('0', '0')], [level('102', '4')]),
+  )
+  market = ExtendedPerpMarket(shared=shared, name='BTC-USD')
+  async with market.depth_stream(levels=1, queue_size=10, overflow='fail') as updates:
+    it = aiter(updates)
+    _, no_asks, no_bids = [await anext(it) for _ in range(3)]
+  assert no_asks.bids == [Book.Entry(Decimal(99), Decimal(3))] and no_asks.asks == []
+  assert no_bids.asks == [Book.Entry(Decimal(102), Decimal(4))] and no_bids.bids == []
+
+
+async def test_one_level_keeps_only_the_latest(shared: Shared):
+  """The default delivery skips an unread quote for a newer one, and counts it."""
+  Feeds(shared, snapshot(1, '100', '101'), snapshot(2, '99', '101'))
+  market = ExtendedPerpMarket(shared=shared, name='BTC-USD')
+  async with market.depth_stream(levels=1) as updates:
+    await asyncio.sleep(0.01)
+    book = await anext(aiter(updates))
+    assert skipped(updates) == 1
+  assert book.best_bid.price == 99
+
+
+async def test_both_feeds_run_together(shared: Shared):
+  """Two one-level consumers share a connection, beside a deeper one's."""
+  feeds = Feeds(shared, snapshot(1, '100', '101'))
+  market = ExtendedPerpMarket(shared=shared, name='BTC-USD')
+  async with (
+    market.depth_stream(levels=1) as top,
+    market.depth_stream(levels=1) as again,
+    market.depth_stream(levels=3) as deep,
+  ):
+    out = await asyncio.gather(*(anext(aiter(s)) for s in (top, again, deep)))
+  assert [len(book.bids) for book in out] == [1, 1, 3]
+  assert feeds.opened == [('BTC-USD', '1'), ('BTC-USD', None)]
 
 
 def test_snapshots_are_isolated_without_deep_copies():

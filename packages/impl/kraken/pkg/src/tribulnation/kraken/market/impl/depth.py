@@ -9,12 +9,16 @@ from tribulnation.sdk.market import Book, detached_books
 
 from typed_kraken.spot.market_data.depth import OrderBook
 from typed_kraken.streams.market_data.book import BookData, BookMessage
+from typed_kraken.streams.market_data.ticker import TickerMessage
 
 if TYPE_CHECKING:
   from .mixin import MarketMixin
 
 BookDepth = Literal[10, 25, 100, 500, 1000]
 """The only per-side depths the `book` channel serves."""
+
+BookFeed = BookDepth | Literal['bbo']
+"""A depth of the `book` channel, or the best bid and offer of the `ticker` channel."""
 
 BOOK_DEPTHS: tuple[BookDepth, ...] = (10, 25, 100, 500, 1000)
 
@@ -72,7 +76,25 @@ def parse_levels(data: BookData) -> Book:
       Book.Entry(price=Decimal(str(e['price'])), qty=Decimal(str(e['qty'])))
       for e in data['asks']
     ],
+    time=data['timestamp'],
   )
+
+
+def best(price: float, qty: float) -> list[Book.Entry]:
+  """One side of a `ticker` push; empty when its price or quantity is zero."""
+  entry = Book.Entry(price=Decimal(str(price)), qty=Decimal(str(qty)))
+  return [entry] if entry.price > 0 and entry.qty > 0 else []
+
+
+async def best_books(messages: AsyncIterable[TickerMessage]) -> AsyncIterator[Book]:
+  """Map each `ticker` push, a whole best bid and offer, onto a one-level book."""
+  async for message in messages:
+    for data in message['data']:
+      yield Book(
+        bids=best(data['bid'], data['bid_qty']),
+        asks=best(data['ask'], data['ask_qty']),
+        time=data['timestamp'],
+      )
 
 
 async def fold_books(messages: AsyncIterable[BookMessage]) -> AsyncIterator[Book]:
@@ -117,13 +139,14 @@ async def depth_stream(
 ):
   """Subscribe to the market order book.
 
-  The subscription is made at the smallest of Kraken's fixed depths holding
-  `levels` (see `book_depth`), and each book is then trimmed to `levels` when one
-  was given, so the SDK's arbitrary size is honoured exactly.
+  `levels=1` reads the `ticker` channel, pushed on every change of the best bid or
+  offer. Any other `levels` subscribes to `book` at the smallest of Kraken's fixed
+  depths holding it (see `book_depth`), and each book is then trimmed to `levels` when
+  one was given, so the SDK's arbitrary size is honoured exactly.
   """
-  depth = book_depth(levels)
-
   async with self.subscribe_depth(
-    depth, queue_size=queue_size, overflow=overflow
+    'bbo' if levels == 1 else book_depth(levels),
+    queue_size=queue_size,
+    overflow=overflow,
   ) as stream:
     yield detached_books(stream, levels)

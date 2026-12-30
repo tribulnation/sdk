@@ -85,6 +85,12 @@ class GateTradingMarket(VenueMixin, Market):
     """Open the market's channel of books: the stream, and what closes it."""
 
   @abstractmethod
+  async def open_quotes(
+    self,
+  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
+    """Open the market's channel of the best bid and ask: the stream, and what closes it."""
+
+  @abstractmethod
   async def candle_page(
     self, interval: CandleInterval, *, start: datetime, end: datetime
   ) -> Sequence[Candle]:
@@ -101,14 +107,23 @@ class GateTradingMarket(VenueMixin, Market):
   ) -> AsyncGenerator[AsyncIterable[Book]]:
     """Subscribe to the order book: 400 levels per side, changing every 100 ms.
 
-    Every reader of the market shares one subscription, trimmed to `levels` for each. It
-    ends for all of them with any SDK `Error`: a `NetworkError` when the connection drops
-    or a message is lost. Subscribing again starts from a whole book.
+    `levels=1` reads Gate's faster channel of the best bid and ask instead. It sends
+    nothing until they change, so the first book of a quiet market can take minutes.
+
+    Every reader of the market and channel shares one subscription, trimmed to `levels`
+    for each. It ends for all of them with any SDK `Error`: a `NetworkError` when the
+    connection drops or a message of the 400 levels is lost. Subscribing again to those
+    starts from a whole book.
     """
     check_levels(levels)
-    subscription = self.cache.books.setdefault(
-      self.id, shared(self.open_book, f'the book of {self.id}')
-    )
+    if levels == 1:
+      subscription = self.cache.quotes.setdefault(
+        self.id, shared(self.open_quotes, f'the best bid and ask of {self.id}')
+      )
+    else:
+      subscription = self.cache.books.setdefault(
+        self.id, shared(self.open_book, f'the book of {self.id}')
+      )
     async with subscription.subscribe(
       queue_size=queue_size, overflow=overflow
     ) as stream:

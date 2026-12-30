@@ -55,6 +55,13 @@ market data only.
 
 - `depth` is the whole aggregated REST book, with no timestamp. Tickers carry no
   best-level sizes.
+- `depth_stream` keeps the full book from a snapshot and 100 ms deltas. At `levels=1` it reads
+  Extended's best bid and ask stream (`orderbooks` with `depth=1`) instead, sent up to every
+  10 ms, each message a whole quote. No quote is sent on subscribe: on a quiet market the first
+  book can wait. `Book.time` is when Extended generated the message on both.
+- Every Extended stream opens its own connection, so a `levels=1` stream beside a deeper one
+  of the same market takes a second one. Connections differ in speed, and a slow one can cost
+  more than the faster feed gains.
 - Most markets are RFQ markets (`rules().details['is_rfq']`), where market makers pick
   orders up instead of a public book matching them. Their `depth`, `depth_stream` and
   tickers' bid and ask are the venue's indicative book, derived from makers' quotes: **not

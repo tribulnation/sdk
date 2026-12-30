@@ -12,6 +12,7 @@ from tribulnation.nado.core import Shared
 from tribulnation.nado.market.markets import NadoPerpMarket, NadoSpotMarket
 from tribulnation.nado.market.stats import EMPTY_SIDE_X18, next_hour, side
 from tribulnation.sdk import NetworkError
+from tribulnation.sdk.core import skipped
 from tribulnation.sdk.market import Book, RemainingPositionLimit
 
 from .conftest import X18, symbol
@@ -283,6 +284,91 @@ async def test_the_diff_bridging_the_snapshot_is_applied(shared: Shared, fake: A
     [(99, 2)],
     [(99, 2), (98, 1)],
   ]
+
+
+def quote(ms: int, *, ask: tuple[int, int] = (101 * X18, 2 * X18)) -> Any:
+  """A `best_bid_offer` push at `ms`: 1.5 bid at 100, and `ask` as venue integers."""
+  return {
+    'type': 'best_bid_offer',
+    'timestamp': at(ms),
+    'product_id': 2,
+    'bid_price': 100 * X18,
+    'bid_qty': 3 * X18 // 2,
+    'ask_price': ask[0],
+    'ask_qty': ask[1],
+  }
+
+
+def serve_feeds(fake: Any, *quotes: Any) -> list[str]:
+  """Serve `quotes` on `best_bid_offer` and a snapshot with no diffs on the depth feed,
+  both open until unsubscribed; returns the log of what was opened and closed."""
+  log: list[str] = []
+
+  def feed(name: str, rows: tuple[Any, ...]) -> Any:
+    async def pushed() -> AsyncIterator[Any]:
+      for row in rows:
+        yield row
+      await asyncio.Event().wait()
+
+    async def unsubscribe():
+      log.append(f'close {name}')
+
+    async def subscribe(product_id: int) -> Stream[Any, Any, Any]:
+      log.append(f'open {name} {product_id}')
+      return Stream(reply=None, stream=pushed(), unsubscribe=unsubscribe)
+
+    return subscribe
+
+  serve_book(fake, [])
+  fake.streams.book_depth = feed('depth', ())
+  fake.streams.best_bid_offer = feed('quote', quotes)
+  return log
+
+
+@pytest.mark.parametrize('cls', [NadoPerpMarket, NadoSpotMarket])
+async def test_one_level_reads_best_bid_offer(shared: Shared, fake: Any, cls: Any):
+  """`levels=1` consumers share `best_bid_offer`, scaled from x18 and timed by the
+  change, beside the diff-fed book every other `levels` reads."""
+  log = serve_feeds(fake, quote(5))
+  market = cls(shared=shared, symbol='X', product_id=2)
+  async with (
+    market.depth_stream(levels=1) as top,
+    market.depth_stream(levels=1) as top_again,
+    market.depth_stream(levels=2) as two,
+    market.depth_stream() as full,
+  ):
+    streams = (top, top_again, two, full)
+    books = await asyncio.gather(*(anext(aiter(s)) for s in streams))
+  assert sorted(log) == ['close depth', 'close quote', 'open depth 2', 'open quote 2']
+  assert [b.time for b in books] == [at(5), at(5), T0, T0]
+  assert books[0] == books[1]
+  assert books[0].bids == [Book.Entry(Decimal(100), Decimal('1.5'))]
+  assert books[0].asks == [Book.Entry(Decimal(101), Decimal(2))]
+
+
+async def test_zero_levels_still_reads_the_depth_feed(shared: Shared, fake: Any):
+  """`levels=0` trims the depth feed to nothing, as before."""
+  log = serve_feeds(fake, quote(5))
+  async with btc(shared).depth_stream(levels=0) as books:
+    book = await anext(aiter(books))
+  assert (book.bids, book.asks) == ([], []) and log[0] == 'open depth 2'
+
+
+async def test_one_level_empty_side(shared: Shared, fake: Any):
+  """A side with quantity 0 is empty: its huge ask price never shows."""
+  serve_feeds(fake, quote(5, ask=(EMPTY_SIDE_X18, 0)))
+  async with btc(shared).depth_stream(levels=1) as books:
+    book = await anext(aiter(books))
+  assert len(book.bids) == 1 and book.asks == []
+
+
+async def test_one_level_keeps_only_the_latest(shared: Shared, fake: Any):
+  """The default delivery skips an unread book for a newer one, and counts it."""
+  serve_feeds(fake, quote(5), quote(6))
+  async with btc(shared).depth_stream(levels=1) as books:
+    await asyncio.sleep(0.01)
+    book = await anext(aiter(books))
+    assert book.time == at(6) and skipped(books) == 1
 
 
 async def test_isolated_only_markets_are_not_api_tradable(shared: Shared):

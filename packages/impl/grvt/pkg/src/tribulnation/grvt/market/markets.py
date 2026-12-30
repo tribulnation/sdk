@@ -75,8 +75,9 @@ class OrderBookMarket(Public, Market):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """The full book from `v1.book.d` (snapshot, then 50 ms deltas), shared by every
-    consumer of the market."""
+    """The full book from `v1.book.d` (snapshot, then 50 ms deltas), or at
+    `levels=1` the best bid and ask from `v1.mini.d`, sent on every change. Consumers of
+    one market and feed share a single upstream."""
     return books.depth_stream(
       self.shared,
       self.instrument,

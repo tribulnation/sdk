@@ -1,10 +1,12 @@
-"""Order books: REST snapshots and one shared WebSocket book per market."""
+"""Order books: REST snapshots, and one shared WebSocket book and best bid and offer per
+market."""
 
 from contextlib import asynccontextmanager
 
 from typing_extensions import AsyncIterable, AsyncIterator
 from typed_ondo_perps.schemas import OrderBook
 from typed_ondo_perps.streams.public.depth_book import DepthBookUpdate
+from typed_ondo_perps.streams.public.top_of_book import TopOfBookUpdate
 from tribulnation.sdk.core import OverflowPolicy, Subscription
 from tribulnation.sdk.market import Book, detached_books
 
@@ -31,10 +33,13 @@ async def depth(shared: Shared, market: str, *, levels: int | None) -> Book:
   return book if levels is None else book.limit(levels)
 
 
-def subscription(shared: Shared, market: str) -> Subscription[Book]:
-  """The market's one upstream book."""
+def subscription(shared: Shared, market: str, *, top: bool) -> Subscription[Book]:
+  """The market's one upstream per channel: its best bid and offer (`top`), or its book."""
+  sources = shared.quotes if top else shared.books
 
-  async def books(stream: AsyncIterable[DepthBookUpdate]) -> AsyncIterator[Book]:
+  async def books(
+    stream: AsyncIterable[DepthBookUpdate | TopOfBookUpdate],
+  ) -> AsyncIterator[Book]:
     """The book of every message; one sent before the market has a book has none."""
     async for update in stream:
       for row in update['data']:
@@ -44,14 +49,17 @@ def subscription(shared: Shared, market: str) -> Subscription[Book]:
   async def connect() -> Subscription.Context[Book]:
     """Subscribe on the client's one WebSocket connection."""
     public = shared.client.streams.public
-    stream = await public.depth_book([market], limit=LEVELS)
+    if top:
+      stream = await public.top_of_book([market])
+    else:
+      stream = await public.depth_book([market], limit=LEVELS)
     return Subscription.Context(
       wrap_exceptions(books)(stream), wrap_exceptions(stream.unsubscribe)
     )
 
-  if market not in shared.books:
-    shared.books[market] = Subscription(connect)
-  return shared.books[market]
+  if market not in sources:
+    sources[market] = Subscription(connect)
+  return sources[market]
 
 
 @asynccontextmanager
@@ -63,7 +71,10 @@ async def depth_stream(
   queue_size: int,
   overflow: OverflowPolicy,
 ):
-  """Fan out the shared book; each subscriber gets its own copy, trimmed to `levels`."""
-  source = subscription(shared, market)
+  """Fan out a shared book; each subscriber gets its own copy, trimmed to `levels`.
+
+  `levels=1` reads the top-of-book channel, any other `levels` the book channel.
+  """
+  source = subscription(shared, market, top=levels == 1)
   async with source.subscribe(queue_size=queue_size, overflow=overflow) as stream:
     yield detached_books(stream, levels)

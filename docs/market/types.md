@@ -85,12 +85,15 @@ raises, rather than quietly placing a different order.
   is `None`); GRVT the `event_time` on REST and WS; Nado the `timestamp` of a REST
   snapshot and the latest diff's `max_timestamp` on WS; Extended the WS frame `ts` (REST
   `depth` is `None`); OKX the `ts` of the snapshot or message on REST and WS; BingX
-  the time of the snapshot or message on REST and WS; Gate the time of the response or
+  the time of the snapshot or message on REST and WS, and the matching time `T` on the
+  best bid/offer feed of perpetuals; Deribit, Kraken spot and KuCoin the `timestamp` of
+  the message on WS (REST `depth` is `None`); Gate the time of the response or
   message on REST and WS; Phoenix the time of a WS message, to the second (REST `depth` is
   `None`); Pacifica the snapshot time `t` on
   REST and WS; GMX the time of the oldest price behind the book, in whole seconds, on
   REST and WS; Backpack the snapshot `timestamp` on REST and the engine time `T` on WS;
-  Ondo Perps the book time on REST and WS; dYdX and edgeX never set it.
+  Ondo Perps the book time on REST and WS, which at `levels=1` is that of the last
+  change; dYdX and edgeX never set it.
   Derived books (`limit`, `with_fees`, `scaled`, `copy`) keep it, `merge` takes the oldest input's, and `update` takes the diff's.
   `update` replaces, adds and removes (zero quantity) levels, then uncrosses the book:
   some venues' diff streams can cross (dYdX's Indexer does by design, see

@@ -8,7 +8,7 @@ import pytest
 from typing_extensions import Any
 from typed_core import exceptions as typed
 from typed_gate import Gate
-from tribulnation.sdk.core import NetworkError, ValidationError
+from tribulnation.sdk.core import NetworkError, ValidationError, skipped
 from tribulnation.sdk.market import Book, Market, PerpMarket, SpotMarket
 
 from .fakes import Answers, Channel
@@ -36,6 +36,19 @@ def snapshot(last: int = 5) -> Any:
   """A whole book."""
   row: Any = {'t': NOW, 's': 'ob.BTC_USDT.400', 'full': True, 'u': last}
   return {'result': {**row, 'b': levels((100, 3), (99, 1)), 'a': levels((101, 2))}}
+
+
+def quote(bid: str, bid_size: str, ask: str, ask_size: str) -> Any:
+  """A best bid and ask as Gate sends it: the client does not validate this channel."""
+  ms = int(NOW.timestamp() * 1000)
+  sides = {'b': bid, 'B': bid_size, 'a': ask, 'A': ask_size}
+  return {
+    'channel': 'book_ticker',
+    'event': 'update',
+    'time': ms // 1000,
+    'time_ms': ms,
+    'result': {**sides, 't': ms, 's': 'BTC_USDT', 'u': 7},
+  }
 
 
 async def read(market: Market, count: int, **kwargs: Any) -> list[Book]:
@@ -151,13 +164,15 @@ async def test_readers_share_one_subscription(
 ):
   """One per market, and each reader has its own number of levels. The pair and the
   contract of the same name do not share."""
-  pair, contract = Channel([[snapshot()]]), Channel([[snapshot()]])
+  deep = snapshot()
+  deep['result']['b'] = levels((100, 3), (99, 1), (98, 1))
+  pair, contract = Channel([[deep]]), Channel([[snapshot()]])
   monkeypatch.setattr(client.streams.spot, 'obu', pair)
   monkeypatch.setattr(client.streams.futures, 'obu', contract)
   [whole], [top], [other] = await asyncio.gather(
-    read(spot, 1), read(spot, 1, levels=1), read(perp, 1)
+    read(spot, 1), read(spot, 1, levels=2), read(perp, 1)
   )
-  assert (len(whole.bids), len(top.bids)) == (2, 1)
+  assert (len(whole.bids), len(top.bids)) == (3, 2)
   assert (whole.bids[0].qty, other.bids[0].qty) == (3, Decimal('0.03'))
   assert (len(pair.subscribed), len(contract.subscribed)) == (1, 1)
 
@@ -180,3 +195,94 @@ async def test_joining_while_the_channel_closes(
   with pytest.raises(NetworkError):
     await read(spot, 1)
   assert len(await read(spot, 1)) == 1
+
+
+@pytest.mark.parametrize(
+  ('levels', 'channel', 'bids'), [(1, 'quotes', 1), (2, 'obu', 2), (None, 'obu', 2)]
+)
+async def test_one_level_reads_the_best_bid_and_ask(
+  client: Gate,
+  monkeypatch: pytest.MonkeyPatch,
+  spot: SpotMarket,
+  perp: PerpMarket,
+  levels: int | None,
+  channel: str,
+  bids: int,
+):
+  """Any other number reads the 400 levels. Contracts are in BTC."""
+  opened: dict[str, list[Channel]] = {'quotes': [], 'obu': []}
+  for streams in (client.streams.spot, client.streams.futures):
+    quotes, books = Channel([[quote('100', '3', '101', '2')]]), Channel([[snapshot()]])
+    monkeypatch.setattr(streams, 'book_ticker', quotes)
+    monkeypatch.setattr(streams, 'obu', books)
+    opened['quotes'].append(quotes)
+    opened['obu'].append(books)
+  [pair], [contract] = (
+    await read(spot, 1, levels=levels),
+    await read(perp, 1, levels=levels),
+  )
+  assert (pair.bids[0].qty, pair.asks[0].qty) == (3, 2)
+  assert (contract.bids[0].qty, contract.asks[0].qty) == (
+    Decimal('0.03'),
+    Decimal('0.02'),
+  )
+  assert (len(pair.bids), len(contract.bids)) == (bids, bids)
+  assert pair.time == contract.time == NOW
+  assert {name for name, fakes in opened.items() for f in fakes if f.subscribed} == {
+    channel
+  }
+  if channel == 'quotes':
+    assert [fake.subscribed for fake in opened['quotes']] == [
+      [{'args': (['BTC_USDT'],), 'validate': False}],
+      [{'args': (['BTC_USDT'],), 'settle': 'usdt', 'validate': False}],
+    ]
+
+
+@pytest.mark.parametrize('ask', [('', ''), ('', '0'), ('0', '0'), ('101', '0')])
+async def test_a_best_bid_without_an_ask(
+  client: Gate,
+  monkeypatch: pytest.MonkeyPatch,
+  spot: SpotMarket,
+  perp: PerpMarket,
+  ask: tuple[str, str],
+):
+  """An empty side is an empty list, never a price of 0."""
+  for streams in (client.streams.spot, client.streams.futures):
+    monkeypatch.setattr(streams, 'book_ticker', Channel([[quote('100', '3', *ask)]]))
+  [pair], [contract] = await read(spot, 1, levels=1), await read(perp, 1, levels=1)
+  assert sides(pair) == ([(100, '3')], [])
+  assert sides(contract) == ([(100, '0.03')], [])
+
+
+async def test_an_unreadable_best_bid_and_ask(
+  client: Gate, monkeypatch: pytest.MonkeyPatch, spot: SpotMarket
+):
+  """It ends the stream with an error of the SDK."""
+  channel = Channel([[quote('100', '3', 'none', '2')]])
+  monkeypatch.setattr(client.streams.spot, 'book_ticker', channel)
+  with pytest.raises(ValidationError):
+    await read(spot, 1, levels=1)
+
+
+async def test_one_level_runs_beside_the_whole_book(
+  client: Gate, monkeypatch: pytest.MonkeyPatch, spot: SpotMarket
+):
+  """Two readers of one level share a subscription of its own, and get the newest."""
+  rows = [quote(price, '1', '101', '1') for price in ('97', '98', '99')]
+  quotes, books = Channel([rows]), Channel([[snapshot()]])
+  monkeypatch.setattr(client.streams.spot, 'book_ticker', quotes)
+  monkeypatch.setattr(client.streams.spot, 'obu', books)
+  async with (
+    asyncio.timeout(2),
+    spot.depth_stream() as deep,
+    spot.depth_stream(levels=1) as top,
+  ):
+    async with spot.depth_stream(levels=1) as again:
+      await asyncio.sleep(0.01)
+      for stream in (top, again):
+        assert (await anext(aiter(stream))).bids[0].price == 99
+        assert skipped(stream) == 2
+    assert quotes.unsubscribed == 0
+    assert len((await anext(aiter(deep))).bids) == 2
+  assert (len(quotes.subscribed), len(books.subscribed)) == (1, 1)
+  assert (quotes.unsubscribed, books.unsubscribed) == (1, 1)

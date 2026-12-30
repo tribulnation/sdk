@@ -1,18 +1,18 @@
-# tribulnation-bingx 0.2.0
+# tribulnation-bingx 0.3.0
 
-First release of this package: 0.1.0 on PyPI is an older one of the same name. Requires SDK
->=5.1.0,<6 and typed-bingx >=0.2.0.
+Requires SDK >=5.1.0,<6 and typed-bingx >=0.2.0 (unchanged).
 
-1. Market: BingX spot, exchange `spot`, and USDT-M perpetuals settled in USDT or USDC,
-   exchange `perp` (support `partial`: no `trades_stream`, open interest or position limits
-   on perpetuals). Market data needs no credentials; an API key and its secret serve account
-   reads and trading.
-2. `bingx_testnet` is BingX's demo trading: perpetuals only.
-3. Orders are limit orders, `MARKET` included. Prices and sizes off their step raise before
-   anything is sent. Perpetual orders need one-way mode and take
-   `settings['bingx']['reduce_only']`.
-4. Cross and isolated positions are supported. USDT and USDC are separate pools,
-   `<account>:perp.USDT` and `<account>:perp.USDC`; in multi-assets mode their figures raise.
-5. Batches are sent in groups within BingX's limits.
-6. `trades_history` covers the last 7 days, the limit of BingX's fills calls, and
-   `funding_payments` the last 3 months. An earlier start begins there.
+A minor release: `depth_stream(levels=1)` of perpetuals reads the best
+bid/offer feed ([ADR 0099](../../../dev-docs/adr/0099-one-level-streams-read-the-bbo-feed.md)).
+
+Changed:
+
+1. **`depth_stream(levels=1)` of a perpetual reads `bookTicker`** instead of the first level of
+   the depth, which BingX sends every 500 ms. Consumers of one contract share it, beside the
+   deeper streams. Its first book waits for the next quote, usually a second or two.
+2. `Book.time` of those books is when the matching engine made the change. At other `levels`
+   it is still when BingX made the message.
+
+Unchanged: `BTC-USDT` and `ETH-USDT`, whose depth comes every 200 ms and more often than
+`bookTicker`; demo trading, which never sends on that channel; spot, where both feeds arrive
+together; and every other `levels`.

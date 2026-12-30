@@ -89,6 +89,9 @@ class NativeMarket(Public, Market):
     """The book as it changes, at most 10 levels per side, whole in every message.
     Consumers of one market share a single upstream.
 
+    `levels=1` reads the `bbo` channel instead, sent on every change of the best bid or
+    ask. It sends nothing on subscribe, so the first book waits for a change.
+
     Args:
       levels: Keep at most this many levels per side.
       queue_size: Books buffered for this subscriber.

@@ -1,4 +1,4 @@
-"""Order books: REST snapshots and one shared WS book per market.
+"""Order books: REST snapshots and one shared WS book per market and depth.
 
 An RFQ market's book is the venue's indicative one, derived from the market makers'
 quotes. The `orderbooks/rfq` stream holds the orders waiting for a maker instead, never
@@ -7,7 +7,7 @@ the makers' prices, so it is not used (ADR 0084).
 
 from contextlib import asynccontextmanager
 
-from typing_extensions import AsyncIterator, Sequence
+from typing_extensions import AsyncIterator, Literal, Sequence
 from typed_extended.info.schemas import OrderbookLevel
 from typed_extended.streams.schemas import OrderbookMessage, StreamOrderbookLevel
 from tribulnation.sdk.core import (
@@ -29,8 +29,9 @@ def book_entries(rows: Sequence[OrderbookLevel]) -> list[Book.Entry]:
 
 
 def snapshot_entries(rows: Sequence[StreamOrderbookLevel]) -> list[Book.Entry]:
-  """Book entries from a stream snapshot, whose `q` is the absolute size."""
-  return [Book.Entry(r['p'], r['q']) for r in rows]
+  """Book entries from a stream snapshot, whose `q` is the absolute size; a zero one is no
+  level."""
+  return [Book.Entry(r['p'], r['q']) for r in rows if r['q'] > 0]
 
 
 def delta_entries(rows: Sequence[StreamOrderbookLevel]) -> list[Book.Entry]:
@@ -84,14 +85,19 @@ async def depth(shared: Shared, market: str, *, levels: int | None = None) -> Bo
   return book if levels is None else book.limit(levels)
 
 
-def subscription(shared: Shared, market: str) -> Subscription[Book]:
-  """One upstream book per market, maintained from snapshots and deltas."""
-  if market not in shared.books:
+def subscription(
+  shared: Shared, market: str, *, depth: Literal['1'] | None
+) -> Subscription[Book]:
+  """One upstream book per market and depth, maintained from snapshots and deltas. Each
+  opens a connection of its own."""
+  key = market, depth
+  if key not in shared.books:
 
     @exception_wrapper()
     async def connect() -> Subscription.Context[Book]:
-      """Subscribe; the venue sends a snapshot, then deltas and a fresh snapshot a minute."""
-      stream = await shared.client.streams.orderbooks(market)
+      """Subscribe; the venue sends a snapshot, then deltas and a fresh snapshot a minute,
+      or at depth 1 only snapshots."""
+      stream = await shared.client.streams.orderbooks(market, depth=depth)
 
       @exception_wrapper()
       async def books() -> AsyncIterator[Book]:
@@ -112,8 +118,8 @@ def subscription(shared: Shared, market: str) -> Subscription[Book]:
 
       return Subscription.Context(books(), exception_wrapper()(stream.unsubscribe))
 
-    shared.books[market] = Subscription(connect)
-  return shared.books[market]
+    shared.books[key] = Subscription(connect)
+  return shared.books[key]
 
 
 @asynccontextmanager
@@ -125,7 +131,8 @@ async def depth_stream(
   queue_size: int = 1,
   overflow: OverflowPolicy = 'latest',
 ):
-  """Fan out the shared book; each subscriber gets its own copy, trimmed to `levels`.
+  """Fan out the shared best bid/offer at `levels=1`, else the shared full book; each
+  subscriber gets its own copy, trimmed to `levels`.
 
   Args:
     shared: The owner of the client and its fan-outs.
@@ -134,7 +141,7 @@ async def depth_stream(
     queue_size: Books buffered for this subscriber.
     overflow: What to do when the buffer is full.
   """
-  upstream = subscription(shared, market)
+  upstream = subscription(shared, market, depth='1' if levels == 1 else None)
 
   async with upstream.subscribe(queue_size=queue_size, overflow=overflow) as stream:
     yield detached_books(stream, levels)

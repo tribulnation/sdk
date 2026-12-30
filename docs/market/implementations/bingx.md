@@ -69,6 +69,12 @@ It takes an API key of the live site, and its money is virtual: balances and fee
 - Sizes, volumes and positions are in the base coin.
 - `depth` holds at most 1000 levels a side and `depth_stream` 100. Every stream message is a
   whole book, sent every 200 ms for `BTC-USDT` and `ETH-USDT` and every 500 ms for the rest.
+- `depth_stream(levels=1)` reads BingX's `bookTicker` channel instead, the best bid and offer
+  as they change, usually ahead of the depth. `Book.time` is then when the matching engine
+  made the change; at other `levels` it is when BingX made the message. No quote is sent on
+  subscribe: the first book waits for the next one, usually a second or two.
+- `BTC-USDT`, `ETH-USDT` and demo trading read the depth at `levels=1` too: on those two the
+  depth comes about twice as often as `bookTicker`, and demo trading never sends on it.
 - Contracts on stocks, forex, commodities and indices close at times. They stay in
   `markets()` with `rules().api` false, and are missing from `tickers` and `perp_stats`. Their
   `index`, `next_funding` and `depth` raise `BadRequest` meanwhile. Rules are cached for

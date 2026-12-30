@@ -81,6 +81,15 @@ toggles response validation.
 - REST `depth` asks for the smallest venue depth (10, 50, 100 or 500 levels per side)
   covering `levels`. Depth streams maintain the full book from a snapshot and 50 ms
   deltas, shared per market, and fail on a sequence gap.
+- `depth_stream(levels=1)` reads the best bid and ask of the raw mini ticker (`v1.mini.d` at
+  rate 0) instead, sent on every change and ahead of the 50 ms deltas. GRVT sends the current
+  quote on subscribe. Changes of the mark, index or last price alone yield no book.
+  `Book.time` is the `event_time` of the change; the deltas' is that of their 50 ms batch.
+  The first book's is that of the last ticker event of any kind, which can be later than the
+  last quote change.
+- GRVT sends a side without orders as zeros, which is an empty list. Its docs also allow an
+  empty string, not seen live, which typed-grvt 0.2.1 rejects: the `levels=1` stream would
+  then fail when a side empties.
 - GRVT has no bulk ticker: `tickers` and `perp_stats` send one `ticker` request per
   market, concurrently. Prices of an empty book side are `None`; 24h volumes are taker
   buys plus taker sells.

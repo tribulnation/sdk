@@ -56,7 +56,8 @@ class SpotMarket(Public, Market):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """Subscribe to up to twenty levels of native full snapshots."""
+    """Subscribe to native full snapshots: the best bid/offer feed at `levels=1`, else up
+    to twenty levels."""
     return books.depth_stream(
       self.shared, self.symbol, levels=levels, queue_size=queue_size, overflow=overflow
     )

@@ -1,5 +1,6 @@
 """Perpetuals: discovery, rules and public data."""
 
+import asyncio
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import AsyncMock
@@ -11,7 +12,7 @@ from typed_bingx.core.envelope import error
 from typed_core import PaginatedResponse
 
 from tribulnation.bingx.market.exchanges import BingXPerpExchange
-from tribulnation.sdk.core import BadRequest
+from tribulnation.sdk.core import BadRequest, skipped
 from tribulnation.sdk.market import NextFunding, PerpStats, Ticker
 
 from .conftest import T0, Fake, contract_row
@@ -213,7 +214,7 @@ async def test_depth(fake: Fake, levels: int | None, limit: int, kept: int):
 
 
 @pytest.mark.parametrize(
-  ('levels', 'level'), [(None, 100), (1, 5), (6, 10), (500, 100)]
+  ('levels', 'level'), [(None, 100), (2, 5), (6, 10), (500, 100)]
 )
 async def test_the_book_stream(fake: Fake, levels: int | None, level: int):
   """BTC and ETH in USDT come every 200 ms, the rest every 500. The spot pair of the same
@@ -231,6 +232,75 @@ async def test_the_book_stream(fake: Fake, levels: int | None, level: int):
     (('BTC-USDC',), {'level': level, 'interval': '500ms'}),
   ]
   assert len(fake.books.requests) == 1
+
+
+def quote(second: int = 0, **changes: Decimal) -> dict[str, Any]:
+  """A `bookTicker` message, sent a second after its change."""
+  row: dict[str, Any] = {'b': D(99), 'B': D(1), 'a': D(101), 'A': D(2)}
+  changed = T0 + timedelta(seconds=second)
+  return {'data': row | changes | {'T': changed, 'E': changed + timedelta(seconds=1)}}
+
+
+async def test_one_level_reads_the_best_bid_and_offer(fake: Fake):
+  """It has a feed of its own, shared, beside the deeper one, and the matching time."""
+  async with (
+    fake.perp_usdc.depth_stream(levels=1) as one,
+    fake.perp_usdc.depth_stream(levels=1) as again,
+    fake.perp_usdc.depth_stream(levels=5) as deep,
+  ):
+    await fake.swap_quotes.queue.put(quote())
+    await fake.swap_books.queue.put({'ts': T0, 'data': BOOK})
+    book, same, whole = [await anext(aiter(s)) for s in (one, again, deep)]
+  assert (book.best_bid.price, book.best_bid.qty) == (99, 1)
+  assert (book.best_ask.price, book.best_ask.qty) == (101, 2)
+  assert book.time == T0 and same == book
+  assert len(whole.bids) == 5
+  assert fake.swap_quotes.requests == [(('BTC-USDC',), {})]
+  assert fake.swap_books.requests == [
+    (('BTC-USDC',), {'level': 5, 'interval': '500ms'})
+  ]
+  assert fake.swap_quotes.closed == fake.swap_books.closed == 1
+
+
+async def test_one_level_reads_the_depth_where_the_quotes_are_worse(
+  fake: Fake, demo: Fake
+):
+  """BTC and ETH in USDT have a faster depth, and demo trading sends no quotes."""
+  usdc: Any = (('BTC-USDC',), {'level': 5, 'interval': '500ms'})
+  usdt: Any = (('BTC-USDT',), {'level': 5, 'interval': '200ms'})
+  for client, market, request in (
+    (fake, fake.perp, usdt),
+    (demo, demo.perp_usdc, usdc),
+  ):
+    async with market.depth_stream(levels=1) as books:
+      await client.swap_books.queue.put({'ts': T0, 'data': BOOK})
+      book = await anext(aiter(books))
+    assert (len(book.bids), len(book.asks), book.time) == (1, 1, T0)
+    assert client.swap_books.requests == [request]
+    assert client.swap_quotes.requests == []
+
+
+async def test_an_empty_side_of_the_quote(fake: Fake):
+  """A zero price or size is no level."""
+  stream = fake.perp_usdc.depth_stream(levels=1, queue_size=10, overflow='fail')
+  async with stream as books:
+    await fake.swap_quotes.queue.put(quote(a=D(0), A=D(0)))
+    await fake.swap_quotes.queue.put(quote(B=D(0)))
+    it = aiter(books)
+    no_asks, no_bids = await anext(it), await anext(it)
+  assert (len(no_asks.bids), no_asks.asks) == (1, [])
+  assert (no_bids.bids, len(no_bids.asks)) == ([], 1)
+
+
+async def test_only_the_latest_quote_is_kept(fake: Fake):
+  """The default delivery skips an unread quote for a newer one, and counts it."""
+  async with fake.perp_usdc.depth_stream(levels=1) as books:
+    await fake.swap_quotes.queue.put(quote())
+    await fake.swap_quotes.queue.put(quote(1))
+    await asyncio.sleep(0.01)
+    book = await anext(aiter(books))
+    assert skipped(books) == 1
+  assert book.time == T0 + timedelta(seconds=1)
 
 
 async def test_fees(fake: Fake):

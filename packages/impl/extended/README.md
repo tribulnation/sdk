@@ -37,8 +37,9 @@ With no arguments, the client reads `EXTENDED_API_KEY`, `EXTENDED_STARK_PRIVATE_
 
 1. One exchange, `perp`. Market ids are the venue's market names (`BTC-USD`), the same on
    both networks; the collateral, fee and funding asset is `USD`.
-2. Public data: discovery, tickers, rules, depth, a shared book stream, candles in the
-   six SDK intervals, index, `perp_stats`, next funding and hourly funding-rate history.
+2. Public data: discovery, tickers, rules, depth, a shared book stream (a faster best
+   bid/offer one at `levels=1`), candles in the six SDK intervals, index,
+   `perp_stats`, next funding and hourly funding-rate history.
    On RFQ markets (most of them) books and tickers' bid and ask are indicative, not
    executable.
 3. Account and trading: fees, order queries, open orders, trade history and the fills

@@ -39,7 +39,7 @@ from .impl.mixin import LISTING_TTL, MODES_TTL, find
 from .impl.perp_account import GatePerpAccount
 from .impl.orders import gate_settings, native_order, perp_request
 from .impl.rules import perp_rules
-from .impl.streams import merged_books, perp_fills
+from .impl.streams import merged_books, perp_fills, quotes
 
 BOOK_LEVELS = 300
 """The most levels per side of `depth`."""
@@ -99,6 +99,16 @@ class GatePerpMarket(GatePerpAccount):
       self.symbol, level=400, settle='usdt'
     )
     return merged_books(stream, self.size), stream.unsubscribe
+
+  @wrap_exceptions
+  async def open_quotes(
+    self,
+  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
+    """Open the contract's channel of the best bid and ask."""
+    stream = await self.client.streams.futures.book_ticker(
+      [self.symbol], settle='usdt', validate=False
+    )
+    return quotes(stream, self.size), stream.unsubscribe
 
   async def candle_page(
     self, interval: CandleInterval, *, start: datetime, end: datetime

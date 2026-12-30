@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock
 import pytest
 from typing_extensions import AsyncIterator, Awaitable, Callable, cast
 from typed_core.exceptions import NetworkError as TypedNetworkError
+from typed_core.util import Stream, StreamManager
 from typed_deribit import Deribit
 from typed_deribit.market_data.get_instruments import InstrumentItem
 from typed_deribit.market_data.get_tradingview_chart_data import TradingviewChartData
@@ -18,6 +19,7 @@ from tribulnation.deribit.market.common import Shared
 from tribulnation.deribit.market.candles import parse_candles
 from tribulnation.deribit.market.markets import LinearPerpMarket, NativeSpotMarket
 from tribulnation.sdk import Context, MarketSDK, NetworkError, accounts
+from tribulnation.sdk.core import skipped
 
 NOW = datetime(2026, 9, 1, tzinfo=timezone.utc)
 
@@ -358,77 +360,154 @@ def test_optional_candle_volumes_remain_unknown():
   assert candle.volume is candle.quote_volume is candle.trades is None
 
 
+class Feed:
+  """One native channel: counts its subscriptions and pushes messages."""
+
+  def __init__(self):
+    self.opened: list[str] = []
+    self.closed = 0
+    self.options: dict[str, object] = {}
+    self.queue = asyncio.Queue[dict[str, object]]()
+
+  def manager(
+    self, symbol: str, **options: object
+  ) -> StreamManager[object, None, None]:
+    """The client's subscription."""
+    self.options = options
+
+    async def messages() -> AsyncIterator[object]:
+      """Keep the feed open until cancellation."""
+      while True:
+        yield await self.queue.get()
+
+    async def unsubscribe():
+      """Count the unsubscription."""
+      self.closed += 1
+
+    async def connect() -> Stream[object, None, None]:
+      """Record the subscription."""
+      self.opened.append(symbol)
+      return Stream(None, messages(), unsubscribe)
+
+    return StreamManager(connect)
+
+
+def streaming(
+  cls: type[LinearPerpMarket | NativeSpotMarket] = LinearPerpMarket,
+) -> tuple[LinearPerpMarket | NativeSpotMarket, Feed, Feed]:
+  """A market over a fake `quote` and a fake 20-level feed."""
+  quote, deep = Feed(), Feed()
+  feeds = SimpleNamespace(quote=quote.manager, book_grouped=deep.manager)
+  shared = shared_client(SimpleNamespace(), streams=SimpleNamespace(market_data=feeds))
+  symbol = 'BTC_USDT' if cls is NativeSpotMarket else 'BTC_USDC-PERPETUAL'
+  return cls(shared=shared, symbol=symbol), quote, deep
+
+
+def deep_push(levels: int = 20, **changes: object) -> dict[str, object]:
+  """A 20-level feed push around 100."""
+  push: dict[str, object] = {
+    'bids': [(100.0 - i, 1.0) for i in range(1, levels + 1)],
+    'asks': [(100.0 + i, 1.0) for i in range(1, levels + 1)],
+    'timestamp': NOW,
+  }
+  return push | changes
+
+
+def quote_push(**changes: object) -> dict[str, object]:
+  """A `quote` push, 99.5 x 100.5."""
+  push: dict[str, object] = {
+    'timestamp': NOW,
+    'best_bid_price': 99.5,
+    'best_bid_amount': 0.0001,
+    'best_ask_price': 100.5,
+    'best_ask_amount': 2.0,
+  }
+  return push | changes
+
+
 async def test_stream_shares_upstream_and_copies_books_for_each_reader():
   """One subscribe survives until the last reader leaves; reader mutations are isolated."""
-  queue: asyncio.Queue[dict[str, list[tuple[float, float]]]] = asyncio.Queue()
-
-  async def iterate() -> AsyncIterator[dict[str, list[tuple[float, float]]]]:
-    """Keep the fake native stream open until cancellation."""
-    while True:
-      yield await queue.get()
-
-  class Stream:
-    """Native stream with observable unsubscribe."""
-
-    unsubscribe = AsyncMock()
-
-    def __aiter__(self):
-      """Read the shared queue."""
-      return iterate()
-
-  connect = AsyncMock(return_value=Stream())
-  shared = shared_client(
-    SimpleNamespace(),
-    streams=SimpleNamespace(market_data=SimpleNamespace(book_grouped=connect)),
-  )
-  market = LinearPerpMarket(shared=shared, symbol='BTC_USDC-PERPETUAL')
+  market, _, deep = streaming()
   async with market.depth_stream() as first:
-    async with market.depth_stream(levels=1) as second:
-      queue.put_nowait({'bids': [(99.0, 2.0), (98.0, 3.0)], 'asks': [(101.0, 4.0)]})
-      a, b = await asyncio.wait_for(
-        asyncio.gather(anext(aiter(first)), anext(aiter(second))), 1
-      )
+    async with market.depth_stream(levels=2) as second:
+      deep.queue.put_nowait(deep_push(3))
+      a, b = await asyncio.gather(anext(aiter(first)), anext(aiter(second)))
       assert a is not b and a.bids[0] is not b.bids[0]
-      assert len(a.bids) == 2 and len(b.bids) == 1 and b.bids[0].qty == 2
-      assert connect.await_count == 1
-    Stream.unsubscribe.assert_not_called()
-  Stream.unsubscribe.assert_awaited_once()
+      assert len(a.bids) == 3 and len(b.bids) == 2 and b.bids[0].qty == 1
+    assert (len(deep.opened), deep.closed) == (1, 0)
+  assert deep.closed == 1
 
 
 async def test_stream_above_twenty_levels_serves_the_twenty_level_feed():
   """`levels` above the stream's 20-level maximum subscribes and serves at most 20."""
-  queue: asyncio.Queue[dict[str, list[tuple[float, float]]]] = asyncio.Queue()
-
-  async def iterate() -> AsyncIterator[dict[str, list[tuple[float, float]]]]:
-    """Keep the fake native stream open until cancellation."""
-    while True:
-      yield await queue.get()
-
-  class Stream:
-    """Native stream with a no-op unsubscribe."""
-
-    unsubscribe = AsyncMock()
-
-    def __aiter__(self):
-      """Read the shared queue."""
-      return iterate()
-
-  connect = AsyncMock(return_value=Stream())
-  shared = shared_client(
-    SimpleNamespace(),
-    streams=SimpleNamespace(market_data=SimpleNamespace(book_grouped=connect)),
-  )
-  market = LinearPerpMarket(shared=shared, symbol='BTC_USDC-PERPETUAL')
-  bids = [(100.0 - i, 1.0) for i in range(1, 21)]
-  asks = [(100.0 + i, 1.0) for i in range(1, 21)]
+  market, _, deep = streaming()
   async with market.depth_stream(levels=50) as books:
-    queue.put_nowait({'bids': bids, 'asks': asks})
-    book = await asyncio.wait_for(anext(aiter(books)), 1)
+    deep.queue.put_nowait(deep_push())
+    book = await anext(aiter(books))
   assert len(book.bids) == len(book.asks) == 20
-  assert connect.await_args is not None and connect.await_args.kwargs['depth'] == '20'
+  assert deep.options['depth'] == '20'
   with pytest.raises(ValueError):
     async with market.depth_stream(levels=0):
       pass
+
+
+@pytest.mark.parametrize('cls', [LinearPerpMarket, NativeSpotMarket])
+async def test_one_level_reads_the_quote_feed(
+  cls: type[LinearPerpMarket | NativeSpotMarket],
+):
+  """`levels=1` consumers share `quote`, beside the 20-level feed; both keep the
+  exchange's time and base quantities."""
+  market, quote, deep = streaming(cls)
+  async with (
+    market.depth_stream(levels=1) as top,
+    market.depth_stream(levels=1) as top_again,
+    market.depth_stream(levels=2) as two,
+    market.depth_stream() as full,
+  ):
+    quote.queue.put_nowait(quote_push())
+    deep.queue.put_nowait(deep_push())
+    streams = (top, top_again, two, full)
+    books = await asyncio.gather(*(anext(aiter(s)) for s in streams))
+    assert quote.opened == deep.opened == [market.symbol]
+  assert (quote.closed, deep.closed) == (1, 1)
+  assert [len(b.bids) for b in books] == [1, 1, 2, 20]
+  assert [b.best_bid.price for b in books] == [Decimal('99.5')] * 2 + [Decimal(99)] * 2
+  assert books[0].best_bid.qty == Decimal('0.0001') and books[0].best_ask.qty == 2
+  assert [b.time for b in books] == [NOW] * 4
+
+
+@pytest.mark.parametrize('empty', [None, 0.0])
+async def test_one_level_empty_side(empty: float | None):
+  """A side sent as null or 0 is empty."""
+  market, quote, _ = streaming()
+  async with market.depth_stream(levels=1) as books:
+    quote.queue.put_nowait(quote_push(best_ask_price=empty, best_ask_amount=empty))
+    book = await anext(aiter(books))
+  assert len(book.bids) == 1 and book.asks == []
+
+
+@pytest.mark.parametrize('levels', [1, None])
+async def test_stream_keeps_only_the_latest(levels: int | None):
+  """The default delivery skips an unread book for a newer one, and counts it."""
+  market, quote, deep = streaming()
+  async with market.depth_stream(levels=levels) as books:
+    for i in (1, 2):
+      time = NOW + timedelta(seconds=i)
+      quote.queue.put_nowait(quote_push(timestamp=time))
+      deep.queue.put_nowait(deep_push(timestamp=time))
+    await asyncio.sleep(0.01)
+    book = await anext(aiter(books))
+    assert book.time == NOW + timedelta(seconds=2) and skipped(books) == 1
+
+
+async def test_deep_push_without_a_time_has_none():
+  """Deribit may leave the 20-level feed's `timestamp` out."""
+  market, _, deep = streaming()
+  push = deep_push()
+  del push['timestamp']
+  async with market.depth_stream() as books:
+    deep.queue.put_nowait(push)
+    assert (await anext(aiter(books))).time is None
 
 
 async def test_unsupported_financial_methods_fail_before_network_reads():

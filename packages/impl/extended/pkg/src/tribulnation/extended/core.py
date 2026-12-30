@@ -79,10 +79,11 @@ class Shared(SDK):
   markets: dict[str, MarketRow] = field(default_factory=dict[str, MarketRow])
   """Every market of the deployment (perpetual and spot, delisted included), by name."""
   lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-  books: dict[str, Subscription[Book]] = field(
-    default_factory=dict[str, Subscription[Book]]
+  books: dict[tuple[str, Literal['1'] | None], Subscription[Book]] = field(
+    default_factory=dict[tuple[str, Literal['1'] | None], Subscription[Book]]
   )
-  """One shared upstream book per market."""
+  """One shared upstream book per market and depth: `'1'` is the best bid and ask only,
+  `None` the full book."""
   fills: dict[str, Subscription[Trade]] = field(
     default_factory=dict[str, Subscription[Trade]]
   )

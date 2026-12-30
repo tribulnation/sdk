@@ -37,7 +37,7 @@ from .impl.market import FEES_TTL, GateTradingMarket, check_levels
 from .impl.mixin import LISTING_TTL, find
 from .impl.orders import gate_settings, native_order, spot_request
 from .impl.rules import spot_rules
-from .impl.streams import merged_books, spot_fills
+from .impl.streams import merged_books, quotes, spot_fills
 
 BOOK_LEVELS = 100
 """The most levels per side of `depth`. Gate sends up to 5000, but above 100 from a copy that
@@ -103,6 +103,14 @@ class GateSpotMarket(GateTradingMarket, SpotMarket):
     """Open the pair's channel of books."""
     stream = await self.client.streams.spot.obu(self.symbol, level=400)
     return merged_books(stream, UNIT), stream.unsubscribe
+
+  @wrap_exceptions
+  async def open_quotes(
+    self,
+  ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
+    """Open the pair's channel of the best bid and ask."""
+    stream = await self.client.streams.spot.book_ticker([self.symbol], validate=False)
+    return quotes(stream, UNIT), stream.unsubscribe
 
   async def candle_page(
     self, interval: CandleInterval, *, start: datetime, end: datetime
