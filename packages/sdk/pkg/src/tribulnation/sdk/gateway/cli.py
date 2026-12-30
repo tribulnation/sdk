@@ -9,7 +9,10 @@ import typer
 
 app = typer.Typer()
 
-_GATEWAY_LOGGERS = ('tribulnation.sdk.gateway.server',)
+_GATEWAY_LOGGERS = (
+  'tribulnation.sdk.gateway.server',
+  'tribulnation.sdk.gateway.timings',
+)
 
 _FMT = '%(asctime)s  %(name)-40s  %(message)s'
 _DATEFMT = '%H:%M:%S'

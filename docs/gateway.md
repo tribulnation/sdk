@@ -42,7 +42,8 @@ private_key = "$HYPERLIQUID_PRIVATE_KEY"
    Accounts use the existing SDK `[accounts.<id>]` model and environment checks.
 2. `--socket/-s` overrides `[gateway].socket`. The default is
    `/tmp/tribulnation-sdk.sock`.
-3. `--verbose/-v` enables gateway debug logging; `-vv` enables all debug logging.
+3. `--verbose/-v` enables gateway debug logging, with the [order timings](#order-timings);
+   `-vv` enables all debug logging.
 4. SIGINT/SIGTERM closes the gateway and SDK resources and removes the socket.
 
 ## Python API
@@ -105,6 +106,51 @@ credentials. The server needs the adapters and credentials for the accounts used
 The server binds a Unix socket and exposes `/debug/memory` diagnostics.
 It does not configure authentication or a TCP listener. Treat access to the socket
 as access to the configured accounts, including their trading operations.
+
+## Order timings
+
+The gateway can log where the time of each order request goes. It is off by default; the
+`tribulnation.sdk.gateway.timings` logger at `INFO`, set before the gateway starts, turns
+it on, as does a root logger at `INFO`:
+
+```python
+import logging
+
+logging.basicConfig()
+logging.getLogger('tribulnation.sdk.gateway.timings').setLevel(logging.INFO)
+```
+
+Once a minute, and at shutdown, every venue and operation used in that minute gets a
+summary and its slowest request, on one line each (wrapped here):
+
+```
+kucoin cancel_order n=120 failed=0
+  | queue p50=0.05ms p90=0.06ms p99=0.16ms max=1.02ms | out p50=… | venue p50=…
+  | back p50=… | total p50=…
+kucoin cancel_order slowest: 2026-12-28T17:45:52.691533Z perp:BTCUSDT
+  queue=0.05ms out=0.95ms venue=11.29ms back=0.14ms total=12.43ms
+```
+
+A request's parts add up to its `total`, from the gateway reading it to the reply written:
+
+1. `queue`: waiting for the event loop to start on it.
+2. `out`: until the venue has been called: resolving, signing, encoding and sending.
+3. `venue`: the longest single wait of the call, which is normally the venue's round trip.
+   It ends when the event loop picks the answer up, so a busy loop makes it longer.
+4. `back`: decoding the answer and writing the reply.
+
+`slowest here` is a second line, when another request spent more time outside `venue`.
+Placements are split by order type, and by whether they wait for confirmation. `failed`
+counts requests answered with an error; they are part of the summary. A request whose
+market could not be loaded is under `unresolved` instead of its venue.
+
+1. A call that makes several venue requests, such as one that opens a connection or reads
+   the order back, has the others in `out` or `back`. If the venue answers faster than the
+   gateway's own waits, `venue` can be one of those. A call that never waits, such as an
+   order refused before it is sent, is all `out`.
+2. A request that reaches the gateway while its event loop is blocked is only seen once
+   the loop reads it. That delay is not in `total`; the client's own round trip has it.
+3. The lines name venues and markets, never accounts, order IDs, prices or sizes.
 
 ## Preserved scope and compatibility
 
