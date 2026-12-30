@@ -38,9 +38,10 @@ COMPATIBLE_IMPLEMENTATIONS = {
   'bitstamp': '0.2.0',
   'gate': '0.2.0',
   'gmx': '0.1.0',
+  'phoenix': '0.1.0',
 }
 
-NEW_SINCE_SDK_5_1 = {'okx', 'bingx', 'pacifica', 'edgex', 'gtrade', 'backpack'}
+NEW_SINCE_SDK_5_1 = {'okx', 'bingx', 'pacifica', 'edgex', 'gtrade', 'backpack', 'phoenix'}
 
 
 def dependencies(path: Path) -> list[str]:

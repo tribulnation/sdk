@@ -1,7 +1,6 @@
 """Orders and cancels that the wallet sends itself, through the node: what is sent, that no
 order is placed twice, and that a close needs neither GMX's API nor USDC."""
 
-import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -9,6 +8,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from tribulnation.gmx.market import lookup
 from tribulnation.gmx.market.markets import GMXPerpMarket
 from tribulnation.sdk.core import (
   ApiError,
@@ -516,22 +516,22 @@ async def test_a_market_that_is_new(trader: GMXPerpMarket, wallet: Wallet):
 
 
 async def test_the_prices_after_a_wait(
-  trader: GMXPerpMarket, wallet: Wallet, node: Node
+  trader: GMXPerpMarket, wallet: Wallet, monkeypatch: pytest.MonkeyPatch
 ):
   """An order is sized at the price after the earlier one ended, not before."""
+  monkeypatch.setattr(lookup, 'SETTLE_WAIT', 10.0)
   wallet.keeper = 'waits'
   await trader.place_order(order('0.05'), settings=RPC)
 
-  async def end_first():
-    """Let the first one fill, at a price that moves."""
-    await asyncio.sleep(0.05)
+  def end_first():
+    """Let the first one fill, at a price that moves, once the second waits for it."""
+    wallet.before_positions = None
     wallet.prices[WETH] = 1610 * 10**12
     wallet.keeper = 'executes'
     wallet.end(FIRST)
 
-  ending = asyncio.create_task(end_first())
+  wallet.before_positions = end_first
   await trader.place_order(order('0.05'), settings=RPC)
-  await ending
   assert wallet.events[-2]['sizeDeltaUsd'] == str(1610 * USD // 20)
 
 

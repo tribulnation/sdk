@@ -19,6 +19,7 @@ from tribulnation.sdk.impl.accounts import (
   MarginTrade,
   Nado,
   Pacifica,
+  Phoenix,
   Risex,
   Evedex,
   GTrade,
@@ -149,7 +150,7 @@ def account_mode(account: Account, *, resolve: bool = True) -> AccountMode:
     if not keyed:
       return 'public'
     return 'private' if configured(account, 'private_key', resolve=resolve) else 'token'
-  if isinstance(account, (GMX, Nado, Pacifica)):
+  if isinstance(account, (GMX, Nado, Pacifica, Phoenix)):
     # Their reads are public: an address alone serves every account read (ADR 0042's
     # address mode), and the private key, whose address is the default, adds trading.
     if not account.public and not resolve:
@@ -254,7 +255,7 @@ def require_report_credentials(account: Account):
     if key is None:
       pytest.skip('Report checks require a configured API key or private key')
     return
-  if isinstance(account, (GMX, MarginTrade, Nado, Pacifica)):
+  if isinstance(account, (GMX, MarginTrade, Nado, Pacifica, Phoenix)):
     try:
       owner = account.resolved_address or account.resolved_private_key
     except ValueError:

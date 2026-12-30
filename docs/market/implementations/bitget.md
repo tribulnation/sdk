@@ -92,13 +92,16 @@ dropped).
     grew the debt without any ledger row, so it may answer empty until Bitget books
     the settlement.
   - `rules()` reads the `MARGIN` rows of `uta.market.instruments` unvalidated: the typed
-    client's schema refuses them (`areaSymbol` is `null`). Classic accounts raise
-    `NotImplementedError` on every account read and order.
+    client's schema refuses them (`areaSymbol` is `null`).
+  - A Classic account with credentials cannot open a `margin` market: `market()`, and
+    every call by market ID, raises `NotImplementedError`, public data included. The
+    pair's book, candles and tickers are the `spot` market's: read them there. Unless
+    `uta` is given, opening the first one asks Bitget for the account's mode.
 
 - **Public data is mode-independent.** `markets`, `depth`, `depth_stream`, `tickers`,
   `rules`, `perp_stats`, `index`, `next_funding` and `funding_rates` read the venue's public
   endpoints, so they answer the same on a Classic account, a UTA account and a
-  `public=True` one. Account-scoped reads on `spot` and `usdt` dispatch on the account's mode;
+  `public=True` one, except that a Classic account cannot open `margin` markets. Account-scoped reads on `spot` and `usdt` dispatch on the account's mode;
   `usdc` account reads need a UTA.
 - **Trading is implemented for UTA `spot`, `usdt`, `usdc` and `margin`**; `usdt` and `usdc` on cross margin in one-way position mode.
   On a Classic account, `place_order` and `cancel_order` raise
@@ -161,12 +164,16 @@ dropped).
     `depth` shows orders, until Bitget pushes a book. Do not wait for a first book
     without a timeout.
 - **`candles`** serves every `CandleInterval` (`CANDLE_INTERVALS` is the full set) on all three
-  exchanges, with required timezone-aware `start` and `end` bounds. Opening timestamps
+  exchanges, with required timezone-aware `start` and `end` bounds. `1d` candles open at
+  00:00 UTC. Opening timestamps
   are filtered to `[start, end)`; responses retain their native order with no ordering
   guarantee across windows. Each futures product reads the futures history endpoint in windows of
-  198 opens (leaving two slots under the 200-row cap for boundary handling), back to
-  the contract's listing. `spot` reads the recent endpoint in windows of 999 opens, which only
-  keeps about two months of hourly candles (less at finer intervals): the spot history
+  198 opens (leaving two slots under the 200-row cap for boundary handling), or of 88 for
+  `1d` (Bitget refuses a request of 91 days), back to
+  the contract's listing. `spot` reads the recent endpoint in windows of 999 opens (299 for
+  `1d`: Bitget answers at most 300 days), which only
+  keeps about 30 days up to `15m`, 60 days of `1h`, 240 of `4h` and 1440 of
+  `1d`: the spot history
   endpoint has no paged walk in the typed client yet, so a `start` past that horizon yields
   fewer candles than the window holds.
 - **`perp_stats`** joins the futures ticker listing (index, mark, current rate, open

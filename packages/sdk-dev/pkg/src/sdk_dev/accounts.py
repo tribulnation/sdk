@@ -80,6 +80,11 @@ CREDENTIAL_OVERRIDES = {
     'api_secret': '$GATE_API_SECRET',
   },
   'gmx': {'private_key': '$GMX_PRIVATE_KEY'},
+  'phoenix': {
+    'address': '$PHOENIX_ADDRESS',
+    'private_key': '$PHOENIX_PRIVATE_KEY',
+    'rpc_url': '$PHOENIX_RPC_URL',
+  },
   'extended': {
     'api_key': '$EXTENDED_API_KEY',
     'stark_private_key': '$EXTENDED_STARK_PRIVATE_KEY',
@@ -136,6 +141,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     GTrade,
     Bitstamp,
     GMX,
+    Phoenix,
   )
 
   classes: dict[str, type[BaseAccount]] = {
@@ -167,6 +173,7 @@ def generate_accounts_toml(*, public: bool = False) -> dict[str, str]:
     'gtrade': GTrade,
     'bitstamp': Bitstamp,
     'gmx': GMX,
+    'phoenix': Phoenix,
     'extended': Extended,
     'deribit': Deribit,
   }

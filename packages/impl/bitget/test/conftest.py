@@ -527,6 +527,9 @@ class FakeMargin(FakeBitget):
     if path == 'market/instruments':
       self.requests.append((request.method, path, dict(request.url.params)))
       return self.answer([INSTRUMENT])
+    if path == 'account/info':  # Only asked by `classic_venue`: its mode is unknown.
+      self.requests.append((request.method, path, {}))
+      return self.error('40085', 'You are in Classic Account mode')
     if path == 'account/assets':
       self.requests.append((request.method, path, {}))
       rows = [self.lit.row('LIT'), self.usdt.row('USDT')]
@@ -593,12 +596,18 @@ class FakeMargin(FakeBitget):
     return {'orderId': order.id, 'clientOid': order.client_oid}
 
 
-def venue_on(fake: FakeMargin, *, uta: bool = True) -> BitgetMarket:
+def venue_on(
+  fake: FakeMargin, *, uta: bool | None = True, public: bool = False
+) -> BitgetMarket:
   """A venue whose client talks to `fake`."""
   http = HttpClient()
   http._client = httpx.AsyncClient(transport=fake.transport())  # type: ignore[attr-defined]
   client = Bitget.new(
-    access_key=ACCESS_KEY, secret_key=SECRET, passphrase=PASSPHRASE, http=http
+    access_key=ACCESS_KEY,
+    secret_key=SECRET,
+    passphrase=PASSPHRASE,
+    public=public,
+    http=http,
   )
   return BitgetMarket(account=SdkMixin(client=client, uta=uta), cache=Cache('bg'))
 
@@ -618,11 +627,15 @@ async def margin(margin_fake: FakeMargin) -> MarginMarket:
 
 
 @pytest.fixture
-async def classic_margin(margin_fake: FakeMargin) -> MarginMarket:
-  """The LITUSDT margin market on a Classic account."""
-  market = await venue_on(margin_fake, uta=False).market(f'margin:{PAIR}')
-  assert isinstance(market, MarginMarket)
-  return market
+def classic_venue(margin_fake: FakeMargin) -> BitgetMarket:
+  """The venue of a Classic account whose mode was not given, so Bitget is asked."""
+  return venue_on(margin_fake, uta=None)
+
+
+@pytest.fixture
+def public_venue(margin_fake: FakeMargin) -> BitgetMarket:
+  """The venue without credentials."""
+  return venue_on(margin_fake, uta=None, public=True)
 
 
 # --- Spot (UTA `SPOT` category) ----------------------------------------------------

@@ -32,13 +32,32 @@ class MarginExchange(VenueMixin, _MarginExchange):
   def exchange_id(self) -> str:
     return 'margin'
 
+  async def require_uta(self):
+    """Refuse a Classic account, whose margin wallets this adapter does not read.
+
+    Raises:
+      NotImplementedError: The account is in Classic mode.
+    """
+    if not await self.is_uta():
+      raise NotImplementedError(
+        'Bitget spot margin is implemented for Unified Trading Accounts only.'
+      )
+
   async def markets(self) -> Sequence[str]:
     """List the marginable pairs: the public UTA instrument catalogue's `MARGIN`
     rows (`/api/v3/market/instruments?category=MARGIN`)."""
     return list(await self.margin_instruments(max_age=CATALOGUE_TTL))
 
   async def market(self, market_id: str, /) -> MarginMarket:
-    """Fetch a margin pair by symbol, e.g. `LITUSDT`."""
+    """Fetch a margin pair by symbol, e.g. `LITUSDT`.
+
+    Without credentials the account is not checked: only public data is served.
+
+    Raises:
+      NotImplementedError: The account is in Classic mode.
+    """
+    if self.client.http_client.credentials is not None:
+      await self.require_uta()
     await self.margin_instruments()
     try:  # One listed since the catalogue was read is asked for by itself.
       await self.margin_instrument(market_id)
@@ -79,10 +98,7 @@ class MarginExchange(VenueMixin, _MarginExchange):
     Raises:
       NotImplementedError: The account is in Classic mode.
     """
-    if not await self.is_uta():
-      raise NotImplementedError(
-        'Bitget spot margin is implemented for Unified Trading Accounts only.'
-      )
+    await self.require_uta()
     return await uta_perp_collateral(self)
 
   def interest_payments(
@@ -98,10 +114,7 @@ class MarginExchange(VenueMixin, _MarginExchange):
 
     async def pages() -> AsyncIterator[Sequence[InterestPayment]]:
       if market_id is None:
-        if not await self.is_uta():
-          raise NotImplementedError(
-            'Bitget spot margin is implemented for Unified Trading Accounts only.'
-          )
+        await self.require_uta()
         async for page in interest_payments(self, start, end, coin=None):
           yield page
       else:

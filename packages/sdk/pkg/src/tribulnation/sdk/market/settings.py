@@ -22,6 +22,7 @@ if TYPE_CHECKING:
   from tribulnation.okx.core import OkxSettings
   from tribulnation.ondo_perps.core import Settings as OndoPerpsSettings
   from tribulnation.pacifica.core import Settings as PacificaSettings
+  from tribulnation.phoenix.core import Settings as PhoenixSettings
 
 Settings = TypedDict(
   'Settings',
@@ -47,6 +48,7 @@ Settings = TypedDict(
     'okx': 'OkxSettings',
     'ondo-perps': 'OndoPerpsSettings',
     'pacifica': 'PacificaSettings',
+    'phoenix': 'PhoenixSettings',
   },
   total=False,
 )

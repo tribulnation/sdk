@@ -3,13 +3,11 @@
 from typing_extensions import (
   Any,
   AsyncContextManager,
-  AsyncGenerator,
   AsyncIterable,
   AsyncIterator,
   Literal,
   Sequence,
 )
-from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -19,7 +17,6 @@ from tribulnation.sdk.market import (
   Book,
   Candle,
   CandleInterval,
-  Fees,
   InterestPayment,
   MarginMarket as _MarginMarket,
   Order,
@@ -63,8 +60,8 @@ class MarginMarket(MarketMixin, _MarginMarket):
   (the account's `repayMode: auto`). The position is the pool's net base-coin
   holding, negative when borrowed and sold (see `impl.account.margin_exposure`), and
   the collateral is the same unified pool that margins the perpetuals, so
-  `collateral_id()` names that pool. A Classic account raises `NotImplementedError`
-  on every account read and order.
+  `collateral_id()` names that pool. Open it with `MarginExchange.market`, which
+  refuses a Classic account; nothing here checks again.
   """
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
@@ -81,17 +78,6 @@ class MarginMarket(MarketMixin, _MarginMarket):
   @property
   def exchange_id(self) -> str:
     return 'margin'
-
-  async def require_uta(self):
-    """Refuse a Classic account, whose margin wallets this adapter does not read.
-
-    Raises:
-      NotImplementedError: The account is in Classic mode.
-    """
-    if not await self.is_uta():
-      raise NotImplementedError(
-        'Bitget spot margin is implemented for Unified Trading Accounts only.'
-      )
 
   async def base_coin(self) -> str:
     """The pair's base coin, e.g. `LIT`."""
@@ -133,18 +119,11 @@ class MarginMarket(MarketMixin, _MarginMarket):
 
   async def open_orders(self) -> Sequence[OrderState]:
     """Fetch your currently open margin orders on the pair."""
-    await self.require_uta()
     return await open_orders(self)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
     """Fetch your margin fills on the pair."""
-
-    async def pages() -> AsyncIterator[Sequence[Trade]]:
-      await self.require_uta()
-      async for page in trades_history(self, start, end):
-        yield page
-
-    return PaginatedResponse(pages())
+    return PaginatedResponse(trades_history(self, start, end))
 
   def trades_stream(
     self,
@@ -155,16 +134,7 @@ class MarginMarket(MarketMixin, _MarginMarket):
   ) -> AsyncContextManager[AsyncIterable[Trade]]:
     """Subscribe to your real-time margin fills on the pair (UTA `fill` channel,
     category `margin`)."""
-    return self.uta_trades_stream(queue_size=queue_size, overflow=overflow)
-
-  @asynccontextmanager
-  async def uta_trades_stream(
-    self, *, queue_size: int, overflow: OverflowPolicy
-  ) -> AsyncGenerator[AsyncIterable[Trade]]:
-    """`trades_stream`, refused on a Classic account before subscribing."""
-    await self.require_uta()
-    async with trades_stream(self, queue_size=queue_size, overflow=overflow) as s:
-      yield s
+    return trades_stream(self, queue_size=queue_size, overflow=overflow)
 
   async def position(self, *, ttl: timedelta | None = None) -> Position:
     """Fetch your net base-coin holding: owned less borrowed, negative when short.
@@ -176,13 +146,11 @@ class MarginMarket(MarketMixin, _MarginMarket):
     not once per pair. The spot markets read only what the pool owns (0 for a
     borrowed-and-sold short). Accrued interest is in the debt, so it is in here.
     """
-    await self.require_uta()
     return await margin_position(self, await self.base_coin())
 
   async def collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
     """Fetch the unified pool backing the pair, as for the perpetuals: one cross pool
     across every product line, so its figures are never counted per product."""
-    await self.require_uta()
     return await uta_perp_collateral(self)
 
   async def collateral_id(self) -> str:
@@ -197,7 +165,6 @@ class MarginMarket(MarketMixin, _MarginMarket):
     venue's default, an unlisted pair answers 1, which never commits more than the
     free collateral.
     """
-    await self.require_uta()
     settings = await self.call(
       lambda: self.client.uta.account.settings(validate=self.validate)
     )
@@ -227,7 +194,6 @@ class MarginMarket(MarketMixin, _MarginMarket):
     """
 
     async def pages() -> AsyncIterator[Sequence[InterestPayment]]:
-      await self.require_uta()
       instruments = await self.margin_instruments()
       coin = instruments[self.symbol]['baseCoin']
       if interest_pair(instruments, coin) == self.symbol:
@@ -235,11 +201,6 @@ class MarginMarket(MarketMixin, _MarginMarket):
           yield page
 
     return PaginatedResponse(pages())
-
-  async def fees(self, *, refetch: bool = False) -> Fees:
-    """Read this account's margin rates for the pair (UTA `all-fee-rate`, `MARGIN`)."""
-    await self.require_uta()
-    return await super().fees(refetch=refetch)
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None

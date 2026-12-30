@@ -47,6 +47,7 @@ from sdk_dev.support import (
 )
 from ..accounts import account_mode, package_of, selected_accounts
 from ..runtime import loop_of
+from sdk_dev.failure_log import failures
 from ..support import describe_exception
 from .conftest import market_sdk
 from .support import cases_of
@@ -744,4 +745,5 @@ def test_account_read(
   except AccountCheckError as error:
     pytest.fail(str(error), pytrace=False)
   except Exception as error:
+    failures.add(f'{method}: malformed value', error)
     pytest.fail(f'{method}: malformed value ({type(error).__name__})', pytrace=False)

@@ -475,6 +475,8 @@ class Wallet:
       if held.usd == 0:
         self.positions.remove(held)
     self.event(order, 'OrderExecuted', tokens=tokens, left=held.usd)
+    # The time of the position's change, also when a second ends in between.
+    self.events[-1]['timestamp'] = now
 
   def event(self, order: PendingOrder, name: str, *, tokens: int = 0, left: int = 0):
     """Show an order's event in the indexer."""

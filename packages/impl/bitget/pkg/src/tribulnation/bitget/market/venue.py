@@ -18,7 +18,8 @@ class BitgetMarket(VenueMixin, TradingVenue):
   exchanges.
 
   Public market data comes from the venue's public endpoints and is the same whatever
-  the account's mode; account-scoped reads dispatch on the mode -- Classic or Unified
+  the account's mode, except that a Classic account cannot open `margin` markets;
+  account-scoped reads dispatch on the mode -- Classic or Unified
   Trading Account (UTA) -- which is auto-detected on first use unless `uta` was given.
   Exchanges share one connection and product-keyed caches and streams.
   """

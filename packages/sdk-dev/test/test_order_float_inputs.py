@@ -215,6 +215,14 @@ def ondo_perps() -> tuple[Any, Any]:
   return o['size'], o['price']
 
 
+def phoenix() -> tuple[Any, Any]:
+  """What Phoenix's instruction is built from: decimals."""
+  from tribulnation.phoenix.market.orders import terms_of
+
+  terms = terms_of('BTC', ORDER, {})
+  return terms.qty, terms.price
+
+
 BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   aster,
   bingx,
@@ -235,6 +243,7 @@ BUILDERS: list[Callable[[], tuple[Any, Any]]] = [
   pacifica,
   backpack,
   ondo_perps,
+  phoenix,
 ]
 
 

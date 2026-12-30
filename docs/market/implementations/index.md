@@ -42,6 +42,7 @@ Per-method differences are on the [Methods](../methods.md) page, under each meth
 - [OKX](okx.md) — spot, linear swaps and X-Perps on one of four sites; spot or futures account mode to trade
 - [Ondo Perps](ondo-perps.md) — perpetuals; market names as ids
 - [Pacifica](pacifica.md): spot and perpetuals; symbol market ids, an address for account reads, books of 10 levels a side
+- [Phoenix](phoenix.md): perpetuals on Solana, USDC collateral; symbol market ids, an address for account reads, orders sent through your own node (not yet tried on Solana)
 - [RISEx](risex.md) — perpetuals; numeric market ids, address-only account reads, signer-key trading
 
 <!-- next -->

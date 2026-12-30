@@ -80,6 +80,7 @@ VenueId = Literal[
   'bitstamp',
   'gmx',
   'gmx_testnet',
+  'phoenix',
   'bit2me',
   'bitget',
   'binance',

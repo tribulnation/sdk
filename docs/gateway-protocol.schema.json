@@ -2138,6 +2138,7 @@
             "ondo-perps-testnet",
             "pacifica",
             "pacifica_testnet",
+            "phoenix",
             "risex",
             "risex_testnet"
           ]
@@ -3651,6 +3652,7 @@
             "ondo-perps-testnet",
             "pacifica",
             "pacifica_testnet",
+            "phoenix",
             "risex",
             "risex_testnet"
           ]
