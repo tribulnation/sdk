@@ -8,6 +8,8 @@ from pathlib import Path
 from typing_extensions import Sequence, TypedDict, cast, get_args
 import json
 import os
+import subprocess
+import sys
 
 
 import aiohttp
@@ -309,6 +311,9 @@ SERVER_MESSAGES: list[codec.ServerMsg] = [
   codec.DepthDataMsg(id='r', book=BOOK),
   codec.TradesDataMsg(id='r', trade=TRADE),
   codec.ErrMsg(id='r', error='boom', exc='ApiError'),
+  codec.ErrMsg(
+    id='r', error='no bid', exc='MissingData', missing=codec.MissingField('BTC', 'bid')
+  ),
   codec.EndMsg(id='r'),
   codec.EndMsg(id='r', exc='NetworkError', error='gone'),
   codec.FeesResp(id='r', fees=FEES),
@@ -573,6 +578,69 @@ async def test_proxy_negotiates_the_protocol(gateway_socket: Path):
     assert await sdk.venues() == ['hl']
     ctx = await sdk._conn.ctx
     assert ctx.ws.protocol == codec.PROTOCOL
+
+
+@pytest.mark.parametrize(
+  ('frame', 'tag'),
+  [
+    (b'{"tag":"secret","id":"a"}', 'err'),
+    (b'{"id":"a"}', 'err'),
+    (b'{"tag":5,"id":"a"}', 'err'),
+    (b'{"tag":"place_order","id":"a","market_id":"secret"}', 'err'),
+    (b'{"tag":"depth_stream","id":"a","market_id":5}', 'end'),
+    (b'{"tag":"secret_stream","id":"a"}', 'end'),
+  ],
+)
+async def test_gateway_answers_frames_it_cannot_read(
+  gateway_socket: Path, frame: bytes, tag: str
+):
+  """`err`, or `end` for a stream, with the frame's ID and none of its content."""
+  connector = aiohttp.UnixConnector(path=str(gateway_socket))
+  async with aiohttp.ClientSession(connector=connector) as session:
+    async with session.ws_connect(
+      'http://localhost/', protocols=(codec.PROTOCOL,)
+    ) as ws:
+      await ws.send_bytes(frame)
+      reply = await ws.receive_bytes(timeout=5)
+  assert b'secret' not in reply
+  reply = json.loads(reply)
+  assert (reply['tag'], reply['id'], reply['exc']) == (tag, 'a', 'ValueError')
+
+
+def test_refusing_a_deeply_nested_frame_does_not_crash():
+  """Not even where a dependency raised the recursion limit, as `py_ecc` does.
+
+  In a process of its own: a stack overflow would take the test run down.
+  """
+  code = """
+import sys
+from tribulnation.sdk.gateway import codec
+sys.setrecursionlimit(100_000)
+deep = b'[' * 90_000 + b']' * 90_000
+for frame in (deep, b'{"id":"a","tag":%b}' % deep, b'{"id":"a","x":%b}' % deep):
+  codec.refuse_client(frame)
+"""
+  subprocess.run([sys.executable, '-c', code], check=True, timeout=30)
+
+
+async def test_gateway_ignores_frames_without_an_id(gateway_socket: Path):
+  """They are not answered, and the connection goes on serving requests."""
+  connector = aiohttp.UnixConnector(path=str(gateway_socket))
+  async with aiohttp.ClientSession(connector=connector) as session:
+    async with session.ws_connect(
+      'http://localhost/', protocols=(codec.PROTOCOL,)
+    ) as ws:
+      for frame in (
+        b'nope',
+        b'\xff',
+        b'[1]',
+        b'{"tag":"venues","id":5}',
+        b'[' * 100_000,
+      ):
+        await ws.send_bytes(frame)
+      await ws.send_bytes(codec.encode_client(codec.VenuesReq(id='b')))
+      reply = codec.decode_server(await ws.receive_bytes(timeout=5))
+  assert reply == codec.VenuesResp(id='b', venues=['hl'])
 
 
 async def test_gateway_refuses_another_protocol(gateway_socket: Path):

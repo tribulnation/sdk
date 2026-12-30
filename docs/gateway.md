@@ -85,6 +85,21 @@ the venue the gateway-side object reports, so a market resolved as
    `account_id`; replies carry `venue_id` as a `VenueId`. Upgrade the client and
    the gateway together: older peers name the account field `venue_id`.
 
+`ProxySDK.at(url, timeout=timedelta(minutes=1))` sets how long connecting, and
+each request, waits for the gateway; `None` waits for ever.
+
+1. A request without a reply in time raises `NetworkError`, and its outcome is unknown: an
+   order may be live, so check `open_orders` or your fills before sending another. The
+   proxy never sends a request again by itself.
+2. `place_order` waits for its `confirm` on top of the timeout.
+3. `cancel_all_after` waits as long as any other request, a minute by default. Set a
+   shorter timeout if you need to know sooner that the timer may not be set.
+4. An open stream is not timed: it can stay quiet for as long as the market does.
+5. A long `candles`, `trades_history`, `funding_rates` or `funding_payments` window is one
+   request. Raise the timeout if it needs more than a minute.
+6. A gateway that does not know a request raises `ValueError` at once. Gateways of SDK 5.3
+   and earlier do not answer it, so it times out.
+
 Clients need the `gateway` extra but do not need installed venue adapters or
 credentials. The server needs the adapters and credentials for the accounts used.
 The server binds a Unix socket and exposes `/debug/memory` diagnostics.

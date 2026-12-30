@@ -186,10 +186,6 @@ reported, so a gauge of an account that trades rarely sends a request.
   their own, not reported here.
 - Other venues answer `None`.
 
-Through a gateway that predates the request, `volume_quota` answers `None` after 10
-seconds without a reply; see the
-[gateway protocol](../gateway-protocol.md).
-
 ## Perpetuals
 
 Perpetual markets are scope similarly, just use different methods:

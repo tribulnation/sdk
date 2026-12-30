@@ -16,12 +16,12 @@ from aiohttp import web
 
 from tribulnation.sdk.gateway import codec
 from tribulnation.sdk.impl.accounts import VenueId
-from tribulnation.sdk.gateway import proxy
-from tribulnation.sdk.gateway.proxy import ProxySDK
+from tribulnation.sdk.gateway.proxy import GatewayError, ProxyMarket, ProxySDK
 from tribulnation.sdk.gateway.server import Gateway
 from tribulnation.sdk import (
   ApiError,
   AuthError,
+  Error,
   LeverageNotSet,
   NetworkError,
   NotSupported,
@@ -30,7 +30,7 @@ from tribulnation.sdk import (
   OrderRejected,
   PositionLimitExceeded,
 )
-from tribulnation.sdk.core import PaginatedResponse, OverflowPolicy
+from tribulnation.sdk.core import MissingData, PaginatedResponse, OverflowPolicy
 from tribulnation.sdk.market import (
   Book,
   CancelAfter,
@@ -65,6 +65,8 @@ VENUE: VenueId = 'hyperliquid_testnet'
 ALIAS = 'hl'
 """An account key that differs from the venue (`VENUE`) it is configured with."""
 ALIAS_MARKET_ID = f'{ALIAS}:perp:BTC-USD'
+TIMEOUT = timedelta(seconds=0.3)
+"""A client timeout short enough to wait for."""
 
 
 @dataclass
@@ -794,19 +796,41 @@ async def test_connection_reconnects_after_recv_loop_dies(
   assert new_ctx is not ctx
 
 
-def test_exception_codec_roundtrip() -> None:
-  exc_cls = codec.decode_exception(codec.encode_exception(ApiError('boom')))
-  exc = exc_cls('boom')
+def sdk_errors(cls: type[Error] = Error) -> list[Error]:
+  """One of every SDK error, found by its base class: a new one is tested by itself."""
+  if cls is MissingData:
+    error = MissingData('no bid', market_id='BTC-USD', field='bid')
+  else:
+    error = cls('boom')
+  subclasses = [c for c in cls.__subclasses__() if c.__module__ == Error.__module__]
+  return [error, *(e for c in subclasses for e in sdk_errors(c))]
 
-  assert isinstance(exc, ApiError)
-  assert str(exc) == 'ApiError(boom)'
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize('error', sdk_errors(), ids=lambda e: type(e).__name__)
+async def test_every_sdk_error_survives_the_gateway(
+  sdk: ProxySDK, mock_state: MockState, error: Error
+) -> None:
+  """From a call, a stream and a batch entry: same class, message and attributes."""
+  mock_state.depth_error = error
+  mock_state.depth_stream_items = [error]
+  mock_state.place_errors = {Decimal('100'): error}
+  market = await sdk.perp_market(MARKET_ID)
+  order: Order = {'type': 'LIMIT', 'qty': Decimal('1'), 'price': Decimal('100')}
 
-def test_order_rejected_codec_roundtrip() -> None:
-  exc_cls = codec.decode_exception(codec.encode_exception(OrderRejected('no match')))
+  with pytest.raises(Error) as call:
+    await market.depth()
+  with pytest.raises(Error) as stream:
+    async with market.depth_stream() as books:
+      async for _ in books:
+        pass
+  [entry] = await market.replace_orders([('live', order)])
 
-  assert exc_cls is OrderRejected
-  assert issubclass(exc_cls, ApiError)
+  for received in (call.value, stream.value, entry):
+    assert isinstance(received, Error)
+    assert type(received) is type(error)
+    assert received.args == error.args
+    assert vars(received) == vars(error)
 
 
 @pytest.mark.asyncio
@@ -868,23 +892,149 @@ async def test_cancel_all_after_not_supported_survives_gateway(
 
 
 @pytest.mark.asyncio
-async def test_cancel_all_after_without_reply_raises_network_error(
-  sdk: ProxySDK, monkeypatch: pytest.MonkeyPatch
+async def test_a_request_without_reply_raises_network_error(
+  gateway_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-  """A gateway that never answers (e.g. one predating the request) is a `NetworkError`, not a hang."""
+  """Any request gives up after the client's timeout, sent once and not left pending."""
+  afters: list[timedelta] = []
 
   async def hang(self: MockMarket, after: timedelta) -> CancelAfter:
     """Never answer."""
+    afters.append(after)
     await asyncio.Event().wait()
     raise AssertionError
 
   monkeypatch.setattr(MockMarket, 'cancel_all_after', hang)
-  monkeypatch.setattr(proxy, 'CANCEL_AFTER_TIMEOUT', 0.05)
-  market = await sdk.perp_market(MARKET_ID)
+  async with ProxySDK.at(gateway_url, timeout=TIMEOUT) as sdk:
+    market = await sdk.perp_market(MARKET_ID)
+    with pytest.raises(NetworkError, match='cancel_all_after.*outcome is unknown'):
+      await market.cancel_all_after(timedelta(seconds=30))
+    assert (await sdk._conn.ctx).pending == {}
+    assert await market.index() == Decimal('100')
+  assert afters == [timedelta(seconds=30)]
 
-  with pytest.raises(NetworkError, match='No cancel_all_after reply'):
-    await market.cancel_all_after(timedelta(seconds=30))
-  assert (await sdk._conn.ctx).pending == {}
+
+@pytest.mark.asyncio
+async def test_confirm_is_added_to_the_timeout(
+  gateway_url: str, mock_state: MockState, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  """A slow order times out alone, and is waited for when `confirm` leaves room."""
+  place_order = MockMarket.place_order
+
+  async def slow(
+    self: MockMarket,
+    order: Order,
+    *,
+    settings: Settings = {},
+    confirm: timedelta | None = None,
+  ) -> OrderResponse:
+    """Place, and answer after the client's timeout."""
+    response = await place_order(self, order, settings=settings, confirm=confirm)
+    await asyncio.sleep(2 * TIMEOUT.total_seconds())
+    return response
+
+  monkeypatch.setattr(MockMarket, 'place_order', slow)
+  order: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('100')}
+  async with ProxySDK.at(gateway_url, timeout=TIMEOUT) as sdk:
+    market = await sdk.perp_market(MARKET_ID)
+    with pytest.raises(NetworkError, match='place_order.*outcome is unknown'):
+      await market.place_order(order)
+    assert await market.place_order(order, confirm=timedelta(seconds=30))
+  assert mock_state.confirms == [None, timedelta(seconds=30)]
+
+
+@pytest.mark.asyncio
+async def test_an_open_stream_is_not_timed(
+  gateway_url: str, mock_state: MockState
+) -> None:
+  """A stream quiet for longer than the timeout stays open."""
+  mock_state.depth_stream_items = [book('100')]
+  mock_state.depth_stream_wait = True
+  async with ProxySDK.at(gateway_url, timeout=TIMEOUT) as sdk:
+    market = await sdk.perp_market(MARKET_ID)
+    async with market.depth_stream() as stream:
+      items = aiter(stream)
+      assert await anext(items) == book('100')
+      with pytest.raises(asyncio.TimeoutError):
+        await asyncio.wait_for(anext(items), 2 * TIMEOUT.total_seconds())
+
+
+@pytest.mark.asyncio
+async def test_a_stream_that_overflows_is_still_cancelled(
+  gateway_url: str, mock_state: MockState
+) -> None:
+  """A consumer that falls behind leaves no stream running in the gateway."""
+  mock_state.depth_stream_items = [book('100')] * 5
+  mock_state.depth_stream_wait = True
+  async with ProxySDK.at(gateway_url) as sdk:
+    market = await sdk.perp_market(MARKET_ID)
+    with pytest.raises(NetworkError, match='fell behind'):
+      async with market.depth_stream(queue_size=1, overflow='fail') as stream:
+        await asyncio.sleep(0.1)
+        async for _ in stream:
+          pass
+    await market.index()
+    assert mock_state.depth_stream_unsubscribed == 1
+
+
+@pytest.mark.asyncio
+async def test_a_lost_stream_raises_without_reconnecting(tmp_path: Path) -> None:
+  """Leaving a stream whose connection dropped reports the drop, and opens no other."""
+  connections = 0
+
+  async def drop(request: web.Request) -> web.WebSocketResponse:
+    """Take one request, then hang up."""
+    nonlocal connections
+    connections += 1
+    ws = web.WebSocketResponse(protocols=(codec.PROTOCOL,))
+    await ws.prepare(request)
+    await ws.receive()
+    await ws.close()
+    return ws
+
+  app = web.Application()
+  app.router.add_get('/', drop)
+  runner = web.AppRunner(app, shutdown_timeout=1.0)
+  await runner.setup()
+  path = tmp_path / 'drop.sock'
+  await web.UnixSite(runner, str(path)).start()
+  try:
+    async with ProxySDK.at(f'unix://{path}') as sdk:
+      market = ProxyMarket(sdk._conn, 'mock', 'perp', 'BTC-USD', VENUE)
+      with pytest.raises(GatewayError):
+        async with market.depth_stream() as stream:
+          async for _ in stream:
+            pass
+  finally:
+    await runner.cleanup()
+  assert connections == 1
+
+
+@pytest.mark.asyncio
+async def test_a_gateway_that_never_connects_times_out(tmp_path: Path) -> None:
+  """Entering, requests and streams give up on a socket that accepts and says nothing;
+  without a timeout they wait."""
+  path = tmp_path / 'silent.sock'
+
+  async def silent(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
+    """Read until the client hangs up, answering nothing."""
+    await reader.read()
+    writer.close()
+
+  async with await asyncio.start_unix_server(silent, path):
+    sdk = ProxySDK.at(f'unix://{path}', timeout=TIMEOUT)
+    with pytest.raises(NetworkError, match='connection'):
+      async with sdk:
+        pass
+    with pytest.raises(NetworkError, match='venues'):
+      await sdk.venues()
+    market = ProxyMarket(sdk._conn, 'mock', 'perp', 'BTC-USD', VENUE)
+    with pytest.raises(NetworkError, match='depth_stream'):
+      async with market.depth_stream():
+        pass
+    with pytest.raises(asyncio.TimeoutError):
+      patient = ProxySDK.at(f'unix://{path}', timeout=None)
+      await asyncio.wait_for(patient.venues(), 2 * TIMEOUT.total_seconds())
 
 
 @pytest.mark.asyncio
@@ -921,32 +1071,24 @@ async def test_no_volume_quota_crosses_the_gateway_as_none(
 
 
 @pytest.mark.asyncio
-async def test_a_gateway_predating_volume_quota_answers_none(
-  sdk: ProxySDK, mock_state: MockState, monkeypatch: pytest.MonkeyPatch
+async def test_a_request_the_gateway_cannot_read_raises_value_error(
+  sdk: ProxySDK, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-  """An older gateway drops the request it cannot decode: `None` after
-  `VOLUME_QUOTA_TIMEOUT`, without raising or leaving the request pending."""
-  mock_state.quota = VolumeQuota(remaining=1, observed_at=datetime.now(timezone.utc))
-  decode = codec.decode_client
-  dropped: list[str] = []
-
-  def old_decoder(data: str | bytes) -> codec.ClientMsg:
-    """Decode like a gateway that predates `volume_quota`."""
-    msg = decode(data)
-    if isinstance(msg, codec.VolumeQuotaReq):
-      dropped.append(msg.id)
-      raise msgspec.ValidationError("Invalid value 'volume_quota' - at `$.tag`")
-    return msg
-
-  monkeypatch.setattr(codec, 'decode_client', old_decoder)
-  monkeypatch.setattr(proxy, 'VOLUME_QUOTA_TIMEOUT', 0.05)
+  """An older gateway refuses a call or stream it does not know, at once."""
+  market = await sdk.perp_market(MARKET_ID)
   exchange = await sdk.exchange('mock:perp')
 
-  assert await exchange.volume_quota() is None
-  assert await exchange.volume_quota(ttl=timedelta(seconds=1)) is None
-  assert len(dropped) == 2
-  assert mock_state.ttls == []
-  assert (await sdk._conn.ctx).pending == {}
+  def old_decoder(data: str | bytes) -> codec.ClientMsg:
+    """Decode like a gateway that predates every request."""
+    raise msgspec.ValidationError("Invalid value 'volume_quota' - at `$.tag`")
+
+  monkeypatch.setattr(codec, 'decode_client', old_decoder)
+  with pytest.raises(ValueError, match='cannot read this request'):
+    await exchange.volume_quota()
+  with pytest.raises(ValueError, match='cannot read this request'):
+    async with market.depth_stream() as stream:
+      async for _ in stream:
+        pass
 
 
 @pytest.mark.asyncio
@@ -1125,12 +1267,6 @@ async def test_replace_orders_keeps_per_entry_errors_through_gateway(
 
   assert [type(r) for r in results] == [OrderResponse, OrderResponse, ApiError]
   assert str(results[2]) == 'ApiError(timeout)'
-
-
-def test_order_not_found_codec_roundtrip() -> None:
-  exc_cls = codec.decode_exception(codec.encode_exception(OrderNotFound('gone')))
-
-  assert exc_cls is OrderNotFound
 
 
 def test_error_messages_share_exception_field_shape() -> None:

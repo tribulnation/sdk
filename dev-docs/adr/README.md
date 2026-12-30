@@ -99,7 +99,7 @@ not a changelog or a substitute for API documentation and tests.
 | [0075](0075-evedex-leverage-target.md) | EVEDEX orders sign the leverage `set_leverage` set | Proposed; amends 0066 for EVEDEX; implemented, not release-verified |
 | [0076](0076-confirmed-order-placement.md) | `place_order(confirm=timedelta)`: wait for a final order and its total fill | Superseded by 0083; amended by 0081 |
 | [0077](0077-margin-trade-hidden-book-level-limitation.md) | margin.trade ticker sides its order book omits, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
-| [0078](0078-account-volume-quota.md) | `Exchange.volume_quota`: the account's volume-earned action budget, and `None` from gateways predating it | Proposed; implemented in the SDK, gateway, Lighter and Hyperliquid, not release-verified |
+| [0078](0078-account-volume-quota.md) | `Exchange.volume_quota`: the account's volume-earned action budget, and `None` from gateways predating it | Proposed; amended by 0096; implemented in the SDK, gateway, Lighter and Hyperliquid, not release-verified |
 | [0079](0079-wallet-out-of-release-evidence.md) | Wallet reads are not release evidence | Accepted; amends 0013; supersedes 0027 |
 | [0080](0080-evedex-delegate-credentials.md) | EVEDEX delegated trading credentials and explicit private-stream refusal | Proposed; implemented, not live-verified |
 | [0081](0081-market-orders-price-protected.md) | `MARKET` orders are price-protected and immediate | Proposed; amends the `place_order` contract and 0076; decision 4 amended by 0083 |
@@ -114,4 +114,5 @@ not a changelog or a substitute for API documentation and tests.
 | [0093](0093-gmx-quoteless-tickers-and-indicative-depth.md) | GMX's price impact is its indicative depth, and its tickers have no top of book | Proposed; amends 0067; implemented, not release-verified |
 | [0094](0094-backpack-quoteless-ticker-limitation.md) | Backpack tickers without a top of book, as a visible limitation | Proposed; amends 0067; implemented, not release-verified |
 | [0095](0095-gate-tickers-inside-the-book.md) | Gate tickers inside the book's spread, as a visible limitation | Accepted; amends 0067; implemented, not release-verified |
+| [0096](0096-gateway-refusals-and-client-timeout.md) | The gateway answers requests it cannot read, and one client timeout covers every request | Accepted; amends 0078; implemented, not release-verified |
 | [0098](0098-bitget-trades-usdc-futures.md) | Bitget trades USDC-margined futures on a Unified Trading Account | Proposed; amends 0005 and 0064; implemented, not release-verified |

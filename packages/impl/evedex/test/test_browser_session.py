@@ -19,7 +19,6 @@ from tribulnation.evedex.browser_session import (
   CHALLENGE_HOLD,
   MAX_REJECTIONS,
   BrowserSession,
-  WrongApiKey,
 )
 from tribulnation.evedex.session_store import SessionHeld, SessionStore
 from tribulnation.sdk.impl.accounts import load_accounts
@@ -361,10 +360,47 @@ async def test_api_key_of_another_wallet_fails_entry(tmp_path):
     {'accessToken': token(), 'refreshToken': 'fixture-refresh'}
   )
   async with session_at(path, mismatch='api_key') as (session, _):
-    with pytest.raises(WrongApiKey):
+    with pytest.raises(AuthError, match='API key does not match'):
       async with session.lifetime():
         pytest.fail('A mismatched API key must not be entered')
   assert path.exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+  ('mismatch', 'message'),
+  [('bearer', 'Wallet login does not match'), ('api_key', 'API key does not match')],
+)
+async def test_transports_see_a_mismatch_as_an_auth_error(tmp_path, mismatch, message):
+  """A restored pair that an outage left unchecked fails a later request with
+  `AuthError`, whichever identity is foreign."""
+  path = tmp_path / 'session.json'
+  SessionStore(path, OWNER.address, 'demo').save(
+    {'accessToken': token(), 'refreshToken': 'fixture-refresh'}
+  )
+  down = [True]
+  async with session_at(path, mismatch=mismatch, down=down) as (session, _):
+    session.renew_interval = 60
+    async with session.lifetime():
+      down.clear()
+      with pytest.raises(AuthError, match=message):
+        await session.access_token()
+
+
+@pytest.mark.asyncio
+async def test_entry_fails_while_another_owner_holds_the_session(tmp_path):
+  """A held session file fails entry with `AuthError`; its cause tells the gateway why."""
+  path = tmp_path / 'session.json'
+  holder = SessionStore(path, OWNER.address, 'demo')
+  holder.acquire()
+  try:
+    async with session_at(path) as (session, _):
+      with pytest.raises(AuthError, match='held by another process') as error:
+        async with session.lifetime():
+          pytest.fail('A held session must not be entered')
+      assert isinstance(error.value.__cause__, SessionHeld)
+  finally:
+    holder.release()
 
 
 @pytest.mark.asyncio

@@ -15,7 +15,7 @@ from pydantic import TypeAdapter, ValidationError
 from typed_evedex.core.exc import AuthError, Error
 from typed_evedex.core.wire import unwrap
 
-from .session_store import SessionStore
+from .session_store import SessionHeld, SessionStore
 
 log = logging.getLogger(__name__)
 
@@ -30,12 +30,13 @@ MAX_REJECTIONS = 3
 is treated as dead even though none of them was a recognized revocation."""
 
 
-class WrongWallet(AuthError):
-  """The owner session belongs to a different exchange wallet."""
+class WrongWallet(Exception):
+  """The owner session belongs to a different exchange wallet. Callers get an `AuthError`."""
 
 
-class WrongApiKey(AuthError):
-  """The configured API key belongs to a different exchange wallet."""
+class WrongApiKey(Exception):
+  """The configured API key belongs to a different exchange wallet. Callers get an
+  `AuthError`."""
 
 
 def revoked(error: AuthError) -> bool:
@@ -80,8 +81,13 @@ class BrowserSession(Session):
     raise AuthError('EVEDEX needs owner wallet login; open the gateway login page')
 
   async def identity(self, access: str):
-    """Require the owner session and configured API key to identify the same wallet."""
-    checks: tuple[tuple[dict[str, str], AuthError], ...] = (
+    """Require the owner session and configured API key to identify the same wallet.
+
+    Raises:
+      WrongWallet: The owner session is of another wallet.
+      WrongApiKey: The API key is of another wallet.
+    """
+    checks: tuple[tuple[dict[str, str], WrongWallet | WrongApiKey], ...] = (
       (
         {'Authorization': f'Bearer {access}'},
         WrongWallet('Wallet login does not match the configured EVEDEX API account'),
@@ -162,7 +168,10 @@ class BrowserSession(Session):
           'signature': signature,
         },
       )
-      await self.identity(payload['token']['accessToken'])
+      try:
+        await self.identity(payload['token']['accessToken'])
+      except (WrongWallet, WrongApiKey) as error:
+        raise AuthError(*error.args) from error
       self.store(payload)
 
   def store(self, payload: Any):
@@ -249,6 +258,18 @@ class BrowserSession(Session):
 
   async def access_token(self) -> str:
     """A usable access token; a pair restored from disk is identity-checked first."""
+    try:
+      return await self.checked_token()
+    except (WrongWallet, WrongApiKey) as error:
+      raise AuthError(*error.args) from error
+
+  async def checked_token(self) -> str:
+    """`access_token`, telling a mismatched wallet from a mismatched API key.
+
+    Raises:
+      WrongWallet: The restored pair is of another wallet.
+      WrongApiKey: The API key is of another wallet.
+    """
     access = await super().access_token()
     if self.unverified:
       await self.identity(access)
@@ -265,7 +286,7 @@ class BrowserSession(Session):
         self.login_required()
       else:
         try:
-          await self.access_token()
+          await self.checked_token()
         except WrongWallet:
           self.forget()
           log.error(
@@ -293,14 +314,17 @@ class BrowserSession(Session):
     """Lease the file, recover its pair, and own the refresh task."""
     # websockets DEBUG logs serialize subscription frames containing the JWT.
     logging.getLogger('websockets.client').setLevel(logging.WARNING)
-    self.storage.acquire()
+    try:
+      self.storage.acquire()
+    except SessionHeld as error:
+      raise AuthError(*error.args) from error
     try:
       pair = self.storage.load()
       if pair is not None:
         super().store({'token': pair})
         self.unverified = True
         try:
-          await self.access_token()
+          await self.checked_token()
         except WrongWallet:
           # Same recovery as in `renew`: drop the foreign pair and enter, so the
           # gateway's login link can replace it without deleting the file by hand.
@@ -309,12 +333,12 @@ class BrowserSession(Session):
             'EVEDEX saved session belonged to another wallet; removed, wallet login '
             'needed'
           )
-        except WrongApiKey:
+        except WrongApiKey as error:
           # A configuration error that no login can fix: fail entry, keep the pair.
           log.error(
             'EVEDEX API key belongs to another wallet; fix the account configuration'
           )
-          raise
+          raise AuthError(*error.args) from error
         except Exception:
           # A revoked pair is already cleared and waits for wallet login; an outage
           # leaves the pair, still unverified, for the renew loop to retry instead

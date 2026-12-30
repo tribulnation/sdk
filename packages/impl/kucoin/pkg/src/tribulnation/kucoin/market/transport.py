@@ -94,11 +94,12 @@ class Call(Protocol):
   def __call__(self, fn: Callable[[], Awaitable[T]], /) -> Awaitable[T]: ...
 
 
-class Unacknowledged(NetworkError):
+class Unacknowledged(Exception):
   """An order frame may have reached KuCoin, but no reply came back: the order may rest.
 
-  Raised only after the frame was handed to the socket; `place_order` then looks the
-  order up by its client order ID before giving up.
+  Raised only after the frame was handed to the socket. It never leaves the package:
+  `place_order` looks the order up by its client order ID, and raises `NetworkError` if
+  that settles nothing.
   """
 
 

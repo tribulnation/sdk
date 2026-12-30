@@ -21,7 +21,7 @@ from decimal import Decimal
 
 import msgspec
 
-from tribulnation.sdk.core import OverflowPolicy
+from tribulnation.sdk.core import MissingData, OverflowPolicy
 from tribulnation.sdk import (
   Error,
   NetworkError,
@@ -168,14 +168,41 @@ EXCEPTIONS: dict[str, type[Exception]] = {
 }
 
 
-def encode_exception(exc: Exception) -> str:
-  """Record the exception class name for wire transport."""
-  return type(exc).__name__
+class MissingField(msgspec.Struct, gc=False):
+  """What a `MissingData` error says beyond its message."""
+
+  market_id: str
+  field: str
 
 
-def decode_exception(exc_type: str) -> type[Exception]:
-  """Resolve a supported remote exception class."""
-  return EXCEPTIONS.get(exc_type, Exception)
+class WireError(TypedDict):
+  """How `err`, `end` and `replace_orders` entries carry an exception."""
+
+  error: str
+  exc: str
+  missing: MissingField | msgspec.UnsetType
+
+
+def encode_exception(exc: Exception) -> WireError:
+  """The message fields that carry an exception."""
+  if exc.args:
+    error = ', '.join(str(arg) for arg in exc.args if arg is not None)
+  else:
+    error = str(exc)
+  if isinstance(exc, MissingData):
+    missing = MissingField(market_id=exc.market_id, field=exc.field)
+  else:
+    missing = msgspec.UNSET
+  return {'error': error, 'exc': type(exc).__name__, 'missing': missing}
+
+
+def decode_exception(msg: 'ErrMsg | EndMsg | ReplaceResult') -> Exception:
+  """Rebuild the exception a message carries."""
+  error = msg.error or ''
+  if msg.missing is not msgspec.UNSET:
+    return MissingData(error, market_id=msg.missing.market_id, field=msg.missing.field)
+  else:
+    return EXCEPTIONS.get(msg.exc or '', Exception)(error)
 
 
 # ── Market-level call requests ───────────────────────────────────────────────
@@ -516,11 +543,7 @@ class ExchangeCollateralReq(Msg, kw_only=True, tag='exchange_collateral'):
 
 
 class VolumeQuotaReq(Msg, kw_only=True, tag='volume_quota'):
-  """Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`).
-
-  A gateway that predates it fails to decode it and drops it unanswered; the Python
-  proxy then answers `None` after `proxy.VOLUME_QUOTA_TIMEOUT`.
-  """
+  """Fetch the account's volume quota through one of its exchanges (`Exchange.volume_quota`)."""
 
   account_id: str
   """Account key addressing the venue, e.g. `\'hl\'`."""
@@ -666,6 +689,8 @@ class ReplaceResult(msgspec.Struct, kw_only=True, gc=False):
   """The entry's error message; set exactly when `response` is null."""
   exc: str | None = None
   """The SDK exception class of `error`, when known."""
+  missing: MissingField | msgspec.UnsetType = msgspec.UNSET
+  """Sent only when `exc` is `MissingData`."""
 
 
 class ReplaceOrdersResp(Msg, kw_only=True, tag='replace_orders'):
@@ -797,6 +822,8 @@ class ErrMsg(Msg, kw_only=True, tag='err'):
 
   error: str
   exc: str | None = None
+  missing: MissingField | msgspec.UnsetType = msgspec.UNSET
+  """Sent only when `exc` is `MissingData`."""
 
 
 class EndMsg(Msg, kw_only=True, tag='end'):
@@ -804,6 +831,8 @@ class EndMsg(Msg, kw_only=True, tag='end'):
 
   exc: str | None = None
   error: str | None = None
+  missing: MissingField | msgspec.UnsetType = msgspec.UNSET
+  """Sent only when `exc` is `MissingData`."""
 
 
 class FeesResp(Msg, kw_only=True, tag='fees'):
@@ -932,6 +961,31 @@ def decode_client(data: str | bytes) -> ClientMsg:
     msgspec.ValidationError: if the frame does not match any client message.
   """
   return client_decoder.decode(data)
+
+
+class FrameHead(msgspec.Struct):
+  """What `refuse_client` reads of a frame. The rest is skipped, never built: a deeply
+  nested value would overflow the stack where a venue raised the recursion limit."""
+
+  id: str
+  tag: msgspec.Raw = msgspec.Raw()
+
+
+def refuse_client(data: str | bytes) -> ErrMsg | EndMsg | None:
+  """The reply to a frame `decode_client` refused: `end` for a stream, `err` otherwise.
+
+  `None` when the frame has no readable `id`. The reply does not quote the frame.
+  """
+  error = 'The gateway cannot read this request: unknown type or invalid fields'
+  try:
+    head = msgspec.json.decode(data, type=FrameHead)
+  except (msgspec.DecodeError, RecursionError):
+    head = None
+  if head is not None:
+    if bytes(head.tag).endswith(b'_stream"'):
+      return EndMsg(id=head.id, error=error, exc='ValueError')
+    else:
+      return ErrMsg(id=head.id, error=error, exc='ValueError')
 
 
 def encode_server(msg: ServerMsg) -> bytes:

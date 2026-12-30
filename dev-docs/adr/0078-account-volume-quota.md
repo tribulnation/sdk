@@ -3,7 +3,7 @@
 [ADR index](README.md) · [Developer documentation](../README.md)
 
 1. Status: proposed; implemented in the SDK, gateway, Lighter and Hyperliquid, not
-   release-verified
+   release-verified; decision 5 amended by [ADR 0096](0096-gateway-refusals-and-client-timeout.md)
 2. Date: 2026-12-15
 
 ## Context
