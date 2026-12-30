@@ -32,7 +32,8 @@ absolute error in basis points, averaged per market first:
 | Hyperliquid, $1,000 | 0.31 | 0.24 | 0.29 |
 | Hyperliquid, $10,000 | 0.83 | 1.18 | 0.88 |
 
-Hyperliquid's rows are only 18 cases; the others are over 800. It is one short sample.
+Hyperliquid's rows are only 18 cases; the others are over 700. A row covers the markets with
+enough cases, 3 to 5 per venue. It is one short sample.
 
 ## Decision
 
@@ -116,5 +117,5 @@ Hyperliquid's rows are only 18 cases; the others are over 800. It is one short s
    many times worse where the feeds are close together (KuCoin), the second where the deep one
    is slow (Hyperliquid from $5,000 up).
 2. **One age for the whole estimate.** It forced a choice between a slow deep feed and a low age:
-   without Hyperliquid's 20 levels, 38% of the $10,000 cases had no price.
+   without Hyperliquid's 20 levels, 38% of the $5,000 cases and 51% of the $10,000 ones had no price.
 3. **A `Book` with a flag.** Code written for observed books would take it without noticing.

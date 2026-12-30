@@ -96,7 +96,7 @@ class ExtendedPerpMarket(Public, PerpMarket):
 
   @asynccontextmanager
   async def estimated_depth_stream(self):
-    """Estimate the depth from the full book.
+    """As `Market.estimated_depth_stream`, except on RFQ markets.
 
     Raises:
       NotImplementedError: An RFQ market, whose book is indicative.

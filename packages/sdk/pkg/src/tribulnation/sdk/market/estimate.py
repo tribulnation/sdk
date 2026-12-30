@@ -100,7 +100,8 @@ def estimate(snapshots: Sequence[Snapshot]) -> Depth:
 
   The newest gives the best levels of both sides, so they never cross each other. An
   older one only counts if it is deeper than every newer one, for what lies beyond them,
-  moved to the newest best price if more than `MOVED_AFTER` older.
+  moved to the newest best price if it is more than `MOVED_AFTER` older or that price has
+  passed most of its levels.
 
   Args:
     snapshots: At least one, shallowest feed first.

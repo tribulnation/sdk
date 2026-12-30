@@ -3769,7 +3769,7 @@
     },
     "Depth": {
       "title": "Depth",
-      "description": "An estimate of what trading a size would cost now, and how old that answer is.\n\nNot an observed book: that is `Book`. The best levels come from the market's freshest\nfeed as observed; deeper ones may come from an older feed, moved to meet the freshest\nbest price, so their prices need not be on the tick size nor hold any order. Fees are\nnot included.",
+      "description": "An estimate of what trading a size would cost now, and how old that answer is.\n\nNot an observed book: that is `Book`. The best levels come from the market's freshest\nfeed as observed; deeper ones may come from older feeds, at their own prices or moved\nalong with the best price, and then need not be on the tick size nor hold any order.\nFees are not included.",
       "type": "object",
       "properties": {
         "bids": {
@@ -3792,6 +3792,7 @@
     },
     "Level": {
       "title": "Level",
+      "description": "One price level of an estimate, and the message it comes from.",
       "type": "object",
       "properties": {
         "price": {

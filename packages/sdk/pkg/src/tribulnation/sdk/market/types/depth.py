@@ -10,13 +10,15 @@ class Depth:
   """An estimate of what trading a size would cost now, and how old that answer is.
 
   Not an observed book: that is `Book`. The best levels come from the market's freshest
-  feed as observed; deeper ones may come from an older feed, moved to meet the freshest
-  best price, so their prices need not be on the tick size nor hold any order. Fees are
-  not included.
+  feed as observed; deeper ones may come from older feeds, at their own prices or moved
+  along with the best price, and then need not be on the tick size nor hold any order.
+  Fees are not included.
   """
 
   @dataclass(frozen=True, slots=True)
   class Level:
+    """One price level of an estimate, and the message it comes from."""
+
     price: Decimal
     qty: Decimal
     """Quantity in the market's base units, as `Book.Entry.qty`. On a market trading a

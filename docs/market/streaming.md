@@ -185,6 +185,7 @@ levels the best price has mostly passed. It takes no parameters: the venue decla
 | Aster | best bid and ask, 5 levels, 20 levels |
 | edgeX | one feed: its smaller book repeats the same updates |
 | gTrade, GMX, Extended's RFQ markets | none: `NotImplementedError`, since their depth is indicative and an estimate would look executable |
+| MEXC perpetuals | none: they have no `depth_stream` |
 | Others | best bid and ask (`depth_stream(levels=1)`), and the depth feed at up to 100 levels |
 
 Where `levels=1` only trims the depth feed, the second feed adds nothing and costs little or no traffic.
@@ -204,7 +205,7 @@ Where `levels=1` only trims the depth feed, the second feed adds nothing and cos
   on subscribe, so on a very quiet market the first estimate can take a while.
 - **If a feed cannot open, ends or fails, so does the stream**, with that feed's error. A new one
   starts empty.
-- **A late message never replaces a newer one**, by the exchange's own times: Binance's
+- **Where the venue sends times, a late message never replaces a newer one**: Binance USD-M's
   `bookTicker` can fall seconds behind, and the newer book then gives the prices and the age.
 - **Books without an exchange time** (`Book.time` is `None`) are dated by their arrival, so
   `age` leaves out the network delay: Bybit, Binance spot, dYdX, MEXC and Bitget, among others.

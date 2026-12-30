@@ -203,6 +203,7 @@ async def test_a_lagging_best_price_feed_never_overrides_a_fresh_book():
     market.push('bbo', bids=[('90', '1')], asks=[('91', '1')], at=1)
     fresh = {'bids': [('100', '1'), ('99', '5')], 'asks': [('101', '1'), ('102', '5')]}
     market.push('l2', **fresh, at=6)
+    await settle()  # So the late message arrives last.
     market.push('bbo', bids=[('94', '1')], asks=[('95', '1')], at=1.1)
     depth = await newest(depths)
     assert (side(depth.bids), side(depth.asks)) == (fresh['bids'], fresh['asks'])
@@ -229,6 +230,14 @@ async def test_a_quote_is_as_old_as_the_oldest_level_it_uses():
     small, large = quote_of(qty=Decimal(held)), quote_of(qty=Decimal(held + 1))
     assert small is not None and large is not None
     assert (ago(small.as_of), ago(large.as_of)) == (3, 1)
+
+
+def test_a_quote_dates_from_its_oldest_level_wherever_it_is():
+  """The oldest level can be the best one: feeds ordered by arrival keep their own times."""
+  level = Depth.Level(Decimal(100), Decimal(1), at(1), Decimal(100))
+  deeper = Depth.Level(Decimal(101), Decimal(1), at(3), Decimal(101))
+  quote = Depth(bids=(), asks=(level, deeper)).buy_quote(qty=Decimal(2))
+  assert quote == Depth.Quote(Decimal('100.5'), as_of=at(1))
 
 
 async def test_the_price_sent_is_readable_behind_a_moved_best():
@@ -280,16 +289,15 @@ async def test_a_newer_deeper_feed_replaces_the_shallower():
   assert ago(depth.asks[0].as_of) == 6
 
 
-async def test_a_lagging_best_bid_and_ask_does_not_replace_a_newer_book():
-  """Exchange time decides, not arrival: the late message of the other feed adds nothing."""
+async def test_a_shallower_feed_older_than_a_deeper_one_adds_nothing():
+  """Not even beyond the deeper one's last level, whichever feed is the newest."""
   market = FeedsMarket()
   async with estimating(market) as depths:
-    market.push('fast', bids=[('99', '1')], asks=[('100', '1'), ('101', '1')], at=5)
-    await newest(depths)
-    market.push('bbo', bids=[('89', '1')], asks=[('90', '1')], at=3)
+    market.push('fast', asks=[('100', '1'), ('101', '1'), ('102', '1')], at=1)
+    market.push('l2', asks=[('100', '1'), ('101', '1')], at=2)
+    market.push('bbo', asks=[('100', '1')], at=3)
     depth = await newest(depths)
   assert side(depth.asks) == [('100', '1'), ('101', '1')]
-  assert ago(depth.asks[0].as_of) == 5
 
 
 @pytest.mark.parametrize(

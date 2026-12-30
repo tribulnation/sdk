@@ -135,7 +135,6 @@ def rules() -> Rules:
 @dataclass
 class MockMarket(PerpMarket):
   state: MockState
-  ESTIMATE_FEEDS = ({'levels': 1}, {})
 
   @property
   def venue_id(self) -> VenueId:

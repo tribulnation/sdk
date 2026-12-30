@@ -84,6 +84,7 @@ class SpotMarket(SharedMixin, Market):
   """A Binance spot market."""
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
+
   symbol: str
 
   @property

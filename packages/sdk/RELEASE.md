@@ -23,6 +23,7 @@ Changed:
    Hyperliquid 0.26.0, Kraken 0.14.0, KuCoin 0.16.0, Lighter 0.19.0, MEXC 3.3.0, Nado 0.6.0,
    OKX 0.3.0, Ondo Perps 0.2.0 and Pacifica 0.2.0.
 
-This release works with the venue packages you have; upgrade those above to get item 2, and for
-`estimated_depth_stream` to combine their feeds. Upgrade gTrade, GMX and Extended too: they then
-refuse to estimate from indicative depth.
+This release works with the venue packages you have; upgrade those above to get
+item 2 of Changed, and for `estimated_depth_stream` to combine their feeds. Upgrade gTrade to
+0.1.1 and Extended to 0.9.0 before using estimates: older ones give them from indicative depth
+instead of raising `NotImplementedError`.

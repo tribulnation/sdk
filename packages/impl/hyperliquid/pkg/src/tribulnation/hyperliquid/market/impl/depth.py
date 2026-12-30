@@ -21,8 +21,7 @@ SOURCE_LEVELS: Mapping[DepthSource, int] = {'l2': 20, 'fast': 5, 'bbo': 1}
 """Levels per side each source delivers; REST `depth` trims to the same shape."""
 
 FAST: Settings = {'hyperliquid': {'depth_source': 'fast'}}
-"""The deeper feed of `estimated_depth_stream`. Not `'l2'`: its books are many seconds old
-(ADR 0100)."""
+"""Selects the 5-level feed, the middle one of `ESTIMATE_FEEDS`."""
 
 
 def depth_source(settings: Settings, *, levels: int | None = None) -> DepthSource:

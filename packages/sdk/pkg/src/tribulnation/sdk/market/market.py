@@ -187,10 +187,10 @@ class Market(SDK):
     (`Depth.Quote.age`).
 
     The best levels are the freshest feed's. Deeper ones come from older, deeper feeds,
-    moved along with the best price if over a second behind. The feeds open together,
-    and the first estimates may be shallow, until every feed has sent a book. At most 100
-    levels per side of a feed are used. Only the newest estimate is kept for a slow
-    reader. If a feed cannot open, ends or fails, so does the stream.
+    moved along with the best price if over a second behind, or if that price has passed
+    most of their levels. The feeds open together, and the first estimates may be shallow,
+    until every feed has sent a book. At most 100 levels per side of a feed are used.
+    Only the newest estimate is kept for a slow reader. If a feed cannot open, ends or fails, so does the stream.
 
     Raises:
       NotImplementedError: The market's depth is indicative.
