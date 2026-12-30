@@ -1,6 +1,12 @@
 """Estimated depth: one market's feeds combined, for `Market.estimated_depth_stream`."""
 
-from typing_extensions import TYPE_CHECKING, AsyncIterable, AsyncIterator, Sequence
+from typing_extensions import (
+  TYPE_CHECKING,
+  AsyncIterable,
+  AsyncIterator,
+  Sequence,
+  TypedDict,
+)
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -16,8 +22,16 @@ if TYPE_CHECKING:
 
 
 LEVELS = 100
-"""Levels per side read from each feed. Full books can have thousands, and every estimate
-walks them all."""
+"""Levels per side read from a feed that doesn't set its own. Full books can have
+thousands, and every estimate walks them all."""
+
+
+class Feed(TypedDict, total=False):
+  """The `depth_stream` arguments that select one feed of a market."""
+
+  levels: int
+  """1 for the venue's best bid and ask feed; `LEVELS` when unset."""
+  settings: Settings
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -95,14 +109,14 @@ def estimate(snapshots: Sequence[Snapshot]) -> Depth:
 
 
 @asynccontextmanager
-async def estimated_depth_stream(market: 'Market', feeds: Sequence[Settings]):
+async def estimated_depth_stream(market: 'Market', feeds: Sequence[Feed]):
   """Estimate `market`'s depth from its `depth_stream` under each of `feeds`.
 
   Each estimate is built when it is read, from what every feed last pushed. A feed that
   ends or fails ends the stream, as its `depth_stream` does: a new stream starts empty.
 
   Args:
-    feeds: The `depth_stream` settings of each feed, shallowest first.
+    feeds: The market's feeds, shallowest first.
   """
   latest: dict[int, Snapshot] = {}
   changed = StreamInbox[None].new(1, 'latest')
@@ -128,9 +142,11 @@ async def estimated_depth_stream(market: 'Market', feeds: Sequence[Settings]):
   async with AsyncExitStack() as stack:
     streams = [
       await stack.enter_async_context(
-        market.depth_stream(levels=LEVELS, settings=settings)
+        market.depth_stream(
+          levels=feed.get('levels', LEVELS), settings=feed.get('settings', {})
+        )
       )
-      for settings in feeds
+      for feed in feeds
     ]
     async with managed_tasks(read(i, books) for i, books in enumerate(streams)):
       yield SkippingView(estimates(), changed)

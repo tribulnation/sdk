@@ -14,16 +14,17 @@ from tribulnation.sdk.impl.accounts import VenueId
 from tribulnation.sdk.market import Book, Depth, Market, Settings
 
 T0 = datetime(2026, 12, 30, tzinfo=timezone.utc)
-FEEDS = ('bbo', 'fast', 'l2')
 Side = Sequence[tuple[str, str]]
 
 
 @dataclass(frozen=True)
 class FeedsMarket(Market):
-  """A market whose three feeds are pushed by the test."""
+  """A market whose three feeds, `bbo`, `fast` and `l2`, are pushed by the test."""
 
-  ESTIMATE_FEEDS = tuple[Settings, ...](
-    {'hyperliquid': {'depth_source': source}} for source in FEEDS
+  ESTIMATE_FEEDS = (
+    {'levels': 1},
+    {'settings': {'hyperliquid': {'depth_source': 'fast'}}},
+    {'settings': {'hyperliquid': {'depth_source': 'l2'}}},
   )
 
   feeds: dict[str, StreamInbox[Book]] = field(
@@ -56,7 +57,8 @@ class FeedsMarket(Market):
     overflow: Any = 'latest',
     settings: Settings = {},
   ):
-    source = settings.get('hyperliquid', {}).get('depth_source', 'only')
+    default = 'bbo' if levels == 1 else 'only'
+    source = settings.get('hyperliquid', {}).get('depth_source', default)
     self.feeds[source] = StreamInbox[Book].new(queue_size, overflow)
     inbox = self.feeds[source]
     try:
@@ -355,7 +357,7 @@ async def test_a_feed_that_cannot_open_closes_the_others():
 
     @asynccontextmanager
     async def depth_stream(self, **kwargs: Any) -> AsyncIterator[Any]:
-      if kwargs['settings'] == self.ESTIMATE_FEEDS[-1]:
+      if kwargs['settings'] == {'hyperliquid': {'depth_source': 'l2'}}:
         raise NetworkError('refused')
       async with super().depth_stream(**kwargs) as books:
         yield books

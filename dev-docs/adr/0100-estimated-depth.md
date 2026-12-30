@@ -2,8 +2,8 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed; implemented for Hyperliquid, Aster and Lighter and in the gateway,
-   not release-verified
+1. Status: proposed; implemented for Hyperliquid, Aster, Lighter, Binance and Bybit and
+   in the gateway, not release-verified
 2. Date: 2026-12-30
 
 ## Context
@@ -54,7 +54,9 @@ one short sample of a calm market.
    not count. A quiet best bid and ask feed does not make it old where a deeper
    feed keeps pushing: its newer book takes the place.
 6. **Ending.** If a feed ends or fails, so does the stream. A new stream starts empty.
-7. **No parameters.** The venue declares its feeds in `ESTIMATE_FEEDS`; one that declares none
+7. **No parameters.** The venue declares its feeds in `ESTIMATE_FEEDS`, each as the
+   `depth_stream` arguments that select it, `levels=1` for the best bid and ask
+   ([ADR 0099](0099-one-level-streams-read-the-bbo-feed.md)); one that declares none
    estimates from its default feed. An estimate is built when it is read, so a slow reader
    gets the newest and queues nothing.
 
@@ -94,11 +96,17 @@ one short sample of a calm market.
    | Aster, 6 perpetuals | yes, the 5 and 20 levels | 1.4 s |
    | Aster, 6 spot pairs | no | 44 s; 5 of the 6 pushed nothing at all |
    | Lighter, 6 perpetuals and 6 spot markets | no | 73 s, on a book already old when subscribed |
+   | Binance, 5 USD-M contracts | no | 16 s |
+   | Binance, 3 spot pairs | no | 61 s, from arrival |
+   | Bybit, 5 perpetuals and 5 spot pairs | the single level, every 3 s; the 50 levels, no | 59 s, from arrival |
 
    The age is reported as it is, and a reader sets its limit per venue. Hiding it behind the
    time of the last connection check would also hide a stalled feed.
 3. A moved level need not be on the tick size, nor hold any order.
-4. Sizes can arrive late. When the 5-level feed pushed, its best price was the one of the
+4. Binance's streams are not shared between subscribers, and one connection refuses a second
+   subscription to a feed. So an estimate and a `depth_stream` of the same market can fail on
+   one SDK object, as two `depth_stream`s already do.
+5. Sizes can arrive late. When the 5-level feed pushed, its best price was the one of the
    best bid and ask feed in 95% of the cases, but in 14% of all with another quantity. A
    level's quantity may therefore still include an order that has just been cancelled or
    filled, the reader's own included. The SDK does not track orders here.

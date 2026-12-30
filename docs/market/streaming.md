@@ -184,15 +184,24 @@ shifted to the freshest best price. It takes no parameters: the venue declares i
 | Aster perpetuals | `'bbo'`, `'fast'`, `'depth'` | stays low: `'fast'` and `'depth'` repeat unchanged books | 1.4 s |
 | Aster spot | `'bbo'`, `'fast'`, `'depth'` | **grows**: every feed pushes only on change | 44 s |
 | Lighter | `'bbo'`, `'order_book'` | **grows**: both feeds push only on change | 73 s |
-| Others | the default feed | as that feed's `Book.time` | not measured |
+| Binance USD-M | `bookTicker`, 20 levels | **grows**: both feeds push only on change | 16 s |
+| Binance spot | `bookTicker`, 20 levels | **grows**: both feeds push only on change | 61 s |
+| Bybit | 1 level, 50 levels | **grows**: the 50 levels push only on change | 59 s |
+| Others | the default feed | depends on that feed | not measured |
 
 - **A high `age` does not always mean stale data.** `age` is the seconds since the oldest
   message that gave the estimate a level. Where no feed repeats an unchanged book, a quiet
   market and a stalled feed look the same, and `age` has no upper limit. The figures are from
   some of each venue's quietest markets, in one run on 2026-12-30; Lighter's first book was
   already old when it arrived. Choose your limit per venue.
-- **The first estimate waits for the first push of any feed.** Aster's spot feeds send nothing
-  on subscribe: 5 of its 6 quietest pairs gave no estimate in that minute.
+- **The first estimate waits for the first push of any feed.** Aster's and Binance's feeds may
+  send nothing on subscribe: 5 of Aster's 6 quietest spot pairs gave no estimate in that
+  minute, and one Binance contract took 48 s.
+- **On Bybit and Binance spot, `age` counts from arrival**, without the network delay: their
+  books carry no exchange time.
+- **On Binance, one connection takes each feed once.** A `depth_stream` and an
+  `estimated_depth_stream` of the same market, or two of either, need separate SDK objects:
+  the second raises `RuntimeError` when both read the same feed.
 - **The first estimates can be shallow**, until every feed has pushed.
 - **Hyperliquid holds 5 levels per side**, so larger sizes often have no price.
 - **Quantities can be late**: a level may still include an order just cancelled or filled,

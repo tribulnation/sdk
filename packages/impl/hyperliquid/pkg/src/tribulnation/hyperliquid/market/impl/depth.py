@@ -1,6 +1,6 @@
 """Hyperliquid order books: REST `l2Book` snapshots and the `depth_source` WS feeds."""
 
-from typing_extensions import AsyncIterable, Mapping, Sequence
+from typing_extensions import AsyncIterable, Mapping
 from contextlib import asynccontextmanager
 from decimal import Decimal
 
@@ -19,13 +19,6 @@ Mixin = SpotMarketMixin | PerpMarketMixin
 
 SOURCE_LEVELS: Mapping[DepthSource, int] = {'l2': 20, 'fast': 5, 'bbo': 1}
 """Levels per side each source delivers; REST `depth` trims to the same shape."""
-
-ESTIMATE_FEEDS: Sequence[Settings] = (
-  {'hyperliquid': {'depth_source': 'bbo'}},
-  {'hyperliquid': {'depth_source': 'fast'}},
-)
-"""The feeds `estimated_depth_stream` combines, shallowest first. `'l2'` is left out: its
-books are many seconds old (ADR 0100)."""
 
 
 def depth_source(settings: Settings, *, levels: int | None = None) -> DepthSource:

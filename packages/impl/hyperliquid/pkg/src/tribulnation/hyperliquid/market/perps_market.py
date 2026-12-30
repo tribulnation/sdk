@@ -34,7 +34,6 @@ from .impl.candles import CANDLE_INTERVALS, candles
 from .impl.fees import personal_perp_fees
 
 from .impl import (
-  ESTIMATE_FEEDS,
   PerpMarketMixin,
   depth,
   depth_stream,
@@ -121,7 +120,11 @@ class PerpMarket(PerpMarketMixin, _PerpMarket):
     return PaginatedResponse(candles(self, interval, start, end))
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
-  ESTIMATE_FEEDS = ESTIMATE_FEEDS
+  # Not 'l2': its books are many seconds old (ADR 0100).
+  ESTIMATE_FEEDS = (
+    {'levels': 1},
+    {'settings': {'hyperliquid': {'depth_source': 'fast'}}},
+  )
 
   async def open_orders(self) -> Sequence[OrderState]:
     return await open_orders(self)

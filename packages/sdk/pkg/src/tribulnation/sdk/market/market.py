@@ -44,7 +44,7 @@ from .types import (
   SpotRules,
   Fees,
 )
-from .estimate import estimated_depth_stream
+from .estimate import Feed, estimated_depth_stream
 from .settings import Settings
 
 MarketKind = Literal['spot', 'margin', 'perp']
@@ -96,8 +96,8 @@ class Market(SDK):
   """Candle widths this market serves. Check it before calling `candles`; an interval
   outside it raises `ValueError` without a request being made."""
 
-  ESTIMATE_FEEDS: ClassVar[Sequence[Settings]] = ({},)
-  """The feeds `estimated_depth_stream` combines, shallowest first, each as the settings
+  ESTIMATE_FEEDS: ClassVar[Sequence[Feed]] = ({},)
+  """The feeds `estimated_depth_stream` combines, shallowest first, each as the arguments
   selecting it in `depth_stream`. Set by venues with several; the default is one feed.
   Empty where depth is indicative: no estimate, since nobody quotes those prices."""
 

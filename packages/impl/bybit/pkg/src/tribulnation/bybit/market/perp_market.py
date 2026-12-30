@@ -98,6 +98,7 @@ class PerpMarket(MarketMixin, _PerpMarket):
   """One Bybit linear perpetual contract, e.g. `BTCUSDT`."""
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
+  ESTIMATE_FEEDS = ({'levels': 1}, {})
 
   @property
   def category(self) -> Category:

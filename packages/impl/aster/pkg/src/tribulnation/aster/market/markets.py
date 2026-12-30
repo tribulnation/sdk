@@ -495,9 +495,9 @@ class NativeMarket(Public, Market):
     ('1m', '5m', '15m', '1h', '4h', '1d')
   )
   ESTIMATE_FEEDS = (
-    {'aster': {'depth_source': 'bbo'}},
-    {'aster': {'depth_source': 'fast'}},
-    {'aster': {'depth_source': 'depth'}},
+    {'levels': 1},
+    {'settings': {'aster': {'depth_source': 'fast'}}},
+    {'settings': {'aster': {'depth_source': 'depth'}}},
   )
 
   @property
