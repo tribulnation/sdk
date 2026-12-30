@@ -3783,15 +3783,11 @@
           "items": {
             "$ref": "#/$defs/Level"
           }
-        },
-        "as_of": {
-          "type": "string"
         }
       },
       "required": [
         "bids",
-        "asks",
-        "as_of"
+        "asks"
       ]
     },
     "Level": {
@@ -3805,11 +3801,20 @@
         "qty": {
           "type": "string",
           "format": "decimal"
+        },
+        "as_of": {
+          "type": "string"
+        },
+        "observed_price": {
+          "type": "string",
+          "format": "decimal"
         }
       },
       "required": [
         "price",
-        "qty"
+        "qty",
+        "as_of",
+        "observed_price"
       ]
     },
     "TradesDataMsg": {

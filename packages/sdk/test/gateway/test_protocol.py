@@ -69,9 +69,8 @@ BOOK = Book(
   time=T,
 )
 DEPTH = Depth(
-  bids=(Depth.Level(D('99.5'), D('2')),),
-  asks=(Depth.Level(D('100.5'), D('3.25')),),
-  as_of=T,
+  bids=(Depth.Level(D('99.5'), D('2'), T, D('99')),),
+  asks=(Depth.Level(D('100.5'), D('3.25'), T, D('100.5')),),
 )
 TRADE = Trade(
   id='t1',

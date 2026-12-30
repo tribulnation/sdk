@@ -123,8 +123,16 @@ class OneFeedMarket(FeedsMarket):
 
 async def settle():
   """Let every pushed book reach the estimate."""
-  for _ in range(5):
+  for _ in range(10):
     await asyncio.sleep(0)
+
+
+@asynccontextmanager
+async def estimating(market: FeedsMarket) -> AsyncIterator[AsyncIterable[Depth]]:
+  """The market's estimates, once its feeds are open."""
+  async with market.estimated_depth_stream() as depths:
+    await settle()
+    yield depths
 
 
 async def newest(depths: AsyncIterable[Depth]) -> Depth:
@@ -132,6 +140,16 @@ async def newest(depths: AsyncIterable[Depth]) -> Depth:
   await settle()
   async with asyncio.timeout(1):
     return await anext(aiter(depths))
+
+
+def at(seconds: float) -> datetime:
+  """`seconds` after `T0`."""
+  return T0 + timedelta(seconds=seconds)
+
+
+def ago(time: datetime) -> float:
+  """The inverse of `at`."""
+  return (time - T0).total_seconds()
 
 
 def side(levels: Sequence[Depth.Level]) -> list[tuple[str, str]]:
@@ -143,7 +161,7 @@ async def test_older_feeds_continue_the_freshest_top():
   """The freshest top is kept as observed; each older feed adds only what lies beyond,
   moved by the difference between the best prices."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push(
       'l2',
       bids=[('97', '1'), ('95', '9'), ('90', '9')],
@@ -158,31 +176,63 @@ async def test_older_feeds_continue_the_freshest_top():
   # fast is moved +1 (bids) and +2 (asks), l2 +3 and +4.
   assert side(depth.bids) == [('100', '4'), ('99', '3'), ('98', '9'), ('93', '9')]
   assert side(depth.asks) == [('102', '6'), ('103', '3'), ('109', '9')]
-  assert depth.as_of == T0 + timedelta(seconds=1)
+  # Each keeps the price its venue sent and the time of its message.
+  assert [str(e.observed_price) for e in depth.bids] == ['100', '98', '95', '90']
+  assert [str(e.observed_price) for e in depth.asks] == ['102', '101', '105']
+  assert [ago(e.as_of) for e in depth.bids] == [3, 2, 1, 1]
+
+
+async def test_a_quote_is_as_old_as_the_oldest_level_it_uses():
+  """A size the fresh top holds stays young; a larger one rests on the older book."""
+  market = FeedsMarket()
+  async with estimating(market) as depths:
+    market.push(
+      'l2', bids=[('97', '1'), ('95', '9')], asks=[('98', '1'), ('99', '5')], at=1
+    )
+    market.push('bbo', bids=[('100', '4')], asks=[('102', '6')], at=3)
+    depth = await newest(depths)
+  for quote_of, held in ((depth.buy_quote, 6), (depth.sell_quote, 4)):
+    small, large = quote_of(qty=Decimal(held)), quote_of(qty=Decimal(held + 1))
+    assert small is not None and large is not None
+    assert (ago(small.as_of), ago(large.as_of)) == (3, 1)
+
+
+async def test_an_own_order_is_recognised_behind_a_moved_best():
+  """Our order was the whole best bid. Once it is gone the best moves, and the level behind
+  it, moved along, still shows the price the venue sent."""
+  market = FeedsMarket()
+  async with estimating(market) as depths:
+    market.push('l2', bids=[('100', '1'), ('99', '2'), ('98', '3')], at=1)
+    market.push('bbo', bids=[('100', '1')], at=1)
+    assert (await newest(depths)).bids[0].observed_price == 100
+    market.push('bbo', bids=[('99', '2')], at=2)
+    depth = await newest(depths)
+  assert side(depth.bids) == [('99', '2'), ('98', '2'), ('97', '3')]
+  assert [str(e.observed_price) for e in depth.bids] == ['99', '99', '98']
 
 
 async def test_prices_walk_the_levels_and_never_part_fill():
   """The top's own quantity counts, and a size the levels don't hold has no price."""
   market = OneFeedMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push(
       'only', bids=[('99', '1'), ('97', '1')], asks=[('100', '2'), ('103', '1')], at=1
     )
     depth = await newest(depths)
-  assert depth.buy_price(qty=Decimal(2)) == 100
-  assert depth.buy_price(qty=Decimal(3)) == 101
-  assert depth.buy_price(qty=Decimal('3.1')) is None
-  assert depth.sell_price(qty=Decimal(2)) == 98
-  assert depth.sell_price(qty=Decimal('2.1')) is None
+  assert depth.buy_quote(qty=Decimal(2)) == Depth.Quote(Decimal(100), at(1))
+  assert depth.buy_quote(qty=Decimal(3)) == Depth.Quote(Decimal(101), at(1))
+  assert depth.buy_quote(qty=Decimal('3.1')) is None
+  assert depth.sell_quote(qty=Decimal(2)) == Depth.Quote(Decimal(98), at(1))
+  assert depth.sell_quote(qty=Decimal('2.1')) is None
   for qty in (Decimal(0), Decimal(-1)):
     with pytest.raises(ValueError, match='positive'):
-      depth.buy_price(qty=qty)
+      depth.buy_quote(qty=qty)
 
 
 async def test_a_newer_deeper_feed_replaces_the_shallower():
   """A shallow feed older than a deeper one adds nothing, so its age doesn't count."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('bbo', bids=[('90', '1')], asks=[('91', '1')], at=1)
     market.push(
       'l2', bids=[('50', '1'), ('40', '7')], asks=[('60', '1'), ('70', '7')], at=0
@@ -193,46 +243,43 @@ async def test_a_newer_deeper_feed_replaces_the_shallower():
     market.push('l2', bids=[('98', '1')], asks=[('99', '1')], at=6)
     depth = await newest(depths)
   assert side(depth.asks) == [('99', '1')]
-  assert depth.as_of == T0 + timedelta(seconds=6)
+  assert ago(depth.asks[0].as_of) == 6
 
 
 async def test_a_lagging_best_bid_and_ask_does_not_replace_a_newer_book():
   """Exchange time decides, not arrival: the late message of the other feed adds nothing."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('fast', bids=[('99', '1')], asks=[('100', '1'), ('101', '1')], at=5)
     await newest(depths)
     market.push('bbo', bids=[('89', '1')], asks=[('90', '1')], at=3)
     depth = await newest(depths)
   assert side(depth.asks) == [('100', '1'), ('101', '1')]
-  assert depth.as_of == T0 + timedelta(seconds=5)
+  assert ago(depth.asks[0].as_of) == 5
 
 
 @pytest.mark.parametrize(
-  ('stale', 'as_of'),
+  'stale',
   [
-    pytest.param({}, 9, id='empty'),
-    pytest.param({'bids': [('97', '5')], 'asks': [('98', '5')]}, 9, id='overlaps'),
-    pytest.param({'asks': [('98', '5'), ('99', '5')]}, 1, id='adds asks only'),
+    pytest.param({}, id='empty'),
+    pytest.param({'bids': [('97', '5')], 'asks': [('98', '5')]}, id='overlaps'),
   ],
 )
-async def test_only_a_feed_that_added_a_level_dates_the_estimate(
-  stale: dict[str, Side], as_of: float
-):
-  """A stale deeper book that is empty or only overlaps doesn't make the estimate old."""
+async def test_a_stale_feed_that_only_overlaps_adds_nothing(stale: dict[str, Side]):
+  """A stale deeper book that is empty or only overlaps leaves the fresh level alone."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('l2', **stale, at=1)
     market.push('bbo', bids=[('99', '1')], asks=[('100', '1')], at=9)
     depth = await newest(depths)
-  assert depth.bids == (Depth.Level(Decimal(99), Decimal(1)),)
-  assert depth.as_of == T0 + timedelta(seconds=as_of)
+  assert depth.bids == (Depth.Level(Decimal(99), Decimal(1), at(9), Decimal(99)),)
+  assert depth.asks == (Depth.Level(Decimal(100), Decimal(1), at(9), Decimal(100)),)
 
 
 async def test_an_older_message_of_a_feed_is_ignored():
   """A message that arrives late neither changes the levels nor wakes the reader."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('bbo', bids=[('99', '1')], asks=[('100', '1')], at=2)
     await newest(depths)
     market.push('bbo', bids=[('10', '1')], asks=[('11', '1')], at=1)
@@ -246,7 +293,7 @@ async def test_an_older_message_of_a_feed_is_ignored():
 async def test_both_sides_come_from_one_message():
   """A top that jumps past the older feeds' other side crosses nothing."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push(
       'fast', bids=[('99', '1'), ('98', '1')], asks=[('100', '1'), ('101', '1')], at=1
     )
@@ -259,19 +306,19 @@ async def test_both_sides_come_from_one_message():
 async def test_an_empty_side_is_not_filled_from_an_older_feed():
   """The freshest feed saw nobody selling, so nothing can be bought."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('fast', bids=[('99', '1')], asks=[('100', '1')], at=1)
     market.push('bbo', bids=[('99', '1')], at=2)
     depth = await newest(depths)
   assert depth.asks == ()
-  assert depth.buy_price(qty=Decimal(1)) is None
-  assert depth.sell_price(qty=Decimal(1)) == 99
+  assert depth.buy_quote(qty=Decimal(1)) is None
+  assert depth.sell_quote(qty=Decimal(1)) == Depth.Quote(Decimal(99), at(2))
 
 
 async def test_a_moved_level_never_goes_below_zero():
   """A far bid moved down past zero is dropped."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push(
       'l2', bids=[('9', '1'), ('5', '1'), ('1', '1')], asks=[('10', '1')], at=1
     )
@@ -284,24 +331,25 @@ async def test_feeds_without_exchange_times_are_ordered_by_arrival():
   """With one untimed feed, arrival orders them all and dates that feed."""
   market = FeedsMarket()
   before = datetime.now(timezone.utc)
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('fast', asks=[('100', '1'), ('101', '1')])
     await settle()
     market.push('bbo', asks=[('102', '1')], at=1)
     depth = await newest(depths)
     assert side(depth.asks) == [('102', '1'), ('103', '1')]
-    assert depth.as_of == T0 + timedelta(seconds=1)
+    assert ago(depth.asks[0].as_of) == 1
+    assert before <= depth.asks[1].as_of <= datetime.now(timezone.utc)
     market.push('fast', asks=[('104', '1')])
     depth = await newest(depths)
   assert side(depth.asks) == [('104', '1')]
-  assert before <= depth.as_of <= datetime.now(timezone.utc)
-  assert 0 <= depth.age < 60
+  quote = depth.buy_quote(qty=Decimal(1))
+  assert quote is not None and 0 <= quote.age < 60
 
 
 async def test_unmoved_levels_are_reused():
   """While a feed is silent and the best prices stay, its levels are the same objects."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('fast', asks=[('100', '1'), ('101', '1')], at=1)
     market.push('bbo', asks=[('100', '2')], at=2)
     first = await newest(depths)
@@ -314,7 +362,7 @@ async def test_unmoved_levels_are_reused():
 async def test_a_long_book_is_cut():
   """At most 100 levels per side are read from a feed."""
   market = OneFeedMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('only', asks=[(str(100 + i), '1') for i in range(150)], at=1)
     depth = await newest(depths)
   assert depth.asks[-1].price == 199
@@ -323,7 +371,7 @@ async def test_a_long_book_is_cut():
 async def test_an_estimate_is_immutable():
   """Neither the estimate nor its levels can be changed."""
   market = OneFeedMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('only', asks=[('100', '1')], at=1)
     depth = await newest(depths)
   with pytest.raises(FrozenInstanceError):
@@ -335,7 +383,7 @@ async def test_an_estimate_is_immutable():
 async def test_a_slow_reader_gets_only_the_newest():
   """Estimates it never read are counted, not queued."""
   market = OneFeedMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     for i in range(3):
       market.push('only', asks=[(str(100 + i), '1')], at=i)
       await settle()
@@ -347,14 +395,14 @@ async def test_a_slow_reader_gets_only_the_newest():
 async def test_a_failed_feed_ends_the_stream_and_a_new_one_starts_empty():
   """No level from before the disconnection is in an estimate after it."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('l2', asks=[('100', '1'), ('200', '9')], at=1)
     await newest(depths)
     market.feeds['fast'].fail(NetworkError('dropped'))
     with pytest.raises(NetworkError, match='dropped'):
       await newest(depths)
   assert not market.feeds
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.push('bbo', asks=[('101', '1')], at=2)
     depth = await newest(depths)
   assert side(depth.asks) == [('101', '1')]
@@ -363,14 +411,42 @@ async def test_a_failed_feed_ends_the_stream_and_a_new_one_starts_empty():
 async def test_a_feed_that_ends_ends_the_stream():
   """The reader is not left waiting on the other feeds."""
   market = FeedsMarket()
-  async with market.estimated_depth_stream() as depths:
+  async with estimating(market) as depths:
     market.feeds['fast'].close()
     async with asyncio.timeout(1):
       assert [depth async for depth in depths] == []
 
 
-async def test_a_feed_that_cannot_open_closes_the_others():
-  """The failure leaves the `async with`, and no feed stays open."""
+async def test_a_feed_still_opening_holds_back_no_other():
+  """The first feed to push gives the first estimate, whichever it is and whatever the
+  others are doing; the late one joins in."""
+  opening = asyncio.Event()
+
+  @dataclass(frozen=True)
+  class Slow(FeedsMarket):
+    """The first feed takes its time to open."""
+
+    @asynccontextmanager
+    async def depth_stream(self, **kwargs: Any) -> AsyncIterator[Any]:
+      if kwargs['levels'] == 1:
+        await opening.wait()
+      async with super().depth_stream(**kwargs) as books:
+        yield books
+
+  market = Slow()
+  async with estimating(market) as depths:
+    market.push('l2', asks=[('100', '1'), ('101', '1')], at=1)
+    assert side((await newest(depths)).asks) == [('100', '1'), ('101', '1')]
+    opening.set()
+    await settle()
+    market.push('bbo', asks=[('102', '1')], at=2)
+    assert side((await newest(depths)).asks) == [('102', '1'), ('103', '1')]
+
+
+async def test_a_feed_that_cannot_open_ends_the_stream_with_its_error():
+  """What the others had sent is delivered, then the reader gets the error: it is never
+  left with the remaining feeds unawares. No feed stays open."""
+  refused = asyncio.Event()
 
   @dataclass(frozen=True)
   class Broken(FeedsMarket):
@@ -379,14 +455,19 @@ async def test_a_feed_that_cannot_open_closes_the_others():
     @asynccontextmanager
     async def depth_stream(self, **kwargs: Any) -> AsyncIterator[Any]:
       if kwargs['settings'] == {'hyperliquid': {'depth_source': 'l2'}}:
+        await refused.wait()
         raise NetworkError('refused')
       async with super().depth_stream(**kwargs) as books:
         yield books
 
   market = Broken()
-  with pytest.raises(NetworkError, match='refused'):
-    async with market.estimated_depth_stream():
-      pass
+  async with estimating(market) as depths:
+    market.push('bbo', asks=[('100', '1')], at=1)
+    await settle()
+    refused.set()
+    assert side((await newest(depths)).asks) == [('100', '1')]
+    with pytest.raises(NetworkError, match='refused'):
+      await newest(depths)
   assert not market.feeds
 
 

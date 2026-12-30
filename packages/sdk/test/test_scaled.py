@@ -98,39 +98,38 @@ def test_book_scaled_rejects_non_positive(m: Decimal):
 
 
 def depth() -> Depth:
-  """An estimate with the levels of `book`."""
+  """An estimate with the levels of `book`, all moved down by 1."""
   levels = book()
   return Depth(
-    bids=tuple(Depth.Level(e.price, e.qty) for e in levels.bids),
-    asks=tuple(Depth.Level(e.price, e.qty) for e in levels.asks),
-    as_of=TIME,
+    bids=tuple(Depth.Level(e.price, e.qty, TIME, e.price + 1) for e in levels.bids),
+    asks=tuple(Depth.Level(e.price, e.qty, TIME, e.price + 1) for e in levels.asks),
   )
 
 
 @pytest.mark.parametrize('m', MULTIPLIERS)
 def test_depth_scaled_converts_levels(m: Decimal):
-  """Both sides convert, notionals and `as_of` are kept, the original is unchanged."""
+  """Both sides and both prices convert, notionals and `as_of` are kept, the original is
+  unchanged."""
   original = depth()
   scaled = original.scaled(m)
   for side, scaled_side in ((original.bids, scaled.bids), (original.asks, scaled.asks)):
-    assert [(s.price, s.qty) for s in scaled_side] == [
-      (e.price / m, e.qty * m) for e in side
+    assert list(scaled_side) == [
+      Depth.Level(e.price / m, e.qty * m, TIME, e.observed_price / m) for e in side
     ]
     assert [s.price * s.qty for s in scaled_side] == [e.price * e.qty for e in side]
-  assert scaled.as_of == TIME
   assert original == depth()
 
 
 @pytest.mark.parametrize('m', MULTIPLIERS)
 @pytest.mark.parametrize('q', [Decimal('500'), Decimal('2000'), Decimal('4000')])
-def test_depth_scaled_fill_prices(m: Decimal, q: Decimal):
-  """Filling `q * m` units of the scaled estimate costs `1 / m` the original price."""
+def test_depth_scaled_quotes(m: Decimal, q: Decimal):
+  """`q * m` units of the scaled estimate cost `1 / m` the original price, as old."""
   original = depth()
   scaled = original.scaled(m)
-  buy, sell = original.buy_price(qty=q), original.sell_price(qty=q)
+  buy, sell = original.buy_quote(qty=q), original.sell_quote(qty=q)
   assert buy is not None and sell is not None
-  assert scaled.buy_price(qty=q * m) == buy / m
-  assert scaled.sell_price(qty=q * m) == sell / m
+  assert scaled.buy_quote(qty=q * m) == Depth.Quote(buy.price / m, TIME)
+  assert scaled.sell_quote(qty=q * m) == Depth.Quote(sell.price / m, TIME)
 
 
 def test_depth_scaled_by_one_is_itself():

@@ -562,8 +562,7 @@ async def test_estimated_depth_stream_is_combined_by_the_gateway(
 
   assert isinstance(depth, Depth)
   assert (depth.bids[0].price, depth.asks[0].price) == (99, 101)
-  assert depth.as_of == now
-  assert depth.buy_price(qty=depth.asks[0].qty) == 101
+  assert depth.buy_quote(qty=depth.asks[0].qty) == Depth.Quote(Decimal(101), now)
   async with asyncio.timeout(1):
     while mock_state.depth_stream_unsubscribed < 2:
       await asyncio.sleep(0)
