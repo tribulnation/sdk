@@ -172,14 +172,13 @@ async def test_a_long_window_is_read_in_month_windows(
 
 
 async def test_a_classic_account_has_no_interest_history(
-  ledger: 'FakeMargin', classic_margin: MarginMarket
+  ledger: 'FakeMargin', classic_venue: BitgetMarket
 ):
   """Classic margin wallets are not read: refused before any ledger request."""
-  with pytest.raises(NotImplementedError, match='Unified Trading Accounts'):
-    await classic_margin.interest_payments(START, END)
-  exchange = await venue_of(classic_margin).exchange('margin')
-  with pytest.raises(NotImplementedError, match='Unified Trading Accounts'):
-    await exchange.interest_payments(None, START, END)  # type: ignore[union-attr]
+  exchange = await classic_venue.margin_exchange('margin')
+  for market in (PAIR, None):
+    with pytest.raises(NotImplementedError, match='Unified Trading Accounts'):
+      await exchange.interest_payments(market, START, END)
   assert ledger_requests(ledger) == []
 
 

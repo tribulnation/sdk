@@ -19,8 +19,9 @@ from tribulnation.bitget.market.impl.account import (
   spot_holding,
   spot_position,
 )
+from tribulnation.sdk import AuthError
 from tribulnation.sdk.core import Subscription
-from tribulnation.sdk.market import Settings
+from tribulnation.sdk.market import Order, Settings
 
 if TYPE_CHECKING:
   from typed_bitget.uta.account.assets import AccountAsset
@@ -215,16 +216,46 @@ async def test_leverage_is_the_listed_cross_setting_else_one(
   assert await margin.leverage() == 3
 
 
-async def test_a_classic_account_is_refused(classic_margin: MarginMarket):
-  """The margin surface reads the unified pool only."""
-  market = classic_margin
-  assert isinstance(market, MarginMarket)
-  with pytest.raises(NotImplementedError):
-    await market.position()
-  with pytest.raises(NotImplementedError):
-    await market.place_order(
-      {'type': 'LIMIT', 'qty': Decimal(-1), 'price': Decimal('2.3')}
-    )
+async def test_a_classic_account_cannot_open_a_margin_market(
+  margin_fake: 'FakeMargin', classic_venue: BitgetMarket
+):
+  """Refused on opening, by every route, asking only for the account's mode; what
+  opens no market and is public still answers."""
+  exchange = await classic_venue.margin_exchange('margin')
+  for refused in (
+    classic_venue.market(f'margin:{PAIR}'),
+    classic_venue.rules(f'margin:{PAIR}'),
+    classic_venue.query_order(f'margin:{PAIR}', id='1'),
+    exchange.market(PAIR),
+    exchange.position(PAIR),
+    exchange.collateral(PAIR),
+    exchange.collateral(),
+  ):
+    with pytest.raises(NotImplementedError, match='Unified Trading Accounts'):
+      await refused
+  assert [endpoint for _, endpoint, _ in margin_fake.requests] == ['account/info']
+  assert await exchange.markets() == [PAIR]
+
+
+async def test_without_credentials_a_margin_market_serves_public_data(
+  margin_fake: 'FakeMargin', public_venue: BitgetMarket
+):
+  """There is no account to refuse: it opens, and account reads raise `AuthError`."""
+  market = await public_venue.margin_market(f'margin:{PAIR}')
+  assert (await market.rules()).step_size > 0
+  order: Order = {'type': 'LIMIT', 'qty': Decimal(-1), 'price': Decimal('2.3')}
+  for refused in (
+    market.position(),
+    market.collateral(),
+    market.leverage(),
+    market.fees(),
+    market.open_orders(),
+    market.query_order('1'),
+    market.place_order(order),
+  ):
+    with pytest.raises(AuthError):
+      await refused
+  assert {endpoint for _, endpoint, _ in margin_fake.requests} == {'market/instruments'}
 
 
 def fill_push(category: str, symbol: str, qty: str) -> dict[str, Any]:
