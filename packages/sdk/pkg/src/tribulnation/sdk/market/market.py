@@ -24,6 +24,7 @@ from .types import (
   CancelAfter,
   Candle,
   CandleInterval,
+  Depth,
   PerpCollateral,
   SpotBalances,
   SpotCollateralIds,
@@ -43,6 +44,7 @@ from .types import (
   SpotRules,
   Fees,
 )
+from .estimate import estimated_depth_stream
 from .settings import Settings
 
 MarketKind = Literal['spot', 'margin', 'perp']
@@ -93,6 +95,10 @@ class Market(SDK):
   CANDLE_INTERVALS: ClassVar[frozenset[CandleInterval]] = frozenset()
   """Candle widths this market serves. Check it before calling `candles`; an interval
   outside it raises `ValueError` without a request being made."""
+
+  ESTIMATE_FEEDS: ClassVar[Sequence[Settings]] = ({},)
+  """The feeds `estimated_depth_stream` combines, shallowest first, each as the settings
+  selecting it in `depth_stream`. Set by venues with several; the default is one feed."""
 
   @property
   def market_id(self) -> str:
@@ -169,6 +175,21 @@ class Market(SDK):
       Each venue reads only its own key and ignores the rest. Different feeds are
       different streams and need not agree tick-for-tick.
     """
+
+  @SDK.method
+  def estimated_depth_stream(self) -> AsyncContextManager[AsyncIterable[Depth]]:
+    """Subscribe to an estimate of the market's depth, combining its feeds.
+
+    For what a size would cost now, which no single feed may answer: the fast ones are
+    shallow and the deep ones slow. `depth_stream` gives what one feed observed; a
+    `Depth` is an estimate, and says how old its oldest input is (`Depth.age`).
+
+    The best levels are the freshest feed's. Deeper ones come from older, deeper feeds,
+    moved to meet the freshest best price. The first estimates may be shallow, until
+    every feed has sent a book. Only the newest estimate is kept for a slow reader. If a
+    feed ends or fails, so does the stream, as `depth_stream` does.
+    """
+    return estimated_depth_stream(self, self.ESTIMATE_FEEDS)
 
   @SDK.method
   @abstractmethod

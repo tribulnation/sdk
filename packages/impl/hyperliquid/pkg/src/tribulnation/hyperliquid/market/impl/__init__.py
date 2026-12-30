@@ -10,7 +10,7 @@ from .mixin import (
 )
 from tribulnation.hyperliquid.core import Settings
 
-from .depth import depth, depth_stream
+from .depth import ESTIMATE_FEEDS, depth, depth_stream
 from .orders import (
   cancel_all_after,
   open_orders,
@@ -59,6 +59,7 @@ __all__ = [
   'cancel_all_after',
   'cancel_order',
   'depth',
+  'ESTIMATE_FEEDS',
   'depth_stream',
   'funding_payments',
   'funding_rates',

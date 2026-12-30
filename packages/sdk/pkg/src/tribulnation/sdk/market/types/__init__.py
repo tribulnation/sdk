@@ -8,6 +8,7 @@ from .collateral import (
   SpotCollateralIds,
   Hold,
 )
+from .depth import Depth
 from .funding import FundingRate, NextFunding, FundingPayment, ExchangeFundingPayment
 from .interest import InterestPayment
 from .orders import CancelAfter, Order, OrderResponse, OrderState
@@ -26,6 +27,7 @@ __all__ = [
   'Candle',
   'CandleInterval',
   'Collateral',
+  'Depth',
   'ExchangeFundingPayment',
   'ExchangeTrade',
   'Fees',

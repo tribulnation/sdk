@@ -1,0 +1,125 @@
+"""Estimated depth: one market's feeds combined, for `Market.estimated_depth_stream`."""
+
+from typing_extensions import TYPE_CHECKING, AsyncIterable, AsyncIterator, Sequence
+from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from tribulnation.sdk.core import SkippingView, StreamInbox
+from tribulnation.sdk.core.concurrency import managed_tasks
+from .settings import Settings
+from .types import Book, Depth
+
+if TYPE_CHECKING:
+  from .market import Market
+
+
+@dataclass(kw_only=True, frozen=True)
+class Snapshot:
+  """A feed's latest book. Its levels are built once and shared by every estimate."""
+
+  bids: tuple[Depth.Level, ...]
+  asks: tuple[Depth.Level, ...]
+  time: datetime | None
+  """The book's exchange time, if the feed sends one."""
+  received: datetime
+
+  @classmethod
+  def of(cls, book: Book) -> 'Snapshot':
+    """`book`, received now."""
+    return cls(
+      bids=tuple(Depth.Level(e.price, e.qty) for e in book.bids),
+      asks=tuple(Depth.Level(e.price, e.qty) for e in book.asks),
+      time=book.time,
+      received=datetime.now(timezone.utc),
+    )
+
+  def precedes(self, other: 'Snapshot') -> bool:
+    """Whether this one is older, by exchange time; False unless both have one."""
+    return self.time is not None and other.time is not None and self.time < other.time
+
+
+def deepen(
+  levels: tuple[Depth.Level, ...], deeper: tuple[Depth.Level, ...], *, sign: int
+) -> tuple[Depth.Level, ...]:
+  """Continue one side of the book with an older feed's levels beyond the last one held,
+  all moved by the difference between the two best prices.
+
+  Args:
+    levels: The side so far, best first. An empty side stays empty.
+    deeper: The same side of the older feed.
+    sign: 1 for asks, -1 for bids.
+  """
+  if levels and deeper:
+    last = levels[-1].price
+    if shift := levels[0].price - deeper[0].price:
+      deeper = tuple(Depth.Level(e.price + shift, e.qty) for e in deeper)
+    return levels + tuple(
+      e for e in deeper if e.price > 0 and (e.price - last) * sign > 0
+    )
+  else:
+    return levels
+
+
+def estimate(snapshots: Sequence[Snapshot]) -> Depth:
+  """Combine the latest snapshot of each feed.
+
+  The newest gives the best levels of both sides, so they never cross each other. An
+  older one only counts if it is deeper than every newer one, for what lies beyond them.
+
+  Args:
+    snapshots: At least one, shallowest feed first.
+  """
+  times = [s.time for s in snapshots if s.time is not None]
+  if len(times) < len(snapshots):  # Exchange and local times don't compare.
+    times = [s.received for s in snapshots]
+  newest_first = sorted(range(len(snapshots)), key=lambda i: times[i], reverse=True)
+  depth, *older = newest_first
+  bids, asks = snapshots[depth].bids, snapshots[depth].asks
+  used = [snapshots[depth]]
+  for i in older:
+    if i > depth:
+      depth = i
+      bids = deepen(bids, snapshots[i].bids, sign=-1)
+      asks = deepen(asks, snapshots[i].asks, sign=1)
+      used.append(snapshots[i])
+  return Depth(bids=bids, asks=asks, as_of=min(s.time or s.received for s in used))
+
+
+@asynccontextmanager
+async def estimated_depth_stream(market: 'Market', feeds: Sequence[Settings]):
+  """Estimate `market`'s depth from its `depth_stream` under each of `feeds`.
+
+  Each estimate is built when it is read, from what every feed last pushed. A feed that
+  ends or fails ends the stream, as its `depth_stream` does: a new stream starts empty.
+
+  Args:
+    feeds: The `depth_stream` settings of each feed, shallowest first.
+  """
+  latest: dict[int, Snapshot] = {}
+  changed = StreamInbox[None].new(1, 'latest')
+
+  async def read(i: int, books: AsyncIterable[Book]):
+    """Keep feed `i`'s latest book, ignoring one older than what it already sent."""
+    try:
+      async for book in books:
+        snapshot = Snapshot.of(book)
+        if i not in latest or not snapshot.precedes(latest[i]):
+          latest[i] = snapshot
+          changed.push(None)
+      changed.close()
+    except Exception as e:
+      changed.fail(e)
+
+  async def estimates() -> AsyncIterator[Depth]:
+    """One estimate per read, however many pushes came since the last."""
+    async for _ in changed:
+      yield estimate([latest[i] for i in sorted(latest)])
+
+  async with AsyncExitStack() as stack:
+    streams = [
+      await stack.enter_async_context(market.depth_stream(settings=settings))
+      for settings in feeds
+    ]
+    async with managed_tasks(read(i, books) for i, books in enumerate(streams)):
+      yield SkippingView(estimates(), changed)
