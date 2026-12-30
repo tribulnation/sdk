@@ -9,11 +9,11 @@ Changed:
 
 1. **`depth_stream(levels=1)` reads KuCoin's best bid/offer feeds** instead of the first of five
    levels: `level1` on spot, at most every 10 ms, and `tickerV2` on perpetuals, in real time.
-   The five levels come every 100 ms. Every other `levels` is as before, so `levels=2` still
-   reads the five-level feed.
-2. **Stream books have a time**: `Book.time` is KuCoin's time of the push, on every feed. It was
+   The deeper feed comes every 100 ms.
+2. **`depth_stream` serves up to 50 levels**, it was 5, as often as before. `levels=5` gives five.
+3. **Stream books have a time**: `Book.time` is KuCoin's time of the push, on every feed. It was
    `None`. REST `depth` books still have none.
-3. **An order without an answer raises a plain `NetworkError`.** When KuCoin's trade
+4. **An order without an answer raises a plain `NetworkError`.** When KuCoin's trade
    WebSocket gives no reply to an order and the lookup by client order ID does not find
    it, `place_order` raised `Unacknowledged`, a subclass of `NetworkError`. It now raises
    `NetworkError` itself, with the same message, so `except NetworkError` works as before.

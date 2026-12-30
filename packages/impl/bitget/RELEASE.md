@@ -22,6 +22,14 @@ Changed:
    public data: `market()` raises `NotImplementedError`, instead of each account call.
    Read the pair on `spot`: it is the same book. Unified accounts, and clients without
    keys, are unchanged.
+2. **`levels` picks the channel of `depth_stream`**
+   ([ADR 0101](../../../dev-docs/adr/0101-levels-choose-the-depth-feed.md)). `levels=1` reads
+   `books1`, the best bid and ask on change, and 2 to 50 `books50`, every 20 ms, where both were
+   cut from the full book, every 50 ms. More levels, and none given, are as before. With
+   `overflow='fail'`, the first two deliver more books. An estimate (`estimated_depth_stream`)
+   reads all three.
+3. **Books have a time**: `Book.time` is the matching engine's, on `depth_stream` and `depth`. It
+   was `None`.
 
 # tribulnation-bitget 0.19.0
 
