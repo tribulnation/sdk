@@ -46,6 +46,7 @@ from .nado import Nado as Nado
 from .okx import Okx as Okx
 from .ondo_perps import OndoPerps as OndoPerps
 from .pacifica import Pacifica as Pacifica
+from .phoenix import Phoenix as Phoenix
 from .risex import Risex as Risex
 
 Account = _Annotated[
@@ -78,6 +79,7 @@ Account = _Annotated[
   | GTrade
   | Bitstamp
   | GMX
+  | Phoenix
   | Evm,
   _pydantic.Discriminator('venue'),
 ]

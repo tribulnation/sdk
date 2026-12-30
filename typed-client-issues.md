@@ -318,3 +318,19 @@ fill's time, and the adapter walks `matches` by hand with `idx` instead.
 - Observed: `Matches = {matches, txs}`; `PaginatedResponse[Match, ...]`
 - Blocks: `pkg/src/tribulnation/nado/market/history.py` (`matches`, a hand walk)
 - Suggestion (unverified): page `(Match, Tx)` pairs, or attach the timestamp to each row
+
+## typed-phoenix
+
+### No public way to tell a program's error from Solana's
+
+`ApiError.code` and `Receipt.error.code` hold either the name of a Phoenix program error
+(`MarginInsufficient`) or one of Solana's own (`AccountNotFound`, `BlockhashNotFound`). Only
+the first is the venue refusing the order. The names are in `core/program_errors.py`, which the
+package does not export.
+
+- Kind: missing-endpoint (a public name for the set, or a flag on the error)
+- Blocks: nothing. `pkg/src/tribulnation/phoenix/sender.py` imports
+  `typed_phoenix.core.program_errors`. Two more names it needs are not exported either:
+  `core.instructions.ETERNAL`, the program's address, and `core.instructions.trader_account`,
+  the account that a `TradeSummary` names (`market/orders.py`)
+- Suggestion (unverified): export `PROGRAM_ERRORS`, or say on the error which program failed

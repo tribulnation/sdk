@@ -167,6 +167,7 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
       page=None,
     )
   ],
+  'phoenix': [CandleCase(market_id='perp:SOL', page=1000)],
   # Testnet serves thousands of candles per response, so one page cannot straddle two.
   'lighter_testnet': [
     CandleCase(market_id='perp:4096', page=None),

@@ -35,6 +35,7 @@ from tribulnation.sdk.impl.accounts import (
   Okx,
   OndoPerps,
   Pacifica,
+  Phoenix,
   Risex,
 )
 from tribulnation.sdk.impl.factories import (
@@ -66,6 +67,7 @@ from tribulnation.sdk.impl.factories import (
   okx,
   ondo_perps,
   pacifica,
+  phoenix,
   risex,
 )
 
@@ -189,6 +191,10 @@ class MarketDispatch:
     """Build this venue's Market surface; see `factories.gmx.market`."""
     return gmx.market(account, id)
 
+  def phoenix(self, account: Phoenix, id: str) -> TradingVenue:
+    """Build this venue's Market surface; see `factories.phoenix.market`."""
+    return phoenix.market(account, id)
+
   def dispatch(self, account: Account, id: str) -> TradingVenue:
     """Build the surface of the account's venue."""
     match account.venue:
@@ -250,5 +256,7 @@ class MarketDispatch:
         return self.bitstamp(account, id)
       case 'gmx' | 'gmx_testnet':
         return self.gmx(account, id)
+      case 'phoenix':
+        return self.phoenix(account, id)
       case _:
         raise ValueError(f'Unsupported venue: {account.venue}')

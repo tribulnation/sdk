@@ -19,6 +19,7 @@ from tribulnation.sdk.impl.accounts import (
   Kucoin,
   Lighter,
   Pacifica,
+  Phoenix,
   Risex,
   Evedex,
   GTrade,
@@ -67,6 +68,9 @@ def clean_env(monkeypatch: pytest.MonkeyPatch):
     'RISEX_SIGNER_KEY',
     'PACIFICA_ADDRESS',
     'PACIFICA_PRIVATE_KEY',
+    'PHOENIX_ADDRESS',
+    'PHOENIX_PRIVATE_KEY',
+    'PHOENIX_RPC_URL',
     'EVEDEX_API_KEY',
     'EVEDEX_PRIVATE_KEY',
     'GTRADE_ADDRESS',
@@ -125,6 +129,20 @@ def test_pacifica_address_reads_and_the_key_trades(clean_env: pytest.MonkeyPatch
   assert account_mode(Pacifica(public=True)) == 'address'
   clean_env.setenv('PACIFICA_PRIVATE_KEY', 'key')
   assert account_mode(Pacifica()) == 'private'
+
+
+def test_phoenix_address_reads_and_the_key_trades(clean_env: pytest.MonkeyPatch):
+  """A Phoenix address alone serves the public account reads; a private key trades."""
+  assert account_mode(Phoenix(address='$A', public=True), resolve=False) == 'address'
+  assert account_mode(Phoenix(address='A'), resolve=False) == 'address'
+  assert account_mode(Phoenix(), resolve=False) == 'private'
+  keyed = Phoenix(address='$A', private_key='$K')
+  assert account_mode(keyed, resolve=False) == 'private'
+  assert account_mode(Phoenix(public=True)) == 'public'
+  clean_env.setenv('PHOENIX_ADDRESS', 'address')
+  assert account_mode(Phoenix(public=True)) == 'address'
+  clean_env.setenv('PHOENIX_PRIVATE_KEY', 'key')
+  assert account_mode(Phoenix()) == 'private'
 
 
 def test_evedex_api_key_reads_and_the_wallet_trades(clean_env: pytest.MonkeyPatch):

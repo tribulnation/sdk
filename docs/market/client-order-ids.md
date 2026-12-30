@@ -73,12 +73,14 @@ everywhere. Either field is `None` on fills that don't report it:
 | OKX | `clOrdId`, up to 32 letters and digits, unique among open orders; 32 hex digits generated when none is given | History and stream | History and stream |
 | Ondo Perps | `clientOrderId`, up to 64 characters, never taken twice; 32 hex digits when none is given | History and stream | History and stream |
 | Pacifica | `client_order_id`: a full UUID | History and stream | History and stream |
+| Phoenix | The order's client id: 32 lowercase hex digits, not kept unique by the venue; generated when none is given | History, except what a resting order filled on arrival; stream, for the taker fills of this client's own orders | As `order_id`; on maker fills in history, for this client's own orders |
 
 Where you give none, Aster, Binance and Bybit spot generate an ID, and so does the SDK on
 Coinbase, which requires one: fills report that one. On Coinbase, reusing an ID doesn't
 place a second order; you get back the order already placed under it. BingX can do the same, and
 raises `BadRequest` if that order has another side, price or size. On Extended it
-does: the venue accepts a second order under the same ID. Deribit serves public data
+does: the venue accepts a second order under the same ID. So does Phoenix, but the client
+remembers the IDs it sent for a day, and gives back the first order. Deribit serves public data
 only.
 
 <!-- next -->
