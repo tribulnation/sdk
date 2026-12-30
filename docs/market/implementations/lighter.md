@@ -126,8 +126,8 @@ async with sdk.depth_stream('lighter:perp:1', settings={'lighter': {'depth_sourc
   amount it pays on.
 - REST depth sums the top 250 resting orders per side (about 200 levels on busy books);
   a side at the limit drops its possibly partial last level. Depth streams maintain the
-  full book, shared per market, and fail on a sequence gap; `depth_source='bbo'`
-  streams the best bid/offer instead (see [Depth sources](#depth-sources)).
+  full book, shared per market, and fail on a sequence gap; `levels=1` or
+  `depth_source='bbo'` streams the best bid/offer instead (see [Depth sources](#depth-sources)).
 - Tickers carry no best-level sizes.
 - Tickers, perpetual stats and `next_funding` read the `market_stats` snapshot of a
   WebSocket subscription. The connection refuses a second subscription to an open channel,

@@ -16,7 +16,7 @@ only the top of the book matters, got the slower feed trimmed to one level.
 ## Decision
 
 1. With `levels=1` and no `depth_source` in `settings`, `depth_stream` reads the venue's
-   fastest suitable best bid/offer feed. One function per venue makes the choice.
+   fastest suitable best bid/offer feed.
 2. An explicit `depth_source` always wins, also when it names the usual default.
 3. `levels=None`, 0 and 2 or more read the feed they read before. REST `depth` is unchanged.
 4. A feed is suitable when it gives price and size on both sides, in the book's units, for
@@ -38,6 +38,14 @@ only the top of the book matters, got the slower feed trimmed to one level.
 
 - `levels=1` streams push more often. The default `queue_size=1, overflow='latest'` keeps only
   the newest book; `overflow='fail'` needs a larger `queue_size` than before.
+- Binance's USD-M `bookTicker` sends hundreds of messages a second on busy markets. On one
+  connection with partial depth it showed 148 of 149 new quotes first, by 44 ms at the median.
+  Over a distant connection (310 ms round trip) with packets out of order it also fell seconds
+  behind, and delayed partial depth on the same connection. `levels=2` reads partial depth.
+- Binance, Aster and Hyperliquid send no quote on subscribe, so on a quiet market the first
+  `levels=1` book can take minutes. Binance's and Aster's depth feeds also wait for a change,
+  though of any of their levels; Hyperliquid's `l2Book` sends a book at once and repeats it.
+  Streams don't seed a first book from REST: it could be newer or older than the next push.
 - A `levels=1` stream need not agree tick-for-tick with a deeper one of the same market.
 - Aster's `'bbo'` books are now timed by `T` instead of `E`, also when chosen explicitly.
 - Bybit books still have no time: the typed client doesn't pass on the frame's times.

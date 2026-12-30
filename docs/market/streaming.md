@@ -120,6 +120,10 @@ venue's depth feed:
 
 Every other venue serves its depth feed, trimmed to one level.
 
+Except on Bybit and Lighter, which send the current quote on subscribe, the first book waits
+for the next change of the best bid or offer. On a quiet market that can take minutes: read
+`depth(levels=1)` first if you need a quote at once.
+
 Any other `levels` trims the depth feed. It is an upper bound: a venue serves at most
 `levels` per side, and fewer when it publishes fewer, so a `levels` above a venue's maximum
 is served at that maximum rather than refused.

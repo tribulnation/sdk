@@ -12,3 +12,6 @@ Changed:
    `levels` is as before.
 2. **`'bbo'` books are timed by the transaction time `T`**, the time of the change, instead of
    the later event time `E`. Partial depth and REST keep `E`.
+
+With `overflow='fail'`, `levels=1` delivers more books than before. The default keeps only the
+newest one.

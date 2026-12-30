@@ -10,6 +10,6 @@ Changed:
 1. **`depth_stream(levels=1)` reads `orderbook.1`**, on spot and linear perpetuals, instead of
    the first level of the 50-level feed. Consumers of one symbol share it, beside the 50-level
    one. On a quiet market Bybit repeats the same book every 3 seconds. Every other `levels` is
-   as before.
+   as before, so `levels=2` still reads the 50-level feed.
 
 Bybit books still have no time (`Book.time` is `None`): the typed client doesn't pass it on.

@@ -83,11 +83,8 @@ def test_parse_ticker_empty_side():
 
 
 def test_depth_source_setting():
-  """Unset it follows `levels`; other keys are ignored; unknown values raise."""
+  """The default is `'order_book'`; other keys are ignored; unknown values raise."""
   assert books.depth_source({}) == 'order_book'
-  assert books.depth_source({}, levels=1) == 'bbo'
-  assert books.depth_source({}, levels=2) == 'order_book'
-  assert books.depth_source(settings('order_book'), levels=1) == 'order_book'
   assert books.depth_source({'lighter': {'reduce_only': True}}) == 'order_book'
   assert books.depth_source({'hyperliquid': {'depth_source': 'bbo'}}) == 'order_book'
   assert books.depth_source(settings('bbo')) == 'bbo'

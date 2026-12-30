@@ -186,7 +186,7 @@ class TradingMarkets(SDK):
       levels: At most this many levels per side; venues serve fewer when they publish
         fewer, and a value above a venue's maximum is served at that maximum, never
         refused. `None` streams the full book, and `1` reads the venue's fastest best
-        bid/offer feed unless `settings` choose one.
+        bid/offer feed, if it has a suitable one, unless `settings` choose a feed.
       queue_size: Books buffered for this subscriber.
       overflow: `'latest'` silently drops stale books when the buffer is full;
         `'fail'` raises `NetworkError` instead, so you can reconnect.

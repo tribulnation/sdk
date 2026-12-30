@@ -75,7 +75,7 @@ default-DEX and builder-DEX perp markets alike:
 
 | `depth_source` | Feed | Levels per side | Typical cadence |
 | --- | --- | --- | --- |
-| `'l2'` (default, except at `levels=1`) | `l2Book` | 20 | ~5.4 s |
+| `'l2'` (default, except at `levels=1`) | `l2Book` | 20 | on subscribe, then ~18 s |
 | `'fast'` | `l2Book` with `fast=True` | 5 | ~0.5 s |
 | `'bbo'` (default at `levels=1`) | `bbo` | 1 (best bid/ask with sizes) | on change: ~100–150 ms on liquid markets |
 
@@ -91,6 +91,9 @@ async with sdk.depth_stream('hl::ETH', settings={'hyperliquid': {'depth_source':
 - With no `depth_source`, `levels=1` reads `'bbo'`; set `'l2'` to read `l2Book` there
   too. Other `levels` only trim what the feed delivers (`levels=3` on `'fast'` gives 3
   levels; on `'bbo'` it still gives 1).
+- `'bbo'` sends nothing on subscribe: the first book arrives with the next change of the
+  best bid or ask, which on a quiet market can take minutes, and `time` stays at the last
+  change. `'l2'` sends a book at once and repeats it.
 - On `'bbo'` a side Hyperliquid reports as empty comes back as an empty `bids` or `asks`.
 - All consumers of one coin and source share a single upstream subscription. Hyperliquid
   tags `'l2'` and `'fast'` pushes identically, so `'fast'` subscriptions are held on a

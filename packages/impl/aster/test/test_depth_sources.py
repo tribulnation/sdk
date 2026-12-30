@@ -113,11 +113,8 @@ def test_parse_bbo_empty_side():
 
 
 def test_depth_source_setting():
-  """Unset it follows `levels`; other venues' keys are ignored; unknown values raise."""
+  """The default is `'depth'`; other venues' keys are ignored; unknown values raise."""
   assert depth_source({}) == 'depth'
-  assert depth_source({}, levels=1) == 'bbo'
-  assert depth_source({}, levels=2) == 'depth'
-  assert depth_source(settings('depth'), levels=1) == 'depth'
   assert depth_source({'hyperliquid': {'depth_source': 'bbo'}}) == 'depth'
   assert depth_source(settings('bbo')) == 'bbo'
   with pytest.raises(ValueError, match='depth_source'):

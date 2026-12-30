@@ -9,9 +9,14 @@ Changed:
 
 1. **`depth_stream(levels=1)` reads `bookTicker`**, on spot and USD-M perpetuals. It pushes on
    every change of the best bid or ask, where partial depth pushes every 100 ms (USD-M) or
-   every second (spot). Every other `levels` reads partial depth as before.
+   every second (spot). Every other `levels` reads partial depth as before, so `levels=2`
+   brings it back.
 2. **USD-M stream books have a time**: `Book.time` is the exchange's transaction time `T`, on
    both feeds. It was `None`. Spot sends no time on either feed, so it stays `None` there.
+
+`bookTicker` is a heavy feed on busy markets: hundreds of messages a second on BTCUSDT
+perpetuals. Over a distant or lossy connection it can fall behind, by seconds, and delay the other
+streams of the client, which share the connection. Partial depth sends ten a second.
 
 With `overflow='fail'`, `levels=1` delivers many more books than before. The default keeps only
 the newest one.

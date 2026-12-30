@@ -10,3 +10,6 @@ Changed:
 1. **`depth_stream(levels=1)` reads the `'bbo'` source** (the `ticker` channel) when `settings`
    name no `depth_source`. `{'lighter': {'depth_source': 'order_book'}}` brings the full book's
    channel back. Every other `levels` is as before.
+
+With `overflow='fail'`, `levels=1` delivers more books than before. The default keeps only the
+newest one.
