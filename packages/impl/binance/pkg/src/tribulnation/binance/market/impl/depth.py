@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 
-from typing_extensions import Any, AsyncIterable, AsyncIterator, Protocol
+from typing_extensions import AsyncIterable, AsyncIterator, Protocol
 
 from tribulnation.sdk.core import OverflowPolicy, Subscription
 from tribulnation.sdk.market import Book, detached_books
@@ -14,7 +14,7 @@ from .mixin import Shared, wrap_exceptions
 class BookFeed(Protocol):
   """Opens one native feed, parsed into books. Every push is a full snapshot."""
 
-  def __call__(self, *, keep_latest: bool) -> StreamManager[Book, Any, Any]: ...
+  def __call__(self, *, keep_latest: bool) -> StreamManager[Book]: ...
 
 
 @wrap_exceptions

@@ -15,7 +15,8 @@ Changed:
    both feeds. It was `None`. Spot sends no time on either feed, so it stays `None` there.
 3. **Readers of one feed share its subscription**, per symbol, on spot and USD-M. Two
    `depth_stream`s of the same feed, or one beside an `estimated_depth_stream`, failed with
-   `RuntimeError: Already subscribed to channel …`, also through a gateway.
+   `RuntimeError: Already subscribed to channel …`, also through a gateway. On SDK 5.0 and 5.1 a reader that arrives
+   just as the last one leaves can still get that error; SDK 5.2.0 fixed it.
 4. **`queue_size` and `overflow` are honoured.** Any value but the default used to buffer without
    limit. Now `overflow='fail'` ends a reader that falls more than `queue_size` books behind with
    `NetworkError`, and `'latest'` keeps its newest `queue_size` books.

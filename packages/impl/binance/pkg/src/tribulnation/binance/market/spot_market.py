@@ -1,7 +1,6 @@
 """Binance spot market."""
 
 from typing_extensions import (
-  Any,
   AsyncContextManager,
   AsyncIterable,
   AsyncIterator,
@@ -136,7 +135,7 @@ class SpotMarket(SharedMixin, Market):
 
     tier = 1 if levels == 1 else stream_levels(levels)
 
-    def feed(*, keep_latest: bool) -> StreamManager[Book, Any, Any]:
+    def feed(*, keep_latest: bool) -> StreamManager[Book]:
       """Open the feed of `tier` levels."""
       streams = self.client.spot.streams
       symbol = self.symbol.lower()

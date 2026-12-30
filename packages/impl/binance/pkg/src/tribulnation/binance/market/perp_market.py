@@ -1,7 +1,6 @@
 """Binance USD-M futures market."""
 
 from typing_extensions import (
-  Any,
   AsyncContextManager,
   AsyncIterable,
   AsyncIterator,
@@ -166,7 +165,7 @@ class PerpMarket(SharedMixin, _PerpMarket):
 
     tier = 1 if levels == 1 else stream_levels(levels)
 
-    def feed(*, keep_latest: bool) -> StreamManager[Book, Any, Any]:
+    def feed(*, keep_latest: bool) -> StreamManager[Book]:
       """Open the feed of `tier` levels."""
       streams = self.client.usdm_futures.public_streams
       symbol = self.symbol.lower()

@@ -73,8 +73,8 @@ class Connection:
       return self.subscribe(f'{symbol}@bookTicker', keep_latest)
 
     async def exchange_info(endpoint: object) -> dict[str, Any]:
-      """List the one spot symbol."""
-      return {'symbols': [{'symbol': 'BTCUSDT'}]}
+      """List two spot symbols."""
+      return {'symbols': [{'symbol': 'BTCUSDT'}, {'symbol': 'ETHUSDT'}]}
 
     monkeypatch.setattr(ExchangeInfoEndpoint, 'exchange_info', exchange_info)
     for depth in (SpotPartialDepth, PerpPartialDepth):
@@ -302,3 +302,32 @@ async def test_a_lost_connection_reaches_every_reader(
   async with market.depth_stream() as again:
     connection.push(100)
     assert await best_bid(again) == 100
+
+
+async def test_markets_do_not_share(monkeypatch: pytest.MonkeyPatch):
+  """One symbol on both exchanges, and another symbol, are three subscriptions."""
+  spot, perp = Connection(), Connection()
+  spot.install(monkeypatch)
+
+  def perp_depth(
+    endpoint: object, symbol: str, *, levels: int, keep_latest: bool, **_: Any
+  ) -> StreamManager:
+    """Subscribe on the USD-M connection."""
+    return perp.subscribe(f'{symbol}@depth{levels}', keep_latest)
+
+  monkeypatch.setattr(PerpPartialDepth, 'partial_depth', perp_depth)
+  venue = BinanceMarket.new(public=True)
+  spots, perps = await venue.exchange('spot'), await venue.exchange('usdm')
+  async with (
+    (await spots.market('BTCUSDT')).depth_stream() as btc,
+    (await perps.market('BTCUSDT')).depth_stream() as btc_perp,
+    (await spots.market('ETHUSDT')).depth_stream() as eth,
+  ):
+    spot.push(100)
+    perp.push(200)
+    assert [await best_bid(books) for books in (btc, btc_perp, eth)] == [100, 200, 100]
+  assert [channel for channel, _ in spot.opened] == [
+    'btcusdt@depth20',
+    'ethusdt@depth20',
+  ]
+  assert [channel for channel, _ in perp.opened] == ['btcusdt@depth20']
