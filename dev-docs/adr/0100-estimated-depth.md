@@ -38,7 +38,7 @@ one short sample of a calm market.
 
 1. **Its own type.** `Market.estimated_depth_stream()` yields `Depth`, never a `Book`, so an
    estimate cannot pass for an observed book. `Depth` is immutable: `bids`, `asks`, `as_of`,
-   `age`, `buy_price` and `sell_price`. It includes no fees.
+   `age`, `buy_price`, `sell_price` and `scaled` (as `Book.scaled`). It includes no fees.
 2. **Shifting.** The freshest feed gives the best levels of both sides, as observed. An older
    feed counts only if it is deeper than every newer one: its levels are moved to meet the
    fresh best price, and those beyond the last level held are added. Both sides start from

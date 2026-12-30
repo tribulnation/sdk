@@ -43,6 +43,31 @@ class Depth:
     """Average price to sell `qty` walking `bids`; None if they don't hold it all."""
     return fill_price(self.bids, qty)
 
+  def scaled(self, multiplier: Decimal) -> 'Depth':
+    """The estimate in units of `multiplier` base units each; itself if that is 1.
+
+    E.g. 1000 converts a `kPEPE` estimate (1 contract = 1000 PEPE) to PEPE: prices are
+    divided by `multiplier` and quantities multiplied by it, so every level's notional
+    is preserved. `as_of` is kept; the estimate itself is not modified.
+
+    Args:
+      multiplier: Base units per new unit; must be positive.
+
+    Raises:
+      ValueError: If `multiplier` is not positive.
+    """
+    if multiplier <= 0:
+      raise ValueError(f'multiplier must be positive, got {multiplier}')
+    m = multiplier
+    if m == 1:
+      return self
+    else:
+      return Depth(
+        bids=tuple(Depth.Level(e.price / m, e.qty * m) for e in self.bids),
+        asks=tuple(Depth.Level(e.price / m, e.qty * m) for e in self.asks),
+        as_of=self.as_of,
+      )
+
 
 def fill_price(levels: tuple[Depth.Level, ...], qty: Decimal) -> Decimal | None:
   """Average price of filling the whole of `qty`; None if `levels` don't hold it all.

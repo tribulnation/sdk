@@ -112,7 +112,8 @@ raises, rather than quietly placing a different order.
   a `Book`. Immutable: `bids` and `asks` (best first, each level a `price` and a `qty` in the
   unit of `Book` quantities), `as_of` (the time of the oldest message that gave it a level)
   and `age` (seconds since). `buy_price(qty=...)` and `sell_price(qty=...)` walk those levels:
-  the average price before fees, or `None` if they do not hold the whole size. See
+  the average price before fees, or `None` if they do not hold the whole size. `scaled(m)`
+  converts the estimate the same way as `Book.scaled` and keeps `as_of`. See
   [Streaming](streaming.md#estimating-what-a-size-costs-now).
 - `Rules`: `fee_asset`, `tick_size`, `step_size`, min and max qty and
   price (fixed and price-relative), optional standard `fees`, and an `api` flag for whether
