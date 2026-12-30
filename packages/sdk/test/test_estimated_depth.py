@@ -182,16 +182,38 @@ async def test_older_feeds_continue_the_freshest_top():
   assert [ago(e.as_of) for e in depth.bids] == [3, 2, 1, 1]
 
 
-async def test_a_recent_book_the_best_price_ran_past_is_moved():
-  """Once the best price is beyond every level of a book, the book is outdated however
-  recent, and is moved rather than lost."""
+async def test_a_recent_book_the_best_price_passed_is_moved():
+  """Once the best price has passed most levels of a book, the book is outdated however
+  recent: it is moved, so the size it covered stays covered."""
   market = FeedsMarket()
   async with estimating(market) as depths:
-    market.push('fast', asks=[('100', '1'), ('101', '1')], at=1)
+    market.push('fast', asks=[('100', '1'), ('101', '1'), ('102', '1')], at=1)
     market.push('bbo', asks=[('101', '1')], at=1.1)
-    assert side((await newest(depths)).asks) == [('101', '1')]
+    assert side((await newest(depths)).asks) == [('101', '1'), ('102', '1')]
     market.push('bbo', asks=[('102', '1')], at=1.2)
-    assert side((await newest(depths)).asks) == [('102', '1'), ('103', '1')]
+    depth = await newest(depths)
+  assert side(depth.asks) == [('102', '1'), ('103', '1'), ('104', '1')]
+
+
+async def test_a_lagging_best_price_feed_never_overrides_a_fresh_book():
+  """The best bid/offer feed falls 5 s behind and keeps arriving last: the venue's own
+  times decide, so the fresh book gives the prices, and its age."""
+  market = FeedsMarket()
+  async with estimating(market) as depths:
+    market.push('bbo', bids=[('90', '1')], asks=[('91', '1')], at=1)
+    fresh = {'bids': [('100', '1'), ('99', '5')], 'asks': [('101', '1'), ('102', '5')]}
+    market.push('l2', **fresh, at=6)
+    market.push('bbo', bids=[('94', '1')], asks=[('95', '1')], at=1.1)
+    depth = await newest(depths)
+    assert (side(depth.bids), side(depth.asks)) == (fresh['bids'], fresh['asks'])
+    assert depth.buy_quote(qty=Decimal(3)) == Depth.Quote(
+      (101 + 2 * Decimal(102)) / 3, as_of=at(6)
+    )
+    # Once it catches up it gives the best price again, and only that is as new.
+    market.push('bbo', bids=[('100', '2')], asks=[('101', '2')], at=6.5)
+    depth = await newest(depths)
+  assert side(depth.asks) == [('101', '2'), ('102', '5')]
+  assert [ago(e.as_of) for e in depth.asks] == [6.5, 6]
 
 
 async def test_a_quote_is_as_old_as_the_oldest_level_it_uses():

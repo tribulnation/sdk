@@ -84,8 +84,6 @@ class SpotMarket(SharedMixin, Market):
   """A Binance spot market."""
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
-  ESTIMATE_FEEDS = ({'levels': 1}, {})
-
   symbol: str
 
   @property

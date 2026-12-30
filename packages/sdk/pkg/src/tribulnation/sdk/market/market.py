@@ -96,9 +96,9 @@ class Market(SDK):
   """Candle widths this market serves. Check it before calling `candles`; an interval
   outside it raises `ValueError` without a request being made."""
 
-  ESTIMATE_FEEDS: ClassVar[Sequence[Feed]] = ({},)
+  ESTIMATE_FEEDS: ClassVar[Sequence[Feed]] = ({'levels': 1}, {})
   """The feeds `estimated_depth_stream` combines, shallowest first, each as the arguments
-  selecting it in `depth_stream`. Set by venues with several; the default is one feed.
+  selecting it in `depth_stream`: by default the best bid/offer feed and the depth feed.
   Empty where depth is indicative: no estimate, since nobody quotes those prices."""
 
   @property

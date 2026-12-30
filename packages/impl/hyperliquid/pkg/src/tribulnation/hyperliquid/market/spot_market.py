@@ -94,7 +94,7 @@ class SpotMarket(SpotMarketMixin, _SpotMarket):
     return PaginatedResponse(candles(self, interval, start, end))
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
-  ESTIMATE_FEEDS = ({'levels': 1}, {'settings': FAST})
+  ESTIMATE_FEEDS = ({'levels': 1}, {'settings': FAST}, {})
 
   async def open_orders(self) -> Sequence[OrderState]:
     return await open_orders(self)

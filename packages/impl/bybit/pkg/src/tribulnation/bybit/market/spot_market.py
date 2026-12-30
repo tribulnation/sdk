@@ -45,8 +45,6 @@ class SpotMarket(MarketMixin, Market):
   """One Bybit spot pair, e.g. `BTCUSDT`."""
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
-  ESTIMATE_FEEDS = ({'levels': 1}, {})
-
   @property
   def category(self) -> Category:
     return 'spot'

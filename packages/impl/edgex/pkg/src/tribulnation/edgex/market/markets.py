@@ -43,6 +43,7 @@ class EdgexPerpMarket(Public, PerpMarket):
   name: str
   """The contract name, e.g. `BTCUSDC`."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
+  ESTIMATE_FEEDS = ({},)  # `levels=1` is a second feed of the same updates.
 
   @property
   def market_id(self) -> str:

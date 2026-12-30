@@ -78,12 +78,13 @@ def deepen(
     deeper: The same side of the older feed.
     sign: 1 for asks, -1 for bids.
     move: First move the older levels by the difference between the two best prices, as
-      is always done when the best price has already run past all of them.
+      is always done when the best price has already passed most of them.
   """
   if levels and deeper:
-    last = levels[-1].price
-    shift = levels[0].price - deeper[0].price
-    if shift and (move or (levels[0].price - deeper[-1].price) * sign > 0):
+    best, last = levels[0].price, levels[-1].price
+    passed = sum((best - e.price) * sign > 0 for e in deeper)
+    shift = best - deeper[0].price
+    if shift and (move or passed > len(deeper) / 2):
       deeper = tuple(
         Depth.Level(e.price + shift, e.qty, e.as_of, e.observed_price) for e in deeper
       )

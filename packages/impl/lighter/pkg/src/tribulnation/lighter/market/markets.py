@@ -58,8 +58,6 @@ class MarketBase(Public, Market):
   market_index: int
   """The venue's market id."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
-  ESTIMATE_FEEDS = ({'levels': 1}, {})
-
   @property
   def market_id(self) -> str:
     """The venue's market id, as a decimal string."""
