@@ -8,7 +8,7 @@ from typing_extensions import (
 )
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from tribulnation.sdk.core import SkippingView, StreamInbox
 from tribulnation.sdk.core.concurrency import managed_tasks
@@ -23,6 +23,11 @@ if TYPE_CHECKING:
 LEVELS = 100
 """Levels per side read from a feed that doesn't set its own. Full books can have
 thousands, and every estimate walks them all."""
+
+
+MOVED_AFTER = timedelta(seconds=1)
+"""How far behind the best price a deeper feed's prices still stand. Beyond it they are taken
+to have moved along with the best price."""
 
 
 class Feed(TypedDict, total=False):
@@ -44,9 +49,8 @@ class Snapshot:
   received: datetime
 
   @classmethod
-  def of(cls, book: Book) -> 'Snapshot':
-    """`book`, received now."""
-    received = datetime.now(timezone.utc)
+  def of(cls, book: Book, *, received: datetime) -> 'Snapshot':
+    """`book`, received at `received` by the local clock."""
     as_of = book.time or received
     return cls(
       bids=tuple(Depth.Level(e.price, e.qty, as_of, e.price) for e in book.bids),
@@ -61,19 +65,25 @@ class Snapshot:
 
 
 def deepen(
-  levels: tuple[Depth.Level, ...], deeper: tuple[Depth.Level, ...], *, sign: int
+  levels: tuple[Depth.Level, ...],
+  deeper: tuple[Depth.Level, ...],
+  *,
+  sign: int,
+  move: bool,
 ) -> tuple[Depth.Level, ...]:
-  """Continue one side of the book with an older feed's levels beyond the last one held,
-  all moved by the difference between the two best prices.
+  """Continue one side of the book with an older feed's levels beyond the last one held.
 
   Args:
     levels: The side so far, best first. An empty side stays empty.
     deeper: The same side of the older feed.
     sign: 1 for asks, -1 for bids.
+    move: First move the older levels by the difference between the two best prices, as
+      is always done when the best price has already run past all of them.
   """
   if levels and deeper:
     last = levels[-1].price
-    if shift := levels[0].price - deeper[0].price:
+    shift = levels[0].price - deeper[0].price
+    if shift and (move or (levels[0].price - deeper[-1].price) * sign > 0):
       deeper = tuple(
         Depth.Level(e.price + shift, e.qty, e.as_of, e.observed_price) for e in deeper
       )
@@ -88,7 +98,8 @@ def estimate(snapshots: Sequence[Snapshot]) -> Depth:
   """Combine the latest snapshot of each feed.
 
   The newest gives the best levels of both sides, so they never cross each other. An
-  older one only counts if it is deeper than every newer one, for what lies beyond them.
+  older one only counts if it is deeper than every newer one, for what lies beyond them,
+  moved to the newest best price if more than `MOVED_AFTER` older.
 
   Args:
     snapshots: At least one, shallowest feed first.
@@ -97,13 +108,15 @@ def estimate(snapshots: Sequence[Snapshot]) -> Depth:
   if len(times) < len(snapshots):  # Exchange and local times don't compare.
     times = [s.received for s in snapshots]
   newest_first = sorted(range(len(snapshots)), key=lambda i: times[i], reverse=True)
-  depth, *older = newest_first
+  newest, *older = newest_first
+  depth = newest
   bids, asks = snapshots[depth].bids, snapshots[depth].asks
   for i in older:
     if i > depth:
       depth = i
-      bids = deepen(bids, snapshots[i].bids, sign=-1)
-      asks = deepen(asks, snapshots[i].asks, sign=1)
+      move = times[newest] - times[i] > MOVED_AFTER
+      bids = deepen(bids, snapshots[i].bids, sign=-1, move=move)
+      asks = deepen(asks, snapshots[i].asks, sign=1, move=move)
   return Depth(bids=bids, asks=asks)
 
 
@@ -129,7 +142,7 @@ async def estimated_depth_stream(market: 'Market', feeds: Sequence[Feed]):
         levels=feed.get('levels', LEVELS), settings=feed.get('settings', {})
       ) as books:
         async for book in books:
-          snapshot = Snapshot.of(book)
+          snapshot = Snapshot.of(book, received=datetime.now(timezone.utc))
           if i not in latest or not snapshot.precedes(latest[i]):
             latest[i] = snapshot
             changed.push(None)

@@ -158,8 +158,8 @@ def side(levels: Sequence[Depth.Level]) -> list[tuple[str, str]]:
 
 
 async def test_older_feeds_continue_the_freshest_top():
-  """The freshest top is kept as observed; each older feed adds only what lies beyond,
-  moved by the difference between the best prices."""
+  """The freshest top is kept as observed, and each older feed adds only what lies beyond:
+  at its own prices within a second, moved with the best price when older."""
   market = FeedsMarket()
   async with estimating(market) as depths:
     market.push(
@@ -169,17 +169,29 @@ async def test_older_feeds_continue_the_freshest_top():
       at=1,
     )
     market.push(
-      'fast', bids=[('99', '2'), ('98', '3')], asks=[('100', '2'), ('101', '3')], at=2
+      'fast', bids=[('101', '2'), ('99', '3')], asks=[('102', '2'), ('103', '3')], at=2
     )
     market.push('bbo', bids=[('100', '4')], asks=[('102', '6')], at=3)
     depth = await newest(depths)
-  # fast is moved +1 (bids) and +2 (asks), l2 +3 and +4.
+  # l2 is moved by +3 (bids) and +4 (asks), fast is not.
   assert side(depth.bids) == [('100', '4'), ('99', '3'), ('98', '9'), ('93', '9')]
   assert side(depth.asks) == [('102', '6'), ('103', '3'), ('109', '9')]
   # Each keeps the price its venue sent and the time of its message.
-  assert [str(e.observed_price) for e in depth.bids] == ['100', '98', '95', '90']
-  assert [str(e.observed_price) for e in depth.asks] == ['102', '101', '105']
+  assert [str(e.observed_price) for e in depth.bids] == ['100', '99', '95', '90']
+  assert [str(e.observed_price) for e in depth.asks] == ['102', '103', '105']
   assert [ago(e.as_of) for e in depth.bids] == [3, 2, 1, 1]
+
+
+async def test_a_recent_book_the_best_price_ran_past_is_moved():
+  """Once the best price is beyond every level of a book, the book is outdated however
+  recent, and is moved rather than lost."""
+  market = FeedsMarket()
+  async with estimating(market) as depths:
+    market.push('fast', asks=[('100', '1'), ('101', '1')], at=1)
+    market.push('bbo', asks=[('101', '1')], at=1.1)
+    assert side((await newest(depths)).asks) == [('101', '1')]
+    market.push('bbo', asks=[('102', '1')], at=1.2)
+    assert side((await newest(depths)).asks) == [('102', '1'), ('103', '1')]
 
 
 async def test_a_quote_is_as_old_as_the_oldest_level_it_uses():
@@ -197,15 +209,15 @@ async def test_a_quote_is_as_old_as_the_oldest_level_it_uses():
     assert (ago(small.as_of), ago(large.as_of)) == (3, 1)
 
 
-async def test_an_own_order_is_recognised_behind_a_moved_best():
-  """Our order was the whole best bid. Once it is gone the best moves, and the level behind
-  it, moved along, still shows the price the venue sent."""
+async def test_the_price_sent_is_readable_behind_a_moved_best():
+  """Our order is the whole best bid. Once it is gone the best moves, and the levels moved
+  along still show the prices the venue sent, so none is taken for ours."""
   market = FeedsMarket()
   async with estimating(market) as depths:
     market.push('l2', bids=[('100', '1'), ('99', '2'), ('98', '3')], at=1)
     market.push('bbo', bids=[('100', '1')], at=1)
     assert (await newest(depths)).bids[0].observed_price == 100
-    market.push('bbo', bids=[('99', '2')], at=2)
+    market.push('bbo', bids=[('99', '2')], at=3)
     depth = await newest(depths)
   assert side(depth.bids) == [('99', '2'), ('98', '2'), ('97', '3')]
   assert [str(e.observed_price) for e in depth.bids] == ['99', '99', '98']
@@ -297,7 +309,7 @@ async def test_both_sides_come_from_one_message():
     market.push(
       'fast', bids=[('99', '1'), ('98', '1')], asks=[('100', '1'), ('101', '1')], at=1
     )
-    market.push('bbo', bids=[('105', '1')], asks=[('106', '1')], at=2)
+    market.push('bbo', bids=[('105', '1')], asks=[('106', '1')], at=3)
     depth = await newest(depths)
   assert side(depth.bids) == [('105', '1'), ('104', '1')]
   assert side(depth.asks) == [('106', '1'), ('107', '1')]
@@ -322,7 +334,7 @@ async def test_a_moved_level_never_goes_below_zero():
     market.push(
       'l2', bids=[('9', '1'), ('5', '1'), ('1', '1')], asks=[('10', '1')], at=1
     )
-    market.push('bbo', bids=[('7', '1')], asks=[('8', '1')], at=2)
+    market.push('bbo', bids=[('7', '1')], asks=[('8', '1')], at=3)
     depth = await newest(depths)
   assert side(depth.bids) == [('7', '1'), ('3', '1')]
 
