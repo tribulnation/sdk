@@ -23,7 +23,8 @@ class Settings(TypedDict, total=False):
   tickers_depth_concurrent: int
   """Maximum concurrent order-book requests used to enrich bulk tickers. Defaults to 20."""
   depth_source: DepthSource
-  """Which feed `depth_stream`/`depth` read. Defaults to `'l2'`.
+  """Which feed `depth_stream`/`depth` read. Unset, `depth_stream(levels=1)` reads
+  `'bbo'` and everything else `'l2'`.
 
   - `'l2'`: the `l2Book` channel, 20 levels per side, pushed every ~5.4 s.
   - `'fast'`: `l2Book` with `fast=True`, 5 levels per side, pushed every ~0.5 s. Held on

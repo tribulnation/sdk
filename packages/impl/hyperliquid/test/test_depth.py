@@ -212,8 +212,8 @@ async def test_depth_stream_sources(
     assert [len(b.asks) for b in books] == [1, 0]
 
 
-async def test_depth_stream_defaults_to_l2():
-  """Without a `hyperliquid.depth_source` setting the stream reads `'l2'`."""
+async def test_depth_stream_default_source():
+  """Unset, the stream reads `'bbo'` at one level and `'l2'` otherwise; a set one wins."""
   seen: list[DepthSource] = []
 
   @asynccontextmanager
@@ -235,7 +235,12 @@ async def test_depth_stream_defaults_to_l2():
     [book async for book in stream]
   async with depth_stream(market, settings={'dydx': {}}) as stream:
     [book async for book in stream]
-  assert seen == ['l2', 'l2']
+  for levels in (1, 2, 0):
+    async with depth_stream(market, levels=levels) as stream:
+      [book async for book in stream]
+  async with depth_stream(market, levels=1, settings=settings('l2')) as stream:
+    [book async for book in stream]
+  assert seen == ['l2', 'l2', 'bbo', 'l2', 'l2', 'l2']
 
 
 @dataclass
@@ -325,6 +330,27 @@ async def test_consumers_share_one_upstream():
   ):
     assert await anext(aiter(a)) == await anext(aiter(b))
   assert [call[:2] for call in main.calls] == [('bbo', 'BTC')]
+
+
+async def test_one_level_and_deep_streams_run_together():
+  """A `levels=1` and a `levels=20` consumer of one coin each read their own feed."""
+  shared, main, _ = fake_shared()
+
+  def subscribe_depth(coin: str, source: DepthSource, /, **delivery: Any):
+    """Subscribe like `SharedMixin.subscribe_depth`."""
+    return shared.depth_subscription(coin, source).subscribe(**delivery)
+
+  market = cast(
+    PerpMarketMixin, SimpleNamespace(asset_name='BTC', subscribe_depth=subscribe_depth)
+  )
+  async with (
+    depth_stream(market, levels=1) as top,
+    depth_stream(market, levels=20) as l2,
+  ):
+    books = [await anext(aiter(stream)) for stream in (top, l2)]
+  assert [len(b.bids) for b in books] == [1, 20]
+  assert [b.time is not None for b in books] == [True, True]
+  assert sorted(call[0] for call in main.calls) == ['bbo', 'l2Book']
 
 
 async def test_fast_uses_dedicated_connection():

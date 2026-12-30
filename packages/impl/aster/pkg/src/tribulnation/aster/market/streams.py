@@ -41,16 +41,18 @@ RENEWAL_INTERVAL = 25 * 60
 """Seconds between keepalives; listen keys expire after 60 minutes."""
 
 
-def depth_source(settings: Settings) -> DepthSource:
-  """The `aster.depth_source` setting, defaulting to `'depth'`.
+def depth_source(settings: Settings, *, levels: int | None = None) -> DepthSource:
+  """The `aster.depth_source` setting; unset, `'bbo'` at 1 level and `'depth'` otherwise.
 
   Args:
     settings: Venue-keyed settings; only the `aster` key is read.
+    levels: The stream's requested levels per side.
 
   Raises:
     ValueError: The setting names no known source.
   """
-  source = settings.get('aster', {}).get('depth_source', 'depth')
+  default = 'bbo' if levels == 1 else 'depth'
+  source = settings.get('aster', {}).get('depth_source', default)
   if source not in SOURCE_LEVELS:
     raise ValueError(
       f'Unknown Aster depth_source {source!r}; expected one of {list(SOURCE_LEVELS)}'
@@ -89,13 +91,7 @@ def book_feed(
     return source, SOURCE_LEVELS[source]
 
 
-def book_time(
-  row: DepthUpdate
-  | OrderBook
-  | OrderBookResponse
-  | FuturesBookTickerEvent
-  | BookTickerEvent,
-) -> datetime | None:
+def book_time(row: DepthUpdate | OrderBook | OrderBookResponse) -> datetime | None:
   """The time a book snapshot was current: its event/output time `E`, else `T`.
 
   Partial-depth pushes and REST `depth` are full top-N snapshots, not diffs, so each is
@@ -117,19 +113,19 @@ def parse_book(row: DepthUpdate) -> Book:
 
 
 def parse_bbo(row: FuturesBookTickerEvent | BookTickerEvent) -> Book:
-  """Convert a `bookTicker` push into a one-level book, timed by its event time `E`.
+  """Convert a `bookTicker` push into a one-level book, timed by its transaction time `T`.
 
-  Each push is a full best bid/ask snapshot, so it takes `E` like partial depth, else
-  `T`; spot pushes may carry neither, leaving the time None. Aster pushes only when
-  the best level changes, so `E` stays put on a quiet book. A side with a
-  zero price or quantity (an empty side) becomes an empty list.
+  Aster pushes only when the best level changes, so the time is that change's: `T`, else
+  the event time `E`; spot pushes may carry neither, leaving it None. A side with a zero
+  price or quantity (an empty side) becomes an empty list.
   """
+  time = row.get('T', row.get('E'))
   bid = Book.Entry(Decimal(row['b']), Decimal(row['B']))
   ask = Book.Entry(Decimal(row['a']), Decimal(row['A']))
   return Book(
     bids=[bid] if bid.price > 0 and bid.qty > 0 else [],
     asks=[ask] if ask.price > 0 and ask.qty > 0 else [],
-    time=book_time(row),
+    time=None if time is None else epoch_time(time, timestamp_millis),
   )
 
 

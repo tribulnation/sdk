@@ -8,4 +8,9 @@ Changed:
    reports a class that extends one; nothing changes at runtime, and every `except` works
    as before.
 
+2. **`depth_stream(levels=1)` means the venue's fastest best bid/offer feed**, unless
+   `settings` choose one ([ADR 0099](../../dev-docs/adr/0099-one-level-streams-read-the-bbo-feed.md)).
+   Only the documentation changes here. Binance 0.12.0, Bybit 0.13.0, Aster 0.22.0, Hyperliquid
+   0.26.0 and Lighter 0.19.0 do it.
+
 No upgrade of the venue packages is needed.

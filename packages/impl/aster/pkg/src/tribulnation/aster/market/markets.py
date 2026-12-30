@@ -577,7 +577,9 @@ class NativeMarket(Public, Market):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """Stream books from the `aster.depth_source` feed, `'depth'` (20 levels) by default.
+    """Stream books from the `aster.depth_source` feed.
+
+    Unset, it is `'bbo'` at `levels=1` and `'depth'` (up to 20 levels) otherwise.
 
     `levels` is an upper bound: `'depth'` subscribes to the smallest partial-depth
     tier (5, 10 or 20) holding `min(levels, 20)` and trims to it, so `levels=50`
@@ -591,7 +593,7 @@ class NativeMarket(Public, Market):
 
     Args:
       levels: Keep at most this many levels per side; it selects the `'depth'` tier,
-        never the source.
+        and `1` the `'bbo'` source when none is set.
       queue_size: Books buffered for this subscriber.
       overflow: What to do when the buffer is full.
       settings: Venue settings; `aster.depth_source` selects the feed.
@@ -601,7 +603,9 @@ class NativeMarket(Public, Market):
     """
     if levels is not None and levels < 1:
       raise ValueError('levels must be at least 1')
-    source, served = book_feed(self.scope, depth_source(settings), levels)
+    source, served = book_feed(
+      self.scope, depth_source(settings, levels=levels), levels
+    )
     tier = depth_tier(served)
     return self.shared.stream(
       self.shared.books,

@@ -36,7 +36,7 @@ def install_stream(monkeypatch: pytest.MonkeyPatch, tiers: list[int]):
       async def rows() -> AsyncIterator[Any]:
         """One snapshot in both exchanges' shapes."""
         bids, asks = side(levels, 99, -1), side(levels, 101, 1)
-        yield {'bids': bids, 'asks': asks, 'b': bids, 'a': asks}
+        yield {'bids': bids, 'asks': asks, 'b': bids, 'a': asks, 'T': 1791370594322}
 
       async def unsubscribe():
         """Nothing to release."""

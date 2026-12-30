@@ -118,3 +118,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0096](0096-gateway-refusals-and-client-timeout.md) | The gateway answers requests it cannot read, and one client timeout covers every request | Accepted; amends 0078; implemented, not release-verified |
 | [0097](0097-several-gateways.md) | Several gateways, each serving some accounts, from one config file | Accepted; amends 0032; implemented, not release-verified |
 | [0098](0098-bitget-trades-usdc-futures.md) | Bitget trades USDC-margined futures on a Unified Trading Account | Proposed; amends 0005 and 0064; implemented, not release-verified |
+| [0099](0099-one-level-streams-read-the-bbo-feed.md) | A one-level depth stream reads the venue's best bid/offer feed | Proposed; amends 0071; implemented, not release-verified |

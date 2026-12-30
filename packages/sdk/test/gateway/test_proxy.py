@@ -87,6 +87,8 @@ class MockState:
   """`reading_books_only` as each stream item was produced."""
   depth_settings: list[Settings] = field(default_factory=list[Settings])
   """The `settings` every `depth`/`depth_stream` call received, in call order."""
+  depth_stream_levels: list[int | None] = field(default_factory=list[int | None])
+  """The `levels` every `depth_stream` call received, in call order."""
   trades_settings: list[Settings] = field(default_factory=list[Settings])
   """The `settings` every `trades_stream` call received, in call order."""
   trades_stream_items: list[Trade] = field(default_factory=list[Trade])
@@ -166,6 +168,7 @@ class MockMarket(PerpMarket):
     settings: Settings = {},
   ):
     self.state.depth_settings.append(settings)
+    self.state.depth_stream_levels.append(levels)
     source = settings.get('hyperliquid', {}).get('depth_source')
     items = (
       self.state.depth_stream_items
@@ -671,7 +674,7 @@ async def test_trades_stream_settings_pass_through_gateway(
 async def test_depth_settings_pass_through_gateway(
   sdk: ProxySDK, mock_state: MockState
 ) -> None:
-  """`depth`/`depth_stream` settings reach the gateway-side market unchanged."""
+  """`levels` and settings reach the gateway-side market unchanged, unset ones as unset."""
   settings: Settings = {'hyperliquid': {'depth_source': 'bbo'}}
   mock_state.depth_stream_items = [book('100')]
   market = await sdk.perp_market(MARKET_ID)
@@ -680,8 +683,11 @@ async def test_depth_settings_pass_through_gateway(
   await market.depth(settings=settings)
   async with market.depth_stream(settings=settings) as stream:
     [item async for item in stream]
+  async with market.depth_stream(levels=1) as stream:
+    [item async for item in stream]
 
-  assert mock_state.depth_settings == [{}, settings, settings]
+  assert mock_state.depth_settings == [{}, settings, settings, {}]
+  assert mock_state.depth_stream_levels == [None, 1]
 
 
 @pytest.mark.asyncio

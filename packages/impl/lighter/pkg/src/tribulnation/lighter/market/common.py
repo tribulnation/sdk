@@ -46,7 +46,8 @@ class Settings(TypedDict, total=False):
   default for an order sent alone; an order batched with others (`sendTxBatch`) is never
   checked. Not with `replaces`: a modify takes no such field."""
   depth_source: DepthSource
-  """Which channel `depth_stream`/`depth` read. Defaults to `'order_book'`.
+  """Which channel `depth_stream`/`depth` read. Unset, `depth_stream(levels=1)` reads
+  `'bbo'` and everything else `'order_book'`.
 
   - `'order_book'`: the full book, from the `order_book` snapshot and its 50 ms deltas.
   - `'bbo'`: the `ticker` channel, the best bid and ask with sizes, pushed on every

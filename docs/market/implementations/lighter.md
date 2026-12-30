@@ -82,14 +82,14 @@ by the `Settings` TypedDict (`market/common.py`) alongside the order settings
 | `reduce_only` | `bool` | `place_order` | Place as reduce-only. |
 | `replaces` | `str` | `place_order` | Modify this resting order to the order's price and size with one `L2ModifyOrder` instead of placing a new one. It keeps its id, side, time-in-force and reduce-only flag, so `MARKET`, `time_in_force` and `reduce_only` raise `ValueError` beside it. Unfilled orders only: Lighter doesn't document how a partly filled order's new size counts. A refusal is `BadRequest`, since the order still rests. |
 | `price_protection` | `bool` | `place_order` | `False` skips Lighter's fat-finger check on a new perpetual order (`21733`, "order price flagged as an accidental price"): an ask below `max(mark, best bid) x 0.95`, or a bid above `min(mark, best ask) x 1.05`, is otherwise refused even when the book trades there. The mark-price filter (`21734`) still applies. A batched order (`sendTxBatch`) is never checked. Not with `replaces`. |
-| `depth_source` | `'order_book' \| 'bbo'` | `depth_stream`, `depth` | Which order-book channel to read; defaults to `'order_book'`. |
+| `depth_source` | `'order_book' \| 'bbo'` | `depth_stream`, `depth` | Which order-book channel to read. Unset, `depth_stream(levels=1)` reads `'bbo'` and everything else `'order_book'`. |
 
 ### Depth sources
 
 | `depth_source` | Channel | Levels per side | Cadence |
 | --- | --- | --- | --- |
-| `'order_book'` (default) | `order_book/<market_id>` | full book | snapshot, then deltas every 50 ms |
-| `'bbo'` | `ticker/<market_id>` | 1 (best bid/ask with sizes) | on every order book nonce |
+| `'order_book'` (default, except at `levels=1`) | `order_book/<market_id>` | full book | snapshot, then deltas every 50 ms |
+| `'bbo'` (default at `levels=1`) | `ticker/<market_id>` | 1 (best bid/ask with sizes) | on every order book nonce |
 
 ```python
 async with sdk.depth_stream('lighter:perp:1', settings={'lighter': {'depth_source': 'bbo'}}) as books:
@@ -107,8 +107,9 @@ async with sdk.depth_stream('lighter:perp:1', settings={'lighter': {'depth_sourc
   `nonce`) and fails the stream on a gap. `'bbo'` frames each carry the whole best
   bid/offer, so there is no chain to verify.
 - On `'bbo'` a side with a zero price or size (an empty side) comes back as an empty
-  `bids` or `asks`. `levels` only trims what the channel delivers and never selects
-  it; an unknown `depth_source` raises `ValueError`.
+  `bids` or `asks`. With no `depth_source`, `levels=1` reads `'bbo'`; set
+  `'order_book'` to read the full book there too. Other `levels` only trim what the
+  channel delivers. An unknown `depth_source` raises `ValueError`.
 - All consumers of one market and source share a single upstream subscription, so the
   sources of one market can be open side by side. Every channel is held on the
   client's one `/stream` connection, which Lighter caps at 500 subscriptions (and

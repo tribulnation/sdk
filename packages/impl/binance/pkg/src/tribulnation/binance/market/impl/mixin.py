@@ -12,9 +12,11 @@ from typing_extensions import (
   TypeVar,
 )
 from dataclasses import dataclass, field
+from decimal import Decimal
 import asyncio
 
 from tribulnation.sdk.core import ManagedResource, SDK, exception_wrapper
+from tribulnation.sdk.market import Book
 
 from typed_binance import Binance
 from typed_binance.core.urls import UsdMFuturesUrls
@@ -24,6 +26,12 @@ from typed_binance.usdm_futures.http.market.exchange_info import ExchangeSymbol
 wrap_exceptions = exception_wrapper()
 
 T = TypeVar('T')
+
+
+def bbo_side(price: str, qty: str) -> list[Book.Entry]:
+  """One side of a `bookTicker` push; empty when its price or quantity is zero."""
+  entry = Book.Entry(Decimal(price), Decimal(qty))
+  return [entry] if entry.price > 0 and entry.qty > 0 else []
 
 
 @dataclass(kw_only=True)

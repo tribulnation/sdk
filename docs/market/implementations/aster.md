@@ -59,7 +59,7 @@ TypedDict (`market/settings.py`):
 
 | Key | Type | Applies to | Meaning |
 | --- | --- | --- | --- |
-| `depth_source` | `'depth' \| 'fast' \| 'bbo'` | `depth_stream`, `depth` | Which order-book feed to read; defaults to `'depth'`. |
+| `depth_source` | `'depth' \| 'fast' \| 'bbo'` | `depth_stream`, `depth` | Which order-book feed to read. Unset, `depth_stream(levels=1)` reads `'bbo'` and everything else `'depth'`. |
 
 ### Depth sources
 
@@ -68,9 +68,9 @@ perpetuals alike:
 
 | `depth_source` | Feed | Levels per side | Cadence |
 | --- | --- | --- | --- |
-| `'depth'` (default) | `<symbol>@depth20` (perp), `<symbol>@depth20@100ms` (spot) | 20 | at most every 250 ms (perp), 100 ms (spot) |
+| `'depth'` (default, except at `levels=1`) | `<symbol>@depth20` (perp), `<symbol>@depth20@100ms` (spot) | 20 | at most every 250 ms (perp), 100 ms (spot) |
 | `'fast'` | `<symbol>@depth5@100ms` | 5 | at most every 100 ms |
-| `'bbo'` | `<symbol>@bookTicker` | 1 (best bid/ask with sizes) | on every change |
+| `'bbo'` (default at `levels=1`) | `<symbol>@bookTicker` | 1 (best bid/ask with sizes) | on every change |
 
 ```python
 async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_source': 'bbo'}}) as books:
@@ -82,16 +82,17 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
   change of the best level, while partial depth is sampled at its cadence. `'fast'`
   is faster than `'depth'` on perpetuals only; on spot both push every 100 ms and
   `'fast'` is just shallower.
-- `Book.time` is each push's event time `E` (else `T`) on every source: partial depth
-  and `bookTicker` pushes are both full snapshots of what they cover. Spot
-  `bookTicker` pushes may omit both, leaving `time` `None`. Feeds skip pushes while
+- `Book.time` is the event time `E` (else `T`) on partial depth, and the transaction
+  time `T` of the change (else `E`) on `'bbo'`. Spot `bookTicker` pushes may omit both,
+  leaving `time` `None`. Feeds skip pushes while
   what they cover is unchanged (`'bbo'` always; partial depth observed doing so on
   spot), so on a quiet book `time` stays put, as on a diff feed: old means unchanged,
   not necessarily stale.
 - On `'bbo'` a side with a zero price or quantity (an empty side) comes back as an
   empty `bids` or `asks`.
-- `levels` only trims what the feed delivers and never selects it; values outside
-  1-20 raise `ValueError` on every source, as does an unknown `depth_source`.
+- With no `depth_source`, `levels=1` reads `'bbo'`; set `'depth'` to read partial depth
+  there too. Other `levels` only trim what the feed delivers. A `levels` below 1 raises
+  `ValueError`, as does an unknown `depth_source`.
 - All consumers of one symbol and source share a single upstream subscription, so the
   sources of one market can be open side by side. Every stream of an exchange is
   multiplexed on that exchange's one combined-stream connection, which Aster caps at
@@ -106,7 +107,8 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
 - Tickers report an empty book side (native price `0`) as `None`, with no quantity.
 - REST depth reads up to 1000 levels. Depth streams carry up to 20 levels, shared per
   symbol and [depth source](#depth-sources) and trimmed per subscriber.
-- `Book.time` is the message's event/output time `E`: REST `depth` and partial-depth
+- `Book.time` is the message's event/output time `E` except on `'bbo'`
+  ([depth sources](#depth-sources)): REST `depth` and partial-depth
   pushes are full top-N snapshots, each current as of when Aster produced it, which is
   at or after the transaction time `T` of the last change it includes. A message
   without `E` falls back to `T`.

@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse, latest_only
+from tribulnation.sdk.util import epoch_time
 from tribulnation.sdk.market import (
   PerpMarket as _PerpMarket,
   Book,
@@ -32,7 +33,9 @@ from tribulnation.sdk.market import (
   Trade,
 )
 
+from typed_binance.core import timestamp_millis
 from typed_binance.schemas import MarkPriceInfo
+from typed_binance.usdm_futures.public_streams.book_ticker import BookTickerEvent
 from typed_binance.usdm_futures.public_streams.partial_depth import PartialDepthEvent
 
 from .impl import (
@@ -40,6 +43,7 @@ from .impl import (
   wrap_exceptions,
   not_implemented,
   futures_permission_error,
+  bbo_side,
 )
 
 REST_DEPTH_LEVELS: tuple[Literal[5, 10, 20, 50, 100, 500, 1000], ...] = (
@@ -74,6 +78,15 @@ def stream_levels(levels: int | None) -> Literal[5, 10, 20]:
   if levels > 5:
     return 10
   return 5
+
+
+def parse_bbo(event: BookTickerEvent) -> Book:
+  """Convert a `bookTicker` push into a one-level book, timed by its transaction time."""
+  return Book(
+    bids=bbo_side(event['b'], event['B']),
+    asks=bbo_side(event['a'], event['A']),
+    time=epoch_time(event['T'], timestamp_millis),
+  )
 
 
 def one_mark_price(
@@ -127,7 +140,11 @@ class PerpMarket(SharedMixin, _PerpMarket):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """Subscribe to the order book over Binance's public partial-depth WS stream.
+    """Subscribe to the order book over Binance's public WS streams.
+
+    `levels=1` reads `bookTicker`, pushed on every change of the best bid or ask; any
+    other `levels` reads partial depth, every 100 ms. Books of both are timed by the
+    transaction time `T`.
 
     Each call opens its own independent subscription rather than fanning out a shared
     one. With the default `queue_size=1, overflow='latest'` it keeps only the newest
@@ -141,15 +158,23 @@ class PerpMarket(SharedMixin, _PerpMarket):
       book = Book(
         bids=[Book.Entry(price, qty) for price, qty in event['b']],
         asks=[Book.Entry(price, qty) for price, qty in event['a']],
+        time=epoch_time(event['T'], timestamp_millis),
       )
       return book if levels is None else book.limit(levels)
 
-    return self.client.usdm_futures.public_streams.partial_depth(
-      self.symbol.lower(),
-      levels=stream_levels(levels),
-      speed=DEFAULT_STREAM_SPEED,
-      keep_latest=latest_only(queue_size, overflow),
-    ).map(to_book)
+    streams = self.client.usdm_futures.public_streams
+    keep_latest = latest_only(queue_size, overflow)
+    if levels == 1:
+      return streams.book_ticker(self.symbol.lower(), keep_latest=keep_latest).map(
+        parse_bbo
+      )
+    else:
+      return streams.partial_depth(
+        self.symbol.lower(),
+        levels=stream_levels(levels),
+        speed=DEFAULT_STREAM_SPEED,
+        keep_latest=keep_latest,
+      ).map(to_book)
 
   @wrap_exceptions
   async def index(self, *, settings: Settings = {}) -> Decimal:
