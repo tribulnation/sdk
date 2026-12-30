@@ -14,6 +14,7 @@ import pytest
 from typing_extensions import Literal
 
 from .consistency import StrictModel
+from .failure_log import failures
 from .integration.market.account import (
   ACCOUNT_READS,
   PUBLIC_ONLY,
@@ -309,7 +310,8 @@ def verify_payload(payload: dict[str, object], *, root: Path):
 
 
 class Recorder:
-  """Match every collected parameterized case; discard private pytest diagnostics."""
+  """Match every collected parameterized case; private diagnostics only go
+  to the local failure log."""
 
   def __init__(
     self,
@@ -375,6 +377,7 @@ class Recorder:
     row = self.checks[id]
     if report.failed:
       row.failed += 1
+      failures.add(id, report.longreprtext)
     elif report.skipped:
       row.skipped += 1
     elif report.when == 'call' and report.passed:
@@ -431,7 +434,7 @@ def run_worker(
 
 
 def collect(
-  venue: str, account: str, accounts: Path, group: Group = 'all'
+  venue: str, account: str, accounts: Path, output: Path, group: Group = 'all'
 ) -> dict[str, object]:
   """Keep worker failures private and bounded; never turn them into skipped passes."""
   failed = Payload(
@@ -450,6 +453,7 @@ def collect(
         venue,
         account,
         str(accounts.resolve()),
+        str(output.absolute()),
         group,
       ],
       cwd=repo_root(),
@@ -466,14 +470,14 @@ def collect(
 
 
 def collect_deribit(
-  account: str, testnet_account: str, accounts: Path
+  account: str, testnet_account: str, accounts: Path, output: Path
 ) -> dict[str, object]:
   """Combine actual networks without laundering testnet into mainnet evidence."""
   public = Payload.model_validate(
-    collect('deribit', account, accounts, 'public_mainnet')
+    collect('deribit', account, accounts, output, 'public_mainnet')
   )
   private = Payload.model_validate(
-    collect('deribit', testnet_account, accounts, 'report_testnet')
+    collect('deribit', testnet_account, accounts, output, 'report_testnet')
   )
   return Payload(
     venue='deribit',
@@ -487,10 +491,14 @@ def collect_deribit(
 
 if __name__ == '__main__':
   try:
-    venue, account, path, raw_group = sys.argv[1:]
+    venue, account, path, output, raw_group = sys.argv[1:]
     if raw_group not in ('all', 'public_mainnet', 'report_testnet'):
       raise ValueError('Invalid qualification group')
-    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+    with (
+      failures.keep(Path(output), Path(path)),
+      redirect_stdout(io.StringIO()),
+      redirect_stderr(io.StringIO()),
+    ):
       payload = run_worker(venue, account, Path(path), raw_group)
     print(json.dumps(payload))
   except Exception:

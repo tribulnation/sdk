@@ -15,6 +15,7 @@ from tribulnation.sdk import MissingData
 from tribulnation.sdk.impl.market import MarketSDK
 from tribulnation.sdk.market import Exchange, Market, MarginExchange, PerpExchange
 
+from .failure_log import failures
 from .integration.market.support import CASES
 from .repo import CONTRACT_DIR, repo_root
 from .support import is_testnet, load_impl_files, load_method_kinds
@@ -744,7 +745,8 @@ async def collect(
         report.checks.append(result)
       else:
         add(id, result, quotes=quotes)
-    except Exception:
+    except Exception as error:
+      failures.add(id, error)
       add(id, False, 'request_failed', quotes=quotes)
 
   try:
@@ -797,10 +799,12 @@ async def collect(
             market_id,
           )
         add(check_id('market_identity', exchange_id), valid)
-      except Exception:
+      except Exception as error:
+        failures.add(f'Discovery of {exchange_id}', error)
         # Missing downstream rows are filled explicitly from the expected inventory.
         continue
-  except Exception:
+  except Exception as error:
+    failures.add('Setup or discovery', error)
     if not any(check.id == check_id('setup') for check in report.checks):
       add(check_id('setup'), False, 'request_failed')
 
