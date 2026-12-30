@@ -82,7 +82,8 @@ raises, rather than quietly placing a different order.
   block time on REST and WS; Aster the event/output time `E` (falling back to the
   transaction time `T`) on REST and WS, and `T` first on its `'bbo'` feed; Binance USD-M
   the transaction time `T` on WS (REST `depth` and spot are `None`); Lighter the WS `last_updated_at` (REST `depth`
-  is `None`); GRVT the `event_time` on REST and WS; Nado the `timestamp` of a REST
+  is `None`); Bybit the push time `ts` at `levels=1` and the matching time `cts` at any other
+  `levels` on WS (REST `depth` is `None`); GRVT the `event_time` on REST and WS; Nado the `timestamp` of a REST
   snapshot and the latest diff's `max_timestamp` on WS; Extended the WS frame `ts` (REST
   `depth` is `None`); OKX the `ts` of the snapshot or message on REST and WS; BingX
   the time of the snapshot or message on REST and WS; Gate the time of the response or

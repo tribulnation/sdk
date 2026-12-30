@@ -1,6 +1,7 @@
 """Bybit streams `orderbook.1` at one level and the 50-level feed otherwise."""
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -17,12 +18,26 @@ from tribulnation.sdk.core import skipped
 
 Scope = Literal['spot', 'linear']
 
+MATCHED = datetime(2026, 12, 30, 12, tzinfo=timezone.utc)
+"""Every push's `cts`."""
+PUSHED = MATCHED + timedelta(seconds=3)
+"""Every push's `ts`."""
+
 
 def push(*bids: tuple[int, str], ask: str = '1') -> dict[str, Any]:
   """One order book push: `(price, size)` bids, and one ask at 101."""
   levels = [(Decimal(price), Decimal(size)) for price, size in bids]
   asks = [(Decimal(101), Decimal(ask))] if ask else []
-  return {'type': 'snapshot', 's': 'BTCUSDT', 'b': levels, 'a': asks, 'u': 2, 'seq': 1}
+  return {
+    'type': 'snapshot',
+    'ts': PUSHED,
+    'cts': MATCHED,
+    's': 'BTCUSDT',
+    'b': levels,
+    'a': asks,
+    'u': 2,
+    'seq': 1,
+  }
 
 
 class Feeds:
@@ -88,7 +103,7 @@ async def test_one_level_reads_the_one_level_feed(
     feeds.subscribed == feeds.unsubscribed == [f'{scope}:orderbook.{depth}.BTCUSDT']
   )
   assert len(book.bids) == (50 if levels is None else levels)
-  assert book.time is None
+  assert book.time == (PUSHED if levels == 1 else MATCHED)
 
 
 async def test_one_level_pushes_replace_each_other(monkeypatch: pytest.MonkeyPatch):
@@ -99,6 +114,30 @@ async def test_one_level_pushes_replace_each_other(monkeypatch: pytest.MonkeyPat
     it = aiter(books)
     prices = [[e.price for e in (await anext(it)).bids] for _ in range(2)]
   assert prices == [[Decimal(100)], [Decimal(99)]]
+
+
+async def test_a_repeated_quote_has_a_new_time(monkeypatch: pytest.MonkeyPatch):
+  """Bybit repeats an unchanged `orderbook.1`: its book is as recent as the push."""
+  feeds = Feeds(monkeypatch)
+  later = PUSHED + timedelta(seconds=3)
+  feeds.pushes[1] = [push((100, '1')), {**push((100, '1')), 'ts': later}]
+  stream = market('linear').depth_stream(levels=1, queue_size=10, overflow='fail')
+  async with stream as books:
+    it = aiter(books)
+    assert [(await anext(it)).time for _ in range(2)] == [PUSHED, later]
+
+
+async def test_a_delta_moves_the_time(monkeypatch: pytest.MonkeyPatch):
+  """A 50-level book has its last change's `cts`, decoded or, unvalidated, in ms."""
+  feeds = Feeds(monkeypatch)
+  later = MATCHED + timedelta(milliseconds=20)
+  delta = push((100, '2'))
+  delta.update(type='delta', cts=int(later.timestamp() * 1000))
+  feeds.pushes[50].append(delta)
+  stream = market('linear').depth_stream(queue_size=10, overflow='fail')
+  async with stream as books:
+    it = aiter(books)
+    assert [(await anext(it)).time for _ in range(2)] == [MATCHED, later]
 
 
 async def test_one_level_keeps_only_the_latest(monkeypatch: pytest.MonkeyPatch):
