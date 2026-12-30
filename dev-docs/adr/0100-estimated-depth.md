@@ -51,8 +51,8 @@ one short sample of a calm market.
    clocks do not compare.
 5. **Age.** `as_of` is the time of the oldest message that gave the estimate a level, and
    `age` the seconds since. A message that is empty, or only overlaps newer levels, does
-   not count. A quiet best bid and ask feed does not make it old: a newer book of a
-   deeper feed takes its place.
+   not count. A quiet best bid and ask feed does not make it old where a deeper
+   feed keeps pushing: its newer book takes the place.
 6. **Ending.** If a feed ends or fails, so does the stream. A new stream starts empty.
 7. **No parameters.** The venue declares its feeds in `ESTIMATE_FEEDS`; one that declares none
    estimates from its default feed. An estimate is built when it is read, so a slow reader
@@ -84,8 +84,21 @@ one short sample of a calm market.
    | $1,000 | 98% (290 of 296) | 0.13 | 0.16 | 5.66 |
 
    Larger sizes often have no price: $10,000 had one in 62% of the cases, and $50,000 in 42%.
-2. A moved level need not be on the tick size, nor hold any order.
-3. Sizes can arrive late. When the 5-level feed pushed, its best price was the one of the
+2. Where every feed pushes only on change, a quiet healthy market shows a growing age, and
+   nothing tells it from a stalled feed. One minute on 2026-12-30, network delay included,
+   on each venue's markets of least volume (on Hyperliquid, of widest spread):
+
+   | Venue | Repeats an unchanged book | Longest age |
+   |---|---|---|
+   | Hyperliquid, 6 perpetuals and 6 spot markets | yes, the 5 levels about every 0.5 s | 1.2 s |
+   | Aster, 6 perpetuals | yes, the 5 and 20 levels | 1.4 s |
+   | Aster, 6 spot pairs | no | 44 s; 5 of the 6 pushed nothing at all |
+   | Lighter, 6 perpetuals and 6 spot markets | no | 73 s, on a book already old when subscribed |
+
+   The age is reported as it is, and a reader sets its limit per venue. Hiding it behind the
+   time of the last connection check would also hide a stalled feed.
+3. A moved level need not be on the tick size, nor hold any order.
+4. Sizes can arrive late. When the 5-level feed pushed, its best price was the one of the
    best bid and ask feed in 95% of the cases, but in 14% of all with another quantity. A
    level's quantity may therefore still include an order that has just been cancelled or
    filled, the reader's own included. The SDK does not track orders here.

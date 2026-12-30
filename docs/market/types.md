@@ -108,6 +108,12 @@ raises, rather than quietly placing a different order.
   `detached_books`. Every book a `depth_stream` delivers is the subscriber's own: later
   pushes never change it, and mutating it (`buy`, `sell`, editing entries) affects no
   one else.
+- `Depth`: what `estimated_depth_stream` yields, an estimate combining a market's feeds, never
+  a `Book`. Immutable: `bids` and `asks` (best first, each level a `price` and a `qty` in the
+  unit of `Book` quantities), `as_of` (the time of the oldest message that gave it a level)
+  and `age` (seconds since). `buy_price(qty=...)` and `sell_price(qty=...)` walk those levels:
+  the average price before fees, or `None` if they do not hold the whole size. See
+  [Streaming](streaming.md#estimating-what-a-size-costs-now).
 - `Rules`: `fee_asset`, `tick_size`, `step_size`, min and max qty and
   price (fixed and price-relative), optional standard `fees`, and an `api` flag for whether
   the instrument is tradable through the API at all. The helpers round, truncate and

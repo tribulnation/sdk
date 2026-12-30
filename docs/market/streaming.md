@@ -160,6 +160,51 @@ Venues without a choice ignore it. dYdX can read fills from your own full node o
 local fill daemon ahead of the indexer, or race them all (and an account can set its
 default with `fill_source`): see [dYdX](implementations/dydx.md#fill-sources).
 
+## Estimating what a size costs now
+
+A venue's fast feeds are shallow and its deep ones slow. `market.estimated_depth_stream()`
+combines them, and yields a [`Depth`](types.md#market-data): an estimate, not a book the
+venue published.
+
+```python
+market = await sdk.market('aster:perp:BTCUSDT')
+async with market.estimated_depth_stream() as depths:
+  async for depth in depths:
+    price = depth.buy_price(qty=Decimal('0.5'))  # average, no fees; None if not held in full
+    if price is not None and depth.age < 2:
+      print(price)
+```
+
+The best levels are the freshest feed's. Older, deeper feeds only add what lies beyond them,
+shifted to the freshest best price. It takes no parameters: the venue declares its feeds.
+
+| Venue | Feeds combined | `age` on a healthy but quiet market | Longest seen in one minute |
+| --- | --- | --- | --- |
+| Hyperliquid | `'bbo'`, `'fast'` | stays low: `'fast'` repeats every ~0.5 s | 1.2 s |
+| Aster perpetuals | `'bbo'`, `'fast'`, `'depth'` | stays low: `'fast'` and `'depth'` repeat unchanged books | 1.4 s |
+| Aster spot | `'bbo'`, `'fast'`, `'depth'` | **grows**: every feed pushes only on change | 44 s |
+| Lighter | `'bbo'`, `'order_book'` | **grows**: both feeds push only on change | 73 s |
+| Others | the default feed | as that feed's `Book.time` | not measured |
+
+- **A high `age` does not always mean stale data.** `age` is the seconds since the oldest
+  message that gave the estimate a level. Where no feed repeats an unchanged book, a quiet
+  market and a stalled feed look the same, and `age` has no upper limit. The figures are from
+  some of each venue's quietest markets, in one run on 2026-12-30; Lighter's first book was
+  already old when it arrived. Choose your limit per venue.
+- **The first estimate waits for the first push of any feed.** Aster's spot feeds send nothing
+  on subscribe: 5 of its 6 quietest pairs gave no estimate in that minute.
+- **The first estimates can be shallow**, until every feed has pushed.
+- **Hyperliquid holds 5 levels per side**, so larger sizes often have no price.
+- **Quantities can be late**: a level may still include an order just cancelled or filled,
+  yours included.
+- **gTrade, GMX and Extended's RFQ markets raise `NotImplementedError`**: their depth is
+  indicative, and an estimate would look executable.
+- If a feed ends or fails, so does the stream. A new one starts empty.
+
+Through a [gateway](../gateway.md), the gateway combines the feeds and sends the estimates.
+`age` compares the venue's clock (or the gateway's, for a feed without times) with yours, so
+keep your clock synchronized.
+
 ## When your consumer falls behind
 
 A venue opens one shared upstream subscription and fans it out to every subscriber through a
