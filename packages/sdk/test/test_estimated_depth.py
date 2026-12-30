@@ -194,6 +194,27 @@ async def test_a_newer_deeper_feed_replaces_the_shallower():
   assert depth.as_of == T0 + timedelta(seconds=6)
 
 
+@pytest.mark.parametrize(
+  ('stale', 'as_of'),
+  [
+    pytest.param({}, 9, id='empty'),
+    pytest.param({'bids': [('97', '5')], 'asks': [('98', '5')]}, 9, id='overlaps'),
+    pytest.param({'asks': [('98', '5'), ('99', '5')]}, 1, id='adds asks only'),
+  ],
+)
+async def test_only_a_feed_that_added_a_level_dates_the_estimate(
+  stale: dict[str, Side], as_of: float
+):
+  """A stale deeper book that is empty or only overlaps doesn't make the estimate old."""
+  market = FeedsMarket()
+  async with market.estimated_depth_stream() as depths:
+    market.push('l2', **stale, at=1)
+    market.push('bbo', bids=[('99', '1')], asks=[('100', '1')], at=9)
+    depth = await newest(depths)
+  assert depth.bids == (Depth.Level(Decimal(99), Decimal(1)),)
+  assert depth.as_of == T0 + timedelta(seconds=as_of)
+
+
 async def test_an_older_message_of_a_feed_is_ignored():
   """A message that arrives late neither changes the levels nor wakes the reader."""
   market = FeedsMarket()

@@ -71,7 +71,8 @@ def estimate(snapshots: Sequence[Snapshot]) -> Depth:
   """Combine the latest snapshot of each feed.
 
   The newest gives the best levels of both sides, so they never cross each other. An
-  older one only counts if it is deeper than every newer one, for what lies beyond them.
+  older one only counts if it is deeper than every newer one, for what lies beyond them,
+  and only dates the estimate if it added a level.
 
   Args:
     snapshots: At least one, shallowest feed first.
@@ -85,10 +86,11 @@ def estimate(snapshots: Sequence[Snapshot]) -> Depth:
   used = [snapshots[depth]]
   for i in older:
     if i > depth:
-      depth = i
+      depth, held = i, len(bids) + len(asks)
       bids = deepen(bids, snapshots[i].bids, sign=-1)
       asks = deepen(asks, snapshots[i].asks, sign=1)
-      used.append(snapshots[i])
+      if len(bids) + len(asks) > held:
+        used.append(snapshots[i])
   return Depth(bids=bids, asks=asks, as_of=min(s.time or s.received for s in used))
 
 

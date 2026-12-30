@@ -2,7 +2,8 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed; implemented for Hyperliquid, not release-verified
+1. Status: proposed; implemented for Hyperliquid, Aster and Lighter and in the gateway,
+   not release-verified
 2. Date: 2026-12-30
 
 ## Context
@@ -48,20 +49,41 @@ one short sample of a calm market.
 4. **Order.** A message older than the last one of its feed is ignored. Feeds are ordered by
    exchange time; if any of them sends none, all are ordered by local arrival, since the two
    clocks do not compare.
-5. **Age.** `as_of` is the time of the oldest message the estimate uses, and `age` the
-   seconds since. A quiet best bid and ask feed does not make it old: a newer book of a
+5. **Age.** `as_of` is the time of the oldest message that gave the estimate a level, and
+   `age` the seconds since. A message that is empty, or only overlaps newer levels, does
+   not count. A quiet best bid and ask feed does not make it old: a newer book of a
    deeper feed takes its place.
 6. **Ending.** If a feed ends or fails, so does the stream. A new stream starts empty.
 7. **No parameters.** The venue declares its feeds in `ESTIMATE_FEEDS`; one that declares none
    estimates from its default feed. An estimate is built when it is read, so a slow reader
    gets the newest and queues nothing.
 
+8. **Hyperliquid combines its best bid and ask and its 5 levels.** The 20-level feed stays
+   available through `depth_stream`, but not here: it would set the age, at 8 s at the median
+   and 19 s at most on healthy markets.
+9. **At most 100 levels per side** are read from a feed. Lighter's full books have up to
+   thousands, and moving 2,000 per side takes 2.5 ms per estimate, on a feed pushing tens
+   of times a second. 100 held $2 million per side at the median on the three markets
+   measured.
+10. **Indicative depth is not estimated.** gTrade, GMX and Extended's RFQ markets raise
+    `NotImplementedError`: nobody's orders rest at those prices.
+11. **The gateway combines** the feeds and sends each `Depth`, and the client only
+    receives estimates.
+
 ## Consequences
 
-1. On Hyperliquid the 20-level feed sets the age: 8 s at the median and 19 s at most, on
-   healthy markets. Without that feed the oldest input was 0.6 s old at most by the
-   exchange's clock, but the levels then held $10,000 in 62% of the cases instead of all, and
-   $50,000 in 42% instead of 96%.
+1. On Hyperliquid the oldest message used was at most 0.6 s old by the exchange's clock. The
+   price of that is coverage. On the same 148 books, both sides, the estimate gave a price
+   for these shares of the cases, with this absolute error in basis points:
+
+   | Size | With a price | Mean error | 90th percentile | Largest |
+   |---|---|---|---|---|
+   | $100 | 100% (296 of 296) | 0.07 | 0.00 | 5.66 |
+   | $200 | 99% (293 of 296) | 0.08 | 0.00 | 5.66 |
+   | $500 | 99% (293 of 296) | 0.10 | 0.05 | 5.66 |
+   | $1,000 | 98% (290 of 296) | 0.13 | 0.16 | 5.66 |
+
+   Larger sizes often have no price: $10,000 had one in 62% of the cases, and $50,000 in 42%.
 2. A moved level need not be on the tick size, nor hold any order.
 3. Sizes can arrive late. When the 5-level feed pushed, its best price was the one of the
    best bid and ask feed in 95% of the cases, but in 14% of all with another quantity. A
@@ -70,9 +92,10 @@ one short sample of a calm market.
 
 ## Alternatives considered
 
-1. **Splicing.** Its prices are real, but it was less accurate when the deep feed was needed,
-   and too expensive on average: after a move, nothing fills the gap between the fresh levels
-   and the old ones.
-2. **Leaving the 20-level feed out** of Hyperliquid's estimate: a young age, at the coverage
-   given above.
+1. **Splicing.** Its prices are real, but it was less accurate with a deep feed many seconds
+   old, and too expensive on average: after a move, nothing fills the gap between the fresh
+   levels and the old ones. With feeds under a second apart the choice hardly matters: equal
+   on Aster, and on Lighter splicing was closer by 0.01 to 0.02 basis points from $10,000 up.
+2. **Keeping Hyperliquid's 20-level feed**, which priced $10,000 in all the cases and $50,000
+   in 96%: every estimate would then rest on levels up to 19 s old.
 3. **A `Book` with a flag.** Code written for observed books would take it without noticing.

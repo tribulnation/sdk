@@ -23,9 +23,9 @@ SOURCE_LEVELS: Mapping[DepthSource, int] = {'l2': 20, 'fast': 5, 'bbo': 1}
 ESTIMATE_FEEDS: Sequence[Settings] = (
   {'hyperliquid': {'depth_source': 'bbo'}},
   {'hyperliquid': {'depth_source': 'fast'}},
-  {'hyperliquid': {'depth_source': 'l2'}},
 )
-"""The feeds `estimated_depth_stream` combines, shallowest first."""
+"""The feeds `estimated_depth_stream` combines, shallowest first. `'l2'` is left out: its
+books are many seconds old (ADR 0100)."""
 
 
 def depth_source(settings: Settings, *, levels: int | None = None) -> DepthSource:
