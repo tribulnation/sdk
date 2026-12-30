@@ -417,6 +417,6 @@ async def test_an_estimate_reads_every_source(
   feeds = Feeds()
   feeds.install(monkeypatch)
   async with AsterMarket.new(public=True, mainnet=False) as venue:
-    async with market(venue, scope).estimated_depth_stream():
-      pass
+    async with market(venue, scope).estimated_depth_stream() as depths:
+      await anext(aiter(depths))
   assert feeds.subscribed == [CHANNELS[scope, s] for s in ('bbo', 'fast', 'depth')]

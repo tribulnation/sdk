@@ -112,6 +112,7 @@ class PerpMarket(SharedMixin, _PerpMarket):
   symbol: str
 
   CANDLE_INTERVALS = frozenset[CandleInterval]({'1m', '5m', '15m', '1h', '4h', '1d'})
+
   @property
   def exchange_id(self) -> str:
     return 'usdm'

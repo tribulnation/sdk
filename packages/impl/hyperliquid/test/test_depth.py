@@ -479,15 +479,15 @@ async def test_skipped_reports_upstream_skips():
 
 
 @pytest.mark.parametrize('kind', ['perp', 'spot'])
-async def test_an_estimate_reads_the_two_fast_feeds(kind: str):
-  """`estimated_depth_stream` combines `'bbo'` and `'fast'`, never the slow `'l2'`."""
+async def test_an_estimate_reads_every_feed(kind: str):
+  """`estimated_depth_stream` combines `'bbo'`, `'fast'` and `'l2'`."""
   shared, main, fast = fake_shared()
   meta = {'asset_meta': {'name': 'BTC'}}
   if kind == 'perp':
     market = PerpMarket(shared=shared, dex=None, meta=cast(PerpMeta, meta))
   else:
     market = SpotMarket(shared=shared, meta=cast(SpotMeta, meta))
-  async with market.estimated_depth_stream():
-    pass
-  assert [call[0] for call in main.calls] == ['bbo']
+  async with market.estimated_depth_stream() as depths:
+    await anext(aiter(depths))
+  assert [call[0] for call in main.calls] == ['bbo', 'l2Book']
   assert [(call[0], call[2].get('fast')) for call in fast.calls] == [('l2Book', True)]

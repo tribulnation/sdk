@@ -193,7 +193,7 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `collateral` | `collateral`: `PerpCollateral` or `Collateral` |
 | `perp_collateral` | `collateral`: `PerpCollateral` |
 | `depth_data` | `book`: `Book` |
-| `estimated_depth_data` | `depth`: `Depth`, `{"bids", "asks", "as_of"}`; levels as in `Book`, `as_of` a time |
+| `estimated_depth_data` | `depth`: `Depth`, `{"bids", "asks"}`, each a list of `{"price", "qty", "as_of", "observed_price"}` |
 | `trades_data` | `trade`: `Trade` |
 | `err` | `error`: message, `exc`: exception class or `null`, `missing`?: `{market_id, field}`, only with `MissingData` |
 | `end` | `error`: message or `null`, `exc`: exception class or `null`, `missing`? as in `err` |

@@ -2,120 +2,119 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed; implemented for Hyperliquid, Aster, Lighter, Binance and Bybit and
-   in the gateway, not release-verified
+1. Status: proposed; implemented for every venue that streams observed depth
+   and in the gateway, not release-verified
 2. Date: 2026-12-30
 
 ## Context
 
 `depth_stream` gives what one feed showed. For "what would this size cost now", one feed is
 often not enough: the fast ones are shallow and the deep ones slow. On 2026-12-30
-Hyperliquid pushed its 20 levels every 18 s, 5 levels every 0.5 s, and the best bid and ask
-on change.
+Hyperliquid pushed its 20 levels every 8 to 18 s, 5 levels every 0.5 s, and the best bid and
+ask on change.
 
-Two ways to combine them were compared on 12 Hyperliquid perpetuals, liquid and quiet, over
-150 s. Each of 148 REST books was estimated from feed messages strictly older than it, by
-exchange time:
+An older feed's levels can be kept at their prices, or moved by the difference between its best
+price and the fresh one. Both were compared, with the rule chosen here, on one minute of every
+feed of eight venues, two busy and three quiet perpetuals each. At each push of the deepest feed,
+the price of a size was estimated from the messages before it, and compared with that push. Mean
+absolute error in basis points, averaged per market first:
 
-1. **Splicing** keeps every level at its observed price, and takes from an older feed only
-   what lies beyond the last fresh level.
-2. **Shifting** first moves the older feed's levels so that its best price meets the fresh
-   one.
+| Venue, size | Always moved | Never moved | Moved if over 1 s behind, or mostly passed |
+|---|---|---|---|
+| KuCoin, $1,000 | 2.31 | 0.18 | 0.18 |
+| Lighter, $1,000 | 0.25 | 0.21 | 0.19 |
+| Bybit, $50,000 | 2.12 | 0.32 | 0.32 |
+| Aster, $1,000 | 0.62 | 0.60 | 0.60 |
+| Gate, $1,000 | 2.75 | 2.78 | 2.80 |
+| OKX, $1,000 | 0.58 | 0.68 | 0.69 |
+| Binance, $1,000 | 0.33 | 0.18 | 0.34 |
+| Binance, $5,000 | 0.25 | 0.36 | 0.26 |
+| Hyperliquid, $1,000 | 0.31 | 0.24 | 0.29 |
+| Hyperliquid, $10,000 | 0.83 | 1.18 | 0.88 |
 
-Mean absolute error of the average fill price, in basis points, both sides together:
-
-| Size | Fresh levels hold it: splice | shift | Needs the 20-level feed: that feed alone | splice | shift |
-|---|---|---|---|---|---|
-| $1,000 | 0.14 | 0.12 | 4.87 | 0.28 | 0.36 |
-| $10,000 | 0.21 | 0.21 | 2.95 | 1.11 | 0.70 |
-| $50,000 | 0.19 | 0.15 | 2.56 | 0.84 | 0.60 |
-| $200,000 | 0.05 | 0.04 | 2.69 | 1.27 | 0.77 |
-
-The $1,000 cases that need the 20-level feed are only 10; the others are 33 to 285. It is
-one short sample of a calm market.
+Hyperliquid's rows are only 18 cases; the others are over 800. It is one short sample.
 
 ## Decision
 
 1. **Its own type.** `Market.estimated_depth_stream()` yields `Depth`, never a `Book`, so an
-   estimate cannot pass for an observed book. `Depth` is immutable: `bids`, `asks`, `as_of`,
-   `age`, `buy_price`, `sell_price` and `scaled` (as `Book.scaled`). It includes no fees.
-2. **Shifting.** The freshest feed gives the best levels of both sides, as observed. An older
-   feed counts only if it is deeper than every newer one: its levels are moved to meet the
-   fresh best price, and those beyond the last level held are added. Both sides start from
-   one message, so combining feeds cannot cross them. A side the freshest feed shows empty
-   stays empty.
-3. **One set of levels.** The two prices walk `bids` and `asks`, so they always agree with
-   them. A size the levels do not hold in full has no price (`None`).
-4. **Order.** A message older than the last one of its feed is ignored. Feeds are ordered by
-   exchange time; if any of them sends none, all are ordered by local arrival, since the two
-   clocks do not compare.
-5. **Age.** `as_of` is the time of the oldest message that gave the estimate a level, and
-   `age` the seconds since. A message that is empty, or only overlaps newer levels, does
-   not count. A quiet best bid and ask feed does not make it old where a deeper
-   feed keeps pushing: its newer book takes the place.
-6. **Ending.** If a feed ends or fails, so does the stream. A new stream starts empty.
-7. **No parameters.** The venue declares its feeds in `ESTIMATE_FEEDS`, each as the
-   `depth_stream` arguments that select it, `levels=1` for the best bid and ask
-   ([ADR 0099](0099-one-level-streams-read-the-bbo-feed.md)); one that declares none
-   estimates from its default feed. An estimate is built when it is read, so a slow reader
-   gets the newest and queues nothing.
-8. **Hyperliquid combines its best bid and ask and its 5 levels.** The 20-level feed stays
-   available through `depth_stream`, but not here: it would set the age, at 8 s at the median
-   and 19 s at most on healthy markets.
-9. **At most 100 levels per side** are read from a feed. Lighter's full books have up to
-   thousands, and moving 2,000 per side takes 2.5 ms per estimate, on a feed pushing tens
-   of times a second. 100 held $2 million per side at the median on the three markets
-   measured.
-10. **Indicative depth is not estimated.** gTrade, GMX and Extended's RFQ markets raise
+   estimate cannot pass for an observed book. `Depth` is immutable: `bids`, `asks`,
+   `buy_quote`, `sell_quote` and `scaled` (as `Book.scaled`). It includes no fees.
+2. **The freshest feed gives the best levels** of both sides, as observed. An older feed counts
+   only if it is deeper than every newer one, for what lies beyond the last level held. Both
+   sides start from one message, so combining feeds cannot cross them. A side the freshest
+   feed shows empty stays empty.
+3. **An older feed is moved to meet the fresh best price only if it is over a second behind, or
+   the best price has passed most of its levels.** A recent book's prices still stand. An old
+   one's have usually moved along, and a mostly passed one would leave too few levels.
+4. **One set of levels.** The two quotes walk `bids` and `asks`, so they always agree with
+   them. A size the levels do not hold in full has no quote (`None`).
+5. **Each level keeps the venue's price** (`observed_price`), so a reader can recognise its own
+   order after the level was moved.
+6. **Order.** A message older than the last one of its feed is ignored. Feeds are ordered by
+   exchange time, never by arrival: Binance's `bookTicker` can arrive seconds late while its
+   depth feed is on time. If any feed sends no time, all are ordered by local arrival, since
+   the two clocks do not compare.
+7. **Age per size.** Each level has the time of its message, and a quote the oldest among the
+   levels it uses. So slow, deep feeds can be included without making small sizes look old.
+8. **The feeds open together**, and the first push gives the first estimate. A feed still
+   opening holds nothing back.
+9. **Ending.** If a feed cannot open, ends or fails, so does the stream, with its error: going
+   on without it would hide that a part of the depth is gone. A new stream starts empty.
+10. **No parameters.** The venue declares its feeds in `ESTIMATE_FEEDS`, each as the
+    `depth_stream` arguments that select it. By default they are `levels=1`, the best bid and
+    ask ([ADR 0099](0099-one-level-streams-read-the-bbo-feed.md)), and the depth feed. An
+    estimate is built when it is read, so a slow reader gets the newest and queues nothing.
+11. **At most 100 levels per side** are read from a feed. Lighter's full books have up to
+    thousands, and moving 2,000 per side takes 2.5 ms per estimate, on a feed pushing tens
+    of times a second. 100 held $2 million per side at the median on the three markets
+    measured.
+12. **Indicative depth is not estimated.** gTrade, GMX and Extended's RFQ markets raise
     `NotImplementedError`: nobody's orders rest at those prices.
-11. **The gateway combines** the feeds and sends each `Depth`, and the client only
+13. **The gateway combines** the feeds and sends each `Depth`, and the client only
     receives estimates.
 
 ## Consequences
 
-1. On Hyperliquid the oldest message used was at most 0.6 s old by the exchange's clock. The
-   price of that is coverage. On the same 148 books, both sides, the estimate gave a price
-   for these shares of the cases, with this absolute error in basis points:
+1. The same recordings, against a REST book of each market every 4 s. A case counts only where
+   the REST book holds the size. Share of the cases with a price, and mean absolute error in
+   basis points, market moves during the REST request included:
 
-   | Size | With a price | Mean error | 90th percentile | Largest |
-   |---|---|---|---|---|
-   | $100 | 100% (296 of 296) | 0.07 | 0.00 | 5.66 |
-   | $200 | 99% (293 of 296) | 0.08 | 0.00 | 5.66 |
-   | $500 | 99% (293 of 296) | 0.10 | 0.05 | 5.66 |
-   | $1,000 | 98% (290 of 296) | 0.13 | 0.16 | 5.66 |
+   | Venue | $100 | $1,000 | $5,000 | $10,000 | $50,000 |
+   |---|---|---|---|---|---|
+   | Hyperliquid | 100%, 0.07 | 100%, 0.13 | 100%, 0.35 | 100%, 1.03 | 81%, 0.99 |
+   | Aster | 100%, 0.43 | 100%, 1.12 | 77%, 2.62 | 75%, 0.25 | 100%, 0.38 |
+   | Lighter | 100%, 0.16 | 100%, 0.19 | 100%, 0.18 | 100%, 0.18 | 100%, 0.19 |
+   | Binance USD-M | 89%, 0.20 | 89%, 0.20 | 75%, 0.27 | 70%, 0.30 | 40%, 0.64 |
+   | Bybit | 100%, 5.95 | 100%, 5.78 | 100%, 5.96 | 90%, 6.62 | 47%, 0.05 |
+   | OKX | 100%, 0.42 | 100%, 0.53 | 100%, 0.61 | 100%, 0.66 | 100%, 0.85 |
+   | KuCoin | 100%, 0.54 | 53%, 0.27 | 43%, 0.06 | 35%, 0.01 | 0% |
+   | Gate | 100%, 0.61 | 100%, 0.96 | 100%, 1.94 | 100%, 1.31 | 100%, 0.63 |
 
-   Larger sizes often have no price: $10,000 had one in 62% of the cases, and $50,000 in 42%.
+   What is missing is beyond the feeds: Binance serves 20 levels and KuCoin 5. On Binance, two
+   quiet contracts also pushed nothing for a while. One of Bybit's markets moved over 100 basis
+   points in 5 s.
 2. Where every feed pushes only on change, a quiet healthy market shows a growing age, and
-   nothing tells it from a stalled feed. One minute on 2026-12-30, network delay included,
-   on each venue's markets of least volume (on Hyperliquid, of widest spread):
-
-   | Venue | Repeats an unchanged book | Longest age |
-   |---|---|---|
-   | Hyperliquid, 6 perpetuals and 6 spot markets | yes, the 5 levels about every 0.5 s | 1.2 s |
-   | Aster, 6 perpetuals | yes, the 5 and 20 levels | 1.4 s |
-   | Aster, 6 spot pairs | no | 44 s; 5 of the 6 pushed nothing at all |
-   | Lighter, 6 perpetuals and 6 spot markets | no | 73 s, on a book already old when subscribed |
-   | Binance, 5 USD-M contracts | no | 16 s |
-   | Binance, 6 spot pairs | no | 28 s, from arrival; 1 of the 6 pushed nothing at all |
-   | Bybit, 5 perpetuals and 5 spot pairs | the single level, every 3 s; the 50 levels, no | 59 s, from arrival |
-
-   The age is reported as it is, and a reader sets its limit per venue. Hiding it behind the
-   time of the last connection check would also hide a stalled feed.
+   nothing tells it from a stalled feed. Longest age in one minute on each venue's quietest
+   markets: 73 s on Lighter, 59 s on Bybit, 44 s on Aster spot, 28 s on Binance spot and 16 s
+   on USD-M; 1.4 s on Aster perpetuals, whose books repeat. The age is reported as it is, and
+   a reader sets its limit per venue. Hiding it behind the time of the last connection check
+   would also hide a stalled feed.
 3. A moved level need not be on the tick size, nor hold any order.
 4. Binance's streams are not shared between subscribers, and one connection refuses a second
    subscription to a feed. So an estimate and a `depth_stream` of the same market can fail on
    one SDK object, as two `depth_stream`s already do.
-5. Sizes can arrive late. When the 5-level feed pushed, its best price was the one of the
-   best bid and ask feed in 95% of the cases, but in 14% of all with another quantity. A
+5. Two feeds of one venue may share a connection, and a burst on one then delays both. The age
+   shows it; choosing by exchange time cannot repair it.
+6. Sizes can arrive late. When Hyperliquid's 5-level feed pushed, its best price was the one of
+   the best bid and ask feed in 95% of the cases, but in 14% of all with another quantity. A
    level's quantity may therefore still include an order that has just been cancelled or
    filled, the reader's own included. The SDK does not track orders here.
 
 ## Alternatives considered
 
-1. **Splicing.** Its prices are real, but it was less accurate with a deep feed many seconds
-   old, and too expensive on average: after a move, nothing fills the gap between the fresh
-   levels and the old ones. With feeds under a second apart the choice hardly matters: equal
-   on Aster, and on Lighter splicing was closer by 0.01 to 0.02 basis points from $10,000 up.
-2. **Keeping Hyperliquid's 20-level feed**, which priced $10,000 in all the cases and $50,000
-   in 96%: every estimate would then rest on levels up to 19 s old.
+1. **Always moving, or never moving, the older levels.** See the comparison above: the first is
+   many times worse where the feeds are close together (KuCoin), the second where the deep one
+   is slow (Hyperliquid from $5,000 up).
+2. **One age for the whole estimate.** It forced a choice between a slow deep feed and a low age:
+   without Hyperliquid's 20 levels, 38% of the $10,000 cases had no price.
 3. **A `Book` with a flag.** Code written for observed books would take it without noticing.

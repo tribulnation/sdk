@@ -183,13 +183,14 @@ class Market(SDK):
 
     For what a size would cost now, which no single feed may answer: the fast ones are
     shallow and the deep ones slow. `depth_stream` gives what one feed observed; a
-    `Depth` is an estimate, and says how old its oldest input is (`Depth.age`).
+    `Depth` is an estimate, and says how old the levels behind each size are
+    (`Depth.Quote.age`).
 
     The best levels are the freshest feed's. Deeper ones come from older, deeper feeds,
-    moved to meet the freshest best price. The first estimates may be shallow, until
-    every feed has sent a book, and never use more than 100 levels per side of a feed.
-    Only the newest estimate is kept for a slow reader. If a feed ends or fails, so does
-    the stream, as `depth_stream` does.
+    moved along with the best price if over a second behind. The feeds open together,
+    and the first estimates may be shallow, until every feed has sent a book. At most 100
+    levels per side of a feed are used. Only the newest estimate is kept for a slow
+    reader. If a feed cannot open, ends or fails, so does the stream.
 
     Raises:
       NotImplementedError: The market's depth is indicative.

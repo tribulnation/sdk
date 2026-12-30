@@ -170,49 +170,52 @@ venue published.
 market = await sdk.market('aster:perp:BTCUSDT')
 async with market.estimated_depth_stream() as depths:
   async for depth in depths:
-    price = depth.buy_price(qty=Decimal('0.5'))  # average, no fees; None if not held in full
-    if price is not None and depth.age < 2:
-      print(price)
+    quote = depth.buy_quote(qty=Decimal('0.5'))  # None if the levels don't hold it all
+    if quote is not None and quote.age < 2:
+      print(quote.price)  # average, no fees
 ```
 
-The best levels are the freshest feed's. Older, deeper feeds only add what lies beyond them,
-shifted to the freshest best price. It takes no parameters: the venue declares its feeds.
+The freshest feed gives the best levels. Older, deeper feeds only add what lies beyond them. A
+feed more than a second behind is first moved along with the best price, and so is one whose
+levels the best price has mostly passed. It takes no parameters: the venue declares its feeds.
 
-| Venue | Feeds combined | `age` on a healthy but quiet market | Longest seen in one minute |
-| --- | --- | --- | --- |
-| Hyperliquid | `'bbo'`, `'fast'` | stays low: `'fast'` repeats every ~0.5 s | 1.2 s |
-| Aster perpetuals | `'bbo'`, `'fast'`, `'depth'` | stays low: `'fast'` and `'depth'` repeat unchanged books | 1.4 s |
-| Aster spot | `'bbo'`, `'fast'`, `'depth'` | **grows**: every feed pushes only on change | 44 s |
-| Lighter | `'bbo'`, `'order_book'` | **grows**: both feeds push only on change | 73 s |
-| Binance USD-M | `bookTicker`, 20 levels | **grows**: both feeds push only on change | 16 s |
-| Binance spot | `bookTicker`, 20 levels | **grows**: both feeds push only on change | 28 s |
-| Bybit | 1 level, 50 levels | **grows**: the 50 levels push only on change | 59 s |
-| Others | the default feed | depends on that feed | not measured |
+| Venue | Feeds combined |
+| --- | --- |
+| Hyperliquid | best bid and ask, 5 levels, 20 levels |
+| Aster | best bid and ask, 5 levels, 20 levels |
+| edgeX | one feed: its smaller book repeats the same updates |
+| gTrade, GMX, Extended's RFQ markets | none: `NotImplementedError`, since their depth is indicative and an estimate would look executable |
+| Others | best bid and ask (`depth_stream(levels=1)`), and the depth feed at up to 100 levels |
 
-- **A high `age` does not always mean stale data.** `age` is the seconds since the oldest
-  message that gave the estimate a level. Where no feed repeats an unchanged book, a quiet
-  market and a stalled feed look the same, and `age` has no upper limit. The figures are from
-  some of each venue's quietest markets, in one run on 2026-12-30; Lighter's first book was
-  already old when it arrived. Choose your limit per venue.
-- **The first estimate waits for the first push of any feed.** Aster's and Binance's feeds may
-  send nothing on subscribe: 5 of Aster's 6 quietest spot pairs gave no estimate in that
-  minute, and one Binance contract took 48 s.
+Where `levels=1` only trims the depth feed, the second feed adds nothing and costs little or no traffic.
+
+- **Each size has its own age.** `quote.age` is the seconds since the oldest message whose
+  levels that size needs, so a small size stays fresh while the deep levels are old. On
+  Hyperliquid, $1,000 rested on messages at most 1.0 s old, and $10,000 on ones up to 18.5 s old,
+  since the 20 levels come every 8 to 18 s. Each level has its own time too (`as_of`).
+- **A high `age` does not always mean stale data.** Most feeds push only on change, so a quiet
+  market and a stalled feed look the same, and `age` has no upper limit: on the quietest markets
+  it reached 73 s on Lighter and 59 s on Bybit in one minute. Hyperliquid's 5 levels and Aster
+  perpetuals' books repeat unchanged, so there it stays low. Choose your limit per venue.
+- **`observed_price` is what the venue sent.** `price` differs from it on a moved level. Use it to
+  recognise your own order among the levels.
+- **All feeds open together, and the first to push gives the first estimate**, which can be
+  shallow until the others push. A feed still opening holds nothing back. Some feeds send nothing
+  on subscribe, so on a very quiet market the first estimate can take a while.
+- **If a feed cannot open, ends or fails, so does the stream**, with that feed's error. A new one
+  starts empty.
+- **A late message never replaces a newer one**, by the exchange's own times: Binance's
+  `bookTicker` can fall seconds behind, and the newer book then gives the prices and the age.
 - **Books without an exchange time** (`Book.time` is `None`) are dated by their arrival, so
-  `age` leaves out the network delay: Bybit, Binance spot, dYdX, Kraken spot, MEXC and Bitget,
-  among others. If one of several feeds sends none, all are ordered by arrival, and a feed
-  that lags can replace a newer one: always on Bybit and Binance spot, and on Aster spot when
-  a `bookTicker` push omits its time.
+  `age` leaves out the network delay: Bybit, Binance spot, dYdX, MEXC and Bitget, among others.
+  If one of several feeds sends none, all are ordered by arrival, and a feed that lags can
+  replace a newer one.
 - **On Binance, one connection takes each feed once.** A `depth_stream` and an
   `estimated_depth_stream` of the same market, or two of either, need separate SDK objects:
   the second raises `RuntimeError` when both read the same feed. Through a gateway they share
   its connection whatever you do, and the error arrives as a plain `Exception`.
-- **The first estimates can be shallow**, until every feed has pushed.
-- **Hyperliquid holds 5 levels per side**, so larger sizes often have no price.
 - **Quantities can be late**: a level may still include an order just cancelled or filled,
   yours included.
-- **gTrade, GMX and Extended's RFQ markets raise `NotImplementedError`**: their depth is
-  indicative, and an estimate would look executable.
-- If a feed ends or fails, so does the stream. A new one starts empty.
 
 Through a [gateway](../gateway.md), the gateway combines the feeds and sends the estimates.
 `age` compares the venue's clock (or the gateway's, for a feed without times) with yours, so
