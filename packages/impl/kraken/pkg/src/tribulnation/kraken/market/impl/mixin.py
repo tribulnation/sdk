@@ -208,7 +208,7 @@ class Shared(Calls):
         stream = await self.client.streams.market_data.book(
           symbol=[symbol], depth=depth
         )
-        return context(fold_books(stream), stream.unsubscribe)
+        return context(fold_books(stream, depth), stream.unsubscribe)
 
       self.depth_subscriptions[(symbol, depth)] = Subscription(subscribe)
     return self.depth_subscriptions[(symbol, depth)]
