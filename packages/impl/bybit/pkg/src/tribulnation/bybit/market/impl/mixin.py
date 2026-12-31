@@ -22,6 +22,8 @@ import asyncio
 
 from tribulnation.sdk.core import OverflowPolicy, Subscription
 from tribulnation.sdk.market import Book
+from tribulnation.sdk.util import epoch_time
+from typed_bybit.core import timestamp_millis
 from typed_bybit.core.http import Region
 from typed_bybit.linear.orderbook import LinearOrderbookUpdate
 from typed_bybit.market.instruments import ContractInstrument, SpotInstrument
@@ -61,6 +63,8 @@ def open_subscription(
 
 async def merged_books(
   updates: AsyncIterable['OrderbookUpdate | LinearOrderbookUpdate'],
+  *,
+  clock: Literal['ts', 'cts'],
 ) -> AsyncIterator[Book]:
   """Fold Bybit's snapshot-then-deltas order book pushes into whole books.
 
@@ -74,10 +78,20 @@ async def merged_books(
 
   Each yielded book is `Book.frozen`, so a later push never mutates it; `depth_stream`
   gives each subscriber its own copy.
+
+  Args:
+    updates: The pushes of one symbol and depth.
+    clock: The push's field that times each book: when Bybit sent it (`ts`) or when
+      the matching engine produced it (`cts`).
   """
   book = Book()
   async for update in updates:
-    delta = parse_book(update['b'], update['a'])
+    time = update.get(clock)
+    delta = parse_book(
+      update['b'],
+      update['a'],
+      time=None if time is None else epoch_time(time, timestamp_millis),
+    )
     kind = update.get('type')
     snapshot = kind == 'snapshot' if kind is not None else update['u'] == 1
     if snapshot:
@@ -242,7 +256,10 @@ class VenueMixin(Mixin):
         stream = await manager
         # Fold to whole books once here, not per consumer: subscribers then buffer
         # snapshots rather than a growing backlog of deltas they'd have to replay.
-        return merged_books(stream.stream), stream.unsubscribe
+        # One level is a whole book on every push, repeated while nothing changes, so
+        # the push is what dates it. A deeper feed pushes changes.
+        books = merged_books(stream.stream, clock='ts' if depth == 1 else 'cts')
+        return books, stream.unsubscribe
 
       subscription = open_subscription(subscribe)
       self.cache.depth[key] = subscription
