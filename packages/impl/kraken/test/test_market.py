@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 import pytest
+from typing_extensions import Literal
 
 from tribulnation.sdk.market import Book
 from tribulnation.kraken.market.impl.depth import book_depth, fold_books, parse_book
@@ -152,11 +153,44 @@ async def test_book_stream_folds_snapshot_then_updates():
     yield snapshot
     yield update
 
-  books = [book async for book in fold_books(pushes())]
+  books = [book async for book in fold_books(pushes(), 10)]
   assert [e.price for e in books[0].bids] == [Decimal('79700.2'), Decimal('79698.4')]
   assert [e.price for e in books[1].bids] == [Decimal('79700.2')]
   assert [e.price for e in books[1].asks] == [Decimal('79700.3'), Decimal('79701.2')]
   assert len(books[0].bids) == 2, 'the first yielded book was mutated by the update'
+
+
+async def test_a_level_pushed_out_of_the_book_does_not_come_back():
+  """Kraken sends no removal for a level that better ones push out of the subscribed
+  depth, so when a better one goes it must not reappear from the local book."""
+
+  def push(
+    kind: Literal['snapshot', 'update'], *levels: tuple[float, float]
+  ) -> BookMessage:
+    """The same offsets from 100 on both sides, with their quantity."""
+    return {
+      'channel': 'book',
+      'type': kind,
+      'data': [
+        {
+          'symbol': 'BTC/USD',
+          'bids': [{'price': 100 - offset, 'qty': qty} for offset, qty in levels],
+          'asks': [{'price': 100 + offset, 'qty': qty} for offset, qty in levels],
+          'checksum': 0,
+          'timestamp': TIME,
+        }
+      ],
+    }
+
+  async def pushes():
+    yield push('snapshot', *((offset, 1.0) for offset in range(2, 12)))
+    yield push('update', (1, 1.0))  # Pushes 11 out.
+    yield push('update', (1, 0.0), (12, 5.0))  # 12 is now the tenth.
+
+  *_, full, last = [book async for book in fold_books(pushes(), 10)]
+  assert [e.price - 100 for e in full.asks] == list(range(1, 11))
+  assert [e.price - 100 for e in last.asks] == [*range(2, 11), 12]
+  assert [100 - e.price for e in last.bids] == [*range(2, 11), 12]
 
 
 XBTUSDC_TRADE: HistoricalTrade = {
