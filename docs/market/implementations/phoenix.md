@@ -36,6 +36,10 @@ Reads need no key. To trade you need:
 2. **A separate trading key**, which Phoenix calls the position authority. It trades for the
    wallet and cannot withdraw, though it can still lose the money by trading
    ([how to make one](https://tribulnation.com/typed/phoenix/how-to/trade-with-a-separate-key)).
+   **Turn off its swaps when you make it.** Phoenix lets the key swap the collateral at any
+   price, and so take it, unless the account's preference `DisablePositionAuthoritySwap` is
+   set. New accounts have it; many older ones do not. The wallet sets it with typed-phoenix's
+   `update_preferences(exchange, position_authority_swap=False)`.
    Always configure the wallet's `address` with it: without one, the client acts for the
    trading key's own wallet. The wallet's own key works too, and then `address` can be left
    out.
