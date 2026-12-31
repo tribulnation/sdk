@@ -83,7 +83,10 @@ units is not a quantity, and closing a position needs no margin.
 3. **Orders of the caller that already rest to close the position.** They use up what they
    close, and the next order opens. The caller knows its orders, so it leaves their quantity
    out of `position`; reading them would cost each snapshot a request.
-4. **What happens after `as_of`**: prices, other markets' fills, transfers, new orders. The
+4. **Closing far beyond the mark.** A closing order that loses more than the margin it frees
+   needs free collateral. Refusing it would keep a caller from closing at all, so it is left
+   to the venue.
+5. **What happens after `as_of`**: prices, other markets' fills, transfers, new orders. The
    venue has the last word on every order.
 
 ## Alternatives considered

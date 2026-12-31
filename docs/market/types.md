@@ -187,6 +187,8 @@ fee-token conversion or rounding.
   `PerpCollateral` adds `initial_margin`, `maintenance_margin`, `leverage`, `margin_mode`,
   and the `initial_ratio` and `maintenance_ratio` properties. See
   [Collateral & Risk](collateral.md) for what they mean and which pool they describe.
+- `Margin`: a snapshot that sizes orders without another request: `CashMargin` on spot,
+  `LeveragedMargin` on margin and perpetual markets. See [Margin Snapshots](margin.md).
 
 ## Volume quota
 

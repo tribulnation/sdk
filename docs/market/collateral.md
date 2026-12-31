@@ -145,7 +145,8 @@ Both exist on margin (perpetual) markets only. On spot, size from `balances()`: 
 
 Venues without account leverage raise `NotImplementedError` from `leverage()` and keep
 their own venue-specific `available_notional()`. Neither figure subtracts fees, nor checks a venue's
-notional caps or margin tiers beyond what its leverage already reflects.
+notional caps or margin tiers beyond what its leverage already reflects. To size orders on
+either side at any price from one read, see [Margin Snapshots](margin.md).
 
 Limits on the position itself, which free collateral does not lift (a leverage bracket's
 notional cap, a margin tier, a market's open-interest cap), are `remaining_position_limit()`: per
@@ -163,7 +164,7 @@ few requests per `ttl`, not a few per market; pass `ttl=None` for a fresh read
 ## Read staleness
 
 `balances`, `balance`, `position`, `perp_position`, `collateral`, `perp_collateral`,
-`leverage`, `available_notional`, `next_funding`, `tickers` and `perp_stats` take
+`leverage`, `available_notional`, `margin`, `next_funding`, `tickers` and `perp_stats` take
 `ttl: timedelta | None`, how old an answer you accept:
 
 - `ttl=None` (the default, except for `remaining_position_limit`) asks the venue afresh: the answer comes from a request started
@@ -260,7 +261,8 @@ Hold(collateral_id='hyperliquid:spot:0', amount=Decimal('0'))
   `|qty|` that grows the position; the part that closes it holds nothing (above, selling
   0.5 of a 1.2 long). Fees are not included.
 
-Both take `ttl` and pass it to the position, balance and leverage reads they make.
+Both take `ttl` and pass it to the position, balance and leverage reads they make. To ask
+about many prices or sizes, read once with [`margin()`](margin.md).
 
 ## Which bucket backs a perpetual?
 
@@ -312,6 +314,6 @@ its clients together.
 
 ---
 
-← [Your First Order](first-order.md) · **Next:** [Streaming](streaming.md) →
+← [Your First Order](first-order.md) · **Next:** [Margin Snapshots](margin.md) →
 
 <!-- /next -->
