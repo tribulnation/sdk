@@ -452,6 +452,10 @@ class Perp:
   async def collateral_id(self) -> str:
     return 'v:perp'
 
+  async def margin_orders(self, *, ttl: timedelta | None):
+    """The default."""
+    await MarginMarket.margin_orders(cast(Any, self), ttl=ttl)
+
   async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
     if self.account.funding is not None:
       return self.account.funding
@@ -515,6 +519,31 @@ async def test_the_pool_is_never_older_than_the_position():
   margin = await market.margin(SECOND)
   assert (margin.counted_position, margin.funding.free_collateral) == (4, 20)
   assert account.sent.count('balance') == 2
+
+
+@pytest.mark.parametrize('ttl', [None, SECOND])
+async def test_resting_orders_are_read_before_the_position(ttl: timedelta | None):
+  """A position stored from before them is read again: an order missing from the list may
+  have filled since. Later parts get the same list, and markets share it."""
+
+  class Resting(Perp):
+    async def margin_orders(self, *, ttl: timedelta | None):
+      await self.account.read('orders', ttl)
+
+    async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
+      await self.account.read('orders', ttl)
+      return await super().margin_funding(ttl=ttl)
+
+  account = Account()
+  await account.read('account', SECOND)
+  account.sent.clear()
+  before = datetime.now(timezone.utc)
+  margin = await Resting(account).margin(ttl)
+  assert account.sent == ['orders', 'account', 'leverage']
+  assert abs(margin.as_of - before) < timedelta(seconds=0.008)
+  account.sent.clear()
+  await asyncio.gather(*(Resting(account).margin(timedelta(0)) for _ in range(5)))
+  assert account.sent == ['orders', 'account', 'leverage']
 
 
 async def test_a_stored_pool_is_not_used_with_a_position_read_apart():

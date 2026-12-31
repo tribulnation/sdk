@@ -25,7 +25,7 @@ from typed_lighter.api.markets.order_book_details import (
 )
 from typed_lighter.core.networks import Network
 from typed_lighter.scaling import Scaler
-from typed_lighter.schemas import MarketSelector
+from typed_lighter.schemas import MarketSelector, Orders
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
   AuthError,
@@ -328,6 +328,24 @@ class Shared(SDK):
     if (mode := account.get('account_trading_mode')) is not None:
       self.trading_modes[index] = mode
     return account
+
+  async def resting_orders(self, *, ttl: timedelta | None) -> Orders:
+    """The account's open orders on every market, untriggered ones included, for `margin()`.
+
+    Args:
+      ttl: How old a shared answer may be; `None` asks afresh (see `SharedReads`).
+
+    Raises:
+      AuthError: The client has neither an API key nor an auth token.
+    """
+    index = self.private_index
+    return await self.reads.read(
+      ('accountActiveOrders', index),
+      lambda: self.call(
+        lambda: self.client.api.account.orders.active(account_index=index)
+      ),
+      ttl=ttl,
+    )
 
   async def volume_quota(self, *, ttl: timedelta | None) -> VolumeQuota | None:
     """The account's volume quota, `None` on a Standard account (see `QuotaLog`).

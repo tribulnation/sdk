@@ -141,7 +141,8 @@ read of the venue's own. Listings that a venue reuses are extra.
 
 Every supported row was checked against the venue's documentation and with simulated answers,
 the perpetual ones also with a simulation of the venue's margin rules where it publishes them.
-**None was checked with orders on a live account.**
+**None was checked with orders on a live account.** On Lighter, two of its rules for resting
+orders were checked on its testnet.
 
 ### Spot
 
@@ -174,7 +175,7 @@ All are for cross margin. An isolated position or setting is refused.
 | dYdX | A child subaccount with a position in the parent's market; an isolated market sharing a subaccount; below initial margin; markets not active | yes | 4, 4 | no |
 | Extended | A negative available balance; margin ratio above 66%; markets not active; a position larger than one order may be | yes | 5, 5 | no |
 | Hyperliquid | Accounts that are not unified | no | 3 + D, 2 + N + D; +2 a minute | Leverage tiers: read once per client |
-| Lighter | Any open order; collateral other than USDC; below initial margin; leverage above the market's maximum; markets not active; a position larger than one order may be | yes | 2, 2; +1 a minute | Largest order: up to 1 minute |
+| Lighter | Open orders that use more margin than is free, are for binary options, or are read without an API key or auth token; collateral other than USDC; below initial margin; leverage above the market's maximum; markets not active; a position larger than one order may be | yes | 3, 3; +1 a minute | Largest order: up to 1 minute |
 | margin.trade | Any open perpetual order; leverage above any tier's maximum | no | 3, 2 + N | None published |
 | Nado | Any spot asset but USDT0; markets not live or that only take isolated orders | no | 4, 4; +2 a minute; +1 per position | The cap itself: up to 1 minute |
 | OKX (USDT swaps) | Other modes than futures with net positions; copy trading; leverage above the market's maximum; markets with an open-interest cap | yes | 6, 5 + N; +1 every 5 minutes | Leverage tiers: up to 1 hour |
@@ -199,13 +200,47 @@ Per venue:
 5. **Lighter:** the value of one order has a maximum, `order_quote_limit` in
    `rules().details`. A spot sell can be worth more, and so can an order more than 5%
    above the mark that closes a perpetual position. Lighter itself refuses such a buy sent
-   alone, but not one placed together with others.
+   alone, but not one placed together with others. How resting orders count on its perpetuals
+   is [below](#resting-orders-on-lighter).
 6. **RISEx:** it charges the largest loss beyond the mark among a side's orders on all of that
    side. For several orders on one side, add `quantity × (largest loss - own loss)` to the
    `hold` of each, and keep that sum within the free collateral.
 7. **dYdX:** the maximum leverage comes from the market list read before the snapshot. When
    open interest fell since, the first snapshot can offer less than dYdX allows. As on Nado,
    resting orders hold nothing: leave room for yours.
+
+### Resting orders on Lighter
+
+Lighter checks a new perpetual order against the ones that rest, but its account figures leave
+them out. The snapshot reads them, for all markets in one request, and counts them by
+[Lighter's formula](https://docs.lighter.xyz/trading/order-types-and-matching#order-margin) or
+a little higher.
+
+- **Bids and asks count apart.** A bid that uses all your margin leaves nothing for another
+  bid, and all of it for an ask. `funding.free_collateral` is what the side with more room has.
+  `limits` holds the other side back.
+- **To quote both sides at full size,** place one, take a new snapshot, then place the other.
+  Two quotes sized from one snapshot share its free collateral, as in
+  [Several orders](#several-orders-from-one-snapshot).
+- **Orders that close your position** use its margin first. Lighter accepts a plain one with
+  nothing free.
+- **Other markets** take the larger of their two sides off both sides here.
+- **Counted higher than Lighter may:** a partly filled order at its full size, and an order
+  priced below the mark at the mark. A spot bid takes off the USDC that it locks.
+- **Untriggered stops and take-profits count as well,** although the testnet did not count
+  them. A stop and a take-profit for one position use about that position's margin on the side
+  that closes it. Where less than that is free, the snapshot is refused.
+- **Isolated markets** take their larger side in full, also when it closes a position.
+
+That bids and asks count apart, and that a plain closing order needs no margin, were checked on
+Lighter's testnet only.
+
+The orders are read before the position, so one that fills in between counts twice until the
+next snapshot. One placed in between can raise `MissingData`: take a new snapshot. With a
+`ttl`, that can last until the stored list is that old, so use `ttl=None` after placing orders.
+
+The orders are private. A client with only an account index or an address gets a snapshot while
+no order is open. It sends 2 requests instead of 3.
 
 ### Not supported
 

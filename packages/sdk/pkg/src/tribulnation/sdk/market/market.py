@@ -892,7 +892,8 @@ class MarginMarket(Market):
     `collateral_id()` where `COMPOSES_MARGIN` is set, with what the venue adds in
     `margin_funding`, `margin_rate`, `margin_limits`, `margin_mark` and
     `margin_maintenance_ratio`. The position is read first, so the free collateral
-    and the limits already count every fill it does. See `Market.margin`.
+    and the limits already count every fill it does; only `margin_orders` comes before it.
+    See `Market.margin`.
 
     Args:
       ttl: How old the shared answers it reads may be, the position limits' included;
@@ -905,6 +906,9 @@ class MarginMarket(Market):
     if not self.COMPOSES_MARGIN:
       raise margin_not_supported(self)
     with grouped_reads(ttl) as reads:
+      await self.margin_orders(ttl=ttl)
+      if reads.used:
+        reads.in_order()
       position = await self.position(ttl=ttl)
       reads.in_order()
       pool, ratio, leverage, limits, mark = await asyncio.gather(
@@ -932,6 +936,14 @@ class MarginMarket(Market):
         turns_around=self.MARGIN_TURNS_AROUND,
         maintenance_ratio=ratio,
       )
+
+  async def margin_orders(self, *, ttl: timedelta | None):
+    """Read the resting orders before the position, for `margin()`: nothing by default.
+
+    A venue whose free collateral leaves out what resting orders use reads them here through
+    `SharedReads`, and again in `margin_funding` or `margin_limits`, which get the same
+    answer. An order that fills meanwhile then counts twice, never not at all.
+    """
 
   async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
     """The pool that funds new orders, for `margin()`: what `collateral_id()` names.

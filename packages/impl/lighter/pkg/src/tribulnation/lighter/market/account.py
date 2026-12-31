@@ -242,8 +242,6 @@ def perp_refusal(
     for a in acct['assets']
   ):
     return 'assets other than USDC back the account'
-  elif acct['total_order_count'] > 0:
-    return 'open orders use margin that the account does not report'
   elif cross_free(acct) < 0:
     return 'the account is below its initial margin'
   elif leverage > allowed:

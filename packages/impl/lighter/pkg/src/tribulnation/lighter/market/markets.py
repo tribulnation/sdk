@@ -53,7 +53,7 @@ from tribulnation.sdk.market import (
 
 from ..core import FEE_TICK, USDC, percent
 from .account import UNIFIED
-from . import account, books, history, orders, stats
+from . import account, books, history, orders, resting, stats
 from .common import Fee, Public
 
 log = logging.getLogger(__name__)
@@ -365,13 +365,19 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     (`stats.open_interest_room`); `None` both ways on an uncapped market."""
     return await stats.remaining_position_limit(self.shared, self.market_index, ttl=ttl)
 
+  async def margin_orders(self, *, ttl: timedelta | None):
+    """Read the account's open orders, whose margin it does not report. Without an API key
+    or an auth token they cannot be read, and `resting.margin_room` refuses an account with any."""
+    if self.shared.client.account_index is not None:
+      await self.shared.resting_orders(ttl=ttl)
+
   async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
-    """The cross pool, for `margin()`, where it says what a new order can use.
+    """The cross pool, for `margin()`, with what the open orders leave of it as free.
 
     Raises:
       NotSupported: The market does not take every order or is isolated, other assets than
-        USDC back the account, it has open orders (their margin is not reported), it is below
-        its initial margin, or its leverage is above the market's maximum.
+        USDC back the account, it is below its initial margin, its leverage is above the
+        market's maximum, or its open orders cannot be counted (`resting.margin_room`).
     """
     cached = await self.shared.perp(self.market_index)
     acct, _ = await asyncio.gather(
@@ -389,13 +395,18 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     )
     if reason is not None:
       raise NotSupported(f'A margin snapshot of {self.id} is not supported: {reason}')
-    return account.cross_bucket(acct)
+    pool = account.cross_bucket(acct)
+    room = await resting.margin_room(self.shared, self.market_index, acct, ttl=ttl)
+    pool.free_collateral = room.free
+    return pool
 
   async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
-    """`remaining_position_limit()`, and no more than one order may be worth, for `margin()`.
+    """`remaining_position_limit()`, no more than one order may be worth, and no more than
+    the open orders on that side leave margin for, for `margin()`.
 
     Raises:
-      NotSupported: The position is worth more than one order may be.
+      NotSupported: The position is worth more than one order may be, or the open orders
+        cannot be counted (`resting.margin_room`).
     """
     acct, row, _ = await asyncio.gather(
       self.shared.account(ttl=ttl),
@@ -403,7 +414,11 @@ class LighterPerpMarket(MarketBase, PerpMarket):
       self.shared.refresh_details(),
     )
     detail = await self.shared.perp(self.market_index)
-    limits = stats.open_interest_room(row)
+    room = await resting.margin_room(self.shared, self.market_index, acct, ttl=ttl)
+    limits = room.limits(
+      stats.open_interest_room(row),
+      leverage=account.perp_leverage(acct, self.market_index, detail),
+    )
     return account.order_room(acct, self.market_index, detail, limits)
 
   async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
