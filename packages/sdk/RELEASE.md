@@ -19,10 +19,9 @@ Changed:
 2. **`depth_stream(levels=1)` means the venue's fastest best bid/offer feed**, if it has a
    suitable one, unless `settings` choose a feed ([ADR 0099](../../dev-docs/adr/0099-one-level-streams-read-the-bbo-feed.md)).
    Only the documentation changes here. These versions do it: Aster 0.22.0, Binance 0.12.0,
-   BingX 0.3.0, Bybit 0.13.0, Deribit 0.9.0, Extended 0.9.0, Gate 0.3.0, GRVT 0.8.0,
+   BingX 0.3.0, Bitget 0.21.0, Bybit 0.13.0, Deribit 0.9.0, Extended 0.9.0, Gate 0.3.0, GRVT 0.8.0,
    Hyperliquid 0.26.0, Kraken 0.14.0, KuCoin 0.16.0, Lighter 0.19.0, MEXC 3.3.0, Nado 0.6.0,
-   OKX 0.3.0, Ondo Perps 0.2.0 and Pacifica 0.2.0. Bitget does it from its next release,
-   after 0.19.0.
+   OKX 0.3.0, Ondo Perps 0.2.0 and Pacifica 0.2.0.
 
 3. **On Bitget, Bybit and Gate, more `levels` read a deeper, slower feed**
    ([ADR 0101](../../dev-docs/adr/0101-levels-choose-the-depth-feed.md)), from the same versions.
