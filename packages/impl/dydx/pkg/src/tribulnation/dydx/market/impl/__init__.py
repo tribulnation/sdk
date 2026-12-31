@@ -5,6 +5,7 @@ from .leverage import (
   effective_imf,
   effective_mmf,
   free_collateral,
+  maintenance_ratio,
   open_interest_room,
   oracle_price,
 )
@@ -37,6 +38,7 @@ __all__ = [
   'effective_imf',
   'effective_mmf',
   'free_collateral',
+  'maintenance_ratio',
   'funding_payments',
   'funding_rates',
   'max_leverage',

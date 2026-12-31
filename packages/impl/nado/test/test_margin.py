@@ -3,6 +3,7 @@
 from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import AsyncMock
 
 import pytest
 from typing_extensions import Any
@@ -103,6 +104,16 @@ def serve(
   return calls
 
 
+@pytest.fixture(autouse=True)
+def listing(shared: Shared, fake: Any):
+  """Nado lists the products that `shared` has cached."""
+
+  async def symbols() -> Any:
+    return {'symbols': dict(shared.symbols)}
+
+  fake.gateway.symbols = symbols
+
+
 def perp(shared: Shared, name: str = 'BTC-PERP', id: int = 2) -> NadoPerpMarket:
   """A perpetual over `shared`."""
   return NadoPerpMarket(shared=shared, symbol=name, product_id=id)
@@ -187,6 +198,17 @@ async def test_isolated_margin_is_refused(shared: Shared, fake: Any):
   shared.symbols['BTC-PERP'] = symbol('BTC-PERP', 2, isolated_only=True)
   with pytest.raises(NotSupported, match='only takes isolated'):
     await perp(shared).margin()
+
+
+async def test_a_reduce_only_market_is_refused(shared: Shared, fake: Any):
+  """Its status is read again a minute after the last read, not kept from the start."""
+  serve(fake)
+  row = symbol('BTC-PERP', 2, trading_status='soft_reduce_only')
+  fake.gateway.symbols = AsyncMock(return_value={'symbols': {'BTC-PERP': row}})
+  for _ in range(2):
+    with pytest.raises(NotSupported, match='soft_reduce_only'):
+      await perp(shared).margin()
+  assert fake.gateway.symbols.await_count == 1
 
 
 async def test_another_risk_price_is_refused(shared: Shared, fake: Any):

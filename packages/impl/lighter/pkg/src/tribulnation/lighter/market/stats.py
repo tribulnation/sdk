@@ -45,6 +45,17 @@ def open_interest_room(s: MarketStats) -> RemainingPositionLimit:
     return RemainingPositionLimit(long=room, short=room)
 
 
+async def shared_perp_snapshot(
+  shared: Shared, selector: MarketSelector, *, ttl: timedelta | None
+) -> dict[int, MarketStats]:
+  """The perp snapshot of `selector`, from one retried subscription shared for `ttl`."""
+  return await shared.reads.read(
+    ('market_stats', selector),
+    lambda: shared.call(lambda: read_perp_snapshot(shared, selector)),
+    ttl=ttl,
+  )
+
+
 async def perp_row(
   shared: Shared, market_id: int, *, ttl: timedelta | None
 ) -> MarketStats:
@@ -54,11 +65,7 @@ async def perp_row(
   Raises:
     MissingData: The snapshot omits the market.
   """
-  stats = await shared.reads.read(
-    ('market_stats', 'all'),
-    lambda: shared.call(lambda: read_perp_snapshot(shared, 'all')),
-    ttl=ttl,
-  )
+  stats = await shared_perp_snapshot(shared, 'all', ttl=ttl)
   if (row := stats.get(market_id)) is not None:
     return row
   else:
@@ -138,11 +145,7 @@ async def perp_snapshot(
     ttl: How old a stored snapshot may be; `None` reuses none, but still joins a
       subscription in flight (see `single_flight`).
   """
-  return await shared.reads.read(
-    ('market_stats', selector),
-    lambda: shared.call(lambda: read_perp_snapshot(shared, selector)),
-    ttl=single_flight(ttl),
-  )
+  return await shared_perp_snapshot(shared, selector, ttl=single_flight(ttl))
 
 
 async def spot_snapshot(

@@ -404,13 +404,7 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     )
     detail = await self.shared.perp(self.market_index)
     limits = stats.open_interest_room(row)
-    room = account.order_room(acct, self.market_index, detail, limits)
-    if room is None:
-      raise NotSupported(
-        f'A margin snapshot of {self.id} is not supported: one order cannot close the '
-        'position'
-      )
-    return room
+    return account.order_room(acct, self.market_index, detail, limits)
 
   async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
     """The mark price, from the snapshot that the limits use."""

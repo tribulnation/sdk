@@ -24,8 +24,8 @@ margin = await market.margin(ttl=timedelta(seconds=1))
 position = Decimal('1.2')  # yours, from your own fills
 
 for price in (Decimal('3190'), Decimal('3200'), Decimal('3210')):
-  qty = margin.available_qty('sell', price, position)
-  hold = margin.hold(-qty, price, position)
+  qty = margin.available_qty('buy', price, position)
+  hold = margin.hold(qty, price, position)
 ```
 
 - `available_qty(side, price, position)`: the most one order can have, in base units, never
@@ -84,7 +84,9 @@ still has the balances from before it.
    needs free collateral, which `available_qty` does not count.
 5. **Losses since the snapshot.** It counts your fills at the mark. After fills at worse
    prices, take a new one.
-6. **Everything after `as_of`.** The venue has the last word on every order.
+6. **The market's rules.** Round down to `rules().step_size`, and keep within its smallest and
+   largest order. On spot, also check in `rules()` that the market takes orders.
+7. **Everything after `as_of`.** The venue has the last word on every order.
 
 ## Coverage
 
@@ -93,8 +95,8 @@ Elsewhere it raises `NotSupported`: it does not guess. A venue package older tha
 support raises it too.
 
 Requests are per snapshot: for one market, then for N markets of one account under one `ttl`.
-With `ttl=None`, every snapshot sends those of one market. Listings that a venue reuses are
-extra.
+With `ttl=None`, every snapshot sends those of one market. "+1 a minute" is a slower
+read of the venue's own. Listings that a venue reuses are extra.
 
 Every supported row was checked against the venue's documentation and with simulated answers,
 the perpetual ones also with a simulation of the venue's margin rules where it publishes them.
@@ -128,28 +130,36 @@ All are for cross margin. An isolated position or setting is refused.
 
 | Venue | Refused | Turns around | Requests: 1, N | Limits older than `as_of` |
 | --- | --- | --- | --- | --- |
-| dYdX | A child subaccount with a position in the parent's market; below initial margin; markets not active | yes | 4, 4 | no |
+| dYdX | A child subaccount with a position in the parent's market; an isolated market sharing a subaccount; below initial margin; markets not active | yes | 4, 4 | no |
 | Extended | A negative available balance; margin ratio above 66%; markets not active; a position larger than one order may be | yes | 5, 5 | no |
 | Hyperliquid | Accounts that are not unified | no | 3 + D, 2 + N + D; +2 a minute | Leverage tiers: read once per client |
-| Lighter | Any open order; collateral other than USDC; below initial margin; a position larger than one order may be | yes | 2, 2; +1 a minute | Largest order: up to 1 minute |
+| Lighter | Any open order; collateral other than USDC; below initial margin; leverage above the market's maximum; markets not active; a position larger than one order may be | yes | 2, 2; +1 a minute | Largest order: up to 1 minute |
 | margin.trade | Any open perpetual order; leverage above any tier's maximum | no | 3, 2 + N | None published |
-| Nado | Any spot asset but USDT0; markets that only take isolated orders | no | 4, 4; +1 per position | The cap itself: read once per client |
-| OKX (USDT swaps) | Other modes than futures with net positions; copy trading; markets with an open-interest cap | yes | 6, 5 + N; +1 every 5 minutes | Leverage tiers: up to 1 hour |
-| Ondo Perps | Free margin below what the position takes; markets at their open-interest cap | no | 5 or 6, 5 or 6 | Largest position and brackets: up to 1 hour |
-| Phoenix | Accounts that may not add risk; markets that only take isolated positions | yes | 2, 2; +1 a minute | First leverage tier: up to 1 minute |
-| RISEx | Any open order; leverage above the market's maximum | no | 5, 4 + N | no |
+| Nado | Any spot asset but USDT0; markets not live or that only take isolated orders | no | 4, 4; +2 a minute; +1 per position | The cap itself: up to 1 minute |
+| OKX (USDT swaps) | Other modes than futures with net positions; copy trading; leverage above the market's maximum; markets with an open-interest cap | yes | 6, 5 + N; +1 every 5 minutes | Leverage tiers: up to 1 hour |
+| Ondo Perps | Markets not trading; free margin below what the position takes; markets at their open-interest cap | no | 5 or 6, 5 or 6 | Largest position and brackets: up to 1 hour |
+| Phoenix | Accounts that may not add risk or that quote with splines; markets not active or that only take isolated positions | yes | 2, 2; +1 a minute | First leverage tier: up to 1 minute |
+| RISEx | Any open order; leverage above the market's maximum; markets not active or reduce-only | no | 5, 4 + N | no |
 
-D is the number of Hyperliquid dexes with the market's collateral token.
+D is the number of Hyperliquid dexes with the market's collateral token. Its N is for markets
+of one dex: those of different dexes do not share their account reads, and send 3 + D each.
 
 Per venue:
 
-1. **Nado:** resting orders hold nothing, so `funding` still counts what they will use: leave
-   room for yours. While you hold a position, a snapshot also fails with `ApiError` until
-   Nado's archive has your last fill.
-2. **Ondo Perps:** a position limit set for one account alone is not read.
+1. **Nado:** resting orders hold nothing, on spot and on perpetuals, so what is free still
+   counts what they will use: leave room for yours. While you hold a perpetual position, a
+   snapshot also fails with `ApiError` until Nado's archive has your last fill.
+2. **Ondo Perps:** a position limit set for one account alone is not read. Whether a market
+   trades is read at most once an hour.
 3. **Phoenix:** nothing opens on a side where an order of yours rests, nor beyond the first
    leverage tier.
-4. **OKX:** the value of one order also has a maximum, `maxLmtAmt` in `rules().details`.
+4. **OKX:** the value of one order also has a maximum, `maxLmtAmt` in `rules().details`. On
+   swaps, nothing opens on a side where a reduce-only order rests.
+5. **Lighter:** the value of one order has a maximum, `order_quote_limit` in
+   `rules().details`. A spot sell can be worth more, and so can a perpetual sell more than
+   5% above the mark that closes a long.
+6. **dYdX:** the maximum leverage comes from the market list read before the snapshot. When
+   open interest fell since, the first snapshot can offer less than dYdX allows.
 
 ### Not supported
 

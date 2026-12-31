@@ -264,11 +264,18 @@ async def margin_funding(
   """The cross bucket, where it alone says what an order on a perpetual needs.
 
   Raises:
-    NotSupported: The market only takes isolated orders or holds an isolated position, or
+    NotSupported: The market does not take every order now, only takes isolated orders or
+      holds an isolated position, or
       the account holds or owes a spot asset: with an opposite perpetual that adds health,
       which closing would lose.
   """
-  if (await shared.symbol(symbol, type='perp'))['isolated_only']:
+  await shared.refresh_symbols()
+  row = await shared.symbol(symbol, type='perp')
+  if row['trading_status'] != 'live':
+    raise NotSupported(
+      f'Nado {symbol} does not take every order: {row["trading_status"]}'
+    )
+  if row['isolated_only']:
     raise NotSupported(f'Nado {symbol} only takes isolated orders')
   info = await summary(shared, ttl=ttl)
   for b in info['spot_balances']:

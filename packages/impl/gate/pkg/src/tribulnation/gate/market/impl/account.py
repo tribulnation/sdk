@@ -10,7 +10,7 @@ from typed_gate.futures.schemas import FuturesAccount, FuturesOrder, Position
 from typed_gate.spot.accounts import SpotAccount
 from typed_gate.spot.batch_fee import SpotFee
 from typed_gate.account.unified.mode import UnifiedModeSet
-from tribulnation.sdk.core import ApiError, MissingData
+from tribulnation.sdk.core import ApiError, MissingData, NotSupported
 from tribulnation.sdk.market import (
   Balance,
   Fees,
@@ -36,12 +36,12 @@ def check_spot(mode: UnifiedModeSet):
   """Refuse a unified account, whose spot balances include loans.
 
   Raises:
-    NotImplementedError: The account is unified.
+    NotSupported: The account is unified.
     MissingData: Gate does not send the mode.
   """
   name = present(mode.get('mode'), 'the account', 'mode')
   if name != 'classic':
-    raise NotImplementedError(
+    raise NotSupported(
       f'Gate spot balances are not supported in the unified account mode {name}; use a '
       'classic account'
     )

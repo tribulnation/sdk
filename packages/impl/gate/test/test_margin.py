@@ -56,7 +56,7 @@ async def test_a_pair_paid_in_several_currencies(
 async def test_spot_of_a_unified_account(spot: SpotMarket, wallet: Answers, api: Api):
   """Its balances include loans."""
   api('account.unified.mode', Answers({'mode': 'single_currency'}))
-  with pytest.raises(NotImplementedError, match='single_currency'):
+  with pytest.raises(NotSupported, match='single_currency'):
     await spot.margin()
 
 

@@ -162,12 +162,14 @@ async def margin_funding(
   """The cross pool, where it is what funds the market's orders.
 
   Raises:
-    NotSupported: The market takes isolated positions only, or the account may not add
-      risk, or quotes with splines, whose margin is not known.
+    NotSupported: The market does not take every order now, or takes isolated positions
+      only, or the account may not add risk, or quotes with splines, whose margin is not known.
   """
   market = await shared.market(symbol)
   if market['isolatedOnly']:
     raise NotSupported(f'Phoenix {symbol} takes isolated positions only')
+  if market['marketStatus'] != 'active':
+    raise NotSupported(f'Phoenix {symbol} is {market["marketStatus"]}')
   account = await shared.cross(ttl=ttl)
   if account is not None:
     # The reply has them for the whole account: a subaccount's own are left out over REST.

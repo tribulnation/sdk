@@ -13,6 +13,7 @@ from typed_lighter.api.markets.order_book_details import (
   SpotOrderBookDetail,
 )
 from typed_lighter.schemas import AccountAsset, AccountPosition
+from tribulnation.sdk.core import NotSupported
 from tribulnation.sdk.market import (
   Balance,
   PerpCollateral,
@@ -253,19 +254,27 @@ def order_room(
   market_id: int,
   detail: PerpsOrderBookDetail,
   limits: RemainingPositionLimit,
-) -> RemainingPositionLimit | None:
-  """How much one order may open per direction, for `margin()`; `None` when the position is
-  worth more than one order may be (`order_quote_limit`). An order that turns the position
-  around uses a part of that to close it, at up to the highest price a buy may have."""
+) -> RemainingPositionLimit:
+  """How much one order may open per direction under `order_quote_limit`, for `margin()`. An
+  order that turns the position around uses a part of that to close it, counted at the
+  highest price a buy may have: a sell priced above it can be worth more than the limit.
+
+  Raises:
+    NotSupported: The position is worth more than one order may be.
+  """
   p, cap = position_of(acct, market_id), detail['order_quote_limit']
   value = abs(p['position_value']) * MAX_BUY_PRICE if p is not None else Decimal(0)
   short = p is not None and p['sign'] < 0
   long_cap, short_cap = (cap - value, cap) if short else (cap, cap - value)
-  if value <= cap:
-    return RemainingPositionLimit(
-      long=long_cap if limits.long is None else min(limits.long, long_cap),
-      short=short_cap if limits.short is None else min(limits.short, short_cap),
+  if value > cap:
+    raise NotSupported(
+      f'No Lighter margin snapshot of market {market_id}: one order cannot close the '
+      'position'
     )
+  return RemainingPositionLimit(
+    long=long_cap if limits.long is None else min(limits.long, long_cap),
+    short=short_cap if limits.short is None else min(limits.short, short_cap),
+  )
 
 
 def spot_refusal(

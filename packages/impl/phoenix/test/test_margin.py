@@ -105,11 +105,12 @@ async def test_a_wallet_without_an_account():
   ('account', 'listed', 'match'),
   [
     ({}, {'isolatedOnly': True}, 'isolated'),
+    ({}, {'marketStatus': 'paused'}, 'paused'),
     ({'splines': [{'symbol': 'SOL'}]}, {}, 'splines'),
   ],
 )
 async def test_refusals(account: Row, listed: Row, match: str):
-  """A market of isolated positions, and splines."""
+  """A market of isolated positions, one that is not open, and splines."""
   with pytest.raises(NotSupported, match=match):
     await snapshot(holding('0', **account), **listed)
   await snapshot(holding('0', splines=[]))

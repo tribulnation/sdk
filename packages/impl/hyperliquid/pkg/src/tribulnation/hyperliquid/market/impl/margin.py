@@ -71,9 +71,11 @@ async def perp_margin_funding(
   """The unified pool, its free part capped by the venue's own largest order.
 
   Raises:
-    NotSupported: The market or a position of the pool is isolated.
-    ApiError: The account is not unified.
+    NotSupported: The account is not unified, or the market or a position of the pool is
+      isolated.
   """
+  if (mode := await self.shared.user_abstraction()) != 'unifiedAccount':
+    raise NotSupported(f'A Hyperliquid margin snapshot needs a unified account: {mode}')
   token = self.collateral_meta['index']
   collateral, data, leverage, states = await asyncio.gather(
     perp_market_collateral(self, ttl=ttl),

@@ -308,13 +308,7 @@ class ExtendedPerpMarket(Public, PerpMarket):
       self.shared.open_orders(ttl=ttl),
       self.remaining_position_limit(ttl=ttl),
     )
-    room = account.order_room(market, rows, orders, limits)
-    if room is None:
-      raise NotSupported(
-        f'A margin snapshot of {self.id} is not supported: one order cannot close the '
-        'position'
-      )
-    return room
+    return account.order_room(market, rows, orders, limits)
 
   async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
     """The mark price, from the read of every market that the limits use."""

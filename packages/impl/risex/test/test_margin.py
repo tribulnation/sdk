@@ -48,6 +48,8 @@ class Fake:
   isolated: bool = False
   """Whether another market has an isolated position."""
   max_size: Decimal = D(1000)
+  listing: dict[str, Any] = field(default_factory=dict[str, Any])
+  """Changes to every market's row."""
   orders: list[Any] = field(default_factory=list[Any])
   calls: list[str] = field(default_factory=list[str])
   """Every request, by name."""
@@ -87,7 +89,14 @@ class Fake:
       'mark_price': D(100),
       'max_position_size': self.max_size,
       'open_interest': D(100),
-      'config': {'open_interest_limit': D(600), 'max_leverage': D(50)},
+      'config': {
+        'open_interest_limit': D(600),
+        'max_leverage': D(50),
+        'unlocked': True,
+      },
+      'active': True,
+      'reduce_only': False,
+      **self.listing,
     }
     return {'markets': [row | {'market_id': id} for id in (1, 2, 3)]}
 
@@ -153,12 +162,14 @@ async def test_the_markets_limits():
     (Fake(isolated=True), 'isolated positions'),
     (Fake(leverage=D(51)), 'up to 50'),
     (Fake(leverage=D(0)), 'up to 50'),
+    (Fake(listing={'active': False}), 'every order'),
+    (Fake(listing={'reduce_only': True}), 'every order'),
     (Fake(orders=[{'market_id': 3, 'side': 0}]), 'order of the account rests'),
   ],
 )
 async def test_refusals(fake: Fake, match: str):
-  """An isolated setting or position, a leverage the market does not allow, and an order
-  that rests in any market."""
+  """An isolated setting or position, a leverage the market does not allow, a market
+  that does not take every order, and an order that rests in any market."""
   with pytest.raises(NotSupported, match=match):
     await fake.markets()[0].margin()
 

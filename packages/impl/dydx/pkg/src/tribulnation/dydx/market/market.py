@@ -53,6 +53,7 @@ from .impl import (
   account_leverage,
   custom_imf_ppm,
   free_collateral,
+  maintenance_ratio,
   open_interest_room,
   oracle_price,
   parse_book,
@@ -283,24 +284,12 @@ class Market(MarketMixin, PerpMarket):
     return open_interest_room(markets[self.market])
 
   async def margin_maintenance_ratio(self, *, ttl: timedelta | None) -> Decimal:
-    """The subaccount's maintenance ratio at current oracle prices, for `margin()`.
-
-    Unlike `perp_collateral()`, it takes the maintenance fraction as listed: open interest
-    scales the initial one only.
-
-    References:
-      - [Margin](https://docs.dydx.xyz/concepts/trading/margin)
-    """
+    """The subaccount's at current oracle prices, for `margin()`."""
     account, markets = await asyncio.gather(
       self.shared.subaccount(self.subaccount, ttl=ttl),
       self.shared.live_markets(ttl=ttl),
     )
-    equity, maintenance = Decimal(account['equity']), Decimal(0)
-    for position in account['openPerpetualPositions'].values():
-      market = markets[position['market']]
-      value = abs(Decimal(position['size'])) * oracle_price(market)
-      maintenance += value * market['maintenanceMarginFraction']
-    return maintenance / equity if equity > 0 else Decimal('Infinity')
+    return maintenance_ratio(account, markets)
 
   async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
     """The oracle price, which dYdX margins positions at."""

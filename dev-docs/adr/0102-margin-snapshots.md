@@ -84,7 +84,9 @@ units is not a quantity, and closing a position needs no margin.
     2. The position is read first. The other parts come from the same answer, or from
        requests sent after it arrived, so a fill in the position is always in the free
        collateral too.
-    3. With a `ttl`, the markets of one account share their account-wide answers.
+    3. With a `ttl`, the markets of one account share their account-wide answers. Where the
+       venue's position read covers only some markets, as Hyperliquid's covers one dex,
+       only those share: another position read is newer than the answers it would reuse.
 
     A venue's own reuse times stay as they are. The age of an answer that a request was
     itself built from does not count in `as_of` either.

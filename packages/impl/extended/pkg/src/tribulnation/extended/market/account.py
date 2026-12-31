@@ -9,6 +9,7 @@ from decimal import Decimal
 from typed_extended.account.balance import Balance
 from typed_extended.account.schemas import Order as OrderRow, Position as PositionRow
 from typed_extended.info.markets import Market as MarketRow
+from tribulnation.sdk.core import NotSupported
 from tribulnation.sdk.market import PerpCollateral, PerpPosition, RemainingPositionLimit
 
 
@@ -121,15 +122,17 @@ def order_room(
   rows: list[PositionRow],
   orders: list[OrderRow],
   limits: RemainingPositionLimit,
-) -> RemainingPositionLimit | None:
-  """How much one more order may open per direction, for `margin()`; `None` when the
-  position is worth more than one order may be.
+) -> RemainingPositionLimit:
+  """How much one more order may open per direction, for `margin()`.
 
   Open orders count against the position limits, so each side's are taken off its room:
   conditional and TP/SL ones too, which is more than the venue counts. One order is worth at
   most the smaller of `maxMarketOrderValue` and `maxLimitOrderValue`, of which an order that
   turns the position around uses a part to close it, at up to the highest price a buy may
   have (`limitPriceCap` above the mark).
+
+  Raises:
+    NotSupported: The position is worth more than one order may be.
   """
   name, config = market['name'], market['tradingConfig']
   mark = market['marketStats']['markPrice']
@@ -149,8 +152,11 @@ def order_room(
     left = cap - closing if limit is None else min(limit - ordered, cap - closing)
     return max(left, Decimal(0))
 
-  if max(held.values()) <= cap:
-    return RemainingPositionLimit(
-      long=room(limits.long, ordered=resting['BUY'], closing=held['SHORT']),
-      short=room(limits.short, ordered=resting['SELL'], closing=held['LONG']),
+  if max(held.values()) > cap:
+    raise NotSupported(
+      f'No Extended margin snapshot of {name}: one order cannot close the position'
     )
+  return RemainingPositionLimit(
+    long=room(limits.long, ordered=resting['BUY'], closing=held['SHORT']),
+    short=room(limits.short, ordered=resting['SELL'], closing=held['LONG']),
+  )

@@ -249,8 +249,8 @@ async def test_perp_on_a_dex_the_venue_does_not_list():
   'mode', ['portfolioMargin', 'disabled', 'default', 'dexAbstraction']
 )
 async def test_perp_refuses_other_account_modes(mode: str):
-  """`collateral()` refuses every mode but the unified one."""
-  with pytest.raises(ApiError, match='Only unified'):
+  """Only a unified account has one pool for every dex."""
+  with pytest.raises(NotSupported, match='unified account'):
     await perp(shared(Info(mode=mode))).margin()
 
 

@@ -98,9 +98,12 @@ async def margin_limits(
   open-interest cap, less what is held and what rests on each side.
 
   Raises:
-    NotSupported: Open interest is at its cap, where Ondo Perps refuses closing orders too.
+    NotSupported: Trading is halted, or open interest is at its cap, where Ondo Perps
+      refuses closing orders too.
   """
   market = row['market']
+  if row['tradingState'] != 'TRADING' or row.get('disabled', False):
+    raise NotSupported(f'No Ondo Perps margin snapshot of {market}: it is not trading')
   leverage, position, price, summary = await asyncio.gather(
     shared.leverage(market, ttl=ttl),
     perp_position(shared, market, ttl=ttl),

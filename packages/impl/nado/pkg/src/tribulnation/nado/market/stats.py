@@ -237,6 +237,7 @@ async def margin_limits(
 ) -> RemainingPositionLimit:
   """`remaining_position_limit`, as notional at the oracle price where that is lower than
   the mark: a snapshot has one price, the oracle's, and this keeps the quantity."""
+  await shared.refresh_symbols()
   limits = await remaining_position_limit(shared, symbol, product_id, ttl=ttl)
   if limits.long is None or limits.short is None:
     return limits

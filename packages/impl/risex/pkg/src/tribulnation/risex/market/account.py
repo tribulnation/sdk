@@ -20,7 +20,7 @@ from tribulnation.sdk.core import NotSupported
 from tribulnation.sdk.market import PerpCollateral, PerpPosition, RemainingPositionLimit
 from tribulnation.sdk.util import whole_leverage
 
-from ..core import Shared, wad
+from ..core import Shared, listed, wad
 
 ISOLATED = 1
 """The venue's `margin_mode` of an isolated position (`0` is cross)."""
@@ -208,7 +208,8 @@ async def margin_funding(
     NotSupported: An order of the account rests anywhere: whether the free collateral
       counts it was not observed, and each side also reserves the worst price gap of its
       orders, which no read has. Or the market is set to isolated margin, or to a leverage
-      it no longer allows. Or the account holds an isolated position.
+      it no longer allows, or does not take every order now. Or the account holds an
+      isolated position.
   """
   held, row, market, orders = await asyncio.gather(
     collateral(shared, ttl=ttl),
@@ -217,6 +218,10 @@ async def margin_funding(
     resting(shared, ttl=ttl),
   )
   position, maximum = row['position'], market['config']['max_leverage']
+  if not listed(market) or market['reduce_only']:
+    raise NotSupported(
+      f'No RISEx margin snapshot of market {market_id}: it does not take every order now'
+    )
   if position['margin_mode'] == ISOLATED:
     raise NotSupported(
       f'No RISEx margin snapshot of market {market_id}: it is set to isolated margin'

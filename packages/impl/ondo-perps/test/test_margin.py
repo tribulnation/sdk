@@ -198,6 +198,16 @@ async def test_the_bracket_of_the_leverage(venue: OndoPerpsMarket, account: Fake
   assert (await snapshot(venue)).limits.long == 0
 
 
+@pytest.mark.parametrize('listed', [{'tradingState': 'HALTED'}, {'disabled': True}])
+async def test_a_market_that_does_not_trade(
+  venue: OndoPerpsMarket, account: Fake, listed: dict[str, Any]
+):
+  """It would refuse the order."""
+  listing(account, **listed)
+  with pytest.raises(NotSupported, match='not trading'):
+    await snapshot(venue)
+
+
 async def test_an_open_interest_cap(venue: OndoPerpsMarket, account: Fake):
   """What is left of it bounds both sides. At the cap, closing is refused too."""
   listing(account, maxOpenInterestBaseSize='113.08')

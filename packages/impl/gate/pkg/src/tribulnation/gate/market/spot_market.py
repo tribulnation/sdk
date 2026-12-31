@@ -143,8 +143,8 @@ class GateSpotMarket(GateTradingMarket, SpotMarket):
     """The balances that orders spend: those of the pair's two assets.
 
     Raises:
-      NotSupported: Orders on the pair can be paid in several currencies.
-      NotImplementedError: The account is unified.
+      NotSupported: Orders on the pair can be paid in several currencies, or the
+        account is unified.
       MissingData: Gate leaves out an amount.
     """
     if (await self.pair(ttl=LISTING_TTL)).get('trade_quotes') is not None:

@@ -227,13 +227,6 @@ def test_no_free_collateral_only_closes():
   assert margin.available_qty('sell', D(100), D(2)) == 2
 
 
-def test_the_maintenance_ratio_is_never_applied():
-  """It is an observation, infinite without equity."""
-  a = leveraged()
-  b = replace(a, maintenance_ratio=D('Infinity'))
-  assert a.available_qty('buy', D(7), D(0)) == b.available_qty('buy', D(7), D(0))
-
-
 @pytest.mark.parametrize('margin', [cash(), leveraged()])
 @pytest.mark.parametrize('price', ['0', '-1'])
 def test_a_price_that_sizes_nothing_is_refused(margin: Any, price: str):
