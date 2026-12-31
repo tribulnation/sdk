@@ -22,7 +22,9 @@ Changed:
    They ignored it. With one, `perp_collateral()`, `available_notional()`, `leverage()` and
    `perp_position()` of every market share one request each for the subaccount, the market list,
    the leverage settings and the positions. Without one, every call asks afresh, as before.
-   `set_leverage()` drops the shared leverage settings.
+   `set_leverage()` drops the shared leverage settings, but its transaction still has to reach a
+   block: a read with a `ttl` before that can keep the old setting for the `ttl`. Read without
+   one to see the change.
 
 `perp_collateral()` now also requests the market list and, from the chain, the leverage
 settings, so it needs the chain endpoint as `leverage()` does. The three requests run at the same
