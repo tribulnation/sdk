@@ -1,6 +1,7 @@
 """Following a transaction when the node fails, and what the client remembers of orders."""
 
 import asyncio
+import threading
 import time
 from datetime import timedelta
 from decimal import Decimal
@@ -362,19 +363,27 @@ async def test_one_id_at_once(trading: Trading):
 
 
 async def test_one_id_at_once_that_is_refused(trading: Trading):
-  """Refused once, both are told so and nothing is placed."""
+  """A call that comes while the first is being sent is told of its refusal, and nothing is
+  placed."""
   sol = trading.market()
+  sending, both = threading.Event(), threading.Event()
 
   def refuse(method: str, params: list[Any]) -> Reply | None:
-    """Refuse the first one."""
+    """Refuse the first one, once both calls are made."""
     if method == 'sendTransaction' and len(trading.chain.sent) == 1:
+      sending.set()
+      assert both.wait(10)
       return node_error({'InstructionError': [0, 'ProgramFailedToComplete']})
 
   trading.chain.faults.append(refuse)
-  results = await asyncio.gather(
-    sol.place_order(ORDER), sol.place_order(ORDER), return_exceptions=True
-  )
-  assert all(type(error) is ApiError for error in results)
+  first = asyncio.create_task(sol.place_order(ORDER))
+  assert await asyncio.to_thread(sending.wait, 10)
+  second = asyncio.create_task(sol.place_order(ORDER))
+  await asyncio.sleep(0)  # The second one starts, and waits for the first.
+  both.set()
+  results = await asyncio.gather(first, second, return_exceptions=True)
+  assert [type(error) for error in results] == [ApiError, ApiError]
+  assert len(trading.chain.sent) == 1
   assert trading.chain.ids() == []
 
 

@@ -8,7 +8,7 @@ version = "0.4.0"
 description = "Tribulnation SDK implementation for RISEx perpetuals."
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 readme = {file = "README.md", content-type = "text/markdown"}
 dependencies = ["tribulnation-sdk>=5.0.0,<6", "typed-risex>=0.1.1"]
 
