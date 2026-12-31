@@ -27,7 +27,8 @@ units is not a quantity, and closing a position needs no margin.
    price and the maintenance ratio. Existing methods and types are unchanged.
 2. **A venue opts in.** `margin()` raises `NotSupported` until the venue sets
    `COMPOSES_MARGIN`, after checking that its reads make a sound snapshot on every account it
-   accepts. The composition itself is the SDK's. A venue package released before this keeps
+   accepts. The composition itself is the SDK's; a venue adds only what its reads lack, or
+   refuses an account, in `margin_balances`, `margin_funding` and `margin_mark`. A venue package released before this keeps
    its default, so it says "not supported" instead of guessing.
 3. **The position may differ from the snapshot's**, e.g. after a fill. The snapshot keeps the
    position the venue counted:

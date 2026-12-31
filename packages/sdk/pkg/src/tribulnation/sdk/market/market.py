@@ -631,8 +631,8 @@ class SpotMarket(Market):
   async def margin(self, *, ttl: timedelta | None = None) -> CashMargin:
     """Snapshot the balances that orders spend: a buy the free quote, a sell the free base.
 
-    Composed of `balances()` and `collateral_ids()` where `COMPOSES_MARGIN` is set. See
-    `Market.margin`.
+    Composed of `margin_balances()` and `collateral_ids()` where `COMPOSES_MARGIN` is set.
+    See `Market.margin`.
 
     Args:
       ttl: How old a shared answer may be; `None` asks afresh. See `Market`.
@@ -641,7 +641,7 @@ class SpotMarket(Market):
       raise margin_not_supported(self)
     with grouped_reads(ttl) as reads:
       balances, ids = await asyncio.gather(
-        self.balances(ttl=ttl), self.collateral_ids()
+        self.margin_balances(ttl=ttl), self.collateral_ids()
       )
       return CashMargin(
         as_of=reads.as_of,
@@ -656,6 +656,17 @@ class SpotMarket(Market):
           free_collateral=balances.quote.free,
         ),
       )
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """The balances that orders spend, for `margin()`: `balances()` by default.
+
+    A venue overrides it where that is not enough, e.g. to refuse an account whose balances
+    also back other positions.
+
+    Raises:
+      NotSupported: The free balances are not what this account's orders can spend.
+    """
+    return await self.balances(ttl=ttl)
 
 
 class MarginMarket(Market):

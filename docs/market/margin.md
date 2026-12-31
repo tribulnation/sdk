@@ -80,8 +80,7 @@ A venue supports `margin()` where its account reads were checked to give a sound
 Elsewhere it raises `NotSupported`: it does not guess. A venue package older than its
 support raises it too.
 
-<!-- coverage -->
-<!-- /coverage -->
+No venue supports it yet.
 
 <!-- next -->
 

@@ -419,23 +419,42 @@ async def test_a_venue_opts_in():
   assert market.account.sent == []
 
 
+class Spot:
+  """A spot market with 2 of 3 base and 40 of 50 quote free."""
+
+  COMPOSES_MARGIN = True
+
+  async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
+    """The balances, for the snapshot's own `ttl` only."""
+    assert ttl == SECOND
+    return SpotBalances(
+      base=Balance(total=D(3), free=D(2)), quote=Balance(total=D(50), free=D(40))
+    )
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """What a venue overrides."""
+    return await SpotMarket.margin_balances(cast(Any, self), ttl=ttl)
+
+  async def collateral_ids(self) -> SpotCollateralIds:
+    """One pool per asset."""
+    return SpotCollateralIds(base='v:spot:B', quote='v:spot:Q')
+
+
 async def test_spot_snapshots_its_balances():
   """The free balances, with the collateral IDs orders reserve on."""
-
-  class Spot:
-    COMPOSES_MARGIN = True
-
-    async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
-      assert ttl == SECOND
-      return SpotBalances(
-        base=Balance(total=D(3), free=D(2)), quote=Balance(total=D(50), free=D(40))
-      )
-
-    async def collateral_ids(self) -> SpotCollateralIds:
-      return SpotCollateralIds(base='v:spot:B', quote='v:spot:Q')
-
   margin = await SpotMarket.margin(cast(Any, Spot()), ttl=SECOND)
   assert margin.base == Funds(
     collateral_id='v:spot:B', equity=D(3), free_collateral=D(2)
   )
   assert margin.quote.free_collateral == 40
+
+
+async def test_a_venue_may_refuse_the_balances_of_an_account():
+  """E.g. when they back other positions too."""
+
+  class Shared(Spot):
+    async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+      raise NotSupported('Balances back open positions')
+
+  with pytest.raises(NotSupported, match='back open positions'):
+    await SpotMarket.margin(cast(Any, Shared()))
