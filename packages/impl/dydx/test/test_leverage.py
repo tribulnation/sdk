@@ -53,9 +53,11 @@ def market(
   leverage: clob.QueryLeverageResponse | None = None,
   wallet: bool = True,
   subaccount: int = 0,
+  positions: dict[str, str] | None = None,
 ) -> tuple[Market, SimpleNamespace]:
   """A market over a stub indexer returning one market list per `get_markets` call,
-  a stub chain answering the subaccount's leverage settings, and a stub node."""
+  a stub chain answering the subaccount's leverage settings, and a stub node. Every open
+  position (`positions`: signed size by market) is in the subaccount's 150 of equity."""
   data = SimpleNamespace(
     get_markets=AsyncMock(side_effect=[{'markets': {'ETC-USD': m}} for m in markets]),
     get_subaccount=AsyncMock(
@@ -63,7 +65,10 @@ def market(
         'subaccount': {
           'equity': '150',
           'freeCollateral': '120',
-          'openPerpetualPositions': {},
+          'openPerpetualPositions': {
+            ticker: {'market': ticker, 'size': size}
+            for ticker, size in (positions or {}).items()
+          },
         }
       }
     ),
@@ -131,10 +136,51 @@ async def test_public_resolvers_raise_value_error_for_unknown_market(
 
 
 async def test_available_notional_defaults_to_free_collateral_times_leverage():
-  """The SDK default: the subaccount's `freeCollateral` times the leverage."""
-  m, data = market(perpetual())
+  """The SDK default: the subaccount's free collateral times the leverage."""
+  m, data = market(perpetual(), perpetual())
   assert await m.available_notional() == Decimal(1200)
   data.get_subaccount.assert_awaited_with(address=ADDRESS, subaccount=0)
+
+
+@pytest.mark.parametrize('size', ['30', '-30'])
+async def test_free_collateral_counts_the_subaccount_setting(size: str):
+  """300 of notional at the base 10% holds 30 of the 150; at the subaccount's 25%, 75."""
+  m, data = market(
+    perpetual(),
+    perpetual(),
+    leverage=settings((1, 250_000)),
+    positions={'ETC-USD': size},
+    subaccount=129,
+  )
+  c = await m.perp_collateral()
+  assert (c.initial_margin, c.free_collateral) == (Decimal(75), Decimal(75))
+  assert c.maintenance_margin == Decimal(15)
+  data.leverage.assert_awaited_with(ADDRESS, number=129)
+  data.get_markets.side_effect = [{'markets': {'ETC-USD': perpetual()}}]
+  assert await m.available_notional() == Decimal(300)  # 75 at 4x
+
+
+async def test_free_collateral_counts_current_open_interest():
+  """Open interest halfway between the caps makes the IMF 55%, on the position held too,
+  though the cached market list is from before."""
+  m, _ = market(
+    perpetual(),
+    perpetual(openInterest=Decimal(750)),
+    positions={'ETC-USD': '20'},
+  )
+  await m.shared.load_markets()
+  c = await m.perp_collateral()
+  assert c.initial_margin == Decimal(120)  # 30 at the base IMF, and 200 * 0.45
+  assert c.free_collateral == Decimal(30)
+
+
+async def test_free_collateral_is_zero_below_the_initial_margin():
+  """A setting that asks for more than the equity leaves nothing free, not less."""
+  m, _ = market(
+    perpetual(), leverage=settings((1, 1_000_000)), positions={'ETC-USD': '30'}
+  )
+  c = await m.perp_collateral()
+  assert (c.initial_margin, c.free_collateral) == (Decimal(300), Decimal(0))
 
 
 async def test_whole_leverage_has_no_exponent():

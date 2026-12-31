@@ -1,3 +1,27 @@
+# tribulnation-dydx 0.25.1
+
+Requires SDK >=5.0.0,<6, typed-dydx >=3.8.0, typed-core >=0.11.0, google-cloud-bigquery
+~=3.41.0, asyncer, sqlalchemy >=2.0 and sqltypes (unchanged).
+
+Fixed:
+
+1. **`perp_collateral().free_collateral` and `available_notional()` count the margin the chain
+   asks for.** They took the indexer's `freeCollateral`, which margins every position at its
+   market's base fraction. The chain uses a larger one where you lowered your own leverage
+   (`set_leverage()`) or where open interest is above the market's lower cap. With such a
+   position both figures were too high, and an order sized by them could be refused. Without
+   one they are as before. `initial_margin` changes with them, and `free_collateral` is 0
+   when the equity is below it.
+2. **`perp_collateral()` uses current oracle prices and open interest.** It read them from the
+   market list cached at the first call, so `maintenance_margin` and `leverage` drifted from
+   the real ones in a long-running process.
+
+`perp_collateral()` and `available_notional()` now also request the market list, and
+`perp_collateral()` reads the leverage settings from the chain, so it needs the chain endpoint
+as `leverage()` does. The requests run at the same time.
+
+---
+
 # tribulnation-dydx 0.25.0
 
 Requires SDK >=5.0.0,<6 (was >=4.6.0) and typed-dydx >=3.8.0, typed-core >=0.11.0,

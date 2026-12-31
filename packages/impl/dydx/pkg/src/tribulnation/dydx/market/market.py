@@ -205,17 +205,9 @@ class Market(MarketMixin, PerpMarket):
       ValueError: The venue does not list this market.
       AuthError: No address is configured.
     """
-    address = self.address
     market = await self.cached_market()
-    pair = int(market['clobPairId'])
-    settings = await self.call_dydx(
-      lambda: self.client.chain.clob.leverage(address, number=self.subaccount)
-    )
-    custom = next(
-      (e.custom_imf_ppm for e in settings.clob_pair_leverage if e.clob_pair_id == pair),
-      None,
-    )
-    return account_leverage(market, custom)
+    custom = await self.custom_imfs(self.subaccount)
+    return account_leverage(market, custom.get(int(market['clobPairId'])))
 
   async def set_leverage(self, leverage: Decimal):
     """Set the subaccount's leverage here with a signed `MsgUpdateLeverage`.

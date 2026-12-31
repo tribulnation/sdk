@@ -76,14 +76,15 @@ def max_leverage(market: PerpetualMarket):
   return inverse(effective_imf(market))
 
 
+def account_imf(market: PerpetualMarket, custom_imf_ppm: int | None) -> Decimal:
+  """The larger of the market's effective IMF and the subaccount's custom IMF, as the chain
+  margins it (`LiquidityTier.GetInitialMarginQuoteQuantums`)."""
+  return max(effective_imf(market), Decimal(custom_imf_ppm or 0) / PPM)
+
+
 def account_leverage(market: PerpetualMarket, custom_imf_ppm: int | None) -> Decimal:
-  """The subaccount's leverage on a market: the inverse of the larger of the market's
-  effective IMF and the subaccount's custom IMF, as the chain margins it
-  (`LiquidityTier.GetInitialMarginQuoteQuantums`)."""
-  imf = effective_imf(market)
-  if custom_imf_ppm:
-    imf = max(imf, Decimal(custom_imf_ppm) / PPM)
-  return inverse(imf)
+  """The subaccount's leverage on a market: the inverse of its `account_imf`."""
+  return inverse(account_imf(market, custom_imf_ppm))
 
 
 def custom_imf_ppm(leverage: Decimal, market: PerpetualMarket) -> int:

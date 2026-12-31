@@ -341,6 +341,14 @@ class ExchangeMixin(SDK):
     """Retry individual translated requests through the caller's SDK context."""
     return await fn()
 
+  async def custom_imfs(self, subaccount: int) -> dict[int, int]:
+    """A subaccount's own initial margin fractions, in ppm by CLOB pair, from the chain."""
+    address = self.address
+    settings = await self.call_dydx(
+      lambda: self.client.chain.clob.leverage(address, number=subaccount)
+    )
+    return {e.clob_pair_id: e.custom_imf_ppm for e in settings.clob_pair_leverage}
+
   @classmethod
   def new(
     cls,

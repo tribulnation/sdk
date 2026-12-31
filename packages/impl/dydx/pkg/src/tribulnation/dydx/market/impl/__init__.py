@@ -1,4 +1,5 @@
 from .leverage import (
+  account_imf,
   account_leverage,
   custom_imf_ppm,
   max_leverage,
@@ -21,6 +22,7 @@ from .stats import perp_stats, tickers
 from .trades import trades_history, trades_stream
 
 __all__ = [
+  'account_imf',
   'CANDLE_INTERVALS',
   'ExchangeMixin',
   'MarketMixin',
