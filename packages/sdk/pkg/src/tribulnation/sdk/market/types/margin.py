@@ -124,19 +124,22 @@ class LeveragedMargin(Margin):
     What opens costs what `hold` says. A `position` that differs from the snapshot's makes
     this a lower bound, at the snapshot's prices: one that grew since has used margin and
     room, one that shrank gives nothing back until the next snapshot. Turning around counts
-    the same way: what closing frees does not fund the other side.
+    the same way: what closing frees does not fund the other side, and what closing beyond
+    the mark loses is taken off it.
     """
     check_price(price)
     sign = 1 if side == 'buy' else -1
     limit = self.limits.long if side == 'buy' else self.limits.short
     held, before = sign * position, sign * self.position
     grown = max(abs(position) - abs(self.position), ZERO)
-    free = max(self.funding.free_collateral, ZERO)
+    closing = max(-held, ZERO)
+    lost = closing * self.loss(sign, price)
+    free = max(self.funding.free_collateral - lost, ZERO)
     opening = divide(free * self.leverage, self.cost(sign, price)) - grown
     if limit is not None:
       used = max(max(held, ZERO) - max(before, ZERO), ZERO)
       opening = min(opening, divide(limit, max(price, self.mark)) - used)
-    return add(max(-held, ZERO), max(opening, ZERO))
+    return add(closing, max(opening, ZERO))
 
   def hold(self, qty: Decimal, price: Decimal, position: Decimal) -> Hold:
     """The margin of the part of `qty` that opens; closing holds nothing.
@@ -155,8 +158,11 @@ class LeveragedMargin(Margin):
     Args:
       side: Positive to buy, negative to sell.
     """
-    loss = price - self.mark if side > 0 else self.mark - price
-    return max(price, self.mark) + max(loss, ZERO) * self.leverage
+    return max(price, self.mark) + self.loss(side, price) * self.leverage
+
+  def loss(self, side: Decimal | int, price: Decimal) -> Decimal:
+    """What a unit loses at once if it fills at `price`, beyond the mark; see `cost`."""
+    return max(price - self.mark if side > 0 else self.mark - price, ZERO)
 
 
 def opening_qty(qty: Decimal, position: Decimal) -> Decimal:

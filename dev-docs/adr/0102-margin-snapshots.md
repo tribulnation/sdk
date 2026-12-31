@@ -39,7 +39,8 @@ units is not a quantity, and closing a position needs no margin.
 
    For another position the answer is thus a lower bound, at the snapshot's prices.
 4. **Closing needs no margin. What it frees does not fund the other side.** An order that
-   turns a position around has the part that closes, plus what the free collateral opens.
+   turns a position around has the part that closes, plus what the free collateral opens,
+   less what closing beyond the mark loses.
    Venues that do not accept such an order as one are not supported.
 5. **A unit that opens costs `max(price, mark) / leverage`, plus what it loses on filling
    beyond the mark**, in both methods. Venues margin at the order's price or at the mark, some

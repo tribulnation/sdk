@@ -4,7 +4,7 @@ import asyncio
 import random
 from dataclasses import FrozenInstanceError, replace
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
 import pytest
 from typing_extensions import Any, Literal, cast
@@ -151,6 +151,15 @@ def test_opening_costs_the_worse_price_and_the_loss_on_filling(
   qty = margin.available_qty(side, D(price), D(0))
   assert qty == D(expected)
   assert margin.hold(qty if side == 'buy' else -qty, D(price), D(0)).amount == 100
+
+
+def test_what_closing_loses_does_not_fund_the_other_side():
+  """At 50x, closing 10 at 5 below the mark loses 50 of the 100: the rest opens 50 / 7."""
+  margin = replace(leveraged(mark='100', position='10'), leverage=D(50))
+  assert margin.funding.free_collateral == 100
+  assert margin.available_qty('sell', D(95), D(10)) == 10 + (D(50) * 50 / 350).quantize(
+    D('1e-26'), ROUND_DOWN
+  )
 
 
 @pytest.mark.parametrize('price', ['50', '100'])
