@@ -4,7 +4,7 @@ import asyncio
 import random
 from dataclasses import FrozenInstanceError, replace
 from datetime import datetime, timedelta, timezone
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_DOWN, Decimal, localcontext
 
 import pytest
 from typing_extensions import Any, Literal, cast
@@ -59,8 +59,9 @@ def leveraged(
   return LeveragedMargin(
     as_of=NOW,
     funding=funds('v:perp', free),
+    rate=D(1),
     leverage=D(leverage),
-    position=D(position),
+    counted_position=D(position),
     limits=RemainingPositionLimit(
       long=None if long is None else D(long), short=None if short is None else D(short)
     ),
@@ -164,6 +165,45 @@ def test_what_closing_loses_does_not_fund_the_other_side():
   )
 
 
+def test_two_quotes_share_one_pool():
+  """Holds are in the pool's own units: those of both markets add up, and together they
+  never pass its free collateral."""
+  rng = random.Random(622)
+  for _ in range(5_000):
+    free = D(rng.randint(1, 10_000)) / 7
+    usdt, usdc = (
+      replace(
+        leveraged(free=str(free), leverage=str(rng.randint(1, 50)), mark=str(mark)),
+        rate=D(str(round(rng.uniform(0.9, 1.1), 6))),
+      )
+      for mark in (rng.randint(1, 900), rng.randint(1, 900))
+    )
+    price = D(rng.randint(1, 900))
+    part = usdt.available_qty('buy', price, D(0)) * D(str(rng.random()))
+    first = usdt.hold(part, price, D(0))
+    with localcontext(rounding=ROUND_DOWN):
+      rest = free - first.amount
+    left = replace(usdc, funding=replace(usdc.funding, free_collateral=rest))
+    second = left.hold(-left.available_qty('sell', price, D(0)), price, D(0))
+    assert first.collateral_id == second.collateral_id
+    with localcontext(prec=80):
+      assert first.amount + second.amount <= free
+
+
+def test_the_rate_applies_to_what_orders_cost_not_to_the_limits():
+  """At 2 pool units per quote unit, 100 free opens half; 300 of room is still 3 units."""
+  margin = replace(leveraged('1'), rate=D(2))
+  assert margin.available_qty('buy', D(100), D(1)) == D('2.5')
+  assert margin.hold(D('2.5'), D(100), D(0)).amount == 100
+  # closing 1 at 10 below the mark loses 20 of the 100; the rest opens 80 / 60
+  assert margin.available_qty('sell', D(90), D(1)) == (1 + D(80) / 60).quantize(
+    D('1e-27'), ROUND_DOWN
+  )
+  limited = replace(margin, funding=funds('v:perp', '9000'))
+  limited = replace(limited, limits=RemainingPositionLimit(long=D(300)))
+  assert limited.available_qty('buy', D(100), D(1)) == 3
+
+
 @pytest.mark.parametrize('before', ['2', '0', '-2'])
 def test_an_order_only_closes_where_none_turns_around(before: str):
   """Whatever position the snapshot has; without one to close, it opens as ever."""
@@ -230,8 +270,9 @@ def test_what_is_available_is_held_within_the_free_collateral():
     margin = LeveragedMargin(
       as_of=NOW,
       funding=Funds(collateral_id='v:perp', equity=free, free_collateral=free),
+      rate=rng.choice([D(1), D('0.9998'), 1 / D(3), number(2)]),
       leverage=leverage,
-      position=before,
+      counted_position=before,
       limits=RemainingPositionLimit(long=rng.choice([None, number(9_000)])),
       mark=rng.choice([price, price * number(2), number(90_000)]),
       turns_around=True,
@@ -346,6 +387,10 @@ class Perp:
     else:
       return await MarginMarket.margin_funding(cast(Any, self), ttl=ttl)
 
+  async def margin_rate(self, *, ttl: timedelta | None) -> Decimal:
+    """The default."""
+    return await MarginMarket.margin_rate(cast(Any, self), ttl=ttl)
+
   async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
     """The default."""
     return await MarginMarket.margin_limits(cast(Any, self), ttl=ttl)
@@ -393,7 +438,7 @@ async def test_the_pool_is_never_older_than_the_position():
   await market.collateral(ttl=SECOND)
   account.size, account.free = D(4), D(20)
   margin = await market.margin(SECOND)
-  assert (margin.position, margin.funding.free_collateral) == (4, 20)
+  assert (margin.counted_position, margin.funding.free_collateral) == (4, 20)
   assert account.sent.count('balance') == 2
 
 
@@ -408,7 +453,7 @@ async def test_a_stored_pool_is_not_used_with_a_position_read_apart():
   await account.read('account', SECOND)
   account.size, account.free = D(4), D(20)
   margin = await Apart(account).margin(ttl=SECOND)
-  assert (margin.position, margin.funding.free_collateral) == (4, 20)
+  assert (margin.counted_position, margin.funding.free_collateral) == (4, 20)
 
 
 async def test_as_of_is_the_oldest_answer():

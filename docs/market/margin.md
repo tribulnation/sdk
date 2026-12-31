@@ -33,7 +33,8 @@ for price in (Decimal('3190'), Decimal('3200'), Decimal('3210')):
 - `hold(qty, price, position)`: what an order of signed `qty` holds, as an amount of one
   [collateral ID](collateral.md#collateral-ids).
 - `as_of`: when the oldest request behind the snapshot was sent. Through a
-  [gateway](../gateway.md), by the gateway's clock.
+  [gateway](../gateway.md), by the gateway's clock. It leaves out what a venue reuses for a
+  time of its own, so `limits` can be older: see [Coverage](#coverage).
 
 A snapshot never changes. Take a new one after a fill, or when `as_of` is too old for you.
 `ttl` works as in [Read staleness](collateral.md#read-staleness), and the markets of one
@@ -48,8 +49,14 @@ still has the balances from before it.
 
 ## On margin and perpetual markets
 
-`LeveragedMargin` has the `funding` pool, the `leverage`, the `position` the venue counted,
-its `limits`, the `mark` price and the `maintenance_ratio`.
+`LeveragedMargin` has the `funding` pool, its `rate` (pool units per quote unit), the
+`leverage`, the `counted_position`, the `limits`, the `mark` price and the
+`maintenance_ratio`.
+
+- `counted_position` is the position the venue had counted in these figures. It only adjusts
+  them for the `position` you give. Do not take your exposure from it.
+- `hold` is in the pool's units. So the holds of markets with other quotes on one pool add
+  up, and together they must stay within its free collateral.
 
 - Closing your position needs no margin. What it frees does not fund the other side, so an
   order that turns the position around opens only what the free collateral pays for.

@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import ROUND_DOWN, Decimal, localcontext
+from decimal import ROUND_DOWN, ROUND_UP, Decimal, localcontext
 from typing_extensions import Literal
 
 from .collateral import Hold
@@ -37,7 +37,8 @@ class Margin(ABC):
 
   as_of: datetime
   """When the oldest request behind the snapshot was sent, by the local clock (a gateway's
-  own, through a gateway), timezone-aware UTC."""
+  own, through a gateway), timezone-aware UTC. What a venue reuses for a time of its own
+  does not count: a listing, or position limits that are slow to read."""
 
   @abstractmethod
   def available_qty(
@@ -102,13 +103,17 @@ class LeveragedMargin(Margin):
   """A margin or perpetual market's: orders open on borrowed money, backed by a pool."""
 
   funding: Funds
-  """The pool that funds new orders, in the same units as price times quantity."""
+  """The pool that funds new orders, in its own units."""
+  rate: Decimal
+  """Units of `funding` per quote unit; 1 where they are the same."""
   leverage: Decimal
   """What the account opens at here, as `MarginMarket.leverage`."""
-  position: Decimal
-  """The signed position the venue counted in `funding` and `limits`, in base units."""
+  counted_position: Decimal
+  """The signed position that the venue counted in `funding` and `limits`, in base units. Not
+  the caller's exposure: it only adjusts the figures for the position the caller gives."""
   limits: RemainingPositionLimit
-  """How much more position the venue allows from `position`, per direction, at `mark`."""
+  """How much more position the venue allows from `counted_position`, per direction, in quote
+  units at `mark`. Can be older than `as_of`."""
   mark: Decimal
   """The price the venue margins and limits positions at, in quote units."""
   turns_around: bool
@@ -124,7 +129,7 @@ class LeveragedMargin(Margin):
   ) -> Decimal:
     """What closes `position`, plus what the free collateral and the limits let open.
 
-    What opens costs what `hold` says. A `position` that differs from the snapshot's counts
+    What opens costs what `hold` says. A `position` that differs from `counted_position` counts
     as if it had changed at `mark`: one that grew since has used margin and room, one that
     shrank gives nothing back until the next snapshot. Turning around counts the same way:
     what closing frees does not fund the other side, and what closing beyond the mark loses
@@ -133,10 +138,10 @@ class LeveragedMargin(Margin):
     check_price(price)
     sign = 1 if side == 'buy' else -1
     limit = self.limits.long if side == 'buy' else self.limits.short
-    held, before = sign * position, sign * self.position
-    grown = max(abs(position) - abs(self.position), ZERO)
+    held, before = sign * position, sign * self.counted_position
+    grown = max(abs(position) - abs(self.counted_position), ZERO)
     closing = max(-held, ZERO)
-    lost = closing * self.loss(sign, price)
+    lost = closing * self.loss(sign, price) * self.rate
     free = max(self.funding.free_collateral - lost, ZERO)
     opening = divide(free, self.cost(sign, price)) - grown
     if limit is not None:
@@ -148,26 +153,32 @@ class LeveragedMargin(Margin):
       return add(closing, max(opening, ZERO))
 
   def hold(self, qty: Decimal, price: Decimal, position: Decimal) -> Hold:
-    """The margin of the part of `qty` that opens; closing holds nothing.
+    """The margin of the part of `qty` that opens, in the pool's units; closing holds nothing.
 
-    Per unit it is `max(price, mark) / leverage`, since venues margin at one or the other,
+    Per unit, in quote units, it is `max(price, mark) / leverage`, since venues margin at one or the other,
     plus what the order loses at once if it fills beyond the mark. A venue may hold less.
     """
-    return Hold(
-      collateral_id=self.funding.collateral_id,
-      amount=opening_qty(qty, position) * self.cost(qty, price),
-    )
+    with localcontext() as ctx:
+      ctx.rounding = ROUND_UP
+      return Hold(
+        collateral_id=self.funding.collateral_id,
+        amount=opening_qty(qty, position) * self.cost(qty, price),
+      )
 
   def cost(self, side: Decimal | int, price: Decimal) -> Decimal:
-    """What opening a unit at `price` takes of `funding`.
+    """What opening a unit at `price` takes of `funding`, in its units, never rounded down.
 
     Args:
       side: Positive to buy, negative to sell.
     """
-    return max(price, self.mark) / self.leverage + self.loss(side, price)
+    with localcontext() as ctx:
+      ctx.rounding = ROUND_UP
+      return (
+        max(price, self.mark) / self.leverage + self.loss(side, price)
+      ) * self.rate
 
   def loss(self, side: Decimal | int, price: Decimal) -> Decimal:
-    """What a unit loses at once if it fills at `price`, beyond the mark; see `cost`."""
+    """What a unit loses at once if it fills at `price`, beyond the mark, in quote units."""
     return max(price - self.mark if side > 0 else self.mark - price, ZERO)
 
 

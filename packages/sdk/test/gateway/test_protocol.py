@@ -250,8 +250,9 @@ SERVER_MESSAGES: list[codec.ServerMsg] = [
     margin=LeveragedMargin(
       as_of=datetime(2026, 12, 31, tzinfo=timezone.utc),
       funding=Funds(collateral_id='v:perp', equity=D('90'), free_collateral=D('80')),
+      rate=D('1.0002'),
       leverage=D('5'),
-      position=D('-2'),
+      counted_position=D('-2'),
       limits=RemainingPositionLimit(long=D('250.5'), short=None),
       mark=D('99.5'),
       turns_around=True,

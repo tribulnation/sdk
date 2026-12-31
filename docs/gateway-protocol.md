@@ -185,7 +185,7 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `perp_position` | `position`: `PerpPosition`, `{"size", "entry_price", "liquidation_price"}`; `liquidation_price` is a Decimal or `null` when there is none, and gateways predating it omit it (read as `null`) |
 | `remaining_position_limit` | `limit`: `RemainingPositionLimit`, `{"long", "short"}`, each a Decimal or `null` when no limit is known |
 | `cash_margin` | `margin`: `CashMargin`, `{"as_of", "base", "quote"}`, the two assets each `{"collateral_id", "equity", "free_collateral"}`; `as_of` is by the gateway's clock |
-| `leveraged_margin` | `margin`: `LeveragedMargin`, `{"as_of", "funding", "leverage", "position", "limits", "mark", "turns_around", "maintenance_ratio"}`: `funding` like the assets above, `limits` a `RemainingPositionLimit`, `mark` a Decimal, `turns_around` a boolean, `maintenance_ratio` a Decimal or `"Infinity"` |
+| `leveraged_margin` | `margin`: `LeveragedMargin`, `{"as_of", "funding", "rate", "leverage", "counted_position", "limits", "mark", "turns_around", "maintenance_ratio"}`: `funding` like the assets above, `rate` a Decimal (pool units per quote unit), `limits` a `RemainingPositionLimit`, `mark` a Decimal, `turns_around` a boolean, `maintenance_ratio` a Decimal or `"Infinity"` |
 | `place_order` | `response`: `OrderResponse` |
 | `replace_order` | `response`: `OrderResponse` |
 | `replace_orders` | `results`: list of `{"response"?, "error"?, "exc"?}`, one per entry in request order: the order now resting, or the entry's error and exception class, with `missing` as in `err` |

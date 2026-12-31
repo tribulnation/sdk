@@ -23,16 +23,19 @@ units is not a quantity, and closing a position needs no margin.
    2. `hold(qty, price, position)`: the `Hold` of an order of signed `qty`.
 
    `CashMargin` (spot) has the funds of the two assets. `LeveragedMargin` (margin and
-   perpetual markets) has the funding pool, the leverage, the position, its limits, the mark
-   price and the maintenance ratio. Existing methods and types are unchanged.
+   perpetual markets) has the funding pool, the leverage, the position it counted, its
+   limits, the mark price and the maintenance ratio. Existing methods and types are
+   unchanged.
 2. **A venue opts in.** `margin()` raises `NotSupported` until the venue sets
    `COMPOSES_MARGIN`, after checking that its reads make a sound snapshot on every account it
    accepts. The composition itself is the SDK's; a venue adds only what its reads lack, or
-   refuses an account, in `margin_balances`, `margin_funding`, `margin_limits` and
-   `margin_mark`. A venue package released before this keeps
+   refuses an account, in `margin_balances`, `margin_funding`, `margin_rate`,
+   `margin_limits` and `margin_mark`. A venue package released before this keeps
    its default, so it says "not supported" instead of guessing.
-3. **The position may differ from the snapshot's**, e.g. after a fill. The snapshot keeps the
-   position the venue counted:
+3. **The position may differ from the snapshot's**, e.g. after a fill. `position` in the
+   methods is the caller's exposure. `counted_position` in the snapshot is what the venue had
+   counted in its figures. It only adjusts them for the position given, and is not a source
+   for the caller's exposure:
    1. For that position the answer is what the venue allows, or a little less.
    2. A position that grew since has used margin, and room under the limit: both are taken
       off.
@@ -53,8 +56,12 @@ units is not a quantity, and closing a position needs no margin.
    higher price too. A venue that does not read its mark is not supported.
 6. **`hold` and `available_qty` agree.** `available_qty` rounds down, so `hold` prices what it
    allows within the free collateral.
-7. **Units.** The free collateral must be in the unit of price times quantity. A venue whose
-   pool is in another one converts it with a rate it reads, or does not opt in.
+7. **Units.** `funding` and `hold` stay in the pool's own units, as everywhere a collateral ID
+   is used. What an order costs is in quote units, and `rate` (pool units per quote unit)
+   converts it, rounded up. So the holds of a USDT and a USDC market on one USD pool add up,
+   and together stay within its free collateral. `rate` is 1 where the units are the same;
+   a venue whose pool is in another one reads the rate (`margin_rate`), or is not supported.
+   Limits stay in quote units at the mark.
 8. **A spot sell is bounded by the free base and by the position given**, which counts as
    none when negative. A spot position is the caller's own count, not the wallet's, so a
    difference between them does not mean that something was filled: after a trade, only a
@@ -64,7 +71,10 @@ units is not a quantity, and closing a position needs no margin.
 10. **The maintenance ratio** is maintenance margin over equity of the bucket that backs the
     position, infinite without equity. It is for information: neither method applies it.
 11. **Time.** `as_of` is when the oldest request behind the snapshot was sent, by the local
-    clock. Through a gateway, that is the gateway's clock.
+    clock. Through a gateway, that is the gateway's clock. It leaves out what a venue reuses
+    for a time of its own: a listing, or position limits that are slow to read. **So `limits`
+    can be older than `as_of`.** The [docs](../../docs/market/margin.md#coverage) list where,
+    and for how long.
 12. **Reads are grouped.** Within one `margin()`:
     1. An answer that several parts need is asked for once, also with `ttl=None`, where each
        read alone would ask again. It still comes from a request sent after the call.
@@ -73,9 +83,8 @@ units is not a quantity, and closing a position needs no margin.
        collateral too.
     3. With a `ttl`, the markets of one account share their account-wide answers.
 
-    Reads that a venue reuses for a time of its own (a listing, a slow market-wide limit)
-    keep it, and do not count in `as_of`. Nor does the age of an answer that a request
-   was itself built from.
+    A venue's own reuse times stay as they are. The age of an answer that a request was
+    itself built from does not count in `as_of` either.
 13. **The gateway** answers `margin` with the whole snapshot, composed next to the shared
     reads. The methods run in the client. A gateway that does not know the request refuses it
     with `ValueError`; one from SDK 5.3 or earlier does not answer, and the client's timeout
@@ -106,7 +115,10 @@ units is not a quantity, and closing a position needs no margin.
    oldest part.
 4. **`Collateral` in the snapshot.** Rejected: it is mutable, and shared answers would be
    exposed to it. `Funds` has its figures, frozen, with the collateral's ID.
-5. **Asking the gateway for each part.** Rejected: five requests, whose order the client
+5. **Converting the free collateral into the quote.** Rejected: two markets with other quotes
+   would give holds of one collateral ID in different units, and the pool could be spent
+   twice.
+6. **Asking the gateway for each part.** Rejected: five requests, whose order the client
    would have to keep.
 
 ## Consequences

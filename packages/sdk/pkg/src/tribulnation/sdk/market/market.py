@@ -890,7 +890,7 @@ class MarginMarket(Market):
 
     Composed of `position()`, `collateral()`, `leverage()`, `remaining_position_limit()` and
     `collateral_id()` where `COMPOSES_MARGIN` is set, with what the venue adds in
-    `margin_funding`, `margin_limits` and `margin_mark`. The position is read first, so the free collateral
+    `margin_funding`, `margin_rate`, `margin_limits` and `margin_mark`. The position is read first, so the free collateral
     and the limits already count every fill it does. See `Market.margin`.
 
     Args:
@@ -906,14 +906,16 @@ class MarginMarket(Market):
     with grouped_reads(ttl) as reads:
       position = await self.position(ttl=ttl)
       reads.in_order()
-      bucket, funding, leverage, limits, mark, collateral_id = await asyncio.gather(
+      pool, bucket, leverage, limits, mark = await asyncio.gather(
+        asyncio.gather(
+          self.margin_funding(ttl=ttl), self.margin_rate(ttl=ttl), self.collateral_id()
+        ),
         self.collateral(ttl=ttl),
-        self.margin_funding(ttl=ttl),
         self.leverage(ttl=ttl),
         self.margin_limits(ttl=ttl),
         self.margin_mark(ttl=ttl),
-        self.collateral_id(),
       )
+      funding, rate, collateral_id = pool
       return LeveragedMargin(
         as_of=reads.as_of,
         funding=Funds(
@@ -921,8 +923,9 @@ class MarginMarket(Market):
           equity=funding.equity,
           free_collateral=funding.free_collateral,
         ),
+        rate=rate,
         leverage=leverage,
-        position=position.size,
+        counted_position=position.size,
         limits=limits,
         mark=mark,
         turns_around=self.MARGIN_TURNS_AROUND,
@@ -943,6 +946,18 @@ class MarginMarket(Market):
         f'A margin snapshot of an isolated position is not supported: {self.id}'
       )
     return collateral
+
+  async def margin_rate(self, *, ttl: timedelta | None) -> Decimal:
+    """Units of the `margin_funding` pool per quote unit, for `margin()`: 1 by default.
+
+    A venue whose pool is in another unit than this market's quote overrides it with a rate
+    it reads, never one that is too low, and leaves the pool in its own units: markets with
+    other quotes spend it too.
+
+    Raises:
+      NotSupported: The venue does not read that rate.
+    """
+    return Decimal(1)
 
   async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
     """How much a long or short may still grow, for `margin()`: `remaining_position_limit()`
