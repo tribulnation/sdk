@@ -160,6 +160,68 @@ Venues without a choice ignore it. dYdX can read fills from your own full node o
 local fill daemon ahead of the indexer, or race them all (and an account can set its
 default with `fill_source`): see [dYdX](implementations/dydx.md#fill-sources).
 
+## Estimating what a size costs now
+
+A venue's fast feeds are shallow and its deep ones slow. `market.estimated_depth_stream()`
+combines them, and yields a [`Depth`](types.md#market-data): an estimate, not a book the
+venue published.
+
+```python
+market = await sdk.market('aster:perp:BTCUSDT')
+async with market.estimated_depth_stream() as depths:
+  async for depth in depths:
+    quote = depth.buy_quote(qty=Decimal('0.5'))  # None if the levels don't hold it all
+    if quote is not None and quote.age < 2:
+      print(quote.price)  # average, no fees
+```
+
+The freshest feed gives the best levels. Older, deeper feeds only add what lies beyond them. A
+feed more than a second behind is first moved along with the best price, and so is one whose
+levels the best price has mostly passed. It takes no parameters: the venue declares its feeds.
+
+| Venue | Feeds combined |
+| --- | --- |
+| Hyperliquid | best bid and ask, 5 levels, 20 levels |
+| Aster | best bid and ask, 5 levels, 20 levels |
+| edgeX | one feed: its smaller book repeats the same updates |
+| gTrade, GMX, Extended's RFQ markets | none: `NotImplementedError`, since their depth is indicative and an estimate would look executable |
+| MEXC perpetuals | none: they have no `depth_stream` |
+| Others | best bid and ask (`depth_stream(levels=1)`), and the depth feed at up to 100 levels |
+
+Where `levels=1` only trims the depth feed, the second feed adds nothing and costs little or no traffic.
+
+- **Each size has its own age.** `quote.age` is the seconds since the oldest message whose
+  levels that size needs, so a small size stays fresh while the deep levels are old. On
+  Hyperliquid, $1,000 rested on messages at most 1.0 s old, and $10,000 on ones up to 18.5 s old,
+  since the 20 levels come every 8 to 18 s. Each level has its own time too (`as_of`).
+- **A high `age` does not always mean stale data.** Most feeds push only on change, so a quiet
+  market and a stalled feed look the same, and `age` has no upper limit: on the quietest markets
+  it reached 73 s on Lighter and 59 s on Bybit in one minute. Hyperliquid's 5 levels and Aster
+  perpetuals' books repeat unchanged, so there it stays low. Choose your limit per venue.
+- **`observed_price` is what the venue sent.** `price` differs from it on a moved level. Use it to
+  recognise your own order among the levels.
+- **All feeds open together, and the first to push gives the first estimate**, which can be
+  shallow until the others push. A feed still opening holds nothing back. Some feeds send nothing
+  on subscribe, so on a very quiet market the first estimate can take a while.
+- **If a feed cannot open, ends or fails, so does the stream**, with that feed's error. A new one
+  starts empty.
+- **Where the venue sends times, a late message never replaces a newer one**: Binance USD-M's
+  `bookTicker` can fall seconds behind, and the newer book then gives the prices and the age.
+- **Books without an exchange time** (`Book.time` is `None`) are dated by their arrival, so
+  `age` leaves out the network delay: Bybit, Binance spot, dYdX, MEXC and Bitget, among others.
+  If one of several feeds sends none, all are ordered by arrival, and a feed that lags can
+  replace a newer one.
+- **On Binance, one connection takes each feed once.** A `depth_stream` and an
+  `estimated_depth_stream` of the same market, or two of either, need separate SDK objects:
+  the second raises `RuntimeError` when both read the same feed. Through a gateway they share
+  its connection whatever you do, and the error arrives as a plain `Exception`.
+- **Quantities can be late**: a level may still include an order just cancelled or filled,
+  yours included.
+
+Through a [gateway](../gateway.md), the gateway combines the feeds and sends the estimates.
+`age` compares the venue's clock (or the gateway's, for a feed without times) with yours, so
+keep your clock synchronized.
+
 ## When your consumer falls behind
 
 A venue opens one shared upstream subscription and fans it out to every subscriber through a

@@ -69,6 +69,7 @@ market data only.
   indicative best price and moving towards the order's `price`, so it may fill anywhere
   between the two: set `price` to the worst you accept
   ([ADR 0084](https://github.com/tribulnation/sdk/blob/main/dev-docs/adr/0084-extended-rfq-indicative-depth.md)).
+  `estimated_depth_stream` raises `NotImplementedError` there.
 - `rules().fees` is `None`: no standard schedule is published. `fees()` is the
   sub-account's maker and taker rate; RFQ markets charge the taker rate even on resting
   orders, and the maker rate only for picking up a waiting one.

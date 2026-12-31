@@ -26,6 +26,7 @@ from tribulnation.sdk.market import (
   CancelAfter,
   Candle,
   Collateral,
+  Depth,
   Fees,
   FundingPayment,
   FundingRate,
@@ -66,6 +67,10 @@ BOOK = Book(
   bids=[Book.Entry(price=D('99.5'), qty=D('2'))],
   asks=[Book.Entry(price=D('100.5'), qty=D('3.25'))],
   time=T,
+)
+DEPTH = Depth(
+  bids=(Depth.Level(D('99.5'), D('2'), T, D('99')),),
+  asks=(Depth.Level(D('100.5'), D('3.25'), T, D('100.5')),),
 )
 TRADE = Trade(
   id='t1',
@@ -165,6 +170,7 @@ CLIENT_MESSAGES: list[codec.ClientMsg] = [
   codec.VenueReq(id='r', account_id='hl'),
   codec.VenuesReq(id='r'),
   codec.DepthStreamReq(**MARKET, levels=20, settings=SETTINGS),
+  codec.EstimatedDepthStreamReq(**MARKET),
   codec.TradesStreamReq(**MARKET, queue_size=10, overflow='latest'),
   codec.UnsubMsg(id='r'),
   codec.FeesReq(**MARKET, refetch=True),
@@ -309,6 +315,7 @@ SERVER_MESSAGES: list[codec.ServerMsg] = [
   codec.VenueResp(id='r', venue_id='hyperliquid'),
   codec.VenuesResp(id='r', venues=['hl', 'dydx']),
   codec.DepthDataMsg(id='r', book=BOOK),
+  codec.EstimatedDepthDataMsg(id='r', depth=DEPTH),
   codec.TradesDataMsg(id='r', trade=TRADE),
   codec.ErrMsg(id='r', error='boom', exc='ApiError'),
   codec.ErrMsg(

@@ -407,3 +407,16 @@ async def test_skipped_reports_upstream_skips(
       assert skipped(books) == 0
       await anext(aiter(books))
       assert skipped(books) == 3
+
+
+@pytest.mark.parametrize('scope', ['spot', 'perp'])
+async def test_an_estimate_reads_every_source(
+  scope: Scope, monkeypatch: pytest.MonkeyPatch
+):
+  """`estimated_depth_stream` combines the three feeds, shallowest first."""
+  feeds = Feeds()
+  feeds.install(monkeypatch)
+  async with AsterMarket.new(public=True, mainnet=False) as venue:
+    async with market(venue, scope).estimated_depth_stream() as depths:
+      await anext(aiter(depths))
+  assert feeds.subscribed == [CHANNELS[scope, s] for s in ('bbo', 'fast', 'depth')]

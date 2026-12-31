@@ -20,6 +20,9 @@ Mixin = SpotMarketMixin | PerpMarketMixin
 SOURCE_LEVELS: Mapping[DepthSource, int] = {'l2': 20, 'fast': 5, 'bbo': 1}
 """Levels per side each source delivers; REST `depth` trims to the same shape."""
 
+FAST: Settings = {'hyperliquid': {'depth_source': 'fast'}}
+"""Selects the 5-level feed, the middle one of `ESTIMATE_FEEDS`."""
+
 
 def depth_source(settings: Settings, *, levels: int | None = None) -> DepthSource:
   """The `hyperliquid.depth_source` setting; unset, `'bbo'` at 1 level and `'l2'`

@@ -47,6 +47,7 @@ class GTradePerpMarket(Public, PerpMarket):
 
   symbol: str
   """The venue's pair name (`BTC/USD`)."""
+  ESTIMATE_FEEDS = ()
 
   @property
   def market_id(self) -> str:

@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -34,6 +34,7 @@ from tribulnation.sdk.core import MissingData, PaginatedResponse, OverflowPolicy
 from tribulnation.sdk.market import (
   Book,
   CancelAfter,
+  Depth,
   Fees,
   NextFunding,
   PerpCollateral,
@@ -543,6 +544,40 @@ async def test_depth_stream_clean_completion(
   assert not reading_books_only.get()
   ctx = await sdk._conn.ctx
   assert ctx.subs == {}
+
+
+@pytest.mark.asyncio
+async def test_estimated_depth_stream_is_combined_by_the_gateway(
+  sdk: ProxySDK, mock_state: MockState
+) -> None:
+  """The estimate arrives as a `Depth`, from both of the gateway-side market's feeds, which
+  the client doesn't know of. Leaving it frees them."""
+  now = datetime.now(timezone.utc)
+  mock_state.depth_stream_items = [replace(book('100'), time=now)]
+  mock_state.depth_stream_wait = True
+  market = await sdk.perp_market(MARKET_ID)
+
+  async with market.estimated_depth_stream() as stream:
+    depth = await asyncio.wait_for(anext(aiter(stream)), timeout=1)
+
+  assert isinstance(depth, Depth)
+  assert (depth.bids[0].price, depth.asks[0].price) == (99, 101)
+  assert depth.buy_quote(qty=depth.asks[0].qty) == Depth.Quote(Decimal(101), now)
+  async with asyncio.timeout(1):
+    while mock_state.depth_stream_unsubscribed < 2:
+      await asyncio.sleep(0)
+
+
+@pytest.mark.asyncio
+async def test_estimated_depth_stream_failure_reaches_the_client(
+  sdk: ProxySDK, mock_state: MockState
+) -> None:
+  """A feed failing on the gateway raises its error on the client."""
+  mock_state.depth_stream_items = [NetworkError('feed boom')]
+  market = await sdk.perp_market(MARKET_ID)
+  with pytest.raises(NetworkError, match='feed boom'):
+    async with market.estimated_depth_stream() as stream:
+      await asyncio.wait_for(anext(aiter(stream)), timeout=1)
 
 
 @pytest.mark.parametrize(

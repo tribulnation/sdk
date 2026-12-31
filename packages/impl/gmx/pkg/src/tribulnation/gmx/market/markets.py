@@ -67,6 +67,7 @@ class GMXPerpMarket(Public, PerpMarket):
 
   symbol: str
   """GMX's name of the market (`ETH/USD [WETH-USDC]`)."""
+  ESTIMATE_FEEDS = ()
 
   @property
   def market_id(self) -> str:

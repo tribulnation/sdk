@@ -34,6 +34,7 @@ from .impl.candles import CANDLE_INTERVALS, candles
 from .impl.fees import personal_perp_fees
 
 from .impl import (
+  FAST,
   PerpMarketMixin,
   depth,
   depth_stream,
@@ -120,6 +121,7 @@ class PerpMarket(PerpMarketMixin, _PerpMarket):
     return PaginatedResponse(candles(self, interval, start, end))
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
+  ESTIMATE_FEEDS = ({'levels': 1}, {'settings': FAST}, {})
 
   async def open_orders(self) -> Sequence[OrderState]:
     return await open_orders(self)

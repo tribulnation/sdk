@@ -20,6 +20,7 @@ from tribulnation.sdk.gateway.stream_failures import StreamFailureLog
 from tribulnation.sdk import TradingMarkets, Market, PerpMarket
 from tribulnation.sdk.market import (
   Book,
+  Depth,
   OrderResponse,
   Trade,
   Exchange,
@@ -137,7 +138,11 @@ class Gateway:
                 task = sub_tasks.get(m.id)
                 if task and not task.cancelling():
                   task.cancel()
-              case codec.DepthStreamReq() | codec.TradesStreamReq():
+              case (
+                codec.DepthStreamReq()
+                | codec.EstimatedDepthStreamReq()
+                | codec.TradesStreamReq()
+              ):
                 log.debug('← sub   [%s]', m.id[:8])
                 sub_tasks[m.id] = asyncio.create_task(self._stream(ws, m, sub_tasks))
               case _:
@@ -228,6 +233,9 @@ class Gateway:
             overflow=msg.overflow,
             settings=msg.settings,
           )
+        case codec.EstimatedDepthStreamReq():
+          market = await self._market(msg.market_id)
+          stream_cm = market.estimated_depth_stream()
         case codec.TradesStreamReq():
           market = await self._market(msg.market_id)
           stream_cm = market.trades_stream(
@@ -252,6 +260,8 @@ class Gateway:
             log.debug('→ data  [%s]', msg.id[:8])
             if isinstance(item, Book):
               await _send(ws, codec.DepthDataMsg(id=msg.id, book=item))
+            elif isinstance(item, Depth):
+              await _send(ws, codec.EstimatedDepthDataMsg(id=msg.id, depth=item))
             elif isinstance(item, Trade):
               await _send(ws, codec.TradesDataMsg(id=msg.id, trade=item))
             else:

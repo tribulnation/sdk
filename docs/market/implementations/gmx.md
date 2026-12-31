@@ -337,6 +337,7 @@ for each size. `book.market_buy_price(qty=...)` and `market_sell_price` give tha
 fees. Nobody's orders rest there: GMX publishes its price impact in the form of a book.
 
 - It is indicative. The order fills seconds later, at the oracle's price of then.
+- `estimated_depth_stream` raises `NotImplementedError`, since the depth is indicative.
 - **A close can fill at another price.**
 - A side ends where the room to open does, and is empty when there is none. Part of the room is
   liquidity that GMX adds at the moment of the trade, and may not give every account.

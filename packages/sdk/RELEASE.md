@@ -1,5 +1,13 @@
 # tribulnation-sdk 5.4.0
 
+Added:
+
+1. **`market.estimated_depth_stream()`** combines a market's order book feeds into a `Depth`:
+   what a size would cost now, and how old the levels behind that price are
+   ([Streaming](../../docs/market/streaming.md#estimating-what-a-size-costs-now)). Through a
+   gateway, upgrade the gateway first: one of SDK 5.3 or earlier ignores the request, and
+   the stream stays silent without an error.
+
 Changed:
 
 1. **Python 3.11 or newer is required** (was 3.10), here and in the next release of every
@@ -19,4 +27,7 @@ Changed:
    Hyperliquid 0.26.0, Kraken 0.14.0, KuCoin 0.16.0, Lighter 0.19.0, MEXC 3.3.0, Nado 0.6.0,
    OKX 0.3.0, Ondo Perps 0.2.0 and Pacifica 0.2.0.
 
-This release works with the venue packages you have; upgrade those above to get item 2.
+This release works with the venue packages you have; upgrade those above to get
+item 2 of Changed, and for `estimated_depth_stream` to combine their feeds. Upgrade gTrade to
+0.1.1 and Extended to 0.9.0 before using estimates: older ones give them from indicative depth
+instead of raising `NotImplementedError`.

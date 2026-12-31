@@ -51,6 +51,7 @@ from tribulnation.sdk.market.exchange import (
 from tribulnation.sdk.impl.accounts import VenueId
 from tribulnation.sdk.market import (
   Book,
+  Depth,
   CancelAfter,
   Candle,
   CandleInterval,
@@ -293,7 +294,9 @@ class Connection:
                 inbox.fail(codec.decode_exception(m))
               else:
                 inbox.close()
-          case codec.DepthDataMsg() | codec.TradesDataMsg():
+          case (
+            codec.DepthDataMsg() | codec.EstimatedDepthDataMsg() | codec.TradesDataMsg()
+          ):
             inbox = ctx.subs.get(m.id)
             if inbox and not inbox.push(m):
               ctx.subs.pop(m.id, None)
@@ -473,6 +476,27 @@ class ProxyMarket(Market):
       yield resp.trades
 
     return PaginatedResponse(gen())
+
+  @asynccontextmanager
+  async def estimated_depth_stream(self):
+    """Forward the gateway's estimates: it holds the feeds and combines them."""
+    inbox, sub_id = await self._conn.subscribe(
+      codec.EstimatedDepthStreamReq(id=self._mid(), market_id=self.id),
+      queue_size=1,
+      overflow='latest',
+    )
+    try:
+
+      async def gen() -> AsyncIterable[Depth]:
+        """Yield remote estimates to the SDK consumer."""
+        async for item in inbox:
+          if not isinstance(item, codec.EstimatedDepthDataMsg):
+            raise RuntimeError(f'Unexpected estimate stream item type {type(item)}')
+          yield item.depth
+
+      yield gen()
+    finally:
+      await self._conn.unsubscribe(sub_id)
 
   @asynccontextmanager
   async def trades_stream(

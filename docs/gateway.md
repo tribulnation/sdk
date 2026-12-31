@@ -150,7 +150,8 @@ each request, waits for the gateway; `None` waits for ever.
 5. A long `candles`, `trades_history`, `funding_rates` or `funding_payments` window is one
    request. Raise the timeout if it needs more than a minute.
 6. A gateway that does not know a request raises `ValueError` at once. Gateways of SDK 5.3
-   and earlier do not answer it, so it times out.
+   and earlier do not answer it: a call times out, and a stream stays silent without an
+   error.
 
 Clients need the `gateway` extra but do not need installed venue adapters or
 credentials. Each gateway needs the adapters for the accounts it

@@ -1,4 +1,4 @@
-"""`Book.scaled` and `Rules.scaled` convert contracts of `m` base units to base units."""
+"""`Book.scaled`, `Depth.scaled` and `Rules.scaled` convert contracts of `m` base units to base units."""
 
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from tribulnation.sdk.market import Book, Fees, Rules
+from tribulnation.sdk.market import Book, Depth, Fees, Rules
 
 TIME = datetime(2026, 10, 13, 12, 0, tzinfo=timezone.utc)
 MULTIPLIERS = [Decimal('1000'), Decimal('0.1'), Decimal('25')]
@@ -95,6 +95,54 @@ def test_book_scaled_rejects_non_positive(m: Decimal):
   """A zero or negative multiplier raises ValueError."""
   with pytest.raises(ValueError):
     book().scaled(m)
+
+
+def depth() -> Depth:
+  """An estimate with the levels of `book`, all moved down by 1."""
+  levels = book()
+  return Depth(
+    bids=tuple(Depth.Level(e.price, e.qty, TIME, e.price + 1) for e in levels.bids),
+    asks=tuple(Depth.Level(e.price, e.qty, TIME, e.price + 1) for e in levels.asks),
+  )
+
+
+@pytest.mark.parametrize('m', MULTIPLIERS)
+def test_depth_scaled_converts_levels(m: Decimal):
+  """Both sides and both prices convert, notionals and `as_of` are kept, the original is
+  unchanged."""
+  original = depth()
+  scaled = original.scaled(m)
+  for side, scaled_side in ((original.bids, scaled.bids), (original.asks, scaled.asks)):
+    assert list(scaled_side) == [
+      Depth.Level(e.price / m, e.qty * m, TIME, e.observed_price / m) for e in side
+    ]
+    assert [s.price * s.qty for s in scaled_side] == [e.price * e.qty for e in side]
+  assert original == depth()
+
+
+@pytest.mark.parametrize('m', MULTIPLIERS)
+@pytest.mark.parametrize('q', [Decimal('500'), Decimal('2000'), Decimal('4000')])
+def test_depth_scaled_quotes(m: Decimal, q: Decimal):
+  """`q * m` units of the scaled estimate cost `1 / m` the original price, as old."""
+  original = depth()
+  scaled = original.scaled(m)
+  buy, sell = original.buy_quote(qty=q), original.sell_quote(qty=q)
+  assert buy is not None and sell is not None
+  assert scaled.buy_quote(qty=q * m) == Depth.Quote(buy.price / m, TIME)
+  assert scaled.sell_quote(qty=q * m) == Depth.Quote(sell.price / m, TIME)
+
+
+def test_depth_scaled_by_one_is_itself():
+  """An estimate is immutable, so a multiplier of 1 needs no copy."""
+  original = depth()
+  assert original.scaled(Decimal('1.0')) is original
+
+
+@pytest.mark.parametrize('m', [Decimal('0'), Decimal('-1'), Decimal('-0.5')])
+def test_depth_scaled_rejects_non_positive(m: Decimal):
+  """A zero or negative multiplier raises ValueError."""
+  with pytest.raises(ValueError):
+    depth().scaled(m)
 
 
 @pytest.mark.parametrize('m', MULTIPLIERS)

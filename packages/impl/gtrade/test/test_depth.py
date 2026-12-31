@@ -230,3 +230,12 @@ async def test_a_changed_book_does_not_come_back(venue: Venue, price_feed: Price
       second = await anext(aiter(books))
   assert second.best_ask.notional == pytest.approx(10_000_000)
   assert second.best_ask.price > first.best_ask.price
+
+
+async def test_indicative_prices_are_not_estimated(venue: Venue):
+  """Nobody's orders rest at the book's prices."""
+  async with venue.public() as gtrade:
+    btc = await gtrade.perp.market(MARKET)
+    with pytest.raises(NotImplementedError, match='indicative'):
+      async with btc.estimated_depth_stream():
+        pass

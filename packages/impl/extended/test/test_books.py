@@ -284,6 +284,22 @@ async def test_both_feeds_run_together(shared: Shared):
   assert feeds.opened == [('BTC-USD', '1'), ('BTC-USD', None)]
 
 
+async def test_only_rfq_markets_refuse_an_estimate(shared: Shared):
+  """An RFQ market's book is indicative; an order book's best levels are estimated."""
+  stream = Stream([snapshot(1, '100', '101')])
+  shared.client.streams.orderbooks = lambda market, **kw: Manager(stream)  # type: ignore[method-assign]
+  async with ExtendedPerpMarket(
+    shared=shared, name='BTC-USD'
+  ).estimated_depth_stream() as depths:
+    depth = await anext(aiter(depths))
+  assert (depth.bids[0].price, depth.asks[0].price) == (100, 101)
+  with pytest.raises(NotImplementedError, match='indicative'):
+    async with ExtendedPerpMarket(
+      shared=shared, name='OP-USD'
+    ).estimated_depth_stream():
+      pass
+
+
 def test_snapshots_are_isolated_without_deep_copies():
   """A frame's book survives later deltas, and a subscriber's entries are its own."""
   book = Book(

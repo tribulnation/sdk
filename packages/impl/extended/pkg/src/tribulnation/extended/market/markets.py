@@ -1,6 +1,7 @@
 """The perpetual Market object; market ids are the venue's market names (`BTC-USD`)."""
 
 import logging
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 import asyncio
 from datetime import datetime, timedelta
@@ -92,6 +93,18 @@ class ExtendedPerpMarket(Public, PerpMarket):
     return books.depth_stream(
       self.shared, self.name, levels=levels, queue_size=queue_size, overflow=overflow
     )
+
+  @asynccontextmanager
+  async def estimated_depth_stream(self):
+    """As `Market.estimated_depth_stream`, except on RFQ markets.
+
+    Raises:
+      NotImplementedError: An RFQ market, whose book is indicative.
+    """
+    if (await self.shared.perp(self.name))['isRfq']:
+      raise NotImplementedError(f'Depth is indicative, not estimated: {self.id}')
+    async with super().estimated_depth_stream() as depths:
+      yield depths
 
   async def rules(self, *, refetch: bool = False) -> Rules:
     """Tick, step and minimum size from `tradingConfig`, and the side-specific price

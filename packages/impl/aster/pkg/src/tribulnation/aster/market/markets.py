@@ -494,6 +494,11 @@ class NativeMarket(Public, Market):
   CANDLE_INTERVALS: ClassVar[frozenset[CandleInterval]] = frozenset(
     ('1m', '5m', '15m', '1h', '4h', '1d')
   )
+  ESTIMATE_FEEDS = (
+    {'levels': 1},
+    {'settings': {'aster': {'depth_source': 'fast'}}},
+    {'settings': {'aster': {'depth_source': 'depth'}}},
+  )
 
   @property
   @abstractmethod

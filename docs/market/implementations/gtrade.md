@@ -223,7 +223,8 @@ they place the order. Only that id retries an order.
 
 `depth` and `depth_stream` say what a market order that opens a position would fill at now,
 for each size. `book.market_buy_price(qty=...)` and `market_sell_price` give that fill price,
-before fees. Nobody's orders rest there: the book is indicative. After a trade the prices on
+before fees. Nobody's orders rest there: the book is indicative, so `estimated_depth_stream`
+raises `NotImplementedError`. After a trade the prices on
 its side get worse for some minutes.
 
 - The prices follow the [venue's formula](https://docs.gains.trade/developer/integrators/guides/building-the-virtual-order-book.md):
