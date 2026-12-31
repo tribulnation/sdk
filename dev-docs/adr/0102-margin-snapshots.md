@@ -58,12 +58,12 @@ units is not a quantity, and closing a position is possible with nothing free.
    may say more than one holds. Limits are measured at the mark, so they are divided by the
    higher price too. A venue that does not read its mark is not supported.
 6. **A unit that closes holds the cost of one that opens, less `mark / leverage`**, the margin
-   that the position has already. It is nothing at the mark, the loss beyond it, and
-   `(price - mark) / leverage` above it. Holding nothing let two orders placed together
+   that the position has already. It is nothing at the mark, and otherwise the
+   loss beyond it plus `(price - mark) / leverage` above it: both for a buy. Holding nothing let two orders placed together
    overspend: some venues reserve a closing order's loss while it rests, and some margin the
    side it is on at its own price. So the sum of the holds does not depend on which order
-   counts as the closing one, or fills first. It says more than a venue needs that only
-   counts fills.
+   counts as the closing one, or fills first. On a venue that only counts
+   fills, it is more than needed.
    `hold` and `available_qty` agree: `available_qty` rounds down, so `hold` prices an order
    that opens something within the free collateral. **One that only closes may hold more than
    is free.** It is offered all the same: a caller must be able to try to close.

@@ -192,6 +192,16 @@ def test_a_close_is_offered_whatever_it_holds(free: str):
   assert margin.available_qty('sell', D(95), D(10)) == 10
 
 
+def test_two_orders_sized_from_one_snapshot_share_the_pool():
+  """The one that closes first: it is offered in full, so the other must leave what it holds."""
+  margin = leveraged('10', leverage='10', turns_around=False)
+  ask = margin.available_qty('sell', D(98), D(10))
+  held = margin.hold(-ask, D(98), D(10)).amount
+  assert (ask, held) == (10, 20)
+  left = replace(margin, funding=funds('v:perp', str(100 - held)))
+  assert left.available_qty('buy', D(100), D(10)) == 8
+
+
 def test_holds_of_orders_placed_together_add_up():
   """With no more free than the holds add up to, every order fits, in any order: on venues
   that keep each order's loss while it rests, and on those that margin the larger side at the

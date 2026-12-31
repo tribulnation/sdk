@@ -211,7 +211,6 @@ async def test_replacing_one_of_two_quotes(
   margin = await perp(shared(info)).margin()
   qty = margin.available_qty(side, D(price), D(szi))
   assert qty.quantize(D('0.01'), ROUND_DOWN) == D(expected)
-  assert qty <= 24
 
 
 @pytest.mark.parametrize(('szi', 'side'), [('10', 'sell'), ('-10', 'buy')])

@@ -65,8 +65,9 @@ still has the balances from before it.
   in how they margin an order. This covers each of them, so `hold` can say more than the
   venue holds.
 - A unit that closes holds the same less `mark / leverage`, which the position has already:
-  nothing at the mark, `mark - price` for a sell below it, `(price - mark) / leverage` for a
-  sell above it. [`market.hold()`](collateral.md#delta-and-holds) leaves this out.
+  nothing at the mark. A sell holds `mark - price` below it and `(price - mark) / leverage`
+  above it; a buy holds nothing below it, and `price - mark` plus `(price - mark) / leverage`
+  above it. [`market.hold()`](collateral.md#delta-and-holds) leaves this out.
 - If your position differs from the snapshot's, what grew has used margin, and every change
   uses room under the limits. What shrank gives nothing back until the next snapshot.
 - Where `turns_around` is false, an order against your position only closes it. The venue
@@ -80,8 +81,8 @@ still has the balances from before it.
 1. **Fees.** They are not included. Where the venue sets the fee aside with the order, use
    less: at 20x, a fee of 0.05% takes 1% of what could be opened.
 2. **Your other orders that close the position**, resting or placed together with this one.
-   They use up what they close: leave that out of `position`, and take a new snapshot after
-   every fill. When they close all of it, `position` is 0 and the snapshot cannot tell that
+   They use up what they close: for an order against your position, leave that out of
+   `position`. Take a new snapshot after every fill. When they close all of it, `position` is 0 and the snapshot cannot tell that
    from having none, so it offers an order that opens. Where `turns_around` is false, send no
    order against your real position then.
 3. **Limits the venue does not publish.** `limits` is `None` there: unknown, not unlimited.
@@ -96,32 +97,37 @@ still has the balances from before it.
 
 ## Several orders from one snapshot
 
-On a fresh snapshot, keep the sum of the `hold` of your orders within the free collateral.
-They then fit in any order. To size the second one, take the `hold` of the first off
-`funding.free_collateral`, with `dataclasses.replace`:
+On a margin or perpetual market, with a fresh snapshot, keep the sum of the `hold` of your
+orders within the free collateral. They then fit in any order. **Size the orders that close
+first:** they are offered in full whatever is left for them. Then take what they hold off
+`funding.free_collateral`, with `dataclasses.replace`. For a long position:
 
 ```python
 from dataclasses import replace
 
-bid = margin.available_qty('buy', Decimal('3190'), position) / 2
-held = margin.hold(bid, Decimal('3190'), position).amount
+ask = margin.available_qty('sell', Decimal('3210'), position)  # closes
+held = margin.hold(-ask, Decimal('3210'), position).amount
 free = margin.funding.free_collateral - held
 rest = replace(margin, funding=replace(margin.funding, free_collateral=free))
-ask = rest.available_qty('sell', Decimal('3210'), position)
+bid = rest.available_qty('buy', Decimal('3190'), position)
 ```
 
-- Give each order the `position` less what the others close, so that together they close it
-  once.
+- Give an order against your position the `position` less what the others close, so that
+  together they close it once. One that adds to it takes the whole position.
 - Orders that open on the same side also share `limits`: take `max(price, mark)` times what
   the first one opens off that side.
 - If your position grew since the snapshot, `available_qty` counts the margin it used and
   `hold` does not. Take a new one before adding up.
 
-**Replacing an order.** Where resting orders hold margin, the snapshot still counts that of
-the order you replace, so it offers too little. To use that margin, cancel the order, wait
-until it is gone, and take a new snapshot with `ttl=None`. Keep what the replaced order closes
-in `position`. It can fill before its replacement arrives, so send one that must only close as
-reduce-only.
+## Replacing an order
+
+Where resting orders hold margin, the snapshot still counts that of the order you replace.
+
+- **To replace it at once,** size the new order from the snapshot: it offers too little, not too
+  much. Keep what the old order closes in `position`. The old one can fill first, so send a
+  new one that must only close as reduce-only.
+- **To use its margin,** cancel it, wait until it is gone, count its fills in your position,
+  and take a new snapshot with `ttl=None`.
 
 ## Coverage
 
@@ -194,9 +200,11 @@ Per venue:
    `rules().details`. A spot sell can be worth more, and so can a perpetual sell more than
    5% above the mark that closes a long.
 6. **RISEx:** it charges the largest loss beyond the mark among a side's orders on all of that
-   side. For several orders on one side, use the largest for each when you add up.
+   side. For several orders on one side, add `quantity × (largest loss - own loss)` to the
+   `hold` of each, and keep that sum within the free collateral.
 7. **dYdX:** the maximum leverage comes from the market list read before the snapshot. When
-   open interest fell since, the first snapshot can offer less than dYdX allows.
+   open interest fell since, the first snapshot can offer less than dYdX allows. As on Nado,
+   resting orders hold nothing: leave room for yours.
 
 ### Not supported
 

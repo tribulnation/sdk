@@ -53,8 +53,8 @@ class Margin(ABC):
       side: `'buy'` or `'sell'`.
       price: Order price, in quote units per base unit.
       position: Your signed position in the market, in base units. If other orders of
-        yours already rest to close part of it, leave that part out: they use it up. Keep in
-        what an order closes that this one replaces.
+        yours already rest to close part of it, and this one is against it too, leave that
+        part out: they use it up. Keep in what an order closes that this one replaces.
 
     Raises:
       ValueError: `price` is not positive.
@@ -70,8 +70,7 @@ class Margin(ABC):
     Args:
       qty: Signed order size in base units: positive buys, negative sells.
       price: Order price, in quote units per base unit.
-      position: Your signed position in the market, in base units, less what other orders
-        of yours close.
+      position: Your signed position in the market, in base units, as for `available_qty`.
     """
 
 
