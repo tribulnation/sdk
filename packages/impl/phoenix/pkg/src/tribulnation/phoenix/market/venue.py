@@ -36,7 +36,8 @@ class PhoenixMarket(Public, TradingVenue):
       address: The wallet that owns the account. The key's own by default, so it is
         required with a position authority's key.
       private_key: The key that signs orders: a position authority's, which can trade and
-        not withdraw, or the wallet's own.
+        not withdraw (turn off its swaps, or it can take the collateral), or the wallet's
+        own.
       rpc_url: URL of the Solana node that orders are sent through. Required with a key.
       priority_fee: SOL that each transaction pays to land sooner, unless its settings say
         otherwise.
