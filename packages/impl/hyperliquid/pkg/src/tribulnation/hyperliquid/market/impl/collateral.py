@@ -1,4 +1,4 @@
-from typing_extensions import Any
+from typing_extensions import Any, Collection
 from datetime import timedelta
 from decimal import Decimal
 import asyncio
@@ -13,30 +13,45 @@ from tribulnation.sdk.market import Balance, PerpCollateral, SpotBalances
 from tribulnation.sdk.core import ApiError
 
 from tribulnation.hyperliquid.core import wrap_exceptions
-from .mixin import PerpMixin, PerpMarketMixin, SpotMixin, SpotMarketMixin
+from .mixin import PerpMixin, PerpMarketMixin, Shared, SpotMixin, SpotMarketMixin
 
 
 def cross_collateral(
-  state: ClearinghouseState,
+  states: Collection[ClearinghouseState],
   *,
-  spot_equity: Decimal,
+  spot_total: Decimal,
   free_collateral: Decimal,
 ) -> PerpCollateral:
-  """The account-wide CROSS margin bucket (unified account).
+  """A collateral token's CROSS margin bucket (unified account).
 
   In unified mode the real equity backing perps is the spot collateral token
   balance, not `crossMarginSummary.accountValue` (which only reflects USDC
-  deposited into the perps engine). `free_collateral` is that balance minus its
-  `hold` (see `spot_collateral`), so `initial_margin = equity - free_collateral`
-  is the hold.
+  deposited into the perps engine). The cross positions of every dex on the token
+  share it, and the margin of isolated positions is in it but backs only them.
+  `free_collateral` is the balance minus its `hold` (see `spot_collateral`), so
+  `initial_margin = equity - free_collateral` is the hold without isolated margin.
+
+  Args:
+    states: The account's state on every dex whose collateral is the token.
+    spot_total: The token's spot `total`.
+    free_collateral: The token's spot `total - hold`.
+
+  References:
+    - [Unified account ratio](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes)
   """
-  ntl = Decimal(state['crossMarginSummary']['totalNtlPos'])
-  leverage = ntl / spot_equity if spot_equity > 0 else Decimal(0)
-  maintenance_margin = Decimal(state['crossMaintenanceMarginUsed'])
+  isolated_margin = ntl = maintenance_margin = Decimal(0)
+  for state in states:
+    ntl += Decimal(state['crossMarginSummary']['totalNtlPos'])
+    maintenance_margin += Decimal(state['crossMaintenanceMarginUsed'])
+    for entry in state['assetPositions']:
+      if entry['position']['leverage']['type'] == 'isolated':
+        isolated_margin += Decimal(entry['position']['marginUsed'])
+  equity = spot_total - isolated_margin
+  leverage = ntl / equity if equity > 0 else Decimal(0)
   return PerpCollateral(
-    equity=spot_equity,
+    equity=equity,
     free_collateral=free_collateral,
-    initial_margin=spot_equity - free_collateral,
+    initial_margin=equity - free_collateral,
     maintenance_margin=maintenance_margin,
     leverage=leverage,
     margin_mode='cross',
@@ -59,17 +74,15 @@ def isolated_collateral(
   `liquidationPx` can be null (e.g. tiny/flat residuals) whereas
   `positionValue` and `maxLeverage` are always present.
 
-  `equity = rawUsd + unrealizedPnl`: the isolated margin locked in the bucket
-  (`leverage.rawUsd`) plus the position's unrealized PnL. `free_collateral` is
-  the excess of equity over the margin actually in use (`marginUsed`), floored
-  at 0 so it never goes negative near liquidation.
+  `equity` is `marginUsed`, the bucket's whole value at the mark, unrealized PnL
+  included. (`leverage.rawUsd` is its cash leg, the value less the signed notional:
+  negative for a leveraged long.) `initial_margin` is `positionValue / leverage`, and
+  `free_collateral` the excess of equity over it, floored at 0.
   """
-  raw_usd = Decimal(leverage['rawUsd'])
-  upnl = Decimal(pos['unrealizedPnl'])
-  equity = raw_usd + upnl
-  margin_used = Decimal(pos['marginUsed'])
-  free_collateral = max(equity - margin_used, Decimal(0))
+  equity = Decimal(pos['marginUsed'])
   position_value = Decimal(pos['positionValue'])
+  initial_margin = position_value / leverage['value']
+  free_collateral = max(equity - initial_margin, Decimal(0))
   max_leverage = Decimal(pos['maxLeverage'])
   maintenance_margin = (
     position_value / (2 * max_leverage) if max_leverage > 0 else Decimal(0)
@@ -77,7 +90,7 @@ def isolated_collateral(
   return PerpCollateral(
     equity=equity,
     free_collateral=free_collateral,
-    initial_margin=margin_used,
+    initial_margin=initial_margin,
     maintenance_margin=maintenance_margin,
     leverage=Decimal(leverage['value']),
     margin_mode='isolated',
@@ -100,6 +113,23 @@ def spot_collateral(spot_state: Any, token_idx: int, /) -> tuple[Decimal, Decima
   return Decimal(0), Decimal(0)
 
 
+async def token_states(
+  shared: Shared, token: int, *, ttl: timedelta | None
+) -> list[ClearinghouseState]:
+  """The account's state on every perpetual dex whose collateral is `token`.
+
+  One small request per dex, shared by every market of the account.
+
+  Args:
+    token: The spot token index.
+    ttl: How old a shared answer may be; `None` asks afresh (see `SharedReads`).
+  """
+  dexs = [dex for dex, t in (await shared.dex_tokens()).items() if t == token]
+  return await asyncio.gather(
+    *(shared.clearinghouse_state(dex, ttl=ttl) for dex in dexs)
+  )
+
+
 async def _unified_cross_collateral(
   self: PerpMixin, *, ttl: timedelta | None
 ) -> PerpCollateral:
@@ -113,14 +143,14 @@ async def _unified_cross_collateral(
   _, perp_meta, _ = await self.shared.load_perp_meta_for_dex(dex_name)
   collateral_token_idx = perp_meta['collateralToken']
 
-  state, spot_state = await asyncio.gather(
-    self.shared.clearinghouse_state(dex_name, ttl=ttl),
+  states, spot_state = await asyncio.gather(
+    token_states(self.shared, collateral_token_idx, ttl=ttl),
     self.shared.spot_clearinghouse_state(ttl=ttl),
   )
 
-  spot_equity, free_collateral = spot_collateral(spot_state, collateral_token_idx)
+  spot_total, free_collateral = spot_collateral(spot_state, collateral_token_idx)
   return cross_collateral(
-    state, spot_equity=spot_equity, free_collateral=free_collateral
+    states, spot_total=spot_total, free_collateral=free_collateral
   )
 
 

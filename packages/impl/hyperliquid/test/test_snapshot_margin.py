@@ -7,7 +7,7 @@ and never adds `leverage.rawUsd`: isolated margin is an allocation out of that
 same balance, not a separate bucket to add on top.
 
 This is easy to get backwards. `market/impl/collateral.py` describes isolated
-margin as its own bucket (`rawUsd + unrealizedPnl`), which is true of the
+margin as its own bucket (the position's `marginUsed`), which is true of the
 per-position risk view but not of the account-level balance. Measured against a
 live account holding an isolated position, `spot - sum(unrealizedPnl)` stayed at
 `9027.73703382` across 2.5 minutes while unrealized PnL moved by ~21; excluding
