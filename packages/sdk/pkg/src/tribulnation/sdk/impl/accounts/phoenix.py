@@ -20,8 +20,8 @@ class Phoenix(VenueAccount):
   key in the environment."""
   private_key: str | None = field(default=None, repr=False)
   """The key that signs orders, in base58: a position authority's, which can trade and not
-  withdraw, or the wallet's own. Defaults to `PHOENIX_PRIVATE_KEY`. Without either the
-  account only reads. Not for a `public` one."""
+  withdraw (turn off its swaps, or it can take the collateral), or the wallet's own. Defaults
+  to `PHOENIX_PRIVATE_KEY`. Without either the account only reads. Not for a `public` one."""
   rpc_url: str | None = field(default=None, repr=False)
   """URL of a Solana node, which orders are sent through; defaults to `PHOENIX_RPC_URL`,
   unless `public`. Required with a key. A secret: it often carries one."""

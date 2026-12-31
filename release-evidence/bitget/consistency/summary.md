@@ -1,5 +1,5 @@
 # Local SDK evidence: bitget
 
-Run completed: 2026-12-28T19:14:08.002032+00:00
+Run completed: 2026-12-31T11:44:48.644720+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.

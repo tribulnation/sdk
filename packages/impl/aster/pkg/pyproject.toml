@@ -8,7 +8,7 @@ version = "0.21.0"
 description = "Tribulnation SDK implementation for Aster spot and perpetual markets."
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["tribulnation-sdk>=5.0.0,<6", "typed-aster>=0.8.1"]
 readme = {file = "README.md", content-type = "text/markdown"}
 

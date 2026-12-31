@@ -56,6 +56,8 @@ An order is a Solana transaction, signed here and sent through your own Solana n
 2. **A separate trading key**, which Phoenix calls the position authority: it trades for the
    wallet and cannot withdraw
    ([how to make one](https://tribulnation.com/typed/phoenix/how-to/trade-with-a-separate-key)).
+   Turn off its swaps when you make it: on many older accounts they are on, and with them the
+   key can take the collateral.
    It is `private_key`, in base58. The wallet's own key works too, but it can withdraw.
 3. **A Solana mainnet node.** Its URL is `rpc_url`, and often carries a key: keep it secret.
 4. **A little SOL** at the trading key's own address. It pays a fee for each transaction, a

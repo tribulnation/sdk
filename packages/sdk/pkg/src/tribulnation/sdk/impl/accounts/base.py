@@ -4,14 +4,9 @@ account bases and `load_accounts`. Release evidence treats it as shared."""
 from typing_extensions import Literal, TypedDict, TYPE_CHECKING
 from dataclasses import dataclass
 from pathlib import Path
-import sys
+import tomllib
 
 import pydantic
-
-if sys.version_info >= (3, 11):
-  import tomllib
-else:
-  import tomli as tomllib
 
 if TYPE_CHECKING:
   from . import Account

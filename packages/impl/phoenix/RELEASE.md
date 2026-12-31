@@ -10,8 +10,9 @@ First release. Requires SDK >=5.1.0,<6 and typed-phoenix >=0.1.0.
    machine. `typed-phoenix`, which builds them, has traded small SOL orders on mainnet. Start
    with small ones.
 3. Orders are Solana transactions: `LIMIT`, `POST_ONLY` and `MARKET`. Use a separate trading
-   key, which cannot withdraw, and send it a little SOL for the fees. `settings['phoenix']`
-   takes `reduce_only`, `valid_for` (about how long the order is valid: 10 seconds for
+   key, which cannot withdraw, and send it a little SOL for the fees. Turn off its swaps: on
+   many older accounts they are on, and with them the key can take the collateral.
+   `settings['phoenix']` takes `reduce_only`, `valid_for` (about how long the order is valid: 10 seconds for
    `MARKET` by default, no limit for the others) and `priority_fee` (SOL for each
    transaction, cancels included: 0.00001 by default).
 4. `place_order` waits until the transaction lands, for up to two minutes. `OrderRejected` is
