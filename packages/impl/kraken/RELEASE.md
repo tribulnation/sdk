@@ -1,6 +1,6 @@
 # tribulnation-kraken 0.14.0
 
-Requires SDK >=5.0.0,<6 and typed-kraken >=0.6.3 (unchanged).
+Requires SDK >=5.0.0,<6 and typed-kraken >=0.6.4 (was >=0.6.3).
 
 A minor release: `depth_stream(levels=1)` on Spot reads the best bid/offer feed
 ([ADR 0099](../../../dev-docs/adr/0099-one-level-streams-read-the-bbo-feed.md)).
@@ -15,6 +15,12 @@ Changed:
    was `None`. It is the time of the last change, so on a quiet pair the first book's can be old.
 
 On perpetuals, `levels=1` still trims the `book` feed, which is faster than their ticker.
+
+Fixed:
+
+1. **One Spot client streams the books of several markets**, and one market's book at several
+   depths. With typed-kraken 0.6.3 only one book could be open at a time: a second one failed
+   with `RuntimeError` (`Already subscribed to channel "book"`).
 
 # tribulnation-kraken 0.13.1
 
