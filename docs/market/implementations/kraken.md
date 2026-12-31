@@ -101,7 +101,8 @@ API key (`futures_api_key`/`futures_private_key`). One account can hold both.
   Archive files require separate ingestion; this method does not provide archive backfill.
 - Spot `depth_stream` subscribes at the smallest of Kraken's fixed book depths (10, 25, 100,
   500, 1000) holding `levels`, folds the channel's snapshot-then-updates into whole
-  books, and trims each to `levels`. Subscriptions are shared per symbol and depth.
+  books, cut to that depth after each update as Kraken requires, and trims each to `levels`.
+  Subscriptions are shared per symbol and depth.
 - Spot `depth_stream(levels=1)` reads the `ticker` channel instead, sent on subscribe and on
   every change of the best bid or offer. It is as fast as `book`, with fewer messages, and
   runs beside a deeper stream of the same pair.

@@ -97,13 +97,23 @@ async def best_books(messages: AsyncIterable[TickerMessage]) -> AsyncIterator[Bo
       )
 
 
-async def fold_books(messages: AsyncIterable[BookMessage]) -> AsyncIterator[Book]:
+async def fold_books(
+  messages: AsyncIterable[BookMessage], depth: BookDepth
+) -> AsyncIterator[Book]:
   """Fold the `book` channel's snapshot-then-updates pushes into whole books.
 
   The channel sends one full snapshot on subscribe and then only the changed
   levels, a zero quantity meaning the level was removed -- `Book.update`'s exact
-  contract. Each yielded book is `Book.frozen`, so a later push never mutates it;
-  `depth_stream` gives each subscriber its own copy.
+  contract. A level that better ones push out of the subscribed depth is not removed:
+  the client has to cut the book after each update. Each yielded book is `Book.frozen`,
+  so a later push never mutates it; `depth_stream` gives each subscriber its own copy.
+
+  Args:
+    messages: The channel's pushes.
+    depth: The subscribed depth.
+
+  References:
+    - [Book checksum guide](https://docs.kraken.com/api/docs/guides/spot-ws-book-v2/)
   """
   book = Book()
   async for message in messages:
@@ -113,6 +123,7 @@ async def fold_books(messages: AsyncIterable[BookMessage]) -> AsyncIterator[Book
         book = levels
       else:
         book.update(levels)
+        book = book.limit(depth)
       yield book.frozen()
 
 

@@ -211,7 +211,7 @@ class Shared(Calls):
           return context(best_books(ticker), ticker.unsubscribe)
         else:
           stream = await streams.book(symbol=[symbol], depth=depth)
-          return context(fold_books(stream), stream.unsubscribe)
+          return context(fold_books(stream, depth), stream.unsubscribe)
 
       self.depth_subscriptions[(symbol, depth)] = Subscription(subscribe)
     return self.depth_subscriptions[(symbol, depth)]
