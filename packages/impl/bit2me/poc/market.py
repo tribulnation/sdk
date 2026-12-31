@@ -157,7 +157,9 @@ async def open_orders(symbol: str) -> list[OrderState]:
   raw = await client.v1.trading.orders.list(status='open', symbol=symbol)
   out: list[OrderState] = []
   for o in raw:
-    qty = o.get('amount', Decimal(0))
+    size = o.get('orderAmount')
+    assert size is not None
+    qty = Decimal(str(size))
     filled = Decimal(str(o.get('filledAmount', 0)))
     sign = 1 if o.get('side') == 'buy' else -1
     price = o.get('price')

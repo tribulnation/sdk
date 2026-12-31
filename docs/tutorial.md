@@ -18,7 +18,7 @@ and run, and each one builds on the last.
 
 ## 1. Install
 
-You need Python 3.10 or newer. Make a folder, create a virtual environment and install
+You need Python 3.11 or newer. Make a folder, create a virtual environment and install
 the SDK with the Hyperliquid and Kraken extras:
 
 ```sh

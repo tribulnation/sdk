@@ -66,7 +66,8 @@ ALIAS = 'hl'
 """An account key that differs from the venue (`VENUE`) it is configured with."""
 ALIAS_MARKET_ID = f'{ALIAS}:perp:BTC-USD'
 TIMEOUT = timedelta(seconds=0.3)
-"""A client timeout short enough to wait for."""
+"""A client timeout short enough to wait for. Set it for the calls that outlast it only: on a
+busy machine any other call can take longer."""
 
 
 @dataclass
@@ -911,10 +912,12 @@ async def test_a_request_without_reply_raises_network_error(
     raise AssertionError
 
   monkeypatch.setattr(MockMarket, 'cancel_all_after', hang)
-  async with ProxySDK.at(gateway_url, timeout=TIMEOUT) as sdk:
+  async with ProxySDK.at(gateway_url) as sdk:
     market = await sdk.perp_market(MARKET_ID)
-    with pytest.raises(NetworkError, match='cancel_all_after.*outcome is unknown'):
-      await market.cancel_all_after(timedelta(seconds=30))
+    with monkeypatch.context() as patch:
+      patch.setattr(sdk._conn, 'timeout', TIMEOUT)
+      with pytest.raises(NetworkError, match='cancel_all_after.*outcome is unknown'):
+        await market.cancel_all_after(timedelta(seconds=30))
     assert (await sdk._conn.ctx).pending == {}
     assert await market.index() == Decimal('100')
   assert afters == [timedelta(seconds=30)]
@@ -941,8 +944,9 @@ async def test_confirm_is_added_to_the_timeout(
 
   monkeypatch.setattr(MockMarket, 'place_order', slow)
   order: Order = {'type': 'MARKET', 'qty': Decimal('1'), 'price': Decimal('100')}
-  async with ProxySDK.at(gateway_url, timeout=TIMEOUT) as sdk:
+  async with ProxySDK.at(gateway_url) as sdk:
     market = await sdk.perp_market(MARKET_ID)
+    monkeypatch.setattr(sdk._conn, 'timeout', TIMEOUT)
     with pytest.raises(NetworkError, match='place_order.*outcome is unknown'):
       await market.place_order(order)
     assert await market.place_order(order, confirm=timedelta(seconds=30))
@@ -951,13 +955,14 @@ async def test_confirm_is_added_to_the_timeout(
 
 @pytest.mark.asyncio
 async def test_an_open_stream_is_not_timed(
-  gateway_url: str, mock_state: MockState
+  gateway_url: str, mock_state: MockState, monkeypatch: pytest.MonkeyPatch
 ) -> None:
   """A stream quiet for longer than the timeout stays open."""
   mock_state.depth_stream_items = [book('100')]
   mock_state.depth_stream_wait = True
-  async with ProxySDK.at(gateway_url, timeout=TIMEOUT) as sdk:
+  async with ProxySDK.at(gateway_url) as sdk:
     market = await sdk.perp_market(MARKET_ID)
+    monkeypatch.setattr(sdk._conn, 'timeout', TIMEOUT)
     async with market.depth_stream() as stream:
       items = aiter(stream)
       assert await anext(items) == book('100')
