@@ -40,7 +40,7 @@ async def snapshot(*accounts: Row, **listed: Any) -> LeveragedMargin:
 async def test_a_flat_account():
   """1,000 free at 20x is more than the first tier takes, so its 100 units bind."""
   margin = await snapshot(holding('0'), openInterestCapBaseLots=10**9)
-  assert (margin.mark, margin.leverage, margin.position) == (101, 20, 0)
+  assert (margin.mark, margin.leverage, margin.counted_position) == (101, 20, 0)
   assert margin.funding.collateral_id == 'phoenix:perp'
   assert margin.available_qty('buy', D(101), D(0)) == 100
   assert margin.available_qty('sell', D(101), D(0)) == 100

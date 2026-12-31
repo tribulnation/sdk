@@ -5,14 +5,13 @@ from datetime import timedelta
 from decimal import Decimal
 import asyncio
 
-from typing_extensions import ClassVar, Sequence
+from typing_extensions import Sequence
 from typed_gate.futures.risk_limit_table import FuturesRiskLimitTier
 from typed_gate.futures.risk_limit_tiers import FuturesLimitRiskTiers
-from typed_gate.futures.schemas import Contract, FuturesOrder, Position
+from typed_gate.futures.schemas import Contract, Position
 from tribulnation.sdk.core import Error, LeverageNotSet
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
-  Collateral,
   PerpCollateral,
   PerpMarket,
   PerpPosition,
@@ -31,11 +30,6 @@ from .rules import contract_size
 @dataclass(frozen=True, kw_only=True)
 class GatePerpAccount(GateTradingMarket, PerpMarket):
   """What the futures account has on one contract."""
-
-  COMPOSES_MARGIN: ClassVar[bool] = True
-  # Gate's margin formula nets an order against the position, but a help page says that a
-  # position must be closed before the other side is opened.
-  MARGIN_TURNS_AROUND: ClassVar[bool] = False
 
   async def listed(self, *, ttl: timedelta | None) -> Contract:
     """The contract in Gate's lists, which every market shares.
@@ -195,7 +189,7 @@ class GatePerpAccount(GateTradingMarket, PerpMarket):
     contract, positions, orders, tiers = await asyncio.gather(
       self.listed(ttl=ttl),
       self.positions(ttl=ttl),
-      self.every_open_order(ttl=ttl),
+      self.cache.reads.read('open_orders', lambda: self.pending_orders(None), ttl=ttl),
       self.tiers(row.get('risk_limit_table')),
     )
     return account.remaining_position_limit(
@@ -206,53 +200,6 @@ class GatePerpAccount(GateTradingMarket, PerpMarket):
       orders=orders,
       value=self.size * contract['mark_price'],
     )
-
-  async def every_open_order(self, *, ttl: timedelta | None) -> Sequence[FuturesOrder]:
-    """The account's open orders on every contract."""
-    return await self.cache.reads.read(
-      'open_orders', lambda: self.pending_orders(None), ttl=ttl
-    )
-
-  async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
-    """What the cross pool has for new orders here (see `account.margin_funding`).
-
-    Raises:
-      NotSupported: The contract is in isolated margin, the account has trial funds that
-        the contract does not take, or the orders that close the position are larger than
-        it.
-      NotImplementedError: The futures account is unified, or not in one-way mode.
-      LeverageNotSet: Gate has none for this account yet.
-      MissingData: Gate leaves out a figure.
-    """
-    futures, row, contract, positions, orders = await asyncio.gather(
-      self.trading_account(ttl=ttl),
-      self.leverage_row(ttl=ttl),
-      self.listed(ttl=ttl),
-      self.positions(ttl=ttl),
-      self.every_open_order(ttl=ttl),
-    )
-    return account.margin_funding(
-      futures, row, contract=contract, positions=positions, orders=orders
-    )
-
-  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
-    """What the risk limit lets an order open (see `account.margin_limits`).
-
-    Raises:
-      MissingData: Gate leaves out a figure.
-    """
-    limits, contract, orders = await asyncio.gather(
-      self.remaining_position_limit(ttl=ttl),
-      self.listed(ttl=ttl),
-      self.every_open_order(ttl=ttl),
-    )
-    return account.margin_limits(
-      limits, contract=contract, orders=orders, size=self.size
-    )
-
-  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
-    """The contract's mark price."""
-    return (await self.listed(ttl=ttl))['mark_price']
 
   async def tiers(
     self, table: str | None

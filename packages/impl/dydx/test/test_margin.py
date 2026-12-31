@@ -148,7 +148,7 @@ async def test_figures_when_flat():
   margin = await Venue().market().margin()
   assert margin.funding.collateral_id == 'dydx:perp'
   assert (margin.funding.equity, margin.funding.free_collateral) == (1000, 1000)
-  assert (margin.leverage, margin.mark, margin.position) == (10, 100, 0)
+  assert (margin.leverage, margin.mark, margin.counted_position) == (10, 100, 0)
   assert margin.available_qty('buy', D(100), D(0)) == 100
   assert margin.available_qty('sell', D(100), D(0)) == 100
   assert margin.available_qty('buy', D(105), D(0)) == pytest.approx(D(1000) / D('15.5'))
@@ -167,6 +167,16 @@ async def test_the_chain_accepts_what_it_offers(size: str, side: Any, price: str
   signed = qty if side == 'buy' else -qty
   equity = venue.equity + signed * (100 - D(price))
   assert equity >= abs(D(size) + signed) * 100 / 10
+
+
+async def test_the_maintenance_ratio():
+  """At the current oracle price, not the cached one, and at the listed fraction however
+  high the open interest: 5 * 200 * 5% of 1000."""
+  venue = Venue(held={0: {ETH: '5'}})
+  eth = venue.market()
+  venue.markets[ETH].update(oraclePrice='200', openInterest=D(90_000))
+  margin = await eth.margin()
+  assert margin.maintenance_ratio == D('0.05')
 
 
 async def test_close_and_turn_around():
@@ -228,9 +238,9 @@ async def test_refuses_a_position_of_a_child_subaccount():
     await venue.market().margin()
   child = await venue.market(subaccount=128).margin()
   assert child.funding.collateral_id == 'dydx:perp.128'
-  assert child.position == -5
+  assert child.counted_position == -5
   venue.held = {0: {ETH: '5'}, 128: {BTC: '-5'}}
-  assert (await venue.market().margin()).position == 5
+  assert (await venue.market().margin()).counted_position == 5
 
 
 @pytest.mark.parametrize('isolated', [ETH, BTC])
@@ -241,7 +251,7 @@ async def test_refuses_an_isolated_market_beside_another(isolated: str):
   with pytest.raises(NotSupported, match='isolated market'):
     await venue.market().margin()
   venue.held = {0: {isolated: '1'}}
-  assert (await venue.market(isolated).margin()).position == 1
+  assert (await venue.market(isolated).margin()).counted_position == 1
 
 
 async def test_refuses_a_subaccount_below_its_initial_margin():

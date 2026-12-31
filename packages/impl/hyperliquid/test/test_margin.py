@@ -175,7 +175,7 @@ async def test_perp_figures():
   closes it, since the venue does not document how it margins one that turns around."""
   info = Info(positions={None: [position('ETH', '3'), position('BTC', '1')]})
   margin = await perp(shared(info)).margin()
-  assert (margin.position, margin.mark, margin.leverage) == (3, 100, 5)
+  assert (margin.counted_position, margin.mark, margin.leverage) == (3, 100, 5)
   assert (margin.funding.equity, margin.funding.free_collateral) == (600, 400)
   assert margin.funding.collateral_id == 'hyperliquid:spot:0'
   assert margin.maintenance_ratio == D('0.1')
@@ -229,13 +229,11 @@ def test_order_size_cap_never_rounds_up():
     (Info(), {'marginMode': 'strictIsolated'}),
     (Info(positions={None: [position('ETH', '1', mode='isolated')]}), {}),
     (Info(positions={None: [position('BTC', '1', mode='isolated')]}), {}),
-    (Info(positions={'xyz': [position('xyz:GOLD', '1')]}), {}),
+    (Info(positions={'xyz': [position('xyz:GOLD', '1', mode='isolated')]}), {}),
   ],
 )
-async def test_perp_refuses_isolated_margin_and_other_dexes(
-  info: Info, asset: dict[str, Any]
-):
-  """Isolated settings, markets and positions, and a position on another USDC dex."""
+async def test_perp_refuses_isolated_margin(info: Info, asset: dict[str, Any]):
+  """Isolated settings and markets, and isolated positions anywhere in the USDC pool."""
   with pytest.raises(NotSupported):
     await perp(shared(info), **asset).margin()
 
@@ -254,6 +252,14 @@ async def test_perp_refuses_other_account_modes(mode: str):
   """`collateral()` refuses every mode but the unified one."""
   with pytest.raises(ApiError, match='Only unified'):
     await perp(shared(Info(mode=mode))).margin()
+
+
+async def test_the_ratio_counts_every_dex_of_the_pool():
+  """60 of maintenance on each of two USDC dexes, over 600 of equity."""
+  info = Info(
+    positions={None: [position('ETH', '1')], 'xyz': [position('xyz:GOLD', '1')]}
+  )
+  assert (await perp(shared(info)).margin()).maintenance_ratio == D('0.2')
 
 
 async def test_other_tokens_dexes_do_not_matter():

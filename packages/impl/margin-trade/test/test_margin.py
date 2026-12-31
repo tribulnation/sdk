@@ -146,7 +146,7 @@ async def test_perp_figures(monkeypatch: pytest.MonkeyPatch):
   closes it, since the venue does not document how it margins one that turns around."""
   shared = account(Info([position('BTC', '3'), position('ETH', '1')]), monkeypatch)
   margin = await (await PerpExchange(shared=shared).market('BTC')).margin()
-  assert (margin.position, margin.mark, margin.leverage) == (3, 100, 5)
+  assert (margin.counted_position, margin.mark, margin.leverage) == (3, 100, 5)
   assert (margin.funding.equity, margin.funding.free_collateral) == (1000, 400)
   assert margin.funding.collateral_id == 'margin-trade-testnet:perp'
   assert margin.maintenance_ratio == D('0.1')

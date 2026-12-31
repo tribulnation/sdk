@@ -131,7 +131,7 @@ async def test_figures_when_flat():
   margin = await market.margin()
   assert margin.funding.collateral_id == 'extended:perp'
   assert (margin.funding.equity, margin.funding.free_collateral) == (1100, 1000)
-  assert (margin.leverage, margin.mark, margin.position) == (10, 100, 0)
+  assert (margin.leverage, margin.mark, margin.counted_position) == (10, 100, 0)
   assert margin.maintenance_ratio == D('0.05')
   assert margin.available_qty('buy', D(100), D(0)) == 100
   assert margin.available_qty('sell', D(100), D(0)) == 100

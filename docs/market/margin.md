@@ -92,7 +92,88 @@ A venue supports `margin()` where its account reads were checked to give a sound
 Elsewhere it raises `NotSupported`: it does not guess. A venue package older than its
 support raises it too.
 
-No venue supports it yet.
+Requests are per snapshot: for one market, then for N markets of one account under one `ttl`.
+With `ttl=None`, every snapshot sends those of one market. Listings that a venue reuses are
+extra.
+
+Every supported row was checked against the venue's documentation and with simulated answers,
+the perpetual ones also with a simulation of the venue's margin rules where it publishes them.
+**None was checked with orders on a live account.**
+
+### Spot
+
+| Venue | Account | Refused | Requests: 1, N |
+| --- | --- | --- | --- |
+| Aster | Spot wallet | Testnet | 1, 1 |
+| Backpack | Unified | | 3, 3 |
+| BingX | Spot wallet | | 1, 1 |
+| Bitget | Unified | Futures positions, margin in use, debts, or a bonus in either coin | 1, 1 |
+| Bitget | Classic | Part of a coin restricted for copy trading | 1, 1 |
+| Gate | Classic | Pairs paid in several currencies | 1, 1; +1 a minute |
+| GRVT | Spot wallet | | 2, 2 |
+| Hyperliquid | All but portfolio margin | An open perpetual position backed by either token, unless the two wallets are separate | 1 + D, 1 + D; +2 a minute |
+| KuCoin | Classic | | 1, 1 |
+| KuCoin | Unified | Debts, margin in use or futures positions | 3, 3 |
+| Lighter | Unified | Any open order; coins other than USDC that back perpetuals | 1, 1; +1 a minute |
+| margin.trade | Spot wallet | | 1, 1 |
+| Nado | Unified | A short perpetual position | 1, 1 |
+| OKX | Spot and futures modes | Automatic borrowing, debts, a trading bonus or copy trading in either currency | 1, 1; +1 every 5 minutes |
+| Pacifica | Unified | Margin in use or a loan while spot assets count as collateral | 2, 2 |
+
+D is the number of Hyperliquid dexes whose collateral is one of the pair's tokens.
+
+### Perpetuals
+
+All are for cross margin. An isolated position or setting is refused.
+
+| Venue | Refused | Turns around | Requests: 1, N | Limits older than `as_of` |
+| --- | --- | --- | --- | --- |
+| dYdX | A child subaccount with a position in the parent's market; below initial margin; markets not active | yes | 4, 4 | no |
+| Extended | A negative available balance; margin ratio above 66%; markets not active; a position larger than one order may be | yes | 5, 5 | no |
+| Hyperliquid | Accounts that are not unified | no | 3 + D, 2 + N + D; +2 a minute | Leverage tiers: read once per client |
+| Lighter | Any open order; collateral other than USDC; below initial margin; a position larger than one order may be | yes | 2, 2; +1 a minute | Largest order: up to 1 minute |
+| margin.trade | Any open perpetual order; leverage above any tier's maximum | no | 3, 2 + N | None published |
+| Nado | Any spot asset but USDT0; markets that only take isolated orders | no | 4, 4; +1 per position | The cap itself: read once per client |
+| OKX (USDT swaps) | Other modes than futures with net positions; copy trading; markets with an open-interest cap | yes | 6, 5 + N; +1 every 5 minutes | Leverage tiers: up to 1 hour |
+| Ondo Perps | Free margin below what the position takes; markets at their open-interest cap | no | 5 or 6, 5 or 6 | Largest position and brackets: up to 1 hour |
+| Phoenix | Accounts that may not add risk; markets that only take isolated positions | yes | 2, 2; +1 a minute | First leverage tier: up to 1 minute |
+| RISEx | Any open order; leverage above the market's maximum | no | 5, 4 + N | no |
+
+D is the number of Hyperliquid dexes with the market's collateral token.
+
+Per venue:
+
+1. **Nado:** resting orders hold nothing, so `funding` still counts what they will use: leave
+   room for yours. While you hold a position, a snapshot also fails with `ApiError` until
+   Nado's archive has your last fill.
+2. **Ondo Perps:** a position limit set for one account alone is not read.
+3. **Phoenix:** nothing opens on a side where an order of yours rests, nor beyond the first
+   leverage tier.
+4. **OKX:** the value of one order also has a maximum, `maxLmtAmt` in `rules().details`.
+
+### Not supported
+
+| Venue | Kind | Why |
+| --- | --- | --- |
+| Aster | Perpetuals | It does not document how resting orders count towards the position limit, nor what an order that turns around holds. Its limit is also read only every 15 minutes |
+| Backpack | Perpetuals | Its position read does not say whether a position is isolated |
+| BingX | Perpetuals | It does not say in which currency some contracts are priced, nor what its limits count |
+| Bitget | Perpetuals, margin | It names safety ratios in its margin formula without publishing them, and its reads leave out a funding reserve |
+| Bitstamp | Spot | It does not document whether the available balance falls when a perpetual uses it as collateral |
+| Bybit | Spot, perpetuals | The free balance read ignores debts; the pool's collateral ID, risk limits and order fees are not read |
+| edgeX | Perpetuals | It does not document how a new order is margined |
+| EVEDEX | Perpetuals | The leverage that applies to the next order cannot be told with certainty |
+| Gate | Perpetuals | Its documentation is not consistent on what the available figures count |
+| GMX, gTrade | Perpetuals | Each position or trade has a collateral of its own |
+| GRVT | Perpetuals | Its risk brackets and the account's margin mode are not read |
+| Kraken | Spot, perpetuals | A Unified Wallet, where balances also back futures, cannot be detected; margin schedules are not read beyond the first tier |
+| KuCoin | Perpetuals | Its largest order follows a risk curve that is not read; a unified pool is in USD, without a rate to the quote |
+| OKX | X-Perps | It does not document which balances margin them |
+| Pacifica | Perpetuals | It does not say whether an order that closes a position needs free margin |
+| Binance, Bit2Me, Coinbase, Deribit, MEXC | All | The SDK does not read the balances or positions it needs there |
+| Bitstamp | Perpetuals | Public data only |
+
+Isolated margin is not supported on any venue, nor is portfolio margin.
 
 <!-- next -->
 

@@ -179,7 +179,7 @@ async def test_a_flat_swap(swap: PerpMarket, account: Account):
   assert margin.available_qty('buy', D(40000), D(0)) == D('1.2')
   assert margin.available_qty('buy', D(55000), D(0)) == D(6000) / (5500 + 5000)
   assert margin.funding.collateral_id == 'okx:spot:USDT'
-  assert (margin.leverage, margin.mark, margin.position) == (10, 50000, 0)
+  assert (margin.leverage, margin.mark, margin.counted_position) == (10, 50000, 0)
 
 
 async def test_a_swap_with_a_position(swap: PerpMarket, account: Account):
@@ -189,7 +189,7 @@ async def test_a_swap_with_a_position(swap: PerpMarket, account: Account):
     {**position(ID, 50, 10), 'avgPx': D(50000), 'nonSettleAvgPx': ''}
   )
   margin = await swap.margin()
-  assert margin.position == D('0.5')
+  assert margin.counted_position == D('0.5')
   assert margin.available_qty('buy', D(50000), D('0.5')) == D('0.2')
   assert margin.available_qty('sell', D(50000), D('0.5')) == D('0.7')
   assert margin.hold(D('-0.5'), D(50000), D('0.5')).amount == 0

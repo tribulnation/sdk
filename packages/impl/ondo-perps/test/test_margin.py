@@ -92,7 +92,7 @@ async def snapshot(venue: OndoPerpsMarket) -> LeveragedMargin:
 async def test_a_flat_account(venue: OndoPerpsMarket, account: Fake):
   """1,000 free at 5x opens 50 at a mark of 100, on both sides."""
   margin = await snapshot(venue)
-  assert (margin.mark, margin.leverage, margin.position) == (100, 5, 0)
+  assert (margin.mark, margin.leverage, margin.counted_position) == (100, 5, 0)
   assert margin.funding.collateral_id == 'ondo-perps:perp'
   assert margin.available_qty('buy', D(100), D(0)) == 50
   assert margin.available_qty('sell', D(100), D(0)) == 50

@@ -49,6 +49,7 @@ from .impl import (
   perp_leverage,
   perp_margin_funding,
   perp_margin_mark,
+  perp_margin_ratio,
   set_perp_leverage,
   perp_available_notional,
   perp_remaining_position_limit,
@@ -178,6 +179,10 @@ class PerpMarket(PerpMarketMixin, _PerpMarket):
   async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
     """The unified pool, for the accounts `margin()` accepts; see `perp_margin_funding`."""
     return await perp_margin_funding(self, ttl=ttl)
+
+  async def margin_maintenance_ratio(self, *, ttl: timedelta | None) -> Decimal:
+    """That of the pool over every dex that shares it; see `perp_margin_ratio`."""
+    return await perp_margin_ratio(self, ttl=ttl)
 
   async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
     """The mark price of `activeAssetData`, which `leverage()` reads too."""

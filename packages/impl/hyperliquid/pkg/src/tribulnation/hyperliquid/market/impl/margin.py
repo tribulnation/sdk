@@ -12,7 +12,7 @@ from tribulnation.sdk.core import NotSupported
 from tribulnation.sdk.market import Collateral, SpotBalances
 
 from tribulnation.hyperliquid.core import wrap_exceptions
-from .collateral import perp_market_collateral, spot_market_balances
+from .collateral import perp_market_collateral, spot_collateral, spot_market_balances
 from .leverage import cross_allowed, perp_leverage
 from .mixin import PerpMarketMixin, Shared, SpotMarketMixin
 from .perps_position import parse_position
@@ -70,13 +70,8 @@ async def perp_margin_funding(
 ) -> Collateral:
   """The unified pool, its free part capped by the venue's own largest order.
 
-  `perp_market_collateral` counts the maintenance margin of this dex only, and all of the
-  token's balance as equity. Its ratio is the pool's only while no other dex of the token
-  has a position and no margin is isolated, so other accounts are refused.
-
   Raises:
-    NotSupported: The market or a position of the pool is isolated, or another dex with
-      the same collateral has a position.
+    NotSupported: The market or a position of the pool is isolated.
     ApiError: The account is not unified.
   """
   token = self.collateral_meta['index']
@@ -97,17 +92,16 @@ async def perp_margin_funding(
     raise NotSupported(
       f'A Hyperliquid margin snapshot needs cross margin on the market: {self.asset_name}'
     )
-  own = states.pop(self.dex_name, None)
+  own = states.get(self.dex_name)
   if own is None:
     raise NotSupported(f'Hyperliquid does not list the dex of {self.asset_name}')
-  if any(p['position']['leverage']['type'] != 'cross' for p in own['assetPositions']):
+  if any(
+    p['position']['leverage']['type'] != 'cross'
+    for state in states.values()
+    for p in state['assetPositions']
+  ):
     raise NotSupported(
       'A Hyperliquid margin snapshot does not support isolated positions'
-    )
-  if any(state['assetPositions'] for state in states.values()):
-    raise NotSupported(
-      'A Hyperliquid margin snapshot does not support positions on several dexes '
-      'with the same collateral'
     )
   cap = order_size_cap(
     data['maxTradeSzs'],
@@ -116,6 +110,28 @@ async def perp_margin_funding(
     leverage=leverage,
   )
   return replace(collateral, free_collateral=min(collateral.free_collateral, cap))
+
+
+@wrap_exceptions
+async def perp_margin_ratio(self: PerpMarketMixin, *, ttl: timedelta | None) -> Decimal:
+  """The maintenance ratio of the token's pool, over every dex that shares it.
+
+  `perp_market_collateral` counts the maintenance margin of the market's dex only.
+  `perp_margin_funding` refuses isolated margin, which would not be part of the equity.
+
+  References:
+    - [Account abstraction modes](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes)
+  """
+  token = self.collateral_meta['index']
+  spot, states = await asyncio.gather(
+    self.shared.spot_clearinghouse_state(ttl=ttl),
+    token_states(self.shared, {token}, ttl=ttl),
+  )
+  equity, _ = spot_collateral(spot, token)
+  maintenance = sum(
+    (Decimal(s['crossMaintenanceMarginUsed']) for s in states.values()), Decimal(0)
+  )
+  return maintenance / equity if equity > 0 else Decimal('Infinity')
 
 
 @wrap_exceptions

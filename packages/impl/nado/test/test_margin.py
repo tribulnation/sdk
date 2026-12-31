@@ -123,7 +123,7 @@ async def test_opening_a_perpetual(shared: Shared, fake: Any):
   """The initial health at 10x over the oracle price, plus what a price beyond it loses."""
   serve(fake)
   margin = await perp(shared).margin()
-  assert (margin.mark, margin.leverage, margin.position) == (100, 10, 0)
+  assert (margin.mark, margin.leverage, margin.counted_position) == (100, 10, 0)
   assert margin.available_qty('buy', D(100), D(0)) == 10
   assert margin.available_qty('sell', D(100), D(0)) == 10
   assert margin.available_qty('buy', D(50), D(0)) == 10
@@ -138,7 +138,7 @@ async def test_closing_and_turning_around(shared: Shared, fake: Any):
   so none does, whatever the health."""
   serve(fake, btc='3')
   margin = await perp(shared).margin()
-  assert margin.position == 3
+  assert margin.counted_position == 3
   assert margin.available_qty('sell', D(100), D(3)) == 3
   assert margin.available_qty('sell', D(100), D(4)) == 4
   assert margin.available_qty('buy', D(100), D(3)) == 10

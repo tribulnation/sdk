@@ -6,19 +6,13 @@ from typing_extensions import Literal, Mapping, Sequence
 from typed_gate.futures.fee import FuturesFee
 from typed_gate.futures.risk_limit_table import FuturesRiskLimitTier
 from typed_gate.futures.risk_limit_tiers import FuturesLimitRiskTiers
-from typed_gate.futures.schemas import (
-  Contract,
-  FuturesAccount,
-  FuturesOrder,
-  Position,
-)
+from typed_gate.futures.schemas import FuturesAccount, FuturesOrder, Position
 from typed_gate.spot.accounts import SpotAccount
 from typed_gate.spot.batch_fee import SpotFee
 from typed_gate.account.unified.mode import UnifiedModeSet
-from tribulnation.sdk.core import ApiError, MissingData, NotSupported
+from tribulnation.sdk.core import ApiError, MissingData
 from tribulnation.sdk.market import (
   Balance,
-  Collateral,
   Fees,
   PerpCollateral,
   PerpPosition,
@@ -30,8 +24,6 @@ from tribulnation.gate.core import present
 ZERO = Decimal(0)
 FUTURES = 'the futures account'
 """How errors name the account, which has no market ID."""
-LIQUIDATION_FEE = Decimal('0.00075')
-"""What Gate's margin holds of a value for a liquidation's fee, on top of `1 / leverage`."""
 MARGIN_MODES: Mapping[int, str] = {
   1: 'multi-currency margin',
   2: 'portfolio margin',
@@ -275,150 +267,16 @@ def remaining_position_limit(
     default=ZERO,
   )
   net = sum((contracts for _, contracts in held(positions, contract)), ZERO)
-  bought = max(net, ZERO) + resting(orders, contract, 1)
-  sold = max(-net, ZERO) + resting(orders, contract, -1)
+  resting = [
+    (
+      present(order.get('size'), contract, 'size'),
+      abs(present(order.get('left'), contract, 'left')),
+    )
+    for order in orders
+    if order.get('contract') == contract
+  ]
+  bought = max(net, ZERO) + sum((left for size, left in resting if size > 0), ZERO)
+  sold = max(-net, ZERO) + sum((left for size, left in resting if size < 0), ZERO)
   return RemainingPositionLimit(
     long=max(largest - bought * value, ZERO), short=max(largest - sold * value, ZERO)
   )
-
-
-def resting(
-  orders: Sequence[FuturesOrder], contract: str, side: Decimal | int
-) -> Decimal:
-  """How many contracts the open orders of one side still have to fill.
-
-  Args:
-    side: Positive for the buys, negative for the sells.
-
-  Raises:
-    MissingData: Gate leaves out a size.
-  """
-  return sum(
-    (
-      abs(present(order.get('left'), contract, 'left'))
-      for order in orders
-      if order.get('contract') == contract
-      and present(order.get('size'), contract, 'size') * side > 0
-    ),
-    ZERO,
-  )
-
-
-def margin_funding(
-  account: FuturesAccount,
-  row: Position,
-  *,
-  contract: Contract,
-  positions: Sequence[Position],
-  orders: Sequence[FuturesOrder],
-) -> Collateral:
-  """What the cross pool has for new orders on a contract, never more than Gate allows.
-
-  Gate does not say whether `cross_available` counts open orders, nor whether
-  `cross_margin_balance` has the unrealized profit or loss. Its profits cannot be used as
-  margin for other positions. So this is the lowest of what is available and of the balance
-  less the margins and the larger of the profits and the losses: a profit does not make up
-  for another position's loss. It leaves room for the liquidation fee, which Gate's margin
-  includes.
-
-  Args:
-    row: The contract's position and leverage.
-    positions: The account's positions.
-    orders: The account's open orders.
-
-  Raises:
-    NotSupported: The contract is in isolated margin, the account has trial funds that the
-      contract does not take, or the orders that close the position are larger than it.
-    MissingData: Gate leaves out a figure.
-
-  References:
-    - [Initial margin](https://www.gate.com/help/futures/perpetual/22148/calculation-of-initial-margin)
-    - [Unrealized profit](https://www.gate.com/help/futures/perpetual/16697)
-  """
-  name = contract['name']
-  if margin_mode(row, name) == 'isolated':
-    raise NotSupported(
-      f'Gate margin snapshots are not supported in isolated margin: {name}'
-    )
-  if present(account.get('bonus'), FUTURES, 'bonus') and not contract['enable_bonus']:
-    raise NotSupported(
-      f'Gate margin snapshots are not supported with trial funds, which {name} does not '
-      'take: Gate does not say whether they count as available'
-    )
-  net = sum((contracts for _, contracts in held(positions, name)), ZERO)
-  if net != 0 and resting(orders, name, -net) > abs(net):
-    raise NotSupported(
-      f'Gate margin snapshots are not supported on {name} while the open orders that '
-      'close the position are larger than it: they also hold margin'
-    )
-
-  def figure(
-    field: Literal[
-      'available',
-      'cross_available',
-      'cross_margin_balance',
-      'cross_unrealised_pnl',
-      'cross_initial_margin',
-      'cross_order_margin',
-    ],
-  ) -> Decimal:
-    """One of the account's figures."""
-    return present(account.get(field), FUTURES, field)
-
-  results = [
-    present(position.get('unrealised_pnl'), FUTURES, 'unrealised_pnl')
-    for position in positions
-    if present(position.get('size'), FUTURES, 'size') != 0
-    and margin_mode(position, FUTURES) == 'cross'
-  ]
-  profits = sum((result for result in results if result > 0), ZERO)
-  losses = -sum((result for result in results if result < 0), ZERO)
-  equity = figure('cross_margin_balance')
-  free = min(
-    figure('available'),
-    figure('cross_available'),
-    equity
-    - max(abs(figure('cross_unrealised_pnl')), profits, losses)
-    - figure('cross_initial_margin')
-    - figure('cross_order_margin'),
-  )
-  return Collateral(
-    equity=equity,
-    free_collateral=max(free, ZERO) / (1 + LIQUIDATION_FEE * lever(row, name)),
-  )
-
-
-def margin_limits(
-  limits: RemainingPositionLimit,
-  *,
-  contract: Contract,
-  orders: Sequence[FuturesOrder],
-  size: Decimal,
-) -> RemainingPositionLimit:
-  """`remaining_position_limit` with the open orders at their own price where it is above the
-  mark: Gate does not say at which one they count.
-
-  Args:
-    orders: The account's open orders.
-    size: Base units per contract.
-
-  Raises:
-    MissingData: Gate leaves out a size or a price.
-  """
-  name, mark = contract['name'], contract['mark_price']
-
-  def left(limit: Decimal | None, side: Literal[1, -1]) -> Decimal | None:
-    """What is left on one side."""
-    if limit is not None:
-      above = sum(
-        (
-          resting([order], name, side)
-          * max(present(order.get('price'), name, 'price') - mark, ZERO)
-          for order in orders
-          if order.get('contract') == name
-        ),
-        ZERO,
-      )
-      return max(limit - above * size, ZERO)
-
-  return RemainingPositionLimit(long=left(limits.long, 1), short=left(limits.short, -1))
