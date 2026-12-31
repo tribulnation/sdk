@@ -2904,11 +2904,15 @@
         "funding": {
           "$ref": "#/$defs/Funds"
         },
+        "rate": {
+          "type": "string",
+          "format": "decimal"
+        },
         "leverage": {
           "type": "string",
           "format": "decimal"
         },
-        "position": {
+        "counted_position": {
           "type": "string",
           "format": "decimal"
         },
@@ -2930,8 +2934,9 @@
       "required": [
         "as_of",
         "funding",
+        "rate",
         "leverage",
-        "position",
+        "counted_position",
         "limits",
         "mark",
         "turns_around",
