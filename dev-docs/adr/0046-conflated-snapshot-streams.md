@@ -53,7 +53,8 @@ it replaced as `skipped`.
    frame received, and skipped frames cost only their receive (Binance and Aster route
    raw frames; Hyperliquid still decodes to route but skips validation and conversion).
 2. Binance depth streams now honour the latest-only default; other `queue_size` or
-   `overflow` values keep delivering every frame, unbounded, as before.
+   `overflow` values keep delivering every frame. (Unbounded at first; since Binance
+   0.12.0 its readers share one upstream per symbol and feed, with bounded queues.)
 3. A non-latest-only subscriber joining a conflated feed causes a brief resubscribe of
    that feed for its other subscribers.
 4. The venue packages need the SDK release that adds `latest_only`, `Skipping` and

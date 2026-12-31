@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse, latest_only
+from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.util import epoch_time
 from tribulnation.sdk.market import (
   PerpMarket as _PerpMarket,
@@ -33,6 +33,7 @@ from tribulnation.sdk.market import (
   Trade,
 )
 
+from typed_core.util import StreamManager
 from typed_binance.core import timestamp_millis
 from typed_binance.schemas import MarkPriceInfo
 from typed_binance.usdm_futures.public_streams.book_ticker import BookTickerEvent
@@ -44,6 +45,7 @@ from .impl import (
   not_implemented,
   futures_permission_error,
   bbo_side,
+  shared_books,
 )
 
 REST_DEPTH_LEVELS: tuple[Literal[5, 10, 20, 50, 100, 500, 1000], ...] = (
@@ -85,6 +87,15 @@ def parse_bbo(event: BookTickerEvent) -> Book:
   return Book(
     bids=bbo_side(event['b'], event['B']),
     asks=bbo_side(event['a'], event['A']),
+    time=epoch_time(event['T'], timestamp_millis),
+  )
+
+
+def parse_depth(event: PartialDepthEvent) -> Book:
+  """Convert a partial-depth push, a full snapshot, into a book."""
+  return Book(
+    bids=[Book.Entry(price, qty) for price, qty in event['b']],
+    asks=[Book.Entry(price, qty) for price, qty in event['a']],
     time=epoch_time(event['T'], timestamp_millis),
   )
 
@@ -146,35 +157,33 @@ class PerpMarket(SharedMixin, _PerpMarket):
     other `levels` reads partial depth, every 100 ms. Books of both are timed by the
     transaction time `T`.
 
-    Each call opens its own independent subscription rather than fanning out a shared
-    one. With the default `queue_size=1, overflow='latest'` it keeps only the newest
-    snapshot (typed `keep_latest`): a frame replaced before it is read is never decoded
-    nor converted, and is counted in the yielded stream's `skipped`. Any other
-    `queue_size`/`overflow` delivers every snapshot, unbounded.
+    Readers of one symbol and feed share a single upstream subscription. While each keeps
+    only the newest book (the default `queue_size=1, overflow='latest'`), so does the
+    upstream: a frame replaced before it is read is never decoded nor converted. The
+    yielded stream's `skipped` counts the books this reader never saw.
     """
 
-    def to_book(event: PartialDepthEvent) -> Book:
-      """The pushed snapshot, trimmed from the stream's 5/10/20 tier to `levels`."""
-      book = Book(
-        bids=[Book.Entry(price, qty) for price, qty in event['b']],
-        asks=[Book.Entry(price, qty) for price, qty in event['a']],
-        time=epoch_time(event['T'], timestamp_millis),
-      )
-      return book if levels is None else book.limit(levels)
+    tier = 1 if levels == 1 else stream_levels(levels)
 
-    streams = self.client.usdm_futures.public_streams
-    keep_latest = latest_only(queue_size, overflow)
-    if levels == 1:
-      return streams.book_ticker(self.symbol.lower(), keep_latest=keep_latest).map(
-        parse_bbo
-      )
-    else:
-      return streams.partial_depth(
-        self.symbol.lower(),
-        levels=stream_levels(levels),
-        speed=DEFAULT_STREAM_SPEED,
-        keep_latest=keep_latest,
-      ).map(to_book)
+    def feed(*, keep_latest: bool) -> StreamManager[Book]:
+      """Open the feed of `tier` levels."""
+      streams = self.client.usdm_futures.public_streams
+      symbol = self.symbol.lower()
+      if tier == 1:
+        return streams.book_ticker(symbol, keep_latest=keep_latest).map(parse_bbo)
+      else:
+        return streams.partial_depth(
+          symbol, levels=tier, speed=DEFAULT_STREAM_SPEED, keep_latest=keep_latest
+        ).map(parse_depth)
+
+    return shared_books(
+      self.shared,
+      (self.exchange_id, self.symbol, tier),
+      feed,
+      levels=levels,
+      queue_size=queue_size,
+      overflow=overflow,
+    )
 
   @wrap_exceptions
   async def index(self, *, settings: Settings = {}) -> Decimal:

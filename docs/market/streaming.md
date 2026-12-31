@@ -211,10 +211,6 @@ Where `levels=1` only trims the depth feed, the second feed adds nothing and cos
   `age` leaves out the network delay: Bybit, Binance spot, dYdX, MEXC and Bitget, among others.
   If one of several feeds sends none, all are ordered by arrival, and a feed that lags can
   replace a newer one.
-- **On Binance, one connection takes each feed once.** A `depth_stream` and an
-  `estimated_depth_stream` of the same market, or two of either, need separate SDK objects:
-  the second raises `RuntimeError` when both read the same feed. Through a gateway they share
-  its connection whatever you do, and the error arrives as a plain `Exception`.
 - **Quantities can be late**: a level may still include an order just cancelled or filled,
   yours included.
 

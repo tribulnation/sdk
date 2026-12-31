@@ -6,6 +6,7 @@ from .mixin import (
   futures_permission_error,
   bbo_side,
 )
+from .depth import shared_books
 
 __all__ = [
   'Shared',
@@ -13,5 +14,6 @@ __all__ = [
   'bbo_side',
   'futures_permission_error',
   'not_implemented',
+  'shared_books',
   'wrap_exceptions',
 ]
