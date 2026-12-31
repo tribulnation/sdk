@@ -1,7 +1,20 @@
 from decimal import Decimal
 
+from typing_extensions import Mapping
 from tribulnation.sdk.core import ApiError
-from typed_dydx.indexer.schemas import PerpetualMarket
+from typed_dydx.indexer.schemas import PerpetualMarket, Subaccount
+
+
+def oracle_price(market: PerpetualMarket) -> Decimal:
+  """The price the chain margins positions at.
+
+  Raises:
+    ApiError: The indexer has none for the market.
+  """
+  price = market.get('oraclePrice')
+  if price is None:
+    raise ApiError(f'Oracle price unavailable for {market["ticker"]}')
+  return Decimal(price)
 
 
 def effective_imf(market: PerpetualMarket):
@@ -9,10 +22,7 @@ def effective_imf(market: PerpetualMarket):
 
   See the [docs](https://docs.dydx.xyz/concepts/trading/margin#margining) for details
   """
-  price = market.get('oraclePrice')
-  if price is None:
-    raise ApiError('Oracle price unavailable')
-  open_notional = market['openInterest'] * Decimal(price)
+  open_notional = market['openInterest'] * oracle_price(market)
   open_notional_lower_cap = market.get('openInterestLowerCap')
   open_notional_upper_cap = market.get('openInterestUpperCap')
   base_IMF = market['initialMarginFraction']
@@ -85,6 +95,27 @@ def account_imf(market: PerpetualMarket, custom_imf_ppm: int | None) -> Decimal:
 def account_leverage(market: PerpetualMarket, custom_imf_ppm: int | None) -> Decimal:
   """The subaccount's leverage on a market: the inverse of its `account_imf`."""
   return inverse(account_imf(market, custom_imf_ppm))
+
+
+def free_collateral(
+  account: Subaccount,
+  markets: Mapping[str, PerpetualMarket],
+  custom_imfs: Mapping[int, int],
+) -> Decimal:
+  """The equity above the initial margin that the chain asks for, negative below it.
+
+  The indexer's `freeCollateral` takes every market at its base IMF, which leaves out what
+  open interest and the subaccount's own settings add. It still bounds the answer.
+
+  Args:
+    custom_imfs: The subaccount's own IMFs, in ppm by CLOB pair.
+  """
+  margin = Decimal(0)
+  for position in account['openPerpetualPositions'].values():
+    market = markets[position['market']]
+    value = abs(Decimal(position['size'])) * oracle_price(market)
+    margin += value * account_imf(market, custom_imfs.get(int(market['clobPairId'])))
+  return min(Decimal(account['equity']) - margin, Decimal(account['freeCollateral']))
 
 
 def custom_imf_ppm(leverage: Decimal, market: PerpetualMarket) -> int:

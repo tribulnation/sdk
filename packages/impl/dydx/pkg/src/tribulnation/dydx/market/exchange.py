@@ -5,7 +5,7 @@ from decimal import Decimal
 import asyncio
 
 from tribulnation.sdk import PerpExchange
-from tribulnation.sdk.core import ApiError, PaginatedResponse
+from tribulnation.sdk.core import PaginatedResponse
 from tribulnation.sdk.market import (
   ExchangeFundingPayment,
   ExchangeTrade,
@@ -18,7 +18,14 @@ from tribulnation.sdk.market import (
 )
 
 from tribulnation.dydx.core import wrap_exceptions
-from .impl import ExchangeMixin, account_imf, effective_mmf, perp_stats, tickers
+from .impl import (
+  ExchangeMixin,
+  effective_mmf,
+  free_collateral,
+  oracle_price,
+  perp_stats,
+  tickers,
+)
 from .market import Market
 
 # MIGRATION NOTE: the subaccount is no longer smuggled into the market id as a
@@ -213,46 +220,35 @@ class Exchange(ExchangeMixin, PerpExchange):
     is the source of truth for its collateral. Passing a `market_id` delegates to
     the market (which returns the same exchange-level bucket — dYdX has no per-market mode).
 
-    The indexer's `freeCollateral` takes every position at its market's base IMF. The chain
-    margins it at the larger of the IMF that open interest scales up and the subaccount's
-    own (`set_leverage`), so the difference is added to the initial margin.
-
-    References:
-      - [Margin](https://docs.dydx.xyz/concepts/trading/margin)
+    The margin is what the chain asks for (see `free_collateral`), at current oracle prices
+    and open interest. With a `ttl`, every market of the subaccount shares the reads.
     """
     if market_id is not None:
       m = await self.market(market_id)
       return await m.perp_collateral(ttl=ttl)
-    address = self.address
-    sub, markets, custom = await asyncio.gather(
-      self.indexer.data.get_subaccount(address=address, subaccount=self.subaccount),
-      self.shared.load_markets(refetch=True),
-      self.custom_imfs(self.subaccount),
+    account, markets, custom = await asyncio.gather(
+      self.shared.subaccount(self.subaccount, ttl=ttl),
+      self.shared.live_markets(ttl=ttl),
+      self.custom_imfs(self.subaccount, ttl=ttl),
     )
-    account = sub['subaccount']
     equity = Decimal(account['equity'])
-    initial_margin = equity - Decimal(account['freeCollateral'])
+    free = free_collateral(account, markets, custom)
 
     notional = Decimal(0)
     maintenance_margin = Decimal(0)
     for position in account['openPerpetualPositions'].values():
       market = markets[position['market']]
-      price = market.get('oraclePrice')
-      if price is None:
-        raise ApiError(f'Oracle price unavailable for {position["market"]}')
-      position_notional = abs(Decimal(position['size'])) * Decimal(price)
+      position_notional = abs(Decimal(position['size'])) * oracle_price(market)
       notional += position_notional
       maintenance_margin += position_notional * effective_mmf(market)
-      imf = account_imf(market, custom.get(int(market['clobPairId'])))
-      initial_margin += position_notional * (imf - market['initialMarginFraction'])
 
     leverage = notional / equity if equity > 0 else Decimal(0)
     margin_mode = 'cross' if self.subaccount < 128 else 'isolated'
 
     return PerpCollateral(
       equity=equity,
-      free_collateral=max(equity - initial_margin, Decimal(0)),
-      initial_margin=initial_margin,
+      free_collateral=max(free, Decimal(0)),
+      initial_margin=equity - free,
       maintenance_margin=maintenance_margin,
       leverage=leverage,
       margin_mode=margin_mode,

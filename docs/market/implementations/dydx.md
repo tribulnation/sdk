@@ -267,7 +267,7 @@ guarantee ordering. `volume` is `baseTokenVolume`, `quote_volume` is
 
 - **`leverage`** = `1 / IMF`, the larger of two initial-margin fractions: the market's,
   adjusted upward by open-interest caps per the dYdX margining docs, and the subaccount's
-  own setting for the market (`set_leverage`), read from the chain on every call. The open
+  own setting for the market (`set_leverage`), read from the chain (shared for `ttl`). The open
   interest and oracle price come from the cached market list shared with `rules()`;
   `refetch=True` reloads it.
 - **`available_notional`** is the addressed subaccount's
@@ -280,10 +280,12 @@ guarantee ordering. `volume` is `baseTokenVolume`, `quote_volume` is
   (ADR 0051).
 - **`perp_collateral`** returns the addressed subaccount's bucket. `equity` comes
   straight from the indexer's `get_subaccount`. `initial_margin` is what the chain asks for:
-  Σ`|notional|·IMF`, with the same IMF as `leverage`. The indexer's `freeCollateral` takes
-  every market at its base IMF, so the difference is added to its margin.
-  `free_collateral` = `equity - initial_margin`, and 0 below it. Each call reads the
-  subaccount, the market list and, from the chain, the leverage settings;
+  Σ`|notional|·IMF`, with the same IMF as `leverage`, and never less than the indexer's
+  own figure, which takes every market at its base IMF.
+  `free_collateral` = `equity - initial_margin`, and 0 below it. A call reads the
+  subaccount, the market list and, from the chain, the leverage settings. With a `ttl` the
+  markets of one subaccount share all three, `available_notional` and `leverage` included,
+  and `perp_position` shares the parent's position list;
   `maintenance_margin` = Σ`|notional|·effective_mmf` and `leverage` = Σ`|notional|/equity`
   over the subaccount's open positions, priced at each market's `oraclePrice`. `margin_mode`
   is `'cross'` when the subaccount is `< 128` (parent) else `'isolated'` (child). dYdX

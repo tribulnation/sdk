@@ -1,10 +1,11 @@
 from .leverage import (
-  account_imf,
   account_leverage,
   custom_imf_ppm,
   max_leverage,
   effective_imf,
   effective_mmf,
+  free_collateral,
+  oracle_price,
 )
 from .depth import parse_book, depth_stream
 from .rules import parse_rules
@@ -22,7 +23,6 @@ from .stats import perp_stats, tickers
 from .trades import trades_history, trades_stream
 
 __all__ = [
-  'account_imf',
   'CANDLE_INTERVALS',
   'ExchangeMixin',
   'MarketMixin',
@@ -35,11 +35,13 @@ __all__ = [
   'depth_stream',
   'effective_imf',
   'effective_mmf',
+  'free_collateral',
   'funding_payments',
   'funding_rates',
   'max_leverage',
   'next_funding',
   'open_orders',
+  'oracle_price',
   'parse_book',
   'parse_rules',
   'perp_stats',

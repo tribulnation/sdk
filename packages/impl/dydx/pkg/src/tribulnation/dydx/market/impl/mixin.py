@@ -13,11 +13,16 @@ from typing_extensions import (
 )
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import timedelta
 import asyncio
 import pydantic
 from pydantic import AwareDatetime
 
-from typed_dydx.indexer.schemas import PerpetualMarket
+from typed_dydx.indexer.schemas import (
+  PerpetualMarket,
+  PerpetualPosition,
+  Subaccount,
+)
 from typed_dydx import Dydx
 from typed_dydx.chain import Chain
 from typed_dydx.chain.comet.core import CometClient
@@ -33,6 +38,7 @@ from typed_dydx.protos.dydxprotocol import feetiers as feetiers_proto
 from tribulnation.sdk.core import (
   ManagedResource,
   SDK,
+  SharedReads,
   Subscription,
   OverflowPolicy,
   AuthError,
@@ -170,6 +176,8 @@ class Shared(SDK):
   fill_race: 'FillRace | None' = None
   """Which source delivered each fill first, across this client's `'fastest'` streams;
   created by the first one."""
+  reads: SharedReads = field(default_factory=SharedReads)
+  """The address's reads, shared between markets and concurrent callers."""
 
   def require_address(self) -> str:
     """Require an account only when an account-scoped operation uses it."""
@@ -182,6 +190,40 @@ class Shared(SDK):
     if refetch or self.perpetual_markets is None:
       self.perpetual_markets = (await self.client.indexer.data.get_markets())['markets']
     return self.perpetual_markets
+
+  @wrap_exceptions
+  async def live_markets(self, *, ttl: timedelta | None) -> dict[str, PerpetualMarket]:
+    """Every market with its current oracle price and open interest, from one request
+    shared for `ttl`, which also reloads the cached list."""
+    return await self.reads.read(
+      ('markets',), lambda: self.load_markets(refetch=True), ttl=ttl
+    )
+
+  @wrap_exceptions
+  async def parent_positions(self, *, ttl: timedelta | None) -> list[PerpetualPosition]:
+    """The positions of the parent subaccount and its children, from one request shared
+    for `ttl`."""
+    address = self.require_address()
+    return await self.reads.read(
+      ('positions',),
+      lambda: self.client.indexer.data.list_parent_positions(
+        address, parent_subaccount=self.parent_subaccount
+      ),
+      ttl=ttl,
+    )
+
+  @wrap_exceptions
+  async def subaccount(self, number: int, *, ttl: timedelta | None) -> Subaccount:
+    """One subaccount's equity and open positions, from one request shared for `ttl`."""
+    address = self.require_address()
+    response = await self.reads.read(
+      ('subaccount', number),
+      lambda: self.client.indexer.data.get_subaccount(
+        address=address, subaccount=number
+      ),
+      ttl=ttl,
+    )
+    return response['subaccount']
 
   @wrap_exceptions
   async def load_fee_tier(
@@ -341,11 +383,18 @@ class ExchangeMixin(SDK):
     """Retry individual translated requests through the caller's SDK context."""
     return await fn()
 
-  async def custom_imfs(self, subaccount: int) -> dict[int, int]:
-    """A subaccount's own initial margin fractions, in ppm by CLOB pair, from the chain."""
+  async def custom_imfs(
+    self, subaccount: int, *, ttl: timedelta | None
+  ) -> dict[int, int]:
+    """A subaccount's own initial margin fractions, in ppm by CLOB pair, from one chain
+    query shared for `ttl`."""
     address = self.address
-    settings = await self.call_dydx(
-      lambda: self.client.chain.clob.leverage(address, number=subaccount)
+    settings = await self.shared.reads.read(
+      ('leverage', subaccount),
+      lambda: self.call_dydx(
+        lambda: self.client.chain.clob.leverage(address, number=subaccount)
+      ),
+      ttl=ttl,
     )
     return {e.clob_pair_id: e.custom_imf_ppm for e in settings.clob_pair_leverage}
 

@@ -170,8 +170,8 @@ async def test_free_collateral_counts_current_open_interest():
   )
   await m.shared.load_markets()
   c = await m.perp_collateral()
-  assert c.initial_margin == Decimal(120)  # 30 at the base IMF, and 200 * 0.45
-  assert c.free_collateral == Decimal(30)
+  assert c.initial_margin == Decimal(110)  # 200 * 0.55
+  assert c.free_collateral == Decimal(40)
 
 
 async def test_available_notional_follows_open_interest():

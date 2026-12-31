@@ -16,9 +16,17 @@ Fixed:
    market list cached at the first call, so `maintenance_margin` and `leverage` drifted from
    the real ones in a long-running process.
 
-`perp_collateral()` and `available_notional()` now also request the market list, and
-`perp_collateral()` reads the leverage settings from the chain, so it needs the chain endpoint
-as `leverage()` does. The requests run at the same time.
+Changed:
+
+1. **The account reads honour `ttl`** ([ADR 0054](../../../dev-docs/adr/0054-caller-chosen-read-staleness.md)).
+   They ignored it. With one, `perp_collateral()`, `available_notional()`, `leverage()` and
+   `perp_position()` of every market share one request each for the subaccount, the market list,
+   the leverage settings and the positions. Without one, every call asks afresh, as before.
+   `set_leverage()` drops the shared leverage settings.
+
+`perp_collateral()` now also requests the market list and, from the chain, the leverage
+settings, so it needs the chain endpoint as `leverage()` does. The three requests run at the same
+time. If you poll many markets, pass a `ttl`.
 
 ---
 
