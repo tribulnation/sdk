@@ -259,7 +259,9 @@ Hold(collateral_id='hyperliquid:spot:0', amount=Decimal('0'))
   `qty × price` of the quote, a spot sell `|qty|` of the base. A margin order holds
   `opening × price / leverage()` of `collateral_id()`, where `opening` is the part of
   `|qty|` that grows the position; the part that closes it holds nothing (above, selling
-  0.5 of a 1.2 long). Fees are not included.
+  0.5 of a 1.2 long). Fees are not included. It is an estimate at the order's price: to keep
+  several orders within the free collateral, use the `hold` of a [snapshot](margin.md), which
+  also counts what they lose beyond the mark.
 
 Both take `ttl` and pass it to the position, balance and leverage reads they make. To ask
 about many prices or sizes, read once with [`margin()`](margin.md).

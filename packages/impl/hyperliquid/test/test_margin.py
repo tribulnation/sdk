@@ -1,9 +1,9 @@
 """Margin snapshots: their figures, the accounts they refuse and the requests they send."""
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -62,6 +62,8 @@ class Info:
     default_factory=lambda: {'type': 'cross', 'value': 5}
   )
   max_sizes: tuple[str, str] = ('1000', '1000')
+  hold: str = '200'
+  """What positions and orders hold of the 600 USDC."""
   calls: Counter[Any] = field(default_factory=Counter[Any])
 
   async def user_abstraction(self, *, user: str) -> Any:
@@ -80,10 +82,10 @@ class Info:
     }
 
   async def spot_clearinghouse_state(self, *, user: str) -> Any:
-    """600 USDC with 200 held, and 7 HYPE with 2 held."""
+    """600 USDC, and 7 HYPE with 2 held."""
     self.calls['spotClearinghouseState'] += 1
     balances: list[dict[str, Any]] = [
-      {'coin': 'USDC', 'token': USDC, 'total': D(600), 'hold': D(200)},
+      {'coin': 'USDC', 'token': USDC, 'total': D(600), 'hold': D(self.hold)},
       {'coin': 'HYPE', 'token': HYPE, 'total': D(7), 'hold': D(2)},
     ]
     return {'balances': balances}
@@ -186,6 +188,54 @@ async def test_perp_figures():
   assert margin.hold(D(-3), D(100), D(3)).amount == 0
   assert margin.available_qty('sell', D(100), D(0)) == 20
   assert margin.hold(D(-23), D(100), D(3)).amount == 400
+
+
+@pytest.mark.parametrize(
+  ('szi', 'side', 'price', 'expected'),
+  [
+    ('0', 'buy', '99', '18'),
+    ('0', 'sell', '101', '17.82'),
+    ('4', 'buy', '99', '18'),
+    ('4', 'sell', '101', '4'),
+    ('-4', 'buy', '99', '4'),
+    ('-4', 'sell', '101', '17.82'),
+  ],
+)
+async def test_replacing_one_of_two_quotes(
+  szi: str, side: Any, price: str, expected: str
+):
+  """A bid of 6 at 99 and an ask of 6 at 101 rest, and the pool holds 240 with the position.
+  What opens is within the 360 left: it could be 24, once the replaced order is gone."""
+  positions = [position('ETH', szi)] if szi != '0' else []
+  info = Info(positions={None: positions}, hold='240')
+  margin = await perp(shared(info)).margin()
+  qty = margin.available_qty(side, D(price), D(szi))
+  assert qty.quantize(D('0.01'), ROUND_DOWN) == D(expected)
+  assert qty <= 24
+
+
+@pytest.mark.parametrize(('szi', 'side'), [('10', 'sell'), ('-10', 'buy')])
+async def test_replacing_a_quote_that_closes(szi: str, side: Any):
+  """6 of 10 rest to close: the order that replaces them can close all 10, so they stay in
+  the position given. Another order can only close the other 4."""
+  info = Info(positions={None: [position('ETH', szi)]}, hold='320')
+  margin = await perp(shared(info)).margin()
+  assert margin.available_qty(side, D(100), D(szi)) == 10
+  assert margin.available_qty(side, D(100), D(szi) * 4 / 10) == 4
+
+
+async def test_replacing_both_quotes_from_one_snapshot():
+  """The second is sized with what the first holds taken off: 12 at 20 leave 120 of 360."""
+  margin = await perp(shared(Info(hold='240'))).margin()
+  held = margin.hold(D(12), D(99), D(0)).amount
+  assert held == 240
+  left = replace(
+    margin,
+    funding=replace(
+      margin.funding, free_collateral=margin.funding.free_collateral - held
+    ),
+  )
+  assert left.available_qty('sell', D(100), D(0)) == 6
 
 
 @pytest.mark.parametrize(

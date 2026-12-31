@@ -13,7 +13,7 @@ To size an order, a caller reads the position, the free collateral, the leverage
 position limits, then combines them. `hold()` does part of it, and reads the position and
 the leverage again for every price it is asked about. Combining the reads oneself is easy to
 get wrong: a balance older than the position offers the same money twice, a limit in quote
-units is not a quantity, and closing a position needs no margin.
+units is not a quantity, and closing a position is possible with nothing free.
 
 ## Decision
 
@@ -46,9 +46,9 @@ units is not a quantity, and closing a position needs no margin.
    against the mark; fills between the answer with the position and a later one with the
    pool; and, when orders of the caller rest to close the position, a fill of any kind.
    After a fill, a new snapshot settles all three.
-4. **Closing needs no margin. What it frees does not fund the other side.** An order that
+4. **Closing is always offered. What it frees does not fund the other side.** An order that
    turns a position around has the part that closes, plus what the free collateral opens,
-   less what closing beyond the mark loses.
+   less what the closing part holds.
    `turns_around` is false unless the venue is known to accept such an order and to margin
    only what exceeds the position (`MARGIN_TURNS_AROUND`): then only the closing part is
    offered, whatever the position.
@@ -57,8 +57,16 @@ units is not a quantity, and closing a position needs no margin.
    reserve that loss, and all take it from the equity. This covers each of them, so `hold`
    may say more than one holds. Limits are measured at the mark, so they are divided by the
    higher price too. A venue that does not read its mark is not supported.
-6. **`hold` and `available_qty` agree.** `available_qty` rounds down, so `hold` prices what it
-   allows within the free collateral.
+6. **A unit that closes holds the cost of one that opens, less `mark / leverage`**, the margin
+   that the position has already. It is nothing at the mark, the loss beyond it, and
+   `(price - mark) / leverage` above it. Holding nothing let two orders placed together
+   overspend: some venues reserve a closing order's loss while it rests, and some margin the
+   side it is on at its own price. So the sum of the holds does not depend on which order
+   counts as the closing one, or fills first. It says more than a venue needs that only
+   counts fills.
+   `hold` and `available_qty` agree: `available_qty` rounds down, so `hold` prices an order
+   that opens something within the free collateral. **One that only closes may hold more than
+   is free.** It is offered all the same: a caller must be able to try to close.
 7. **Units.** `funding` and `hold` stay in the pool's own units, as everywhere a collateral ID
    is used. What an order costs is in quote units, and `rate` (pool units per quote unit)
    converts it, rounded up. So the holds of a USDT and a USDC market on one USD pool add up,
@@ -103,11 +111,14 @@ units is not a quantity, and closing a position needs no margin.
    `remaining_position_limit()`: unknown, not unlimited.
 3. **Orders of the caller that already rest to close the position.** They use up what they
    close, and the next order opens. The caller knows its orders, so it leaves their quantity
-   out of `position`; reading them would cost each snapshot a request.
-4. **Closing far beyond the mark.** A closing order that loses more than the margin it frees
-   needs free collateral. Refusing it would keep a caller from closing at all, so it is left
-   to the venue.
-5. **What happens after `as_of`**: prices, other markets' fills, transfers, new orders. The
+   out of `position`; reading them would cost each snapshot a request. When they close all of
+   it, the position given is 0, as after a fill that closed it. The snapshot cannot tell the
+   two apart, so it offers an order that opens, also where `turns_around` is false.
+4. **Several orders on one side of the limits.** Holds add up; room under the limits is the
+   caller's to share out.
+5. **The margin of an order that is being replaced.** The snapshot counts it as used. What a
+   venue gives back, and when, is often not documented, so nothing adds it back.
+6. **What happens after `as_of`**: prices, other markets' fills, transfers, new orders. The
    venue has the last word on every order.
 
 ## Alternatives considered
@@ -125,6 +136,10 @@ units is not a quantity, and closing a position needs no margin.
    twice.
 6. **Asking the gateway for each part.** Rejected: five requests, whose order the client
    would have to keep.
+
+7. **Closing orders that hold only their loss, or only the loss beyond the margin they free.**
+   Rejected: in simulations of the venues' published formulas, both let orders placed
+   together overspend.
 
 ## Consequences
 

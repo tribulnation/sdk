@@ -1,6 +1,7 @@
 """`market.margin()`: sizing from one snapshot, and the reads behind it (ADR 0102)."""
 
 import asyncio
+from itertools import permutations
 import random
 from dataclasses import FrozenInstanceError, replace
 from datetime import datetime, timedelta, timezone
@@ -166,6 +167,70 @@ def test_what_closing_loses_does_not_fund_the_other_side():
   )
 
 
+@pytest.mark.parametrize(
+  ('qty', 'price', 'position', 'expected'),
+  [
+    ('-10', '100', '10', '0'),  # at the mark, the position's margin is enough
+    ('-10', '98', '10', '20'),  # loses 2 a unit
+    ('-10', '105', '10', '5'),  # 105 / 10 a unit, where the position has 100 / 10
+    ('10', '98', '-10', '0'),
+    ('10', '105', '-10', '55'),  # both
+    ('-12', '98', '10', '44'),  # closes 10, then opens 2 at 100 / 10 + 2
+  ],
+)
+def test_what_a_closing_order_holds(qty: str, price: str, position: str, expected: str):
+  """At 10x and a mark of 100: its loss beyond the mark, and its margin above it."""
+  margin = leveraged(position, leverage='10')
+  assert margin.hold(D(qty), D(price), D(position)).amount == D(expected)
+
+
+@pytest.mark.parametrize('free', ['0', '15'])
+def test_a_close_is_offered_whatever_it_holds(free: str):
+  """At 5 below the mark it holds 50, more than is free: that is not a reason to refuse it."""
+  margin = leveraged('10', free=free, leverage='10')
+  assert margin.hold(D(-10), D(95), D(10)).amount == 50
+  assert margin.available_qty('sell', D(95), D(10)) == 10
+
+
+def test_holds_of_orders_placed_together_add_up():
+  """With no more free than the holds add up to, every order fits, in any order: on venues
+  that keep each order's loss while it rests, and on those that margin the larger side at the
+  orders' prices. Whichever of the orders counts as the closing one."""
+  rng = random.Random(1401)
+  for _ in range(5_000):
+    leverage, mark = D(rng.choice([5, 10, 20, 50])), D(100)
+    position = D(rng.randint(-10, 10))
+    margin = leveraged(str(position), leverage=str(leverage))
+    orders: list[tuple[Decimal, Decimal]] = []
+    left, held = position, D(0)
+    for _ in range(rng.choice([2, 3])):
+      qty = D(rng.choice([-1, 1]) * rng.randint(1, 12))
+      price = mark + D(rng.randint(-500, 500)) / 100
+      held += margin.hold(qty, price, left).amount
+      orders.append((qty, price))
+      if left * qty < 0:
+        left += min(abs(left), abs(qty)) * (1 if qty > 0 else -1)
+
+    def loss(qty: Decimal, price: Decimal) -> Decimal:
+      """What an order loses beyond the mark."""
+      return max(qty * (price - mark), D(0))
+
+    own = abs(position) * mark / leverage
+    lost = sum((loss(*order) for order in orders), D(0))
+    ulp = D('1e-20')
+    sides = [
+      max(sign * position, D(0)) * mark / leverage
+      + sum((abs(q) * p / leverage for q, p in orders if q * sign > 0), D(0))
+      for sign in (1, -1)
+    ]
+    assert max(sides) + lost - own <= held + ulp
+    for fills in permutations(orders):
+      now = position
+      for qty, _ in fills:
+        now += qty
+        assert abs(now) * mark / leverage + lost - own <= held + ulp
+
+
 def test_two_quotes_share_one_pool():
   """Holds are in the pool's own units: those of both markets add up, and together they
   never pass its free collateral."""
@@ -247,7 +312,8 @@ def test_snapshots_are_immutable():
 
 
 def test_what_is_available_is_held_within_the_free_collateral():
-  """For random prices, positions and sizes, on both sides and both kinds."""
+  """For random prices, positions and sizes, on both sides and both kinds. An order that only
+  closes is always offered, whatever it holds."""
   rng = random.Random(1395)
 
   def number(top: float) -> Decimal:
@@ -277,7 +343,8 @@ def test_what_is_available_is_held_within_the_free_collateral():
       for m in (margin, spot):
         qty = m.available_qty(side, price, position)
         assert qty >= 0
-        assert m.hold(sign * qty, price, position).amount <= free
+        if m is spot or qty > max(-sign * position, D(0)):
+          assert m.hold(sign * qty, price, position).amount <= free
       closing = max(-sign * position, D(0))
       assert margin.available_qty(side, price, position) >= closing
 

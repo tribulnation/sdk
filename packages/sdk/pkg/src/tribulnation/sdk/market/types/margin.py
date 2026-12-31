@@ -47,13 +47,14 @@ class Margin(ABC):
     """The most one order can buy or sell at `price`, in base units, never negative.
 
     Fees are not included, and neither is the market's quantity step. `hold` prices any
-    quantity up to it within the free collateral.
+    quantity up to it that opens something within the free collateral.
 
     Args:
       side: `'buy'` or `'sell'`.
       price: Order price, in quote units per base unit.
-      position: Your signed position in the market, in base units. If orders of yours
-        already rest to close part of it, leave that part out: they use it up.
+      position: Your signed position in the market, in base units. If other orders of
+        yours already rest to close part of it, leave that part out: they use it up. Keep in
+        what an order closes that this one replaces.
 
     Raises:
       ValueError: `price` is not positive.
@@ -61,12 +62,16 @@ class Margin(ABC):
 
   @abstractmethod
   def hold(self, qty: Decimal, price: Decimal, position: Decimal) -> Hold:
-    """What an order of signed `qty` at `price` holds while it rests, as `Market.hold`.
+    """What an order of signed `qty` at `price` can take of the free collateral.
+
+    The holds of orders placed together add up. An order that closes can hold more than is
+    free: that is what other orders must leave, not a reason to refuse it.
 
     Args:
       qty: Signed order size in base units: positive buys, negative sells.
       price: Order price, in quote units per base unit.
-      position: Your signed position in the market, in base units.
+      position: Your signed position in the market, in base units, less what other orders
+        of yours close.
     """
 
 
@@ -132,16 +137,17 @@ class LeveragedMargin(Margin):
     What opens costs what `hold` says. A `position` that differs from `counted_position` counts
     as if it had changed at `mark`: one that grew since has used margin and room, one that
     shrank gives nothing back until the next snapshot. Turning around counts the same way:
-    what closing frees does not fund the other side, and what closing beyond the mark loses
-    is taken off it.
+    what closing frees does not fund the other side, and what closing holds is taken off it.
     """
     check_price(price)
     sign = 1 if side == 'buy' else -1
     limit = self.limits.long if side == 'buy' else self.limits.short
     grown = max(abs(position) - abs(self.counted_position), ZERO)
     closing = max(-sign * position, ZERO)
-    lost = closing * self.loss(sign, price) * self.rate
-    free = max(self.funding.free_collateral - lost, ZERO)
+    with localcontext() as ctx:
+      ctx.rounding = ROUND_UP
+      held = closing * self.closing_cost(sign, price)
+    free = max(add(self.funding.free_collateral, -held), ZERO)
     opening = divide(free, self.cost(sign, price)) - grown
     if limit is not None:
       used = abs(position - self.counted_position)
@@ -152,16 +158,20 @@ class LeveragedMargin(Margin):
       return add(closing, max(opening, ZERO))
 
   def hold(self, qty: Decimal, price: Decimal, position: Decimal) -> Hold:
-    """The margin of the part of `qty` that opens, in the pool's units; closing holds nothing.
+    """What the order can take of the pool, in its units. A venue may hold less.
 
-    Per unit, in quote units, it is `max(price, mark) / leverage`, since venues margin at one or the other,
-    plus what the order loses at once if it fills beyond the mark. A venue may hold less.
+    A unit that opens holds `max(price, mark) / leverage`, since venues margin at one or the
+    other, plus what it loses at once if it fills beyond the mark. One that closes holds the
+    same less its margin at the mark, which the position has already: nothing at the mark.
     """
+    opening = opening_qty(qty, position)
     with localcontext() as ctx:
       ctx.rounding = ROUND_UP
+      closing = abs(qty) - opening
       return Hold(
         collateral_id=self.funding.collateral_id,
-        amount=opening_qty(qty, position) * self.cost(qty, price),
+        amount=opening * self.cost(qty, price)
+        + closing * self.closing_cost(qty, price),
       )
 
   def cost(self, side: Decimal | int, price: Decimal) -> Decimal:
@@ -175,6 +185,18 @@ class LeveragedMargin(Margin):
       return (
         max(price, self.mark) / self.leverage + self.loss(side, price)
       ) * self.rate
+
+  def closing_cost(self, side: Decimal | int, price: Decimal) -> Decimal:
+    """What closing a unit at `price` can take of `funding`, in its units, never rounded down:
+    `cost` less the margin at the mark.
+
+    Args:
+      side: Positive to buy, negative to sell.
+    """
+    with localcontext() as ctx:
+      ctx.rounding = ROUND_UP
+      above = max(price - self.mark, ZERO) / self.leverage
+      return (above + self.loss(side, price)) * self.rate
 
   def loss(self, side: Decimal | int, price: Decimal) -> Decimal:
     """What a unit loses at once if it fills at `price`, beyond the mark, in quote units."""

@@ -30,8 +30,8 @@ for price in (Decimal('3190'), Decimal('3200'), Decimal('3210')):
 
 - `available_qty(side, price, position)`: the most one order can have, in base units, never
   negative.
-- `hold(qty, price, position)`: what an order of signed `qty` holds, as an amount of one
-  [collateral ID](collateral.md#collateral-ids).
+- `hold(qty, price, position)`: what an order of signed `qty` can take of the free
+  collateral, as an amount of one [collateral ID](collateral.md#collateral-ids).
 - `as_of`: when the oldest request behind the snapshot was sent. Through a
   [gateway](../gateway.md), by the gateway's clock. It leaves out what a venue reuses for a
   time of its own, so `limits` can be older: see [Coverage](#coverage).
@@ -58,12 +58,15 @@ still has the balances from before it.
 - `hold` is in the pool's units. So the holds of markets with other quotes on one pool add
   up, and together they must stay within its free collateral.
 
-- Closing your position needs no margin. What it frees does not fund the other side, so an
+- Closing your position is always offered. What it frees does not fund the other side, so an
   order that turns the position around opens only what the free collateral pays for.
 - A unit that opens costs `max(price, mark) / leverage`, plus what it loses at once if it
   fills beyond the mark: `price - mark` for a buy, `mark - price` for a sell. Venues differ
   in how they margin an order. This covers each of them, so `hold` can say more than the
   venue holds.
+- A unit that closes holds the same less `mark / leverage`, which the position has already:
+  nothing at the mark, `mark - price` for a sell below it, `(price - mark) / leverage` for a
+  sell above it. [`market.hold()`](collateral.md#delta-and-holds) leaves this out.
 - If your position differs from the snapshot's, what grew has used margin, and every change
   uses room under the limits. What shrank gives nothing back until the next snapshot.
 - Where `turns_around` is false, an order against your position only closes it. The venue
@@ -76,17 +79,49 @@ still has the balances from before it.
 
 1. **Fees.** They are not included. Where the venue sets the fee aside with the order, use
    less: at 20x, a fee of 0.05% takes 1% of what could be opened.
-2. **Your resting orders that close the position.** They use up what they close. Leave their
-   quantity out of `position`, and take a new snapshot after every fill: the old one cannot
-   see what changed behind them.
+2. **Your other orders that close the position**, resting or placed together with this one.
+   They use up what they close: leave that out of `position`, and take a new snapshot after
+   every fill. When they close all of it, `position` is 0 and the snapshot cannot tell that
+   from having none, so it offers an order that opens. Where `turns_around` is false, send no
+   order against your real position then.
 3. **Limits the venue does not publish.** `limits` is `None` there: unknown, not unlimited.
-4. **Closing far beyond the mark.** A closing order that loses more than the margin it frees
-   needs free collateral, which `available_qty` does not count.
+4. **A close that holds more than is free.** `available_qty` offers it all the same. Do not
+   refuse it because of its `hold`: that is what your other orders must leave. A venue that
+   charges closing orders can still refuse it.
 5. **Losses since the snapshot.** It counts your fills at the mark. After fills at worse
    prices, take a new one.
 6. **The market's rules.** Round down to `rules().step_size`, and keep within its smallest and
    largest order. On spot, also check in `rules()` that the market takes orders.
 7. **Everything after `as_of`.** The venue has the last word on every order.
+
+## Several orders from one snapshot
+
+On a fresh snapshot, keep the sum of the `hold` of your orders within the free collateral.
+They then fit in any order. To size the second one, take the `hold` of the first off
+`funding.free_collateral`, with `dataclasses.replace`:
+
+```python
+from dataclasses import replace
+
+bid = margin.available_qty('buy', Decimal('3190'), position) / 2
+held = margin.hold(bid, Decimal('3190'), position).amount
+free = margin.funding.free_collateral - held
+rest = replace(margin, funding=replace(margin.funding, free_collateral=free))
+ask = rest.available_qty('sell', Decimal('3210'), position)
+```
+
+- Give each order the `position` less what the others close, so that together they close it
+  once.
+- Orders that open on the same side also share `limits`: take `max(price, mark)` times what
+  the first one opens off that side.
+- If your position grew since the snapshot, `available_qty` counts the margin it used and
+  `hold` does not. Take a new one before adding up.
+
+**Replacing an order.** Where resting orders hold margin, the snapshot still counts that of
+the order you replace, so it offers too little. To use that margin, cancel the order, wait
+until it is gone, and take a new snapshot with `ttl=None`. Keep what the replaced order closes
+in `position`. It can fill before its replacement arrives, so send one that must only close as
+reduce-only.
 
 ## Coverage
 
@@ -158,7 +193,9 @@ Per venue:
 5. **Lighter:** the value of one order has a maximum, `order_quote_limit` in
    `rules().details`. A spot sell can be worth more, and so can a perpetual sell more than
    5% above the mark that closes a long.
-6. **dYdX:** the maximum leverage comes from the market list read before the snapshot. When
+6. **RISEx:** it charges the largest loss beyond the mark among a side's orders on all of that
+   side. For several orders on one side, use the largest for each when you add up.
+7. **dYdX:** the maximum leverage comes from the market list read before the snapshot. When
    open interest fell since, the first snapshot can offer less than dYdX allows.
 
 ### Not supported
