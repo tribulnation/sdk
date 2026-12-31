@@ -105,6 +105,17 @@ def test_cross_collateral_non_positive_equity() -> None:
   assert c.maintenance_ratio == Decimal('Infinity')
 
 
+def test_cross_collateral_after_an_isolated_move() -> None:
+  """An isolated position that gained since the balance was read leaves no negative margin."""
+  state = cross_state()
+  state['assetPositions'] = [{'type': 'oneWay', 'position': isolated_position()}]
+  c = cross_collateral(
+    [state], spot_total=Decimal('1000'), free_collateral=Decimal('405')
+  )
+  assert c.equity == c.free_collateral == Decimal('400')
+  assert c.initial_margin == Decimal(0)
+
+
 def test_isolated_collateral_math() -> None:
   """Isolated bucket: equity=marginUsed, im=positionValue/leverage, mm=positionValue/(2*maxLev)."""
   i = isolated_collateral(isolated_position(), LEVERAGE)

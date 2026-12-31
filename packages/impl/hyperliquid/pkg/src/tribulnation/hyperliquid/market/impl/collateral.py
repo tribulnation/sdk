@@ -15,6 +15,10 @@ from tribulnation.sdk.core import ApiError
 from tribulnation.hyperliquid.core import wrap_exceptions
 from .mixin import PerpMixin, PerpMarketMixin, Shared, SpotMixin, SpotMarketMixin
 
+DEX_CONCURRENCY = 6
+"""How many dexes' states are read at once: the venue rate-limits an address-scoped burst
+across a dozen dexes. Mainnet has 6 on USDC, testnet hundreds."""
+
 
 def cross_collateral(
   states: Collection[ClearinghouseState],
@@ -29,7 +33,9 @@ def cross_collateral(
   deposited into the perps engine). The cross positions of every dex on the token
   share it, and the margin of isolated positions is in it but backs only them.
   `free_collateral` is the balance minus its `hold` (see `spot_collateral`), so
-  `initial_margin = equity - free_collateral` is the hold without isolated margin.
+  `initial_margin = equity - free_collateral` is the hold without isolated margin. The
+  venue answers the balance and the states apart, so a move of an isolated position in
+  between can leave less equity than free balance: the free part is then the equity.
 
   Args:
     states: The account's state on every dex whose collateral is the token.
@@ -47,6 +53,7 @@ def cross_collateral(
       if entry['position']['leverage']['type'] == 'isolated':
         isolated_margin += Decimal(entry['position']['marginUsed'])
   equity = spot_total - isolated_margin
+  free_collateral = min(free_collateral, equity)
   leverage = ntl / equity if equity > 0 else Decimal(0)
   return PerpCollateral(
     equity=equity,
@@ -118,16 +125,22 @@ async def token_states(
 ) -> list[ClearinghouseState]:
   """The account's state on every perpetual dex whose collateral is `token`.
 
-  One small request per dex, shared by every market of the account.
+  One small request per dex, `DEX_CONCURRENCY` at once, shared by every market of the
+  account.
 
   Args:
     token: The spot token index.
     ttl: How old a shared answer may be; `None` asks afresh (see `SharedReads`).
   """
   dexs = [dex for dex, t in (await shared.dex_tokens()).items() if t == token]
-  return await asyncio.gather(
-    *(shared.clearinghouse_state(dex, ttl=ttl) for dex in dexs)
-  )
+  limit = asyncio.Semaphore(DEX_CONCURRENCY)
+
+  async def read(dex: str | None) -> ClearinghouseState:
+    """One dex's state."""
+    async with limit:
+      return await shared.clearinghouse_state(dex, ttl=ttl)
+
+  return await asyncio.gather(*(read(dex) for dex in dexs))
 
 
 async def _unified_cross_collateral(

@@ -36,4 +36,5 @@ If you act on `maintenance_ratio`, check your thresholds: it now reads higher on
 
 `perp_collateral()` of the cross pool sends one `clearinghouseState` (weight 2) per dex on the
 collateral token, where it sent one, and one `allPerpMetas` a minute. Pass a `ttl` to share them
-between markets.
+between markets, above all on testnet, where hundreds of dexes use USDC: one call there takes
+about 490 of the 1200 weight a minute.
