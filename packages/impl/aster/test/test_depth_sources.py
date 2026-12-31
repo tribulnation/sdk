@@ -88,20 +88,20 @@ def settings(source: DepthSource) -> Settings:
 
 
 def test_parse_perp_bbo():
-  """A perpetual `bookTicker` push is a one-level book timed by `E`."""
+  """A perpetual `bookTicker` push is a one-level book timed by `T`."""
   book = parse_bbo(validator(FuturesBookTickerEvent).python(ticker_wire()))
   assert [(e.price, e.qty) for e in book.bids] == [(Decimal(100), Decimal('1.5'))]
   assert [(e.price, e.qty) for e in book.asks] == [(Decimal(101), Decimal(2))]
-  assert book.time == EVENT
+  assert book.time == TIME
 
 
 def test_parse_spot_bbo_time_fallback():
-  """A spot push without `E` falls back to `T`, and one with neither has no time."""
+  """A spot push without `T` falls back to `E`, and one with neither has no time."""
   row: dict[str, Any] = dict(validator(BookTickerEvent).python(ticker_wire()))
-  assert parse_bbo(cast(BookTickerEvent, row)).time == EVENT
-  del row['E']
   assert parse_bbo(cast(BookTickerEvent, row)).time == TIME
   del row['T']
+  assert parse_bbo(cast(BookTickerEvent, row)).time == EVENT
+  del row['E']
   assert parse_bbo(cast(BookTickerEvent, row)).time is None
 
 
@@ -199,7 +199,37 @@ async def test_source_channel(
       book = await anext(aiter(books))
   assert feeds.subscribed == feeds.unsubscribed == [CHANNELS[scope, source]]
   assert len(book.bids) == {'depth': 20, 'fast': 5, 'bbo': 1}[source]
-  assert book.time == EVENT
+  assert book.time == (TIME if source == 'bbo' else EVENT)
+
+
+@pytest.mark.parametrize(
+  ('scope', 'levels', 'chosen', 'channel'),
+  [
+    ('perp', 1, {}, 'btcusdt@bookTicker'),
+    ('spot', 1, {}, 'btcusdt@bookTicker'),
+    ('perp', None, {}, 'btcusdt@depth20'),
+    ('perp', 2, {}, 'btcusdt@depth5'),
+    ('spot', 2, {}, 'btcusdt@depth5@100ms'),
+    ('perp', 1, settings('depth'), 'btcusdt@depth5'),
+    ('perp', 1, settings('fast'), 'btcusdt@depth5@100ms'),
+  ],
+)
+async def test_one_level_reads_the_bbo_unless_a_source_is_set(
+  scope: Scope,
+  levels: int | None,
+  chosen: Settings,
+  channel: str,
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """`levels=1` alone picks `bookTicker`; an explicit source, the default's too, wins."""
+  feeds = Feeds()
+  feeds.install(monkeypatch)
+  async with AsterMarket.new(public=True, mainnet=False) as venue:
+    stream = market(venue, scope).depth_stream(levels=levels, settings=chosen)
+    async with stream as books:
+      book = await anext(aiter(books))
+  assert feeds.subscribed == [channel]
+  assert len(book.bids) == (20 if levels is None else levels)
 
 
 @pytest.mark.parametrize(
@@ -263,7 +293,7 @@ async def test_parallel_sources_share_per_source(
     async with (
       m.depth_stream() as deep,
       m.depth_stream(settings=settings('bbo')) as top,
-      m.depth_stream(levels=1, settings=settings('bbo')) as top_again,
+      m.depth_stream(levels=1) as top_again,
     ):
       books = await asyncio.gather(*(anext(aiter(s)) for s in (deep, top, top_again)))
     assert sorted(feeds.subscribed) == sorted(

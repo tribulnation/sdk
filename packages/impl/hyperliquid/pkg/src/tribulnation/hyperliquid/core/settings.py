@@ -23,14 +23,16 @@ class Settings(TypedDict, total=False):
   tickers_depth_concurrent: int
   """Maximum concurrent order-book requests used to enrich bulk tickers. Defaults to 20."""
   depth_source: DepthSource
-  """Which feed `depth_stream`/`depth` read. Defaults to `'l2'`.
+  """Which feed `depth_stream`/`depth` read. Unset, `depth_stream(levels=1)` reads
+  `'bbo'` and everything else `'l2'`.
 
-  - `'l2'`: the `l2Book` channel, 20 levels per side, pushed every ~5.4 s.
+  - `'l2'`: the `l2Book` channel, 20 levels per side, pushed on subscribe and then every ~18 s.
   - `'fast'`: `l2Book` with `fast=True`, 5 levels per side, pushed every ~0.5 s. Held on
     a dedicated WebSocket connection, since Hyperliquid tags both `l2Book` variants
     identically and one connection cannot tell them apart.
   - `'bbo'`: the `bbo` channel, top of book only (best bid/ask with sizes), pushed
-    on change: about every 100–150 ms on liquid markets, less often on quiet ones.
+    on change: about every 100–150 ms on liquid markets, less often on quiet ones, and
+    nothing on subscribe, so the first book waits for a change.
 
   The sources are different feeds and need not agree tick-for-tick; `'bbo'` usually
   leads the best level of `'l2'` by up to seconds. REST `depth` has no faster

@@ -21,13 +21,16 @@ SOURCE_LEVELS: Mapping[DepthSource, int] = {'l2': 20, 'fast': 5, 'bbo': 1}
 """Levels per side each source delivers; REST `depth` trims to the same shape."""
 
 
-def depth_source(settings: Settings) -> DepthSource:
-  """The `hyperliquid.depth_source` setting, defaulting to `'l2'`.
+def depth_source(settings: Settings, *, levels: int | None = None) -> DepthSource:
+  """The `hyperliquid.depth_source` setting; unset, `'bbo'` at 1 level and `'l2'`
+  otherwise.
 
   Args:
     settings: Venue-keyed settings; only the `hyperliquid` key is read.
+    levels: The stream's requested levels per side.
   """
-  return settings.get('hyperliquid', {}).get('depth_source', 'l2')
+  default = 'bbo' if levels == 1 else 'l2'
+  return settings.get('hyperliquid', {}).get('depth_source', default)
 
 
 def cap_levels(source: DepthSource, levels: int | None) -> int:
@@ -121,7 +124,9 @@ async def depth_stream(
   overflow: OverflowPolicy = 'latest',
   settings: Settings = {},
 ):
-  """Stream books from the `hyperliquid.depth_source` feed, `'l2'` by default.
+  """Stream books from the `hyperliquid.depth_source` feed.
+
+  Unset, it is `'bbo'` at `levels=1` and `'l2'` otherwise.
 
   Consumers of one `(coin, source)` share a single upstream subscription. Each source
   is a different feed with its own cadence and depth (see `Settings.depth_source`), so
@@ -132,12 +137,12 @@ async def depth_stream(
   stream's `skipped` counts the books this consumer never saw.
 
   Args:
-    levels: Keep at most this many levels per side; it never selects the source.
+    levels: Keep at most this many levels per side.
     queue_size: Books buffered for this subscriber.
     overflow: What to do when the buffer is full.
     settings: Venue settings; `hyperliquid.depth_source` selects the feed.
   """
-  source = depth_source(settings)
+  source = depth_source(settings, levels=levels)
   async with self.subscribe_depth(
     self.asset_name, source, queue_size=queue_size, overflow=overflow
   ) as messages:

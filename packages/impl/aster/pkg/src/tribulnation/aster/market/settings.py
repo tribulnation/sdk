@@ -12,7 +12,8 @@ class Settings(TypedDict, total=False):
   the limit price or better and expires the rest. `POST_ONLY` and `MARKET` orders
   raise `ValueError` when it is set."""
   depth_source: DepthSource
-  """Which feed `depth_stream`/`depth` read. Defaults to `'depth'`.
+  """Which feed `depth_stream`/`depth` read. Unset, `depth_stream(levels=1)` reads
+  `'bbo'` and everything else `'depth'`.
 
   - `'depth'`: partial depth `@depth<N>`, up to 20 levels per side, pushed at most
     every 250 ms on perpetuals and every 100 ms on spot (`@depth<N>@100ms`). `N` is

@@ -36,7 +36,7 @@ Depth = Literal[1, 50, 200]
 """Order book depths every category this package covers supports."""
 
 DEFAULT_DEPTH: Depth = 50
-"""Depth the shared order book subscription runs at."""
+"""Depth of the shared order book subscription for any `levels` but 1."""
 
 INSTRUMENTS_PAGE = 1000
 """Rows per `market.instruments_paged` page; Bybit's documented maximum."""
@@ -223,7 +223,7 @@ class VenueMixin(Mixin):
       return self.cache.perp
 
   def depth_subscription(
-    self, category: Category, symbol: str, *, depth: Depth = DEFAULT_DEPTH
+    self, category: Category, symbol: str, *, depth: Depth
   ) -> Subscription[Book]:
     """Get (or open) the shared order book subscription for one symbol."""
     key = f'{category}.{depth}.{symbol}'
@@ -283,10 +283,14 @@ class MarketMixin(VenueMixin):
     return (await self.perp_instruments())[self.symbol]['priceFilter']['tickSize']
 
   def subscribe_depth(
-    self, *, queue_size: int = 1, overflow: OverflowPolicy = 'latest'
+    self,
+    *,
+    depth: Depth,
+    queue_size: int = 1,
+    overflow: OverflowPolicy = 'latest',
   ):
-    """Subscribe to this market's shared order book stream."""
-    return self.depth_subscription(self.category, self.symbol).subscribe(
+    """Subscribe to this market's shared order book stream of `depth` levels."""
+    return self.depth_subscription(self.category, self.symbol, depth=depth).subscribe(
       queue_size=queue_size, overflow=overflow
     )
 

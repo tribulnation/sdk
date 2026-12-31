@@ -185,12 +185,13 @@ class TradingMarkets(SDK):
     Args:
       levels: At most this many levels per side; venues serve fewer when they publish
         fewer, and a value above a venue's maximum is served at that maximum, never
-        refused. `None` streams the full book.
+        refused. `None` streams the full book, and `1` reads the venue's fastest best
+        bid/offer feed, if it has a suitable one, unless `settings` choose a feed.
       queue_size: Books buffered for this subscriber.
       overflow: `'latest'` silently drops stale books when the buffer is full;
         `'fail'` raises `NetworkError` instead, so you can reconnect.
       settings: Venue-specific options keyed by venue name, e.g.
-        `{'hyperliquid': {'depth_source': 'bbo'}}` to pick a venue's depth feed;
+        `{'hyperliquid': {'depth_source': 'l2'}}` to pick a venue's depth feed;
         each venue reads only its own key. Different feeds are different
         streams and need not agree tick-for-tick.
     """

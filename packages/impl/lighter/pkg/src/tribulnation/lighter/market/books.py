@@ -27,16 +27,19 @@ SOURCE_LEVELS: Mapping[DepthSource, int | None] = {'order_book': None, 'bbo': 1}
 the same shape."""
 
 
-def depth_source(settings: Settings) -> DepthSource:
-  """The `lighter.depth_source` setting, defaulting to `'order_book'`.
+def depth_source(settings: Settings, *, levels: int | None = None) -> DepthSource:
+  """The `lighter.depth_source` setting; unset, `'bbo'` at 1 level and `'order_book'`
+  otherwise.
 
   Args:
     settings: Venue-keyed settings; only the `lighter` key is read.
+    levels: The stream's requested levels per side.
 
   Raises:
     ValueError: The setting names no known source.
   """
-  source = settings.get('lighter', {}).get('depth_source', 'order_book')
+  default = 'bbo' if levels == 1 else 'order_book'
+  source = settings.get('lighter', {}).get('depth_source', default)
   if source not in SOURCE_LEVELS:
     raise ValueError(
       f'Unknown Lighter depth_source {source!r}; expected one of {list(SOURCE_LEVELS)}'
@@ -218,7 +221,7 @@ async def depth_stream(
   Args:
     shared: The owner of the client and its fan-outs.
     market_id: The venue's market id.
-    levels: Keep at most this many levels per side; it never selects the source.
+    levels: Keep at most this many levels per side.
     queue_size: Books buffered for this subscriber.
     overflow: What to do when the buffer is full.
     source: Which channel to read; consumers of one market and source share it.

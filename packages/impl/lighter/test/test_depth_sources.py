@@ -14,6 +14,7 @@ from typing_extensions import Any, AsyncIterator, cast
 
 from tribulnation.lighter.core import Shared
 from tribulnation.lighter.market import books
+from tribulnation.lighter.market.markets import LighterPerpMarket
 from tribulnation.sdk.market import Settings
 
 MARKET = 1
@@ -156,6 +157,27 @@ async def test_parallel_sources_share_per_source():
   assert sorted(channels.unsubscribed) == sorted(channels.subscribed)
   assert [len(b.bids) for b in out] == [2, 1, 1]
   assert [b.time for b in out] == [TIME, TIME, TIME]
+
+
+@pytest.mark.parametrize(
+  ('levels', 'chosen', 'channel'),
+  [
+    (1, {}, f'ticker/{MARKET}'),
+    (2, {}, f'order_book/{MARKET}'),
+    (None, {}, f'order_book/{MARKET}'),
+    (1, settings('order_book'), f'order_book/{MARKET}'),
+  ],
+)
+async def test_one_level_reads_the_bbo_unless_a_source_is_set(
+  levels: int | None, chosen: Settings, channel: str
+):
+  """`levels=1` alone picks `ticker`; an explicit source, the default's too, wins."""
+  channels = Channels()
+  market = LighterPerpMarket(shared=fake_shared(channels), market_index=MARKET)
+  async with market.depth_stream(levels=levels, settings=chosen) as stream:
+    book = await anext(aiter(stream))
+  assert channels.subscribed == [channel]
+  assert len(book.bids) == (2 if levels is None else levels)
 
 
 async def test_rest_bbo_trims_to_one_level():

@@ -80,7 +80,8 @@ raises, rather than quietly placing a different order.
   It is `None` when the venue provides no such timestamp, and is never local receive
   time or a transport header such as HTTP `Date`. Availability: Hyperliquid sets the
   block time on REST and WS; Aster the event/output time `E` (falling back to the
-  transaction time `T`) on REST and WS; Lighter the WS `last_updated_at` (REST `depth`
+  transaction time `T`) on REST and WS, and `T` first on its `'bbo'` feed; Binance USD-M
+  the transaction time `T` on WS (REST `depth` and spot are `None`); Lighter the WS `last_updated_at` (REST `depth`
   is `None`); GRVT the `event_time` on REST and WS; Nado the `timestamp` of a REST
   snapshot and the latest diff's `max_timestamp` on WS; Extended the WS frame `ts` (REST
   `depth` is `None`); OKX the `ts` of the snapshot or message on REST and WS; BingX

@@ -87,14 +87,15 @@ class MarketBase(Public, Market):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """Stream books from the `lighter.depth_source` channel, the full book by default.
+    """Stream books from the `lighter.depth_source` channel.
 
-    `'order_book'` maintains the full book from the snapshot and 50 ms deltas; `'bbo'`
-    reads the `ticker` best bid/offer, pushed on every book nonce. Consumers of one
-    market and source share a single upstream subscription.
+    Unset, it is `'bbo'` at `levels=1` and `'order_book'` otherwise. `'order_book'`
+    maintains the full book from the snapshot and 50 ms deltas; `'bbo'` reads the
+    `ticker` best bid/offer, pushed on every book nonce. Consumers of one market and
+    source share a single upstream subscription.
 
     Args:
-      levels: Keep at most this many levels per side; it never selects the source.
+      levels: Keep at most this many levels per side.
       queue_size: Books buffered for this subscriber.
       overflow: What to do when the buffer is full.
       settings: Venue settings; `lighter.depth_source` selects the channel.
@@ -108,7 +109,7 @@ class MarketBase(Public, Market):
       levels=levels,
       queue_size=queue_size,
       overflow=overflow,
-      source=books.depth_source(settings),
+      source=books.depth_source(settings, levels=levels),
     )
 
   async def fees(self, *, refetch: bool = False) -> Fees:

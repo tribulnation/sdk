@@ -93,18 +93,45 @@ same venue-keyed `settings` as orders, so one dict can cover every venue you str
 venue reads only its own key and ignores the rest:
 
 ```python
-settings = {'hyperliquid': {'depth_source': 'bbo'}}
+settings = {'hyperliquid': {'depth_source': 'fast'}}
 async with sdk.depth_stream(market_id, settings=settings) as books:
   ...
 ```
 
-Different feeds are different streams and need not agree tick-for-tick. `levels` only trims
-the books a feed delivers; it never picks the feed. It is an upper bound: a venue serves at
-most `levels` per side, and fewer when it publishes fewer, so a `levels` above a venue's
-maximum is served at that maximum rather than refused. The options are documented per venue:
+Different feeds are different streams and need not agree tick-for-tick. An explicit
+`depth_source` always wins. The options are documented per venue:
 [Hyperliquid](implementations/hyperliquid.md#depth-sources),
 [Aster](implementations/aster.md#depth-sources) and
 [Lighter](implementations/lighter.md#depth-sources).
+
+### The best bid and offer only
+
+`depth_stream(levels=1)` reads the venue's fastest feed of the best bid and offer, with
+their sizes, unless `settings` choose a feed. It usually pushes on every change, ahead of the
+venue's depth feed:
+
+| Venue | Feed at `levels=1` |
+| --- | --- |
+| Binance spot and USD-M | `bookTicker` |
+| Bybit spot and linear | `orderbook.1` |
+| Aster | `bookTicker`, its `'bbo'` source |
+| Hyperliquid | `bbo`, its `'bbo'` source |
+| Lighter | `ticker`, its `'bbo'` source |
+
+Every other venue serves its depth feed, trimmed to one level.
+
+Except on Bybit and Lighter, which send the current quote on subscribe, the first book waits
+for the next change of the best bid or offer. On a quiet market that can take minutes: read
+`depth(levels=1)` first if you need a quote at once.
+
+**Far from Binance, `levels=1` can fall behind.** On busy USD-M markets `bookTicker` sends
+hundreds of messages a second, and over a long round trip (300 ms and more) BTCUSDT books
+arrived 5 to 15 seconds late, getting later with time. Compare `Book.time` with your clock, and
+read `levels=2` if it lags: that is partial depth, ten messages a second.
+
+Any other `levels` trims the depth feed. It is an upper bound: a venue serves at most
+`levels` per side, and fewer when it publishes fewer, so a `levels` above a venue's maximum
+is served at that maximum rather than refused.
 
 ## Choosing a venue's fill source
 

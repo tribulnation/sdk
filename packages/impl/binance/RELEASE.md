@@ -1,30 +1,24 @@
-# tribulnation-binance 0.11.0
+# tribulnation-binance 0.12.0
 
-Requires SDK >=5.0.0,<6 (was >=4.7.0) and typed-binance >=1.6.0 (unchanged).
+Requires SDK >=5.0.0,<6 and typed-binance >=1.6.0 (unchanged).
 
-A minor release for tribulnation-sdk 5.0.0 (SDK 5.0, #521,
-[ADR 0083](../../../dev-docs/adr/0083-confirm-is-a-place-order-parameter.md)). This
-package places no orders, so its behaviour does not change with SDK 5; only the
-`place_order` signature does.
+A minor release: `depth_stream(levels=1)` reads the best bid/offer feed
+([ADR 0099](../../../dev-docs/adr/0099-one-level-streams-read-the-bbo-feed.md)).
 
 Changed:
 
-1. `place_order` on spot and USD-M perpetual markets takes SDK 5's `confirm` parameter
-   and still raises `NotImplementedError`, with or without it.
+1. **`depth_stream(levels=1)` reads `bookTicker`**, on spot and USD-M perpetuals. It pushes on
+   every change of the best bid or ask, where partial depth pushes every 100 ms (USD-M) or
+   every second (spot). Every other `levels` reads partial depth as before, so `levels=2`
+   brings it back.
+2. **USD-M stream books have a time**: `Book.time` is the exchange's transaction time `T`, on
+   both feeds. It was `None`. Spot sends no time on either feed, so it stays `None` there.
 
-Upgrade: install this release in the same command as tribulnation-sdk 5.0.0, for example
-`pip install -U "tribulnation-sdk[binance]"`; never upgrade the SDK alone.
-tribulnation-binance 0.10.0 and earlier set no upper bound on tribulnation-sdk, so pip
-lets SDK 5.0.0 in next to them. None of them sends an order: their `place_order` takes
-no `confirm` and raises `NotImplementedError` when called directly, and SDK 5.0.0 passes
-`confirm` on every placement through its exchange, venue and markets shortcuts and
-`place_orders`, so there they raise `TypeError` (`place_orders` returns it per order)
-before anything is sent. None can place an order twice. This release requires `<6`, so
-the next major SDK cannot slip in under it.
+`bookTicker` is a heavy feed on busy markets: hundreds of messages a second on BTCUSDT
+perpetuals. On a host far from Binance (round trips of 300 ms and more) it can fall behind, by 5
+to 15 seconds on BTCUSDT and more with time, and delay the other streams of the client, which
+share the connection. Compare `Book.time` with your clock, and read `levels=2` if it lags:
+partial depth sends ten messages a second.
 
-Unchanged: `cancel_all_after` on USD-M perpetuals (0.10.0) and every read.
-
-Release qualification on 2026-12-21 passed the read suites (32 passed, 31 excluded) and
-market consistency (3930 pass, 225 deferred, 2 unavailable) with tribulnation-sdk 5.0.0
-against pinned Catalogue `ae579e546653a998abe87996be09e12ad06f5cf3` (account `binance`,
-`private` mode); only read-only suites ran.
+With `overflow='fail'`, `levels=1` delivers many more books than before. The default keeps only
+the newest one.

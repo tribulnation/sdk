@@ -151,9 +151,10 @@ class Market(SDK):
 
     - `levels`: at most this many levels per side; venues serve fewer when they
       publish fewer, and a value above a venue's maximum is served at that maximum,
-      never refused. `None` streams the full book. It trims whatever the feed
-      delivers and never selects the feed, beyond a venue subscribing at the
-      smallest fixed depth that covers it.
+      never refused. `None` streams the full book. With `levels=1` and no feed chosen
+      in `settings`, a venue reads its fastest best bid/offer feed, if it has a
+      suitable one; other values trim the depth feed, which a venue may subscribe to
+      at the smallest fixed depth that covers them.
     - `queue_size`: how many books to buffer for this subscriber.
     - `overflow`: what to do when the buffer is full. The default `'latest'`
       keeps only the newest book (a slow consumer skips stale books); pass
@@ -163,7 +164,8 @@ class Market(SDK):
       them; `tribulnation.sdk.core.skipped(stream)` reads how many books this
       subscriber never saw (None where a venue does not count them).
     - `settings`: venue-specific options keyed by venue name, e.g.
-      `{'hyperliquid': {'depth_source': 'bbo'}}` to choose a venue's depth feed.
+      `{'hyperliquid': {'depth_source': 'l2'}}` to choose a venue's depth feed,
+      whatever `levels` is.
       Each venue reads only its own key and ignores the rest. Different feeds are
       different streams and need not agree tick-for-tick.
     """

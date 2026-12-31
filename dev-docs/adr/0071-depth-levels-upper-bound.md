@@ -2,7 +2,8 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed; amends [0019](0019-kucoin-public-market.md) and
+1. Status: proposed; amended by [0099](0099-one-level-streams-read-the-bbo-feed.md)
+   (`levels=1`); amends [0019](0019-kucoin-public-market.md) and
    [0021](0021-deribit-public-market.md) (their refused depth sizes); implemented, not
    release-verified
 2. Date: 2026-11-19
