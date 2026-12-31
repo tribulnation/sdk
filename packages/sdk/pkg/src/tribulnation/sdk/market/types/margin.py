@@ -111,6 +111,9 @@ class LeveragedMargin(Margin):
   """How much more position the venue allows from `position`, per direction, at `mark`."""
   mark: Decimal
   """The price the venue margins and limits positions at, in quote units."""
+  turns_around: bool
+  """Whether one order may close a position and open the other side. If not, an order against
+  a position only closes it."""
   maintenance_ratio: Decimal
   """Maintenance margin over equity of the bucket that backs the position, which need not be
   `funding`: liquidation at 1 or more, infinite without equity. For information only: no
@@ -121,11 +124,11 @@ class LeveragedMargin(Margin):
   ) -> Decimal:
     """What closes `position`, plus what the free collateral and the limits let open.
 
-    What opens costs what `hold` says. A `position` that differs from the snapshot's makes
-    this a lower bound, at the snapshot's prices: one that grew since has used margin and
-    room, one that shrank gives nothing back until the next snapshot. Turning around counts
-    the same way: what closing frees does not fund the other side, and what closing beyond
-    the mark loses is taken off it.
+    What opens costs what `hold` says. A `position` that differs from the snapshot's counts
+    as if it had changed at `mark`: one that grew since has used margin and room, one that
+    shrank gives nothing back until the next snapshot. Turning around counts the same way:
+    what closing frees does not fund the other side, and what closing beyond the mark loses
+    is taken off it.
     """
     check_price(price)
     sign = 1 if side == 'buy' else -1
@@ -135,11 +138,14 @@ class LeveragedMargin(Margin):
     closing = max(-held, ZERO)
     lost = closing * self.loss(sign, price)
     free = max(self.funding.free_collateral - lost, ZERO)
-    opening = divide(free * self.leverage, self.cost(sign, price)) - grown
+    opening = divide(free, self.cost(sign, price)) - grown
     if limit is not None:
       used = max(max(held, ZERO) - max(before, ZERO), ZERO)
       opening = min(opening, divide(limit, max(price, self.mark)) - used)
-    return add(closing, max(opening, ZERO))
+    if closing > 0 and not self.turns_around:
+      return closing
+    else:
+      return add(closing, max(opening, ZERO))
 
   def hold(self, qty: Decimal, price: Decimal, position: Decimal) -> Hold:
     """The margin of the part of `qty` that opens; closing holds nothing.
@@ -149,16 +155,16 @@ class LeveragedMargin(Margin):
     """
     return Hold(
       collateral_id=self.funding.collateral_id,
-      amount=opening_qty(qty, position) * self.cost(qty, price) / self.leverage,
+      amount=opening_qty(qty, position) * self.cost(qty, price),
     )
 
   def cost(self, side: Decimal | int, price: Decimal) -> Decimal:
-    """What opening a unit at `price` takes of `funding`, times the leverage.
+    """What opening a unit at `price` takes of `funding`.
 
     Args:
       side: Positive to buy, negative to sell.
     """
-    return max(price, self.mark) + self.loss(side, price) * self.leverage
+    return max(price, self.mark) / self.leverage + self.loss(side, price)
 
   def loss(self, side: Decimal | int, price: Decimal) -> Decimal:
     """What a unit loses at once if it fills at `price`, beyond the mark; see `cost`."""

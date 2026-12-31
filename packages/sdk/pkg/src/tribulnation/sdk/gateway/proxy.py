@@ -643,6 +643,7 @@ class ProxySpotMarket(ProxyMarket, SpotMarket):
 
     Raises:
       ValueError: The gateway is older than this request.
+      NetworkError: So is one of SDK 5.3 or earlier, but it only leaves the call to time out.
     """
     resp: codec.CashMarginResp = await self._conn.call(
       codec.MarginReq(id=self._mid(), market_id=self.id, ttl=ttl)
@@ -686,6 +687,7 @@ class ProxyMarginMarket(ProxyMarket, MarginMarket):
 
     Raises:
       ValueError: The gateway is older than this request.
+      NetworkError: So is one of SDK 5.3 or earlier, but it only leaves the call to time out.
     """
     resp: codec.LeveragedMarginResp = await self._conn.call(
       codec.MarginReq(id=self._mid(), market_id=self.id, ttl=ttl)

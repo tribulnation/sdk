@@ -254,6 +254,7 @@ SERVER_MESSAGES: list[codec.ServerMsg] = [
       position=D('-2'),
       limits=RemainingPositionLimit(long=D('250.5'), short=None),
       mark=D('99.5'),
+      turns_around=True,
       maintenance_ratio=D('Infinity'),
     ),
   ),

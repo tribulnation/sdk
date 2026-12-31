@@ -1247,6 +1247,7 @@ async def test_a_margin_snapshot_crosses_the_gateway_in_one_request(
     position=Decimal(0),
     limits=RemainingPositionLimit(long=Decimal(250)),
     mark=Decimal(50),
+    turns_around=False,
     maintenance_ratio=Decimal('0.1'),
   )
   assert {t for _, t in mock_state.ttls} == {ttl}

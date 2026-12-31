@@ -676,6 +676,10 @@ class MarginMarket(Market):
   (`PerpMarket`, kind `'perp'`) are too, and options can be later.
   """
 
+  MARGIN_TURNS_AROUND: ClassVar[bool] = False
+  """Whether the venue is known to accept an order that turns a position around, and to
+  margin only what exceeds the position. Otherwise `margin()` offers only the closing part."""
+
   @property
   def kind(self) -> Literal['margin', 'perp']:
     """`'margin'`; `PerpMarket` answers `'perp'`."""
@@ -921,6 +925,7 @@ class MarginMarket(Market):
         position=position.size,
         limits=limits,
         mark=mark,
+        turns_around=self.MARGIN_TURNS_AROUND,
         maintenance_ratio=bucket.maintenance_ratio,
       )
 
@@ -943,8 +948,7 @@ class MarginMarket(Market):
     """How much a long or short may still grow, for `margin()`: `remaining_position_limit()`
     by default.
 
-    A venue overrides it where that leaves out a cap, or where it does not say how it margins
-    an order that turns the position around: `0` on that side allows only closing.
+    A venue overrides it where that leaves out a cap.
     """
     return await self.remaining_position_limit(ttl=ttl)
 

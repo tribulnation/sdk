@@ -38,11 +38,14 @@ units is not a quantity, and closing a position needs no margin.
       off.
    3. One that shrank gives nothing back until the next snapshot.
 
-   For another position the answer is thus a lower bound, at the snapshot's prices.
+   The snapshot does not know at what price a fill was, so it counts them at the mark. For
+   another position the answer is thus a lower bound, unless fills lost against the mark.
 4. **Closing needs no margin. What it frees does not fund the other side.** An order that
    turns a position around has the part that closes, plus what the free collateral opens,
    less what closing beyond the mark loses.
-   A venue that does not say how it margins such an order offers only the part that closes.
+   `turns_around` is false unless the venue is known to accept such an order and to margin
+   only what exceeds the position (`MARGIN_TURNS_AROUND`): then only the closing part is
+   offered, whatever the position.
 5. **A unit that opens costs `max(price, mark) / leverage`, plus what it loses on filling
    beyond the mark**, in both methods. Venues margin at the order's price or at the mark, some
    reserve that loss, and all take it from the equity. This covers each of them, so `hold`
@@ -71,7 +74,8 @@ units is not a quantity, and closing a position needs no margin.
     3. With a `ttl`, the markets of one account share their account-wide answers.
 
     Reads that a venue reuses for a time of its own (a listing, a slow market-wide limit)
-    keep it, and do not count in `as_of`.
+    keep it, and do not count in `as_of`. Nor does the age of an answer that a request
+   was itself built from.
 13. **The gateway** answers `margin` with the whole snapshot, composed next to the shared
     reads. The methods run in the client. A gateway that does not know the request refuses it
     with `ValueError`; one from SDK 5.3 or earlier does not answer, and the client's timeout

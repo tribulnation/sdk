@@ -57,8 +57,10 @@ its `limits`, the `mark` price and the `maintenance_ratio`.
   fills beyond the mark: `price - mark` for a buy, `mark - price` for a sell. Venues differ
   in how they margin an order. This covers each of them, so `hold` can say more than the
   venue holds.
-- If your position differs from the snapshot's, the answer is a lower bound: what grew has
-  used margin and room, what shrank gives nothing back until the next snapshot.
+- If your position differs from the snapshot's, what grew has used margin and room, and what
+  shrank gives nothing back until the next snapshot.
+- Where `turns_around` is false, an order against your position only closes it. The venue
+  refuses more, or does not say how it margins it.
 - `maintenance_ratio` is that of the bucket behind the position, as in
   [The two ratios](collateral.md#the-two-ratios). It is for information: neither method uses
   it.
@@ -72,7 +74,9 @@ its `limits`, the `mark` price and the `maintenance_ratio`.
 3. **Limits the venue does not publish.** `limits` is `None` there: unknown, not unlimited.
 4. **Closing far beyond the mark.** A closing order that loses more than the margin it frees
    needs free collateral, which `available_qty` does not count.
-5. **Everything after `as_of`.** The venue has the last word on every order.
+5. **Losses since the snapshot.** It counts your fills at the mark. After fills at worse
+   prices, take a new one.
+6. **Everything after `as_of`.** The venue has the last word on every order.
 
 ## Coverage
 

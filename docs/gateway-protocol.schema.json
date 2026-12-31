@@ -2919,6 +2919,9 @@
           "type": "string",
           "format": "decimal"
         },
+        "turns_around": {
+          "type": "boolean"
+        },
         "maintenance_ratio": {
           "type": "string",
           "format": "decimal"
@@ -2931,6 +2934,7 @@
         "position",
         "limits",
         "mark",
+        "turns_around",
         "maintenance_ratio"
       ]
     },

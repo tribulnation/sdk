@@ -53,6 +53,7 @@ def leveraged(
   long: str | None = None,
   short: str | None = None,
   mark: str = '100',
+  turns_around: bool = True,
 ) -> LeveragedMargin:
   """A perpetual's snapshot: by default 100 free at 5x, without limits."""
   return LeveragedMargin(
@@ -64,6 +65,7 @@ def leveraged(
       long=None if long is None else D(long), short=None if short is None else D(short)
     ),
     mark=D(mark),
+    turns_around=turns_around,
     maintenance_ratio=D('0.1'),
   )
 
@@ -157,9 +159,18 @@ def test_what_closing_loses_does_not_fund_the_other_side():
   """At 50x, closing 10 at 5 below the mark loses 50 of the 100: the rest opens 50 / 7."""
   margin = replace(leveraged(mark='100', position='10'), leverage=D(50))
   assert margin.funding.free_collateral == 100
-  assert margin.available_qty('sell', D(95), D(10)) == 10 + (D(50) * 50 / 350).quantize(
+  assert margin.available_qty('sell', D(95), D(10)) == (10 + D(50) / 7).quantize(
     D('1e-26'), ROUND_DOWN
   )
+
+
+@pytest.mark.parametrize('before', ['2', '0', '-2'])
+def test_an_order_only_closes_where_none_turns_around(before: str):
+  """Whatever position the snapshot has; without one to close, it opens as ever."""
+  margin = leveraged(before, turns_around=False)
+  assert margin.available_qty('sell', D(100), D(1)) == 1
+  assert margin.available_qty('buy', D(100), D(-1)) == 1
+  assert margin.available_qty('buy', D(100), D(0)) == 5
 
 
 @pytest.mark.parametrize('price', ['50', '100'])
@@ -215,7 +226,7 @@ def test_what_is_available_is_held_within_the_free_collateral():
       number(50) * rng.choice([-1, 0, 1]),
       number(50) * rng.choice([-1, 1]),
     )
-    leverage = rng.choice([D(1), D(3), D(7), D('12.5'), D(100)])
+    leverage = rng.choice([D(1), D(3), D('12.5'), D(100), 1 / D('0.326')])
     margin = LeveragedMargin(
       as_of=NOW,
       funding=Funds(collateral_id='v:perp', equity=free, free_collateral=free),
@@ -223,6 +234,7 @@ def test_what_is_available_is_held_within_the_free_collateral():
       position=before,
       limits=RemainingPositionLimit(long=rng.choice([None, number(9_000)])),
       mark=rng.choice([price, price * number(2), number(90_000)]),
+      turns_around=True,
       maintenance_ratio=D(0),
     )
     spot = CashMargin(as_of=NOW, base=margin.funding, quote=margin.funding)
@@ -301,6 +313,7 @@ class Perp:
   def __init__(self, account: Account, composes: bool = True):
     self.account = account
     self.COMPOSES_MARGIN = composes
+    self.MARGIN_TURNS_AROUND = True
 
   async def position(self, *, ttl: timedelta | None = None) -> Position:
     return Position(size=(await self.account.read('account', ttl))[0])
@@ -384,6 +397,20 @@ async def test_the_pool_is_never_older_than_the_position():
   assert account.sent.count('balance') == 2
 
 
+async def test_a_stored_pool_is_not_used_with_a_position_read_apart():
+  """A position that does not go through `SharedReads` may count a fill the pool lacks."""
+
+  class Apart(Perp):
+    async def position(self, *, ttl: timedelta | None = None) -> Position:
+      return Position(size=self.account.size)
+
+  account = Account()
+  await account.read('account', SECOND)
+  account.size, account.free = D(4), D(20)
+  margin = await Apart(account).margin(ttl=SECOND)
+  assert (margin.position, margin.funding.free_collateral) == (4, 20)
+
+
 async def test_as_of_is_the_oldest_answer():
   """A shared answer from before the call dates the snapshot."""
   account = Account()
@@ -420,20 +447,6 @@ async def test_a_market_without_a_mark_is_refused():
   account.mark = None
   with pytest.raises(NotSupported):
     await Perp(account).margin()
-
-
-async def test_a_venue_may_only_let_a_position_close():
-  """Where it does not say how an order that turns the position around is margined."""
-
-  class Closing(Perp):
-    async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
-      return RemainingPositionLimit(short=D(0))
-
-  account = Account()
-  account.size = D(2)
-  margin = await Closing(account).margin()
-  assert margin.available_qty('sell', D(100), D(2)) == 2
-  assert margin.available_qty('buy', D(100), D(2)) > 0
 
 
 async def test_a_venue_opts_in():

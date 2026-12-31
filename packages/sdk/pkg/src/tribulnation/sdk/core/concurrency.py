@@ -52,6 +52,9 @@ class ReadGroup:
     default_factory=dict[tuple[int, Hashable], asyncio.Future[Any]]
   )
   """The group's own requests, by `SharedReads` and key."""
+  closed: bool = False
+  """Whether the snapshot is made: a task started within it, and still running, reads on
+  its own from then on."""
 
   @property
   def as_of(self) -> datetime:
@@ -61,8 +64,9 @@ class ReadGroup:
 
   def in_order(self):
     """From here on, use only what the group used already or what was asked for after it
-    arrived: later parts are never older than the earlier ones."""
-    self.since = self.answered
+    arrived: later parts are never older than the earlier ones. If the group used nothing
+    yet, what was read did not go through `SharedReads`, and it arrived just now."""
+    self.since = self.answered if self.used else asyncio.get_running_loop().time()
 
 
 READ_GROUP: ContextVar[ReadGroup | None] = ContextVar('READ_GROUP', default=None)
@@ -78,6 +82,7 @@ def grouped_reads(ttl: timedelta | None) -> Generator[ReadGroup]:
   try:
     yield group
   finally:
+    group.closed = True
     READ_GROUP.reset(token)
 
 
@@ -109,12 +114,11 @@ class SharedReads:
     default_factory=dict[Hashable, tuple[float, Any]]
   )
   """Each key's last answer, with the loop time its request started."""
-  inflight: dict[Hashable, asyncio.Future[Any]] = field(
-    default_factory=dict[Hashable, asyncio.Future[Any]]
+  inflight: dict[Hashable, tuple[float, asyncio.Future[Any]]] = field(
+    default_factory=dict[Hashable, tuple[float, asyncio.Future[Any]]]
   )
-  """Each key's latest request in flight, resolving to when it arrived and its answer."""
-  sent: dict[Hashable, float] = field(default_factory=dict[Hashable, float])
-  """When each request in flight was sent, in loop time."""
+  """Each key's latest request in flight: the loop time it was sent, and the future of when
+  it arrived and its answer."""
   arrived: dict[Hashable, float] = field(default_factory=dict[Hashable, float])
   """When each stored answer arrived, in loop time."""
 
@@ -132,12 +136,12 @@ class SharedReads:
         it always starts a request.
     """
     group = READ_GROUP.get()
-    if group is None or group.ttl != ttl:
+    if group is None or group.closed or group.ttl != ttl:
       future, _ = self.latest(key, fetch, ttl=ttl)
       _, value = await asyncio.shield(future)
     else:
       future = group.used.get((id(self), key))
-      if future is None:
+      if future is None or failed(future):
         future, sent = self.latest(key, fetch, ttl=ttl, since=group.since)
         group.used[id(self), key] = future
         group.oldest = min(group.oldest, sent)
@@ -171,14 +175,13 @@ class SharedReads:
         stored.set_result((self.arrived.get(key, now), answer[1]))
         return stored, answer[0]
       inflight = self.inflight.get(key)
-      if inflight is not None and inflight.get_loop() is loop:
-        sent = self.sent[key]
-        if sent >= since:
-          return inflight, sent
+      if inflight is not None:
+        sent, future = inflight
+        if future.get_loop() is loop and sent >= since:
+          return future, sent
     future = asyncio.ensure_future(self.request(key, fetch, started=now))
     future.add_done_callback(retrieve)
-    self.inflight[key] = future
-    self.sent[key] = now
+    self.inflight[key] = (now, future)
     return future, now
 
   def forget(self, key: Hashable):
@@ -202,13 +205,23 @@ class SharedReads:
     try:
       value = await fetch()
       arrived = asyncio.get_running_loop().time()
-      if self.inflight.get(key) is asyncio.current_task():
+      if self.latest_is_current(key):
         self.answers[key] = (started, value)
         self.arrived[key] = arrived
       return arrived, value
     finally:
-      if self.inflight.get(key) is asyncio.current_task():
+      if self.latest_is_current(key):
         del self.inflight[key]
+
+  def latest_is_current(self, key: Hashable) -> bool:
+    """Whether the running task is the key's latest request."""
+    inflight = self.inflight.get(key)
+    return inflight is not None and inflight[1] is asyncio.current_task()
+
+
+def failed(future: asyncio.Future[Any]) -> bool:
+  """Whether a request ended without an answer."""
+  return future.done() and (future.cancelled() or future.exception() is not None)
 
 
 def retrieve(future: asyncio.Future[Any]):
