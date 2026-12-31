@@ -886,7 +886,7 @@ class MarginMarket(Market):
 
     Composed of `position()`, `collateral()`, `leverage()`, `remaining_position_limit()` and
     `collateral_id()` where `COMPOSES_MARGIN` is set, with what the venue adds in
-    `margin_funding` and `margin_mark`. The position is read first, so the free collateral
+    `margin_funding`, `margin_limits` and `margin_mark`. The position is read first, so the free collateral
     and the limits already count every fill it does. See `Market.margin`.
 
     Args:
@@ -906,7 +906,7 @@ class MarginMarket(Market):
         self.collateral(ttl=ttl),
         self.margin_funding(ttl=ttl),
         self.leverage(ttl=ttl),
-        self.remaining_position_limit(ttl=ttl),
+        self.margin_limits(ttl=ttl),
         self.margin_mark(ttl=ttl),
         self.collateral_id(),
       )
@@ -938,6 +938,15 @@ class MarginMarket(Market):
         f'A margin snapshot of an isolated position is not supported: {self.id}'
       )
     return collateral
+
+  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+    """How much a long or short may still grow, for `margin()`: `remaining_position_limit()`
+    by default.
+
+    A venue overrides it where that leaves out a cap, or where it does not say how it margins
+    an order that turns the position around: `0` on that side allows only closing.
+    """
+    return await self.remaining_position_limit(ttl=ttl)
 
   async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
     """The price the venue margins and limits positions at, for `margin()`.

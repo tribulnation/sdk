@@ -333,6 +333,10 @@ class Perp:
     else:
       return await MarginMarket.margin_funding(cast(Any, self), ttl=ttl)
 
+  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+    """The default."""
+    return await MarginMarket.margin_limits(cast(Any, self), ttl=ttl)
+
   async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
     if self.account.mark is None:
       return await MarginMarket.margin_mark(cast(Any, self), ttl=ttl)
@@ -416,6 +420,20 @@ async def test_a_market_without_a_mark_is_refused():
   account.mark = None
   with pytest.raises(NotSupported):
     await Perp(account).margin()
+
+
+async def test_a_venue_may_only_let_a_position_close():
+  """Where it does not say how an order that turns the position around is margined."""
+
+  class Closing(Perp):
+    async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+      return RemainingPositionLimit(short=D(0))
+
+  account = Account()
+  account.size = D(2)
+  margin = await Closing(account).margin()
+  assert margin.available_qty('sell', D(100), D(2)) == 2
+  assert margin.available_qty('buy', D(100), D(2)) > 0
 
 
 async def test_a_venue_opts_in():
