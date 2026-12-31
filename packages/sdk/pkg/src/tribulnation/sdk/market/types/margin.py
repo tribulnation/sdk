@@ -138,14 +138,13 @@ class LeveragedMargin(Margin):
     check_price(price)
     sign = 1 if side == 'buy' else -1
     limit = self.limits.long if side == 'buy' else self.limits.short
-    held, before = sign * position, sign * self.counted_position
     grown = max(abs(position) - abs(self.counted_position), ZERO)
-    closing = max(-held, ZERO)
+    closing = max(-sign * position, ZERO)
     lost = closing * self.loss(sign, price) * self.rate
     free = max(self.funding.free_collateral - lost, ZERO)
     opening = divide(free, self.cost(sign, price)) - grown
     if limit is not None:
-      used = max(max(held, ZERO) - max(before, ZERO), ZERO)
+      used = abs(position - self.counted_position)
       opening = min(opening, divide(limit, max(price, self.mark)) - used)
     if closing > 0 and not self.turns_around:
       return closing

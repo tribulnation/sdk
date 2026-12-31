@@ -64,8 +64,8 @@ still has the balances from before it.
   fills beyond the mark: `price - mark` for a buy, `mark - price` for a sell. Venues differ
   in how they margin an order. This covers each of them, so `hold` can say more than the
   venue holds.
-- If your position differs from the snapshot's, what grew has used margin and room, and what
-  shrank gives nothing back until the next snapshot.
+- If your position differs from the snapshot's, what grew has used margin, and every change
+  uses room under the limits. What shrank gives nothing back until the next snapshot.
 - Where `turns_around` is false, an order against your position only closes it. The venue
   refuses more, or does not say how it margins it.
 - `maintenance_ratio` is that of the bucket behind the position, as in
@@ -77,7 +77,8 @@ still has the balances from before it.
 1. **Fees.** They are not included. Where the venue sets the fee aside with the order, use
    less: at 20x, a fee of 0.05% takes 1% of what could be opened.
 2. **Your resting orders that close the position.** They use up what they close. Leave their
-   quantity out of `position`.
+   quantity out of `position`, and take a new snapshot after every fill: the old one cannot
+   see what changed behind them.
 3. **Limits the venue does not publish.** `limits` is `None` there: unknown, not unlimited.
 4. **Closing far beyond the mark.** A closing order that loses more than the margin it frees
    needs free collateral, which `available_qty` does not count.

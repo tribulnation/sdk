@@ -124,8 +124,9 @@ def test_leveraged_sizes_from_the_position_given(
     ('0', '0', 'sell', '1'),
     ('2', '2', 'sell', '3'),  # closing 2 is not limited, opening 1 is
     ('2', '3', 'buy', '2'),  # 1 of the room for 3 is used
-    ('2', '1', 'buy', '3'),  # no more room than was reported
-    ('0', '-1', 'buy', '4'),  # closes 1, then the room for 3
+    ('2', '1', 'buy', '2'),  # shrank since: every change uses room
+    ('0', '-1', 'buy', '3'),  # closes 1, then opens 2 of the room for 3
+    ('2', '3', 'sell', '3'),  # closes 3; the 1 it grew by uses the room for 1
     ('0', '-1', 'sell', '0'),
   ],
 )
@@ -386,6 +387,10 @@ class Perp:
       return self.account.funding
     else:
       return await MarginMarket.margin_funding(cast(Any, self), ttl=ttl)
+
+  async def margin_maintenance_ratio(self, *, ttl: timedelta | None) -> Decimal:
+    """The default."""
+    return await MarginMarket.margin_maintenance_ratio(cast(Any, self), ttl=ttl)
 
   async def margin_rate(self, *, ttl: timedelta | None) -> Decimal:
     """The default."""

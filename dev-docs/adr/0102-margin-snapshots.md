@@ -30,19 +30,22 @@ units is not a quantity, and closing a position needs no margin.
    `COMPOSES_MARGIN`, after checking that its reads make a sound snapshot on every account it
    accepts. The composition itself is the SDK's; a venue adds only what its reads lack, or
    refuses an account, in `margin_balances`, `margin_funding`, `margin_rate`,
-   `margin_limits` and `margin_mark`. A venue package released before this keeps
+   `margin_limits`, `margin_mark` and `margin_maintenance_ratio`. A venue package released before this keeps
    its default, so it says "not supported" instead of guessing.
 3. **The position may differ from the snapshot's**, e.g. after a fill. `position` in the
    methods is the caller's exposure. `counted_position` in the snapshot is what the venue had
    counted in its figures. It only adjusts them for the position given, and is not a source
    for the caller's exposure:
    1. For that position the answer is what the venue allows, or a little less.
-   2. A position that grew since has used margin, and room under the limit: both are taken
-      off.
+   2. A position that grew since has used margin, which is taken off. Every change takes its
+      quantity off the room under the limits, in both directions.
    3. One that shrank gives nothing back until the next snapshot.
 
    The snapshot does not know at what price a fill was, so it counts them at the mark. For
-   another position the answer is thus a lower bound, unless fills lost against the mark.
+   another position the answer is thus a lower bound, with three exceptions: fills that lost
+   against the mark; fills between the answer with the position and a later one with the
+   pool; and, when orders of the caller rest to close the position, a fill of any kind.
+   After a fill, a new snapshot settles all three.
 4. **Closing needs no margin. What it frees does not fund the other side.** An order that
    turns a position around has the part that closes, plus what the free collateral opens,
    less what closing beyond the mark loses.

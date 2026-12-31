@@ -890,7 +890,8 @@ class MarginMarket(Market):
 
     Composed of `position()`, `collateral()`, `leverage()`, `remaining_position_limit()` and
     `collateral_id()` where `COMPOSES_MARGIN` is set, with what the venue adds in
-    `margin_funding`, `margin_rate`, `margin_limits` and `margin_mark`. The position is read first, so the free collateral
+    `margin_funding`, `margin_rate`, `margin_limits`, `margin_mark` and
+    `margin_maintenance_ratio`. The position is read first, so the free collateral
     and the limits already count every fill it does. See `Market.margin`.
 
     Args:
@@ -906,11 +907,11 @@ class MarginMarket(Market):
     with grouped_reads(ttl) as reads:
       position = await self.position(ttl=ttl)
       reads.in_order()
-      pool, bucket, leverage, limits, mark = await asyncio.gather(
+      pool, ratio, leverage, limits, mark = await asyncio.gather(
         asyncio.gather(
           self.margin_funding(ttl=ttl), self.margin_rate(ttl=ttl), self.collateral_id()
         ),
-        self.collateral(ttl=ttl),
+        self.margin_maintenance_ratio(ttl=ttl),
         self.leverage(ttl=ttl),
         self.margin_limits(ttl=ttl),
         self.margin_mark(ttl=ttl),
@@ -929,7 +930,7 @@ class MarginMarket(Market):
         limits=limits,
         mark=mark,
         turns_around=self.MARGIN_TURNS_AROUND,
-        maintenance_ratio=bucket.maintenance_ratio,
+        maintenance_ratio=ratio,
       )
 
   async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
@@ -966,6 +967,14 @@ class MarginMarket(Market):
     A venue overrides it where that leaves out a cap.
     """
     return await self.remaining_position_limit(ttl=ttl)
+
+  async def margin_maintenance_ratio(self, *, ttl: timedelta | None) -> Decimal:
+    """The maintenance ratio of the bucket behind the position, for `margin()`:
+    `collateral()`'s by default.
+
+    A venue overrides it where `collateral()` does not count the whole bucket.
+    """
+    return (await self.collateral(ttl=ttl)).maintenance_ratio
 
   async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
     """The price the venue margins and limits positions at, for `margin()`.
