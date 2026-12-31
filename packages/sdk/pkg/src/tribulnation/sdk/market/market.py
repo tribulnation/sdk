@@ -18,18 +18,24 @@ from tribulnation.sdk.core import (
   PaginatedResponse,
   OverflowPolicy,
 )
+from tribulnation.sdk.core.concurrency import grouped_reads
 from tribulnation.sdk.impl.accounts import VenueId
 from .types import (
   Book,
   CancelAfter,
   Candle,
   CandleInterval,
+  CashMargin,
+  Collateral,
   Depth,
   PerpCollateral,
   SpotBalances,
   SpotCollateralIds,
   Hold,
   FundingRate,
+  Funds,
+  LeveragedMargin,
+  Margin,
   NextFunding,
   FundingPayment,
   InterestPayment,
@@ -44,6 +50,7 @@ from .types import (
   SpotRules,
   Fees,
 )
+from .types.margin import opening_qty
 from .estimate import Feed, estimated_depth_stream
 from .settings import Settings
 
@@ -54,6 +61,11 @@ perpetual. Narrow the static type with `is_spot`/`is_margin`/`is_perp`."""
 POSITION_LIMIT_TTL = timedelta(seconds=30)
 """`remaining_position_limit`'s default `ttl` (ADR 0069): position limits move slowly and
 are polled for every market of an account, so its reads share by default."""
+
+
+def margin_not_supported(market: 'Market') -> NotSupported:
+  """The answer of a market whose reads were not checked to make a sound snapshot."""
+  return NotSupported(f'Margin snapshots are not supported: {market.id}')
 
 
 class Market(SDK):
@@ -100,6 +112,10 @@ class Market(SDK):
   """The feeds `estimated_depth_stream` combines, shallowest first, each as the arguments
   selecting it in `depth_stream`: by default the best bid/offer feed and the depth feed.
   Empty where depth is indicative: no estimate, since nobody quotes those prices."""
+
+  COMPOSES_MARGIN: ClassVar[bool] = False
+  """Whether `margin()` may compose this market's own reads. A venue sets it only once
+  those are known to be sound for sizing on every account it accepts (ADR 0102)."""
 
   @property
   def market_id(self) -> str:
@@ -259,6 +275,27 @@ class Market(SDK):
         `Market`.
     """
     raise NotImplementedError(f'Order holds are not implemented: {self.id}')
+
+  @SDK.method
+  async def margin(self, *, ttl: timedelta | None = None) -> Margin:
+    """Snapshot what the account can order here, to size orders without more requests.
+
+    `margin.available_qty(side, price, position)` is the most an order can have, and
+    `margin.hold(qty, price, position)` what one holds; both only compute. The snapshot is
+    immutable, and `as_of` says how old it is. See `SpotMarket.margin` and
+    `MarginMarket.margin`.
+
+    It never fetches more than it must: an account-wide answer that several parts of it
+    need is asked for once, and shared with the account's other markets under `ttl`.
+
+    Args:
+      ttl: How old the shared answers it reads may be; `None` asks afresh. See `Market`.
+
+    Raises:
+      NotSupported: The figure would not be sound for this market or account: the SDK
+        does not guess one.
+    """
+    raise margin_not_supported(self)
 
   @SDK.method
   async def query_order(self, id: str) -> OrderState | None:
@@ -590,6 +627,36 @@ class SpotMarket(Market):
     else:
       return Hold(collateral_id=ids.base, amount=abs(qty))
 
+  @SDK.method
+  async def margin(self, *, ttl: timedelta | None = None) -> CashMargin:
+    """Snapshot the balances that orders spend: a buy the free quote, a sell the free base.
+
+    Composed of `balances()` and `collateral_ids()` where `COMPOSES_MARGIN` is set. See
+    `Market.margin`.
+
+    Args:
+      ttl: How old a shared answer may be; `None` asks afresh. See `Market`.
+    """
+    if not self.COMPOSES_MARGIN:
+      raise margin_not_supported(self)
+    with grouped_reads(ttl) as reads:
+      balances, ids = await asyncio.gather(
+        self.balances(ttl=ttl), self.collateral_ids()
+      )
+      return CashMargin(
+        as_of=reads.as_of,
+        base=Funds(
+          collateral_id=ids.base,
+          equity=balances.base.total,
+          free_collateral=balances.base.free,
+        ),
+        quote=Funds(
+          collateral_id=ids.quote,
+          equity=balances.quote.total,
+          free_collateral=balances.quote.free,
+        ),
+      )
+
 
 class MarginMarket(Market):
   """An abstract market traded on margin: positions backed by a collateral pool.
@@ -795,14 +862,82 @@ class MarginMarket(Market):
         afresh. See `Market`.
     """
     collateral_id = await self.collateral_id()
-    size = (await self.position(ttl=ttl)).size
-    closing = abs(size) if size * qty < 0 else Decimal(0)
-    opening = max(abs(qty) - closing, Decimal(0))
+    opening = opening_qty(qty, (await self.position(ttl=ttl)).size)
     if opening > 0:
       leverage = await self.leverage(ttl=ttl)
       return Hold(collateral_id=collateral_id, amount=opening * price / leverage)
     else:
       return Hold(collateral_id=collateral_id, amount=Decimal(0))
+
+  @SDK.method
+  async def margin(self, *, ttl: timedelta | None = None) -> LeveragedMargin:
+    """Snapshot the pool, leverage, position and limits that orders open under.
+
+    Composed of `position()`, `collateral()`, `leverage()`, `remaining_position_limit()` and
+    `collateral_id()` where `COMPOSES_MARGIN` is set, with what the venue adds in
+    `margin_funding` and `margin_mark`. The position is read first, so the free collateral
+    and the limits already count every fill it does. See `Market.margin`.
+
+    Args:
+      ttl: How old the shared answers it reads may be, the position limits' included;
+        `None` asks afresh. See `Market`.
+
+    Raises:
+      NotSupported: The market is not checked for it, the pool that funds new orders is
+        not read (an isolated position's bucket is not it), or the mark price is not.
+    """
+    if not self.COMPOSES_MARGIN:
+      raise margin_not_supported(self)
+    with grouped_reads(ttl) as reads:
+      position = await self.position(ttl=ttl)
+      reads.in_order()
+      bucket, funding, leverage, limits, mark, collateral_id = await asyncio.gather(
+        self.collateral(ttl=ttl),
+        self.margin_funding(ttl=ttl),
+        self.leverage(ttl=ttl),
+        self.remaining_position_limit(ttl=ttl),
+        self.margin_mark(ttl=ttl),
+        self.collateral_id(),
+      )
+      return LeveragedMargin(
+        as_of=reads.as_of,
+        funding=Funds(
+          collateral_id=collateral_id,
+          equity=funding.equity,
+          free_collateral=funding.free_collateral,
+        ),
+        leverage=leverage,
+        position=position.size,
+        limits=limits,
+        mark=mark,
+        maintenance_ratio=bucket.maintenance_ratio,
+      )
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
+    """The pool that funds new orders, for `margin()`: what `collateral_id()` names.
+
+    `collateral()` by default, which is that pool only while the position is cross.
+
+    Raises:
+      NotSupported: The position is isolated, and the venue does not say what funds it.
+    """
+    collateral = await self.collateral(ttl=ttl)
+    if collateral.margin_mode == 'isolated':
+      raise NotSupported(
+        f'A margin snapshot of an isolated position is not supported: {self.id}'
+      )
+    return collateral
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The price the venue margins and limits positions at, for `margin()`.
+
+    A venue that sets `COMPOSES_MARGIN` reads it here, from an answer `margin()` needs
+    anyway where it can.
+
+    Raises:
+      NotSupported: The venue does not read it.
+    """
+    raise margin_not_supported(self)
 
 
 class PerpMarket(MarginMarket):

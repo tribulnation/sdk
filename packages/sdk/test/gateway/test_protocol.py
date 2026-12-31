@@ -38,6 +38,9 @@ from tribulnation.sdk.market import (
   PerpStats,
   Position,
   RemainingPositionLimit,
+  CashMargin,
+  Funds,
+  LeveragedMargin,
   Rules,
   Balance,
   SpotBalances,
@@ -128,6 +131,7 @@ CLIENT_MESSAGES: list[codec.ClientMsg] = [
   codec.PositionReq(**MARKET, ttl=timedelta(seconds=1)),
   codec.AvailableNotionalReq(**MARKET, ttl=timedelta(0)),
   codec.RemainingPositionLimitReq(**MARKET, ttl=timedelta(seconds=1)),
+  codec.MarginReq(**MARKET, ttl=timedelta(seconds=1)),
   codec.PlaceOrderReq(
     **MARKET,
     order={
@@ -232,6 +236,26 @@ SERVER_MESSAGES: list[codec.ServerMsg] = [
   codec.AvailableNotionalResp(id='r', value=D('1234.5678')),
   codec.RemainingPositionLimitResp(
     id='r', limit=RemainingPositionLimit(long=D('250.5'), short=None)
+  ),
+  codec.CashMarginResp(
+    id='r',
+    margin=CashMargin(
+      as_of=datetime(2026, 12, 31, tzinfo=timezone.utc),
+      base=Funds(collateral_id='v:spot:B', equity=D('3'), free_collateral=D('2')),
+      quote=Funds(collateral_id='v:spot:Q', equity=D('50'), free_collateral=D('40.5')),
+    ),
+  ),
+  codec.LeveragedMarginResp(
+    id='r',
+    margin=LeveragedMargin(
+      as_of=datetime(2026, 12, 31, tzinfo=timezone.utc),
+      funding=Funds(collateral_id='v:perp', equity=D('90'), free_collateral=D('80')),
+      leverage=D('5'),
+      position=D('-2'),
+      limits=RemainingPositionLimit(long=D('250.5'), short=None),
+      mark=D('99.5'),
+      maintenance_ratio=D('Infinity'),
+    ),
   ),
   codec.PlaceOrderResp(
     id='r',

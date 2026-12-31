@@ -121,3 +121,4 @@ not a changelog or a substitute for API documentation and tests.
 | [0099](0099-one-level-streams-read-the-bbo-feed.md) | A one-level depth stream reads the venue's best bid/offer feed | Proposed; amends 0071; amended by 0101; implemented, not release-verified |
 | [0100](0100-estimated-depth.md) | Estimated depth combines a market's feeds in a type of its own | Proposed; extended by 0101; implemented, not release-verified |
 | [0101](0101-levels-choose-the-depth-feed.md) | `levels` chooses among a venue's depth feeds | Proposed; amends 0071 and 0099; extends 0100; implemented, not release-verified |
+| [0102](0102-margin-snapshots.md) | Margin snapshots size orders locally | Proposed; extends 0054 and 0058; implemented, not release-verified |

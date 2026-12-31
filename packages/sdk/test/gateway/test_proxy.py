@@ -49,6 +49,9 @@ from tribulnation.sdk.market import (
   PerpPosition,
   Position,
   RemainingPositionLimit,
+  Funds,
+  LeveragedMargin,
+  Hold,
   Rules,
   Settings,
   Trade,
@@ -276,6 +279,10 @@ class MockMarket(PerpMarket):
   ) -> RemainingPositionLimit:
     self.state.ttls.append(('remaining_position_limit', ttl))
     return RemainingPositionLimit(long=Decimal('250'), short=None)
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    self.state.ttls.append(('margin_mark', ttl))
+    return Decimal('50')
 
   async def collateral_id(self) -> str:
     return 'mock:perp'
@@ -1211,6 +1218,53 @@ async def test_volume_quota_errors_survive_gateway(
 
   with pytest.raises(AuthError, match='token rejected'):
     await exchange.volume_quota()
+
+
+@pytest.mark.asyncio
+async def test_a_margin_snapshot_crosses_the_gateway_in_one_request(
+  sdk: ProxySDK, mock_state: MockState, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  """The gateway reads every part under the caller's `ttl`; the methods run here."""
+  monkeypatch.setattr(MockMarket, 'COMPOSES_MARGIN', True)
+  market = await sdk.perp_market(MARKET_ID)
+  sent: list[str] = []
+  call = sdk._conn.call
+
+  async def record(req: codec.CallReq, **kwargs: timedelta) -> Any:
+    """Keep the kind of each request."""
+    sent.append(codec.tag(req))
+    return await call(req, **kwargs)
+
+  monkeypatch.setattr(sdk._conn, 'call', record)
+  ttl = timedelta(seconds=1)
+  margin = await market.margin(ttl=ttl)
+  assert margin == LeveragedMargin(
+    as_of=margin.as_of,
+    funding=Funds(
+      collateral_id='mock:perp', equity=Decimal(100), free_collateral=Decimal(80)
+    ),
+    leverage=Decimal(5),
+    position=Decimal(0),
+    limits=RemainingPositionLimit(long=Decimal(250)),
+    mark=Decimal(50),
+    maintenance_ratio=Decimal('0.1'),
+  )
+  assert {t for _, t in mock_state.ttls} == {ttl}
+  assert margin.available_qty('buy', Decimal(50), Decimal(0)) == 5
+  assert margin.hold(Decimal(5), Decimal(50), Decimal(0)) == Hold(
+    collateral_id='mock:perp', amount=Decimal(50)
+  )
+  assert sent == ['margin']
+
+
+@pytest.mark.asyncio
+async def test_a_market_without_margin_snapshots_says_so_through_the_gateway(
+  sdk: ProxySDK,
+) -> None:
+  """As it does without one."""
+  market = await sdk.perp_market(MARKET_ID)
+  with pytest.raises(NotSupported, match='Margin snapshots are not supported'):
+    await market.margin()
 
 
 @pytest.mark.asyncio

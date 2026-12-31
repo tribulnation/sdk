@@ -74,6 +74,9 @@
           "$ref": "#/$defs/RemainingPositionLimitReq"
         },
         {
+          "$ref": "#/$defs/MarginReq"
+        },
+        {
           "$ref": "#/$defs/PlaceOrderReq"
         },
         {
@@ -163,6 +166,7 @@
           "position": "#/$defs/PositionReq",
           "available_notional": "#/$defs/AvailableNotionalReq",
           "remaining_position_limit": "#/$defs/RemainingPositionLimitReq",
+          "margin": "#/$defs/MarginReq",
           "place_order": "#/$defs/PlaceOrderReq",
           "cancel_order": "#/$defs/CancelOrderReq",
           "replace_order": "#/$defs/ReplaceOrderReq",
@@ -234,6 +238,12 @@
         },
         {
           "$ref": "#/$defs/RemainingPositionLimitResp"
+        },
+        {
+          "$ref": "#/$defs/CashMarginResp"
+        },
+        {
+          "$ref": "#/$defs/LeveragedMarginResp"
         },
         {
           "$ref": "#/$defs/PlaceOrderResp"
@@ -332,6 +342,8 @@
           "position": "#/$defs/PositionResp",
           "available_notional": "#/$defs/AvailableNotionalResp",
           "remaining_position_limit": "#/$defs/RemainingPositionLimitResp",
+          "cash_margin": "#/$defs/CashMarginResp",
+          "leveraged_margin": "#/$defs/LeveragedMarginResp",
           "place_order": "#/$defs/PlaceOrderResp",
           "cancel_order": "#/$defs/CancelOrderResp",
           "replace_order": "#/$defs/ReplaceOrderResp",
@@ -1046,6 +1058,41 @@
         "tag": {
           "enum": [
             "remaining_position_limit"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "market_id": {
+          "type": "string"
+        },
+        "ttl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "duration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "tag",
+        "id",
+        "market_id"
+      ]
+    },
+    "MarginReq": {
+      "title": "MarginReq",
+      "description": "Snapshot what the account can order on a market; answered by `cash_margin` or\n`leveraged_margin`.",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "enum": [
+            "margin"
           ]
         },
         "id": {
@@ -2755,6 +2802,137 @@
         }
       },
       "required": []
+    },
+    "CashMarginResp": {
+      "title": "CashMarginResp",
+      "description": "A spot market's margin snapshot.",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "enum": [
+            "cash_margin"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "margin": {
+          "$ref": "#/$defs/CashMargin"
+        }
+      },
+      "required": [
+        "tag",
+        "id",
+        "margin"
+      ]
+    },
+    "CashMargin": {
+      "title": "CashMargin",
+      "description": "A spot market's: orders spend the balances of its two assets.",
+      "type": "object",
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "base": {
+          "$ref": "#/$defs/Funds"
+        },
+        "quote": {
+          "$ref": "#/$defs/Funds"
+        }
+      },
+      "required": [
+        "as_of",
+        "base",
+        "quote"
+      ]
+    },
+    "Funds": {
+      "title": "Funds",
+      "description": "A collateral as a snapshot saw it: `Collateral`, immutable and with its ID.",
+      "type": "object",
+      "properties": {
+        "collateral_id": {
+          "type": "string"
+        },
+        "equity": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "free_collateral": {
+          "type": "string",
+          "format": "decimal"
+        }
+      },
+      "required": [
+        "collateral_id",
+        "equity",
+        "free_collateral"
+      ]
+    },
+    "LeveragedMarginResp": {
+      "title": "LeveragedMarginResp",
+      "description": "A margin or perpetual market's margin snapshot.",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "enum": [
+            "leveraged_margin"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "margin": {
+          "$ref": "#/$defs/LeveragedMargin"
+        }
+      },
+      "required": [
+        "tag",
+        "id",
+        "margin"
+      ]
+    },
+    "LeveragedMargin": {
+      "title": "LeveragedMargin",
+      "description": "A margin or perpetual market's: orders open on borrowed money, backed by a pool.",
+      "type": "object",
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "funding": {
+          "$ref": "#/$defs/Funds"
+        },
+        "leverage": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "position": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "limits": {
+          "$ref": "#/$defs/RemainingPositionLimit"
+        },
+        "mark": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "maintenance_ratio": {
+          "type": "string",
+          "format": "decimal"
+        }
+      },
+      "required": [
+        "as_of",
+        "funding",
+        "leverage",
+        "position",
+        "limits",
+        "mark",
+        "maintenance_ratio"
+      ]
     },
     "PlaceOrderResp": {
       "title": "PlaceOrderResp",

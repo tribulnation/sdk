@@ -11,6 +11,7 @@ from .collateral import (
 from .depth import Depth
 from .funding import FundingRate, NextFunding, FundingPayment, ExchangeFundingPayment
 from .interest import InterestPayment
+from .margin import CashMargin, Funds, LeveragedMargin, Margin
 from .orders import CancelAfter, Order, OrderResponse, OrderState
 from .position import Position, PerpPosition, RemainingPositionLimit
 from .stats import PerpStats
@@ -26,6 +27,7 @@ __all__ = [
   'CancelAfter',
   'Candle',
   'CandleInterval',
+  'CashMargin',
   'Collateral',
   'Depth',
   'ExchangeFundingPayment',
@@ -33,8 +35,11 @@ __all__ = [
   'Fees',
   'FundingPayment',
   'FundingRate',
+  'Funds',
   'Hold',
   'InterestPayment',
+  'LeveragedMargin',
+  'Margin',
   'NextFunding',
   'Order',
   'OrderResponse',

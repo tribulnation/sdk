@@ -62,6 +62,8 @@ from tribulnation.sdk.market import (
   RemainingPositionLimit,
   Collateral,
   PerpCollateral,
+  CashMargin,
+  LeveragedMargin,
   FundingRate,
   FundingPayment,
   VolumeQuota,
@@ -263,6 +265,15 @@ class AvailableNotionalReq(Msg, kw_only=True, tag='available_notional'):
 
 class RemainingPositionLimitReq(Msg, kw_only=True, tag='remaining_position_limit'):
   """Fetch how much more position the venue lets the account open on a margin market."""
+
+  market_id: str
+  ttl: timedelta | None = None
+  """How old a shared answer may be (ISO 8601 duration); null asks the venue afresh."""
+
+
+class MarginReq(Msg, kw_only=True, tag='margin'):
+  """Snapshot what the account can order on a market; answered by `cash_margin` or
+  `leveraged_margin`."""
 
   market_id: str
   ttl: timedelta | None = None
@@ -594,6 +605,7 @@ CallReq = (
   | PositionReq
   | AvailableNotionalReq
   | RemainingPositionLimitReq
+  | MarginReq
   | PlaceOrderReq
   | CancelOrderReq
   | ReplaceOrderReq
@@ -668,6 +680,18 @@ class RemainingPositionLimitResp(Msg, kw_only=True, tag='remaining_position_limi
   """Remaining position limit per direction; null where no limit is known."""
 
   limit: RemainingPositionLimit
+
+
+class CashMarginResp(Msg, kw_only=True, tag='cash_margin'):
+  """A spot market's margin snapshot."""
+
+  margin: CashMargin
+
+
+class LeveragedMarginResp(Msg, kw_only=True, tag='leveraged_margin'):
+  """A margin or perpetual market's margin snapshot."""
+
+  margin: LeveragedMargin
 
 
 class PlaceOrderResp(Msg, kw_only=True, tag='place_order'):
@@ -915,6 +939,8 @@ ServerMsg = (
   | PositionResp
   | AvailableNotionalResp
   | RemainingPositionLimitResp
+  | CashMarginResp
+  | LeveragedMarginResp
   | PlaceOrderResp
   | CancelOrderResp
   | ReplaceOrderResp

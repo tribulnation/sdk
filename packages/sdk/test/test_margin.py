@@ -1,0 +1,441 @@
+"""`market.margin()`: sizing from one snapshot, and the reads behind it (ADR 0102)."""
+
+import asyncio
+import random
+from dataclasses import FrozenInstanceError, replace
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+import pytest
+from typing_extensions import Any, Literal, cast
+
+from tribulnation.sdk import NotSupported
+from tribulnation.sdk.core.concurrency import SharedReads
+from tribulnation.sdk.market import (
+  Balance,
+  CashMargin,
+  Collateral,
+  Funds,
+  Hold,
+  LeveragedMargin,
+  MarginMarket,
+  Market,
+  PerpCollateral,
+  Position,
+  RemainingPositionLimit,
+  SpotBalances,
+  SpotCollateralIds,
+  SpotMarket,
+)
+
+D = Decimal
+NOW = datetime(2026, 12, 31, tzinfo=timezone.utc)
+SECOND = timedelta(seconds=1)
+SIDES: list[tuple[Literal['buy', 'sell'], int]] = [('buy', 1), ('sell', -1)]
+
+
+def funds(id: str, free: str) -> Funds:
+  """A collateral with `free` of it free."""
+  return Funds(collateral_id=id, equity=D(1000), free_collateral=D(free))
+
+
+def cash(base: str = '3', quote: str = '500') -> CashMargin:
+  """A spot snapshot."""
+  return CashMargin(
+    as_of=NOW, base=funds('v:spot:B', base), quote=funds('v:spot:Q', quote)
+  )
+
+
+def leveraged(
+  position: str = '0',
+  free: str = '100',
+  leverage: str = '5',
+  long: str | None = None,
+  short: str | None = None,
+  mark: str = '100',
+) -> LeveragedMargin:
+  """A perpetual's snapshot: by default 100 free at 5x, without limits."""
+  return LeveragedMargin(
+    as_of=NOW,
+    funding=funds('v:perp', free),
+    leverage=D(leverage),
+    position=D(position),
+    limits=RemainingPositionLimit(
+      long=None if long is None else D(long), short=None if short is None else D(short)
+    ),
+    mark=D(mark),
+    maintenance_ratio=D('0.1'),
+  )
+
+
+@pytest.mark.parametrize(
+  ('side', 'position', 'expected'),
+  [
+    ('buy', '0', '5'),
+    ('buy', '-9', '5'),
+    ('sell', '9', '3'),  # the free base
+    ('sell', '2', '2'),  # the position
+    ('sell', '0', '0'),
+    ('sell', '-9', '0'),
+  ],
+)
+def test_cash_sizes_by_what_the_order_spends(side: Any, position: str, expected: str):
+  """A buy spends the free quote; a sell needs both the free base and the position."""
+  assert cash().available_qty(side, D(100), D(position)) == D(expected)
+
+
+def test_cash_hold():
+  """A buy holds the quote, a sell the base, whatever the position."""
+  assert cash().hold(D(2), D(100), D(7)) == Hold(
+    collateral_id='v:spot:Q', amount=D(200)
+  )
+  assert cash().hold(D(-2), D(100), D(0)) == Hold(collateral_id='v:spot:B', amount=D(2))
+
+
+@pytest.mark.parametrize(
+  ('before', 'position', 'side', 'expected'),
+  [
+    ('0', '0', 'buy', '5'),  # 100 free at 5x, at a price of 100
+    ('2', '2', 'buy', '5'),  # the free collateral counts the position already
+    ('2', '2', 'sell', '7'),  # closes 2 free of margin, then opens 5
+    ('0', '1', 'buy', '4'),  # a fill since: its margin is gone
+    ('0', '1', 'sell', '5'),  # closes that 1, then opens what its margin left
+    ('0', '-1', 'sell', '4'),
+    ('2', '1', 'buy', '5'),  # shrank since: what that freed is not counted
+    ('2', '-3', 'sell', '4'),  # turned around: 1 more than was held
+    ('0', '9', 'buy', '0'),
+    ('0', '9', 'sell', '9'),  # closing never needs margin
+  ],
+)
+def test_leveraged_sizes_from_the_position_given(
+  before: str, position: str, side: Any, expected: str
+):
+  """Exact for the snapshot's own position, a lower bound for another."""
+  assert leveraged(before).available_qty(side, D(100), D(position)) == D(expected)
+
+
+@pytest.mark.parametrize(
+  ('before', 'position', 'side', 'expected'),
+  [
+    ('0', '0', 'buy', '3'),
+    ('0', '0', 'sell', '1'),
+    ('2', '2', 'sell', '3'),  # closing 2 is not limited, opening 1 is
+    ('2', '3', 'buy', '2'),  # 1 of the room for 3 is used
+    ('2', '1', 'buy', '3'),  # no more room than was reported
+    ('0', '-1', 'buy', '4'),  # closes 1, then the room for 3
+    ('0', '-1', 'sell', '0'),
+  ],
+)
+def test_leveraged_stays_within_the_limits(
+  before: str, position: str, side: Any, expected: str
+):
+  """The room of 300 long and 100 short is measured from the snapshot's position."""
+  margin = leveraged(before, long='300', short='100')
+  assert margin.available_qty(side, D(100), D(position)) == D(expected)
+
+
+@pytest.mark.parametrize(
+  ('side', 'price', 'expected'),
+  [
+    ('buy', '80', '5'),  # margined at the mark: 100 * 5 / 100
+    ('buy', '125', '2'),  # at 125, and 25 lost on filling: 100 / (25 + 25)
+    ('sell', '125', '4'),  # at its own price: 100 * 5 / 125
+    ('sell', '80', '2.5'),  # at the mark, and 20 lost: 100 / (20 + 20)
+  ],
+)
+def test_opening_costs_the_worse_price_and_the_loss_on_filling(
+  side: Any, price: str, expected: str
+):
+  """Whichever price the venue margins at; `hold` says the same."""
+  margin = leveraged(mark='100')
+  qty = margin.available_qty(side, D(price), D(0))
+  assert qty == D(expected)
+  assert margin.hold(qty if side == 'buy' else -qty, D(price), D(0)).amount == 100
+
+
+@pytest.mark.parametrize('price', ['50', '100'])
+def test_limits_count_at_the_mark(price: str):
+  """300 of room at a mark of 100 is 3 base units, however low the order's price."""
+  assert leveraged(long='300').available_qty('buy', D(price), D(0)) == 3
+
+
+def test_no_free_collateral_only_closes():
+  """An account under water can still close."""
+  margin = leveraged('2', free='-50')
+  assert margin.available_qty('buy', D(100), D(2)) == 0
+  assert margin.available_qty('sell', D(100), D(2)) == 2
+
+
+def test_the_maintenance_ratio_is_never_applied():
+  """It is an observation, infinite without equity."""
+  a = leveraged()
+  b = replace(a, maintenance_ratio=D('Infinity'))
+  assert a.available_qty('buy', D(7), D(0)) == b.available_qty('buy', D(7), D(0))
+
+
+@pytest.mark.parametrize('margin', [cash(), leveraged()])
+@pytest.mark.parametrize('price', ['0', '-1'])
+def test_a_price_that_sizes_nothing_is_refused(margin: Any, price: str):
+  """Rather than an infinite or negative quantity."""
+  with pytest.raises(ValueError):
+    margin.available_qty('buy', D(price), D(0))
+
+
+def test_snapshots_are_immutable():
+  """Down to the funds: nothing a caller does reaches the shared answers."""
+  for obj, name in (
+    (cash(), 'base'),
+    (leveraged(), 'leverage'),
+    (cash().base, 'equity'),
+  ):
+    with pytest.raises(FrozenInstanceError):
+      setattr(obj, name, D(0))
+
+
+def test_what_is_available_is_held_within_the_free_collateral():
+  """For random prices, positions and sizes, on both sides and both kinds."""
+  rng = random.Random(1395)
+
+  def number(top: float) -> Decimal:
+    """A random positive number of random precision."""
+    return D(str(round(rng.uniform(0, top), rng.randrange(9)))) + D('0.00000001')
+
+  for _ in range(20_000):
+    price, free = number(rng.choice([0.01, 3, 90_000])), number(10_000)
+    before, position = (
+      number(50) * rng.choice([-1, 0, 1]),
+      number(50) * rng.choice([-1, 1]),
+    )
+    leverage = rng.choice([D(1), D(3), D(7), D('12.5'), D(100)])
+    margin = LeveragedMargin(
+      as_of=NOW,
+      funding=Funds(collateral_id='v:perp', equity=free, free_collateral=free),
+      leverage=leverage,
+      position=before,
+      limits=RemainingPositionLimit(long=rng.choice([None, number(9_000)])),
+      mark=rng.choice([price, price * number(2), number(90_000)]),
+      maintenance_ratio=D(0),
+    )
+    spot = CashMargin(as_of=NOW, base=margin.funding, quote=margin.funding)
+    for side, sign in SIDES:
+      for m in (margin, spot):
+        qty = m.available_qty(side, price, position)
+        assert qty >= 0
+        assert m.hold(sign * qty, price, position).amount <= free
+      closing = max(-sign * position, D(0))
+      assert margin.available_qty(side, price, position) >= closing
+
+
+def test_never_more_than_a_venue_that_margins_every_fill():
+  """After fills since the snapshot, still within what the venue has left."""
+  rng = random.Random(1395)
+  for _ in range(5_000):
+    price, leverage = D(rng.randint(1, 500)), D(rng.randint(1, 20))
+    equity, cap = D(rng.randint(1, 9_999)), D(rng.randint(1, 9_999))
+    before, position = D(rng.randint(-20, 20)), D(rng.randint(-20, 20))
+
+    def left(p: Decimal, sign: int) -> tuple[Decimal, Decimal]:
+      """The venue's free collateral and room for `sign`, with a position of `p`."""
+      return equity - abs(p) * price / leverage, cap - max(sign * p, D(0)) * price
+
+    margin = leveraged(
+      str(before),
+      free=str(left(before, 1)[0]),
+      leverage=str(leverage),
+      mark=str(price),
+      long=str(max(left(before, 1)[1], D(0))),
+      short=str(max(left(before, -1)[1], D(0))),
+    )
+    for side, sign in SIDES:
+      free, room = left(position, sign)
+      opening = margin.available_qty(side, price, position) - max(
+        -sign * position, D(0)
+      )
+      ulp = D('1e-20')
+      assert opening <= max(free * leverage / price, D(0)) + ulp or opening == 0
+      assert opening <= max(room / price, D(0)) + ulp or opening == 0
+
+
+# ── The reads behind it ──────────────────────────────────────────────────────
+
+
+class Account:
+  """A venue account with one read of positions and pool, and one of leverage."""
+
+  def __init__(self):
+    self.reads = SharedReads()
+    self.sent: list[str] = []
+    self.size, self.free = D(0), D(100)
+    self.split = False
+    self.isolated = False
+    self.funding: Collateral | None = None
+    self.mark: Decimal | None = D(100)
+
+  async def read(self, key: str, ttl: timedelta | None) -> Any:
+    """Ask for `key` through the shared reads, 10 ms away."""
+
+    async def fetch():
+      self.sent.append(key)
+      await asyncio.sleep(0.005)
+      state = (self.size, self.free)
+      await asyncio.sleep(0.005)
+      return state
+
+    return await self.reads.read(key, fetch, ttl=ttl)
+
+
+class Perp:
+  """A margin market of `account`, reading as a venue's does."""
+
+  id = 'v:perp:BTC'
+
+  def __init__(self, account: Account, composes: bool = True):
+    self.account = account
+    self.COMPOSES_MARGIN = composes
+
+  async def position(self, *, ttl: timedelta | None = None) -> Position:
+    return Position(size=(await self.account.read('account', ttl))[0])
+
+  async def collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
+    key = 'balance' if self.account.split else 'account'
+    return PerpCollateral(
+      equity=D(100),
+      free_collateral=(await self.account.read(key, ttl))[1],
+      initial_margin=D(0),
+      maintenance_margin=D(10),
+      leverage=D(0),
+      margin_mode='isolated' if self.account.isolated else 'cross',
+    )
+
+  async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
+    await self.account.read('leverage', ttl)
+    return D(5)
+
+  async def remaining_position_limit(self, *, ttl: timedelta | None = None) -> Any:
+    await self.account.read('account', ttl)
+    return RemainingPositionLimit()
+
+  async def collateral_id(self) -> str:
+    return 'v:perp'
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
+    if self.account.funding is not None:
+      return self.account.funding
+    else:
+      return await MarginMarket.margin_funding(cast(Any, self), ttl=ttl)
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    if self.account.mark is None:
+      return await MarginMarket.margin_mark(cast(Any, self), ttl=ttl)
+    else:
+      return self.account.mark
+
+  async def margin(self, ttl: timedelta | None = None) -> LeveragedMargin:
+    return await MarginMarket.margin(cast(Any, self), ttl=ttl)
+
+
+async def test_a_fresh_snapshot_asks_for_each_thing_once():
+  """`None` takes nothing from before the call, and still does not repeat a request."""
+  account = Account()
+  market = Perp(account)
+  await market.position(ttl=SECOND)
+  account.free = D(50)
+  margin = await market.margin()
+  assert account.sent == ['account', 'account', 'leverage']
+  assert margin.funding == Funds(
+    collateral_id='v:perp', equity=D(100), free_collateral=D(50)
+  )
+  assert margin.leverage == 5 and margin.maintenance_ratio == D('0.1')
+  assert timedelta(0) <= datetime.now(timezone.utc) - margin.as_of < SECOND
+
+
+async def test_markets_of_one_account_share_their_requests():
+  """Twenty markets at once cost what one does, also where the parts are read apart."""
+  account = Account()
+  account.split = True
+  markets = [Perp(account) for _ in range(20)]
+  await asyncio.gather(*(m.margin(SECOND) for m in markets))
+  assert sorted(account.sent) == ['account', 'balance', 'leverage']
+
+
+async def test_the_pool_is_never_older_than_the_position():
+  """A fill after the balance was read, in the position but not in the free collateral,
+  would be offered twice: the balance is read again."""
+  account = Account()
+  account.split = True
+  market = Perp(account)
+  await market.collateral(ttl=SECOND)
+  account.size, account.free = D(4), D(20)
+  margin = await market.margin(SECOND)
+  assert (margin.position, margin.funding.free_collateral) == (4, 20)
+  assert account.sent.count('balance') == 2
+
+
+async def test_as_of_is_the_oldest_answer():
+  """A shared answer from before the call dates the snapshot."""
+  account = Account()
+  market = Perp(account)
+  before = datetime.now(timezone.utc)
+  await market.position(ttl=SECOND)
+  await asyncio.sleep(0.1)
+  margin = await market.margin(SECOND)
+  assert account.sent == ['account', 'leverage']
+  assert abs(margin.as_of - before) < timedelta(seconds=0.05)
+
+
+async def test_isolated_positions_are_refused():
+  """Their bucket is not what funds new orders."""
+  account = Account()
+  account.isolated = True
+  with pytest.raises(NotSupported, match='isolated'):
+    await Perp(account).margin()
+
+
+async def test_isolated_positions_open_from_the_pool_the_venue_names():
+  """The pool funds the order; the bucket still gives the maintenance ratio."""
+  account = Account()
+  account.isolated = True
+  account.funding = Collateral(equity=D(900), free_collateral=D(700))
+  margin = await Perp(account).margin()
+  assert (margin.funding.equity, margin.funding.free_collateral) == (900, 700)
+  assert margin.maintenance_ratio == D('0.1')
+
+
+async def test_a_market_without_a_mark_is_refused():
+  """What opening costs is not known without it."""
+  account = Account()
+  account.mark = None
+  with pytest.raises(NotSupported):
+    await Perp(account).margin()
+
+
+async def test_a_venue_opts_in():
+  """Unchecked markets refuse, of every kind, before any request."""
+  market = Perp(Account(), composes=False)
+  for cls in (Market, SpotMarket, MarginMarket):
+    assert cls.COMPOSES_MARGIN is False
+    with pytest.raises(NotSupported, match='v:perp:BTC'):
+      await cls.margin(cast(Any, market))
+  assert market.account.sent == []
+
+
+async def test_spot_snapshots_its_balances():
+  """The free balances, with the collateral IDs orders reserve on."""
+
+  class Spot:
+    COMPOSES_MARGIN = True
+
+    async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
+      assert ttl == SECOND
+      return SpotBalances(
+        base=Balance(total=D(3), free=D(2)), quote=Balance(total=D(50), free=D(40))
+      )
+
+    async def collateral_ids(self) -> SpotCollateralIds:
+      return SpotCollateralIds(base='v:spot:B', quote='v:spot:Q')
+
+  margin = await SpotMarket.margin(cast(Any, Spot()), ttl=SECOND)
+  assert margin.base == Funds(
+    collateral_id='v:spot:B', equity=D(3), free_collateral=D(2)
+  )
+  assert margin.quote.free_collateral == 40
