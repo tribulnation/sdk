@@ -58,7 +58,7 @@ async def fold_perp_books(
       else:
         book.update(levels)
         book = book.limit(depth)
-      if (book.asks or book.bids) and checksum(book) != data['checksum']:
+      if checksum(book) != data['checksum']:
         raise NetworkError(f'Kraken book {data["symbol"]} differs from its checksum')
       yield book.frozen()
 

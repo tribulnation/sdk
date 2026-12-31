@@ -72,8 +72,8 @@ class PerpMarket(SharedMixin, BasePerpMarket):
   """A unit-size linear perpetual (`PF_`) on the multi-collateral account.
 
   Quantities are contracts, which are base units. Orders and account reads need the
-  account's Futures API key; without one, only public data works. `trades_stream` needs its
-  Spot API key.
+  account's Futures API key. `trades_stream` needs its Spot API key instead. Public data
+  needs neither.
 
   Settings, under `settings['kraken']` (see `KrakenSettings`):
   `{'time_in_force': 'ioc'}` sends a `LIMIT` as immediate-or-cancel (`'post'`:

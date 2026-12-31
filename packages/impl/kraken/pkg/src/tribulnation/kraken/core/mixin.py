@@ -41,8 +41,7 @@ class Calls(SDK):
 class Mixin(Calls):
   """Base for the Kraken surfaces backed by one plain `typed_kraken` client.
 
-  The client owns three HTTP transports and two WebSocket v2 sockets, all of which
-  connect lazily on first use, so yielding it from `resources()` costs nothing for a
+  The client's HTTP and WebSocket transports connect lazily on first use, so yielding it from `resources()` costs nothing for a
   surface that only ever reads REST.
   """
 

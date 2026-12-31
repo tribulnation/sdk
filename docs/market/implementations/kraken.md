@@ -68,8 +68,8 @@ WebSocket turned on: Kraken's new WebSocket does not take Futures keys. Without 
   side without `levels`) and checks every book against Kraken's checksum: a lost update fails
   the stream with `NetworkError`. `trades_stream` is the account-wide `executions` channel, with
   fees. Books and fills are timed by Kraken.
-- Kraken takes 25 requests a second on a connection, so subscribing to more than 20 perpetual
-  books at once takes a second for each 20.
+- Kraken takes 25 requests a second on a connection, and the client sends at most 20. When you
+  subscribe to many perpetual books at once, each 20 after the first 20 add about a second.
 - Perpetual book sizes, ticker sizes, volume and open interest are already base units.
   Rules use the native price tick and `10 ** -contractValueTradePrecision` quantity
   step. USD fees resolve to `ZUSD`; standard rates and maximum order size are unknown.

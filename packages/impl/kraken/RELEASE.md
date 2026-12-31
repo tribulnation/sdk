@@ -16,7 +16,8 @@ Changed for perpetuals:
 1. **`depth_stream` and `trades_stream` use Kraken's unified WebSocket.** Every book is checked
    against Kraken's checksum, and a lost update fails the stream with `NetworkError`, as before.
 2. **`depth_stream` subscribes at the smallest of 10, 25, 100, 500 or 1000 levels** holding
-   `levels`, instead of the whole book. Without `levels` it has 1000 levels per side.
+   `levels`, instead of the whole book. A book has at most 1000 levels per
+   side, also without `levels` or with more.
 3. **`kraken_testnet` has no streams.** Kraken offers none for its Futures demo environment, so
    they raise `NotImplementedError`.
 

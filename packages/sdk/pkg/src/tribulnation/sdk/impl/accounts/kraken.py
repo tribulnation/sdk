@@ -19,7 +19,8 @@ class Kraken(VenueAccount):
   """Kraken private key (the API secret; the client reads `KRAKEN_PRIVATE_KEY`)"""
   futures_api_key: str | None = None
   """Futures API key; defaults to the network's `KRAKEN_FUTURES_API_KEY` (or
-  `KRAKEN_FUTURES_TESTNET_API_KEY`) variable. Without one, perpetuals are public only."""
+  `KRAKEN_FUTURES_TESTNET_API_KEY`) variable. Without one, perpetuals have only public
+  data and the fills stream."""
   futures_private_key: str | None = None
   """Futures API secret; defaults to the network's `..._PRIVATE_KEY` variable."""
   margin_schedule: str | None = None

@@ -45,7 +45,10 @@ funding payments. The perpetual book stream needs no key. The perpetual fills st
 the Spot API key of the same Kraken account, with WebSocket turned on.
 
 ```python
-async with KrakenMarket.new(futures_api_key=..., futures_private_key=...) as kraken:
+# `public=True`: without a Spot key
+async with KrakenMarket.new(
+  public=True, futures_api_key=..., futures_private_key=...
+) as kraken:
   market = await kraken.perp_market('perp:PF_POPCATUSD')
   order = await market.place_order(
     {'type': 'POST_ONLY', 'qty': -1000, 'price': '0.0280'}
