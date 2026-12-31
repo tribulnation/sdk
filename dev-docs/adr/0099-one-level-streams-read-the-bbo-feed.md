@@ -23,7 +23,8 @@ only the top of the book matters, got the slower feed trimmed to one level.
    that market type, and is not slower, more often crossed or staler than the depth feed.
    Without one, the venue trims its depth feed, with no error and no warning.
 5. `Book.time` on these feeds is the time of the change: the matching or transaction time
-   where the venue sends several, `None` where it sends none.
+   where the venue sends several, `None` where it sends none. A feed that repeats the whole
+   quote while nothing changes is a snapshot feed: its books have the time of the push.
 6. A best bid/offer feed is a subscription of its own beside the depth feed, so consumers of
    both run side by side.
 7. Venues without a `depth_source` don't get one for this: `levels=2` reads their depth feed.
@@ -53,4 +54,6 @@ only the top of the book matters, got the slower feed trimmed to one level.
   Streams don't seed a first book from REST: it could be newer or older than the next push.
 - A `levels=1` stream need not agree tick-for-tick with a deeper one of the same market.
 - Aster's `'bbo'` books are now timed by `T` instead of `E`, also when chosen explicitly.
-- Bybit books still have no time: the typed client doesn't pass on the frame's times.
+- Bybit's `orderbook.1` repeats an unchanged quote after 3 to 6 s, so its books are timed by the
+  push (`ts`), and a quiet market doesn't look late. Its 50-level feed sends changes, so
+  those books are timed by the matching engine (`cts`).
