@@ -529,18 +529,19 @@ async def test_resting_orders_are_read_before_the_position(ttl: timedelta | None
   class Resting(Perp):
     async def margin_orders(self, *, ttl: timedelta | None):
       await self.account.read('orders', ttl)
+      answered.append(datetime.now(timezone.utc))
 
     async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
       await self.account.read('orders', ttl)
       return await super().margin_funding(ttl=ttl)
 
+  answered: list[datetime] = []
   account = Account()
   await account.read('account', SECOND)
   account.sent.clear()
-  before = datetime.now(timezone.utc)
   margin = await Resting(account).margin(ttl)
   assert account.sent == ['orders', 'account', 'leverage']
-  assert abs(margin.as_of - before) < timedelta(seconds=0.008)
+  assert margin.as_of < answered[0]
   account.sent.clear()
   await asyncio.gather(*(Resting(account).margin(timedelta(0)) for _ in range(5)))
   assert account.sent == ['orders', 'account', 'leverage']
