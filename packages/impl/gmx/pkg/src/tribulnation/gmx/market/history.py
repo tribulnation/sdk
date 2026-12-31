@@ -70,7 +70,13 @@ async def fills(shared: Shared, events: Sequence[Event]) -> Sequence[ExchangeTra
 async def trades_history(
   shared: Shared, market_token: str | None, *, start: datetime, end: datetime
 ) -> AsyncIterable[Sequence[ExchangeTrade]]:
-  """The wallet's fills in `[start, end]`, newest first, on one market or on every one."""
+  """The wallet's fills in `[start, end]`, newest first, on one market or on every one.
+
+  Raises:
+    ValueError: GMX does not list the market, so its fills cannot be read.
+  """
+  if market_token is not None:
+    await shared.market(market_token)
   pages = shared.executions(market_address=market_token, since=start, until=end)
   async for page in pages:
     trades = await fills(shared, page)

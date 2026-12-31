@@ -227,9 +227,7 @@ class GMXPerpExchange(Public, PerpExchange):
     self, market_id: str | None, /, start: datetime, end: datetime
   ) -> AsyncIterable[Sequence[Trade]]:
     """The wallet's fills, of one market or every market."""
-    market_token = (
-      None if market_id is None else (await self.market(market_id)).market_token
-    )
+    market_token = None if market_id is None else self.shared.market_token_of(market_id)
     async for page in history.trades_history(
       self.shared, market_token, start=start, end=end
     ):
