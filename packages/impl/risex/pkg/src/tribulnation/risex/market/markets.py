@@ -6,7 +6,13 @@ import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import (
+  Any,
+  AsyncContextManager,
+  AsyncIterable,
+  ClassVar,
+  Sequence,
+)
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
@@ -46,6 +52,7 @@ class RisexPerpMarket(Public, PerpMarket):
   index_id: int
   """The venue's numeric `market_id` (`1` is BTC/USDC)."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
+  COMPOSES_MARGIN: ClassVar[bool] = True
 
   @property
   def market_id(self) -> str:
@@ -252,6 +259,14 @@ class RisexPerpMarket(Public, PerpMarket):
       account.perp_position(self.shared, self.index_id, ttl=ttl),
     )
     return account.remaining_position_limit(market, size=position.size)
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> PerpCollateral:
+    """What funds new orders, for `margin()`: see `account.margin_funding`."""
+    return await account.margin_funding(self.shared, self.index_id, ttl=ttl)
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The mark price, for `margin()`."""
+    return (await self.shared.live_market(self.index_id, ttl=ttl))['mark_price']
 
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
     """The account's leverage on the market: its setting, else the market maximum."""

@@ -7,11 +7,19 @@ import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence, cast
+from typing_extensions import (
+  Any,
+  AsyncContextManager,
+  AsyncIterable,
+  ClassVar,
+  Sequence,
+  cast,
+)
 from typed_grvt.schemas import Order as GrvtOrder
 from tribulnation.sdk.core import MissingData, OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
+  Balance,
   Book,
   Candle,
   CandleInterval,
@@ -297,6 +305,8 @@ class GrvtPerpMarket(OrderBookMarket, PerpMarket):
 class GrvtSpotMarket(OrderBookMarket, SpotMarket):
   """A spot instrument (`SPOT_SWAP`), settled in the trading sub-account's spot wallet."""
 
+  COMPOSES_MARGIN: ClassVar[bool] = True
+
   @property
   def exchange_id(self) -> str:
     """The spot exchange."""
@@ -347,6 +357,23 @@ class GrvtSpotMarket(OrderBookMarket, SpotMarket):
       base=account.spot_balance(rows, i['base']),
       quote=account.spot_balance(rows, i['quote']),
     )
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """The spot wallet's balances, `free` less what the open spot orders spend.
+
+    GRVT does not say whether `available_to_transfer` leaves that out already. If it does,
+    `free` is too low by as much.
+    """
+    i = await self.shared.instrument(self.instrument, kind='SPOT_SWAP')
+    orders, rows = await account.spot_funds(self.shared, ttl=ttl)
+
+    async def funds(asset: str) -> Balance:
+      """One currency's."""
+      balance = account.spot_balance(rows, asset)
+      held = await account.spot_held(self.shared, orders, asset)
+      return Balance(total=balance.total, free=max(balance.free - held, Decimal(0)))
+
+    return SpotBalances(base=await funds(i['base']), quote=await funds(i['quote']))
 
 
 async def final_fill(market: Market, id: str) -> Decimal | None:

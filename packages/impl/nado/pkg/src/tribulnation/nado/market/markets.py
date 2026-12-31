@@ -5,7 +5,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import (
+  Any,
+  AsyncContextManager,
+  AsyncIterable,
+  ClassVar,
+  Sequence,
+)
 from typed_nado.schemas import Symbol
 from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
@@ -220,6 +226,8 @@ class OrderBookMarket(Public, Market):
 class NadoPerpMarket(OrderBookMarket, PerpMarket):
   """A USDT0-settled perpetual on the subaccount's unified cross margin."""
 
+  COMPOSES_MARGIN: ClassVar[bool] = True
+
   @property
   def exchange_id(self) -> str:
     """The perpetual exchange."""
@@ -273,6 +281,26 @@ class NadoPerpMarket(OrderBookMarket, PerpMarket):
     """The leverage the product's initial risk weights allow on cross margin."""
     return await account.leverage(self.shared, self.product_id)
 
+  async def margin_funding(self, *, ttl: timedelta | None) -> PerpCollateral:
+    """The cross bucket. Resting orders hold nothing of it: the caller leaves room for
+    its own.
+
+    Raises:
+      NotSupported: The market only takes isolated orders or holds an isolated position, or
+        the account holds or owes a spot asset other than USDT0.
+    """
+    return await account.margin_funding(
+      self.shared, self.symbol, self.product_id, ttl=ttl
+    )
+
+  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+    """The room under the open-interest cap, for the oracle price of `margin_mark`."""
+    return await stats.margin_limits(self.shared, self.symbol, self.product_id, ttl=ttl)
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The oracle price, which health is computed at."""
+    return await account.oracle_price(self.shared, self.product_id, ttl=ttl)
+
   async def collateral_id(self) -> str:
     """USDT0's spot collateral id, `<account_id>:spot:USDT0`: the subaccount is one
     unified account, and the USDT0 its spot markets spend is what margins every
@@ -308,6 +336,8 @@ class NadoPerpMarket(OrderBookMarket, PerpMarket):
 class NadoSpotMarket(OrderBookMarket, SpotMarket):
   """A spot asset traded against USDT0 on the subaccount's balances."""
 
+  COMPOSES_MARGIN: ClassVar[bool] = True
+
   @property
   def exchange_id(self) -> str:
     """The spot exchange."""
@@ -335,6 +365,19 @@ class NadoSpotMarket(OrderBookMarket, SpotMarket):
     info = await account.summary(self.shared, ttl=ttl)
     return SpotBalances(
       base=account.spot_balance(info, self.product_id),
+      quote=account.spot_balance(info, QUOTE_PRODUCT),
+    )
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """The balances, the free base at most what the health allows selling. Resting orders
+    hold nothing: the caller leaves room for its own.
+
+    Raises:
+      NotSupported: The account is short a perpetual.
+    """
+    info = await account.summary(self.shared, ttl=ttl)
+    return SpotBalances(
+      base=account.margin_balance(info, self.product_id),
       quote=account.spot_balance(info, QUOTE_PRODUCT),
     )
 

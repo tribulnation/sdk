@@ -9,6 +9,7 @@ from typing_extensions import (
   AsyncIterator,
   Awaitable,
   Callable,
+  ClassVar,
   Literal,
   Sequence,
 )
@@ -16,7 +17,7 @@ from typed_gate.core.envelope import error as gate_error
 from typed_gate.spot.cancel_orders import OrderCancel
 from typed_gate.spot.schemas import CurrencyPair
 from typed_gate.spot.schemas import Order as PairOrder
-from tribulnation.sdk.core import OrderNotFound
+from tribulnation.sdk.core import NotSupported, OrderNotFound
 from tribulnation.sdk.market import (
   Book,
   Candle,
@@ -55,6 +56,7 @@ class GateSpotMarket(GateTradingMarket, SpotMarket):
   """
 
   CANDLES_PAGE = 999
+  COMPOSES_MARGIN: ClassVar[bool] = True
 
   size: Decimal = UNIT
 
@@ -136,6 +138,21 @@ class GateSpotMarket(GateTradingMarket, SpotMarket):
       base=account.balance(rows, pair['base']),
       quote=account.balance(rows, pair['quote']),
     )
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """The balances that orders spend: those of the pair's two assets.
+
+    Raises:
+      NotSupported: Orders on the pair can be paid in several currencies.
+      NotImplementedError: The account is unified.
+      MissingData: Gate leaves out an amount.
+    """
+    if (await self.pair(ttl=LISTING_TTL)).get('trade_quotes') is not None:
+      raise NotSupported(
+        f'Gate margin snapshots are not supported on {self.symbol}: its orders are paid '
+        'in one of several currencies'
+      )
+    return await self.balances(ttl=ttl)
 
   async def fees(self, *, refetch: bool = False) -> Fees:
     """Fetch the account's rates on this pair, reused for an hour unless `refetch`.

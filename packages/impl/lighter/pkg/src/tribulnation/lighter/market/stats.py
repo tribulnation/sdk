@@ -1,6 +1,7 @@
 """Tickers, perpetual stats, predicted funding and open-interest room, from the
 `*market_stats` snapshots."""
 
+import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -44,6 +45,30 @@ def open_interest_room(s: MarketStats) -> RemainingPositionLimit:
     return RemainingPositionLimit(long=room, short=room)
 
 
+async def perp_row(
+  shared: Shared, market_id: int, *, ttl: timedelta | None
+) -> MarketStats:
+  """A market's row of the all-market `market_stats` snapshot, shared for `ttl`. `None`
+  subscribes after the call, once any subscription in flight has ended.
+
+  Raises:
+    MissingData: The snapshot omits the market.
+  """
+  stats = await shared.reads.read(
+    ('market_stats', 'all'),
+    lambda: shared.call(lambda: read_perp_snapshot(shared, 'all')),
+    ttl=ttl,
+  )
+  if (row := stats.get(market_id)) is not None:
+    return row
+  else:
+    raise MissingData(
+      'Lighter market_stats omits the market',
+      market_id=str(market_id),
+      field='open_interest_limit',
+    )
+
+
 async def remaining_position_limit(
   shared: Shared, market_id: int, *, ttl: timedelta | None
 ) -> RemainingPositionLimit:
@@ -54,15 +79,7 @@ async def remaining_position_limit(
   Raises:
     MissingData: The snapshot omits the market.
   """
-  stats = await perp_snapshot(shared, 'all', ttl=ttl)
-  if (row := stats.get(market_id)) is not None:
-    return open_interest_room(row)
-  else:
-    raise MissingData(
-      'Lighter market_stats omits the market',
-      market_id=str(market_id),
-      field='open_interest_limit',
-    )
+  return open_interest_room(await perp_row(shared, market_id, ttl=single_flight(ttl)))
 
 
 def price_or_none(value: Decimal | Literal['']) -> Decimal | None:
@@ -75,9 +92,10 @@ async def read_perp_snapshot(
 ) -> dict[int, MarketStats]:
   """The `market_stats` subscribe snapshot: every perp's live stats, or one market's."""
   manager = shared.client.streams.market_stats(selector)
-  async with streams.channel(
-    shared.client, f'market_stats/{selector}', manager
-  ) as stream:
+  async with (
+    shared.snapshots.setdefault(selector, asyncio.Lock()),
+    streams.channel(shared.client, f'market_stats/{selector}', manager) as stream,
+  ):
     async for frame in stream:
       stats = frame['market_stats']
       # One market's frame is its stats; `all`'s maps market ids to stats.

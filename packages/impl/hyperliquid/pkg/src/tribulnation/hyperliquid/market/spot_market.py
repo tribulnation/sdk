@@ -1,4 +1,4 @@
-from typing_extensions import AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import AsyncContextManager, AsyncIterable, ClassVar, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import secrets
@@ -35,6 +35,7 @@ from .impl import (
   query_order,
   trades_history,
   trades_stream,
+  spot_margin_balances,
   spot_market_balances,
   place_order,
   placement_final,
@@ -47,6 +48,8 @@ from .impl import (
 
 @dataclass(frozen=True, kw_only=True)
 class SpotMarket(SpotMarketMixin, _SpotMarket):
+  COMPOSES_MARGIN: ClassVar[bool] = True
+
   @property
   def exchange_id(self) -> str:
     return 'spot'
@@ -111,6 +114,10 @@ class SpotMarket(SpotMarketMixin, _SpotMarket):
   async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
     """Base and quote token balances; `free` is `total - hold`."""
     return await spot_market_balances(self, ttl=ttl)
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """`balances()`, for the accounts `margin()` accepts; see `spot_margin_balances`."""
+    return await spot_margin_balances(self, ttl=ttl)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
     return PaginatedResponse(trades_history(self, start, end))

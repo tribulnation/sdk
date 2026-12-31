@@ -6,7 +6,13 @@ from decimal import Decimal
 
 from typing_extensions import Literal
 
-from typed_grvt.schemas import ClientTier, InstrumentDisplay, Position, SpotBalance
+from typed_grvt.schemas import (
+  ClientTier,
+  InstrumentDisplay,
+  Order,
+  Position,
+  SpotBalance,
+)
 from typed_grvt.trading.account_summary import SubAccount
 from typed_grvt.trading.all_initial_leverage import InitialLeverageResult
 from tribulnation.sdk.core import ApiError, MissingData
@@ -79,6 +85,54 @@ def spot_balance(rows: list[SpotBalance], asset: str) -> Balance:
     if b['currency'] == asset:
       return Balance(total=b['balance'], free=b['available_to_transfer'])
   return Balance(total=Decimal(0), free=Decimal(0))
+
+
+async def spot_funds(
+  shared: Shared, *, ttl: timedelta | None
+) -> tuple[list[Order], list[SpotBalance]]:
+  """The open spot orders, then the spot wallet, as one answer shared for `ttl`.
+
+  In this order, an order that fills in between is counted in both, never in neither.
+  """
+  shared.require_session()
+
+  async def fetch() -> tuple[list[Order], list[SpotBalance]]:
+    """One request, then the other."""
+    orders = await shared.call(
+      lambda: shared.client.trading.open_orders(kind=['SPOT_SWAP'])
+    )
+    return orders, await spot_wallet(shared)
+
+  return await shared.reads.read(('spot_funds',), fetch, ttl=ttl)
+
+
+async def spot_held(shared: Shared, orders: list[Order], asset: str) -> Decimal:
+  """What the open spot orders still spend of one currency: the quote at the limit price
+  for a buy, the base for a sell.
+
+  Raises:
+    MissingData: A buy has no limit price.
+  """
+  held = Decimal(0)
+  for order in orders:
+    state = order.get('state')
+    traded = None if state is None else state['traded_size']
+    for i, leg in enumerate(order['legs']):
+      name = leg['instrument']
+      row = await shared.instrument(name, kind='SPOT_SWAP')
+      left = leg['size'] - (traded[i] if traded else 0)
+      if not leg['is_buying_asset']:
+        if row['base'] == asset:
+          held += left
+      elif row['quote'] == asset:
+        if not (price := leg.get('limit_price')):
+          raise MissingData(
+            'GRVT omitted the limit price of an open spot order',
+            market_id=name,
+            field='limit_price',
+          )
+        held += left * price
+  return held
 
 
 async def perp_position(shared: Shared, instrument: str) -> PerpPosition:

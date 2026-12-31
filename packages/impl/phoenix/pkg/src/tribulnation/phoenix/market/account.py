@@ -5,7 +5,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from typing_extensions import Sequence
-from tribulnation.sdk.core import ApiError
+from tribulnation.sdk.core import ApiError, NotSupported
 from tribulnation.sdk.market import (
   Fees,
   OrderState,
@@ -153,4 +153,67 @@ async def remaining_position_limit(
     max_notional=None,
     position=Decimal(0),
     remaining=(cap - stats['open_interest']) * stats['mark_price'],
+  )
+
+
+async def margin_funding(
+  shared: Shared, symbol: str, *, ttl: timedelta | None
+) -> PerpCollateral:
+  """The cross pool, where it is what funds the market's orders.
+
+  Raises:
+    NotSupported: The market takes isolated positions only, or the account may not add
+      risk, or quotes with splines, whose margin is not known.
+  """
+  market = await shared.market(symbol)
+  if market['isolatedOnly']:
+    raise NotSupported(f'Phoenix {symbol} takes isolated positions only')
+  account = await shared.cross(ttl=ttl)
+  if account is not None:
+    # The reply has them for the whole account: a subaccount's own are left out over REST.
+    allowed = (await shared.state(ttl=ttl))['capabilities']
+    trade = allowed['capabilities']['riskIncreasingTrade']
+    if not (trade['immediate'] or trade.get('viaColdActivation')):
+      raise NotSupported(
+        f'No Phoenix margin snapshot: the account is {allowed["state"]}, and may not add '
+        'risk'
+      )
+    if account.get('splines'):
+      raise NotSupported('No Phoenix margin snapshot of an account that quotes splines')
+  return await collateral(shared, ttl=ttl)
+
+
+async def margin_limits(
+  shared: Shared, symbol: str, *, ttl: timedelta | None
+) -> RemainingPositionLimit:
+  """The room under the first leverage tier and the open-interest cap, per direction.
+
+  Phoenix margins the whole resulting position at the leverage of its size, which only
+  within the first tier is the same for every size. So a position beyond it opens nothing.
+
+  Nor does a side where an order of the account rests: Phoenix reserves, on everything that
+  side has, the gap between the mark and the side's worst price, so a new order can charge
+  the older ones too.
+  """
+  market = await shared.market(symbol)
+  position = await perp_position(shared, symbol, ttl=ttl)
+  account = await shared.cross(ttl=ttl)
+  mark = (await shared.market_stats(symbol, ttl=ttl))['mark_price']
+  shared_room = await remaining_position_limit(shared, symbol, ttl=ttl)
+  tier = min(row['maxSizeBaseLots'] for row in market['leverageTiers'])
+  cap = tier * step_size(market)
+  resting = {
+    row['side']
+    for group in (account.get('orders', []) if account else [])
+    if group['symbol'] == symbol
+    for row in group['orders']
+  }
+  if abs(position.size) > cap:
+    return RemainingPositionLimit(long=Decimal(0), short=Decimal(0))
+  own = RemainingPositionLimit.capped(
+    max_notional=cap * mark, position=position.size * mark, remaining=shared_room.long
+  )
+  return RemainingPositionLimit(
+    long=Decimal(0) if 'bid' in resting else own.long,
+    short=Decimal(0) if 'ask' in resting else own.short,
   )

@@ -3,20 +3,28 @@ from typing_extensions import (
   AsyncContextManager,
   AsyncIterable,
   AsyncGenerator,
+  ClassVar,
   Sequence,
 )
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+import asyncio
 import logging
 
-from tribulnation.sdk.core import PaginatedResponse, ApiError, OverflowPolicy
+from tribulnation.sdk.core import (
+  PaginatedResponse,
+  ApiError,
+  NotSupported,
+  OverflowPolicy,
+)
 from tribulnation.sdk.market import (
   Book,
   detached_books,
   Candle,
   CandleInterval,
+  Collateral,
   FundingPayment,
   FundingRate,
   NextFunding,
@@ -26,6 +34,7 @@ from tribulnation.sdk.market import (
   PerpCollateral,
   PerpMarket,
   PerpPosition,
+  RemainingPositionLimit,
   Rules,
   Fees,
   Settings,
@@ -43,6 +52,9 @@ from .impl import (
   candles,
   account_leverage,
   custom_imf_ppm,
+  free_collateral,
+  open_interest_room,
+  oracle_price,
   parse_book,
   trades_history,
   trades_stream,
@@ -62,6 +74,8 @@ log = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class Market(MarketMixin, PerpMarket):
   CANDLE_INTERVALS = CANDLE_INTERVALS
+  COMPOSES_MARGIN: ClassVar[bool] = True
+  MARGIN_TURNS_AROUND: ClassVar[bool] = True
 
   @property
   def market_id(self) -> str:
@@ -130,10 +144,7 @@ class Market(MarketMixin, PerpMarket):
 
   @wrap_exceptions
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
-    positions = await self.indexer.data.list_parent_positions(
-      self.address,
-      parent_subaccount=self.shared.parent_subaccount,
-    )
+    positions = await self.shared.parent_positions(ttl=ttl)
     # Scope to the addressed subaccount. The parent exchange (subaccount == parent) keeps
     # the parent-aggregate view; a child exchange filters down to just that child.
     market_positions = [
@@ -198,24 +209,83 @@ class Market(MarketMixin, PerpMarket):
     The market's fraction is its base one scaled up by open interest (see
     `effective_imf`), from the cached market list (shared with `rules()`), which
     `rules(refetch=True)`, tickers and perpetual stats reload. The subaccount's setting
-    is read from the chain on every call, so a `set_leverage()` shows once its
-    transaction is in a block. `ttl` is accepted and ignored, like on every dYdX read.
+    is read from the chain, shared for `ttl`, so a `set_leverage()` shows once its
+    transaction is in a block.
 
     Raises:
       ValueError: The venue does not list this market.
       AuthError: No address is configured.
     """
-    address = self.address
     market = await self.cached_market()
-    pair = int(market['clobPairId'])
-    settings = await self.call_dydx(
-      lambda: self.client.chain.clob.leverage(address, number=self.subaccount)
+    custom = await self.custom_imfs(self.subaccount, ttl=ttl)
+    return account_leverage(market, custom.get(int(market['clobPairId'])))
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
+    """The subaccount's pool with what the chain leaves free in it, for `margin()`.
+
+    The chain also takes the order's fee off it, which a snapshot leaves out: leave room
+    for it.
+
+    Raises:
+      NotSupported: The market does not take every order, a child subaccount holds a
+        position that `position()` adds to the parent's, an isolated market would share the
+        subaccount, it is below its initial margin, or the market's leverage just changed.
+      ApiError: The indexer has no oracle price for a market the subaccount holds.
+    """
+    cached = await self.cached_market()
+    positions, account, custom, markets = await asyncio.gather(
+      self.shared.parent_positions(ttl=ttl),
+      self.shared.subaccount(self.subaccount, ttl=ttl),
+      self.custom_imfs(self.subaccount, ttl=ttl),
+      self.shared.live_markets(ttl=ttl),
     )
-    custom = next(
-      (e.custom_imf_ppm for e in settings.clob_pair_leverage if e.clob_pair_id == pair),
-      None,
+    market = markets[self.market]
+    own = custom.get(int(market['clobPairId']))
+    # `leverage()` may have read the market from before the reload. Without open-interest
+    # room nothing opens, and the maximum moves with every trade: any value will do.
+    leverage = max(
+      account_leverage(m, own) for m in (cached, await self.cached_market())
     )
-    return account_leverage(market, custom)
+    others = [
+      p['market']
+      for p in account['openPerpetualPositions'].values()
+      if p['market'] != self.market
+    ]
+    free = free_collateral(account, markets, custom)
+    reason = None
+    if market['status'] != 'ACTIVE':
+      reason = 'the market does not take every order now'
+    elif self.subaccount == self.shared.parent_subaccount and any(
+      p['market'] == self.market
+      and p['status'] == 'OPEN'
+      and p['subaccountNumber'] != self.subaccount
+      for p in positions
+    ):
+      reason = 'a child subaccount holds a position that orders here do not close'
+    elif others and any(
+      markets[m]['marketType'] == 'ISOLATED' for m in (self.market, *others)
+    ):
+      reason = 'an isolated market cannot share its subaccount with another'
+    elif free < 0:
+      reason = 'the subaccount is below its initial margin'
+    elif open_interest_room(market).long != 0 and leverage > account_leverage(
+      market, own
+    ):
+      reason = 'the maximum leverage of the market just changed'
+    if reason is not None:
+      raise NotSupported(f'A margin snapshot of {self.id} is not supported: {reason}')
+    return Collateral(equity=Decimal(account['equity']), free_collateral=free)
+
+  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+    """What the market's open interest may grow by before the chain asks for more margin
+    than `leverage()` says, for `margin()`. dYdX has no position limit."""
+    markets = await self.shared.live_markets(ttl=ttl)
+    return open_interest_room(markets[self.market])
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The oracle price, which dYdX margins positions at."""
+    markets = await self.shared.live_markets(ttl=ttl)
+    return oracle_price(markets[self.market])
 
   async def set_leverage(self, leverage: Decimal):
     """Set the subaccount's leverage here with a signed `MsgUpdateLeverage`.
@@ -240,11 +310,14 @@ class Market(MarketMixin, PerpMarket):
     pair = int(market['clobPairId'])
     node = self.client.node
     wrap_exceptions(node.require_wallet)()
-    await self.call_dydx(
-      lambda: node.update_leverage(
-        {pair: ppm}, subaccount=self.subaccount, simulate=True
+    try:
+      await self.call_dydx(
+        lambda: node.update_leverage(
+          {pair: ppm}, subaccount=self.subaccount, simulate=True
+        )
       )
-    )
+    finally:
+      self.shared.reads.forget(('leverage', self.subaccount))
     log.info('%s: leverage set to %s', self.id, leverage)
 
   async def place_order(
@@ -298,7 +371,7 @@ class Market(MarketMixin, PerpMarket):
     from .exchange import Exchange
 
     exchange = Exchange(shared=self.shared, subaccount=self.subaccount)
-    return await exchange.perp_collateral()
+    return await exchange.perp_collateral(ttl=ttl)
 
   async def next_funding(self, *, ttl: timedelta | None = None) -> NextFunding:
     return await next_funding(self)

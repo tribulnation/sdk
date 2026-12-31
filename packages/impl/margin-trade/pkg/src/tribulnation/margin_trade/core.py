@@ -20,7 +20,10 @@ from typing_extensions import (
   TypeVar,
 )
 from typed_margin_trade import MarginTrade, Wallet
+from typed_margin_trade.info.spot_clearinghouse_state import SpotClearinghouseState
 from typed_margin_trade.schemas import (
+  ActiveAssetData,
+  ClearinghouseState,
   Fill,
   L2Book,
   OrderDetail,
@@ -169,8 +172,11 @@ class Shared(SDK):
   """Root SDK account key; `None` when built directly, reporting `venue_id` instead."""
   perps: dict[str, PerpItem] = field(default_factory=dict[str, PerpItem])
   pairs: dict[str, Pair] = field(default_factory=dict[str, Pair])
+  margin_tables: list[tuple[int, Any]] = field(default_factory=list[tuple[int, Any]])
+  """`meta`'s margin tables, cached with `perps` and not validated. Each is named by the
+  maximum leverage of the markets that use it."""
   reads: SharedReads = field(default_factory=SharedReads)
-  """Account reads shared between concurrent callers (`leverage()`)."""
+  """Account reads shared between concurrent callers."""
   lock: asyncio.Lock = field(default_factory=asyncio.Lock)
   books: dict[str, Subscription[Book]] = field(
     default_factory=dict[str, Subscription[Book]]
@@ -250,6 +256,7 @@ class Shared(SDK):
         items = PERP_ITEMS.python(meta['universe'])
         self.perps.clear()
         self.perps.update((item['name'], item) for item in items)
+        self.margin_tables[:] = meta.get('marginTables') or []
     return self.perps
 
   async def spot_pairs(self, *, refetch: bool = False) -> dict[str, Pair]:
@@ -264,6 +271,52 @@ class Shared(SDK):
           for p in meta['universe']
         )
     return self.pairs
+
+  async def clearinghouse_state(self, *, ttl: timedelta | None) -> ClearinghouseState:
+    """The perpetual wallet's positions and margin, shared by every perpetual.
+
+    Args:
+      ttl: How old a shared answer may be; `None` asks afresh (see `SharedReads`).
+    """
+    return await self.reads.read(
+      'clearinghouseState',
+      lambda: self.call(
+        lambda: self.client.info.clearinghouse_state(user=self.address)
+      ),
+      ttl=ttl,
+    )
+
+  async def spot_state(self, *, ttl: timedelta | None) -> SpotClearinghouseState:
+    """The spot wallet's balances, shared like `clearinghouse_state`."""
+    return await self.reads.read(
+      'spotClearinghouseState',
+      lambda: self.call(
+        lambda: self.client.info.spot_clearinghouse_state(self.address)
+      ),
+      ttl=ttl,
+    )
+
+  async def asset_data(self, coin: str, *, ttl: timedelta | None) -> ActiveAssetData:
+    """The account's leverage and order sizes on one perpetual, shared like
+    `clearinghouse_state`."""
+    return await self.reads.read(
+      ('activeAssetData', coin),
+      lambda: self.call(
+        lambda: self.client.info.active_asset_data(user=self.address, coin=coin)
+      ),
+      ttl=ttl,
+    )
+
+  async def resting_orders(self, *, ttl: timedelta | None) -> list[FrontendOpenOrder]:
+    """Every resting order of the account, spot and perpetual, shared like
+    `clearinghouse_state`."""
+    return await self.reads.read(
+      'frontendOpenOrders',
+      lambda: self.call(
+        lambda: self.client.info.frontend_open_orders(user=self.address)
+      ),
+      ttl=ttl,
+    )
 
   async def contexts(self) -> dict[str, tuple[PerpUniverseItem, PerpAssetCtx]]:
     """Every perpetual with its live context, joined by asset `index`.

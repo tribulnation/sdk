@@ -174,6 +174,7 @@ class NativeMarket(Public, Market):
 class BingXSpotMarket(NativeMarket, SpotMarket):
   """A spot pair."""
 
+  COMPOSES_MARGIN: ClassVar[bool] = True
   REPLACES_PER_SECOND = spot_trading.CANCELS_PER_SECOND
 
   @property

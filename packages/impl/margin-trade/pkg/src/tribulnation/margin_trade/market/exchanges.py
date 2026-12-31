@@ -91,9 +91,7 @@ class SpotExchange(Public, SDKSpotExchange):
     tokens = {t['name']: t['index'] for p in pairs.values() for t in (p.base, p.quote)}
     if asset not in tokens:
       raise ValueError(f'Unknown margin.trade spot token: {asset}')
-    state = await self.shared.call(
-      lambda: self.client.info.spot_clearinghouse_state(self.shared.address)
-    )
+    state = await self.shared.spot_state(ttl=ttl)
     return spot_balance(state, tokens[asset])
 
   async def tickers(
@@ -281,7 +279,5 @@ class PerpExchange(Public, SDKPerpExchange):
     """The cross bucket, or a market's own bucket."""
     if market_id is not None:
       return await (await self.market(market_id)).perp_collateral(ttl=ttl)
-    state = await self.shared.call(
-      lambda: self.client.info.clearinghouse_state(user=self.shared.address)
-    )
+    state = await self.shared.clearinghouse_state(ttl=ttl)
     return cross_collateral(state)

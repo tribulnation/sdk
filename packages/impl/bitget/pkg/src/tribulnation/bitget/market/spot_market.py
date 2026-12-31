@@ -4,6 +4,7 @@ from typing_extensions import (
   Any,
   AsyncContextManager,
   AsyncIterable,
+  ClassVar,
   Literal,
   Sequence,
 )
@@ -29,6 +30,7 @@ from tribulnation.sdk.util import inactive_fill, wait_final
 from .impl import (
   CANDLE_INTERVALS,
   MarketMixin,
+  check_spot_margin,
   coin_balance,
   depth_stream,
   open_orders,
@@ -50,6 +52,7 @@ class SpotMarket(MarketMixin, _SpotMarket):
   """
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
+  COMPOSES_MARGIN: ClassVar[bool] = True
   ESTIMATE_FEEDS = ({'levels': 1}, {'levels': 50}, {})
 
   @property
@@ -119,6 +122,13 @@ class SpotMarket(MarketMixin, _SpotMarket):
     return SpotBalances(
       base=coin_balance(balances, rules.base), quote=coin_balance(balances, rules.quote)
     )
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """The balances that spot orders spend, for `margin()`; see
+    `impl.account.check_spot_margin` for the accounts it refuses."""
+    rules = await self.rules()
+    await check_spot_margin(self, (rules.base, rules.quote), ttl=ttl)
+    return await self.balances(ttl=ttl)
 
   async def place_order(
     self, order: Order, *, settings: Settings = {}, confirm: timedelta | None = None

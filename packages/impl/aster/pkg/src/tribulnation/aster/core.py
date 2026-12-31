@@ -31,6 +31,7 @@ from typed_aster.spot.market.exchange_info import SpotSymbol
 from tribulnation.sdk.core import (
   AuthError,
   ManagedResource,
+  NotSupported,
   OverflowPolicy,
   SDK,
   SharedReads,
@@ -245,18 +246,23 @@ class Shared(SDK):
         )
     return self.perp
 
-  async def spot_account_info(self) -> AccountInfo:
-    """Read the spot account's balances.
+  async def spot_account_info(self, *, ttl: timedelta | None) -> AccountInfo:
+    """Read the spot account's balances, which every pair's reads share.
+
+    Args:
+      ttl: How old a shared answer may be; `None` asks afresh (see `SharedReads`).
 
     Raises:
-      NotImplementedError: On testnet, whose account information omits funded
+      NotSupported: On testnet, whose account information omits funded
         balances.
     """
     if not self.mainnet:
-      raise NotImplementedError(
+      raise NotSupported(
         'Aster testnet spot balances are not supported: account information omits them'
       )
-    return await self.call(self.client.spot.account.info)
+    return await self.reads.read(
+      ('spot_account',), lambda: self.call(self.client.spot.account.info), ttl=ttl
+    )
 
   async def futures_account(self, *, ttl: timedelta | None) -> FuturesAccount:
     """Read the join-margin futures account, which every symbol's collateral reads share.

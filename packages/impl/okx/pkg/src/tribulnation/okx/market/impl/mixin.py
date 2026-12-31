@@ -9,9 +9,11 @@ import asyncio
 from typing_extensions import Literal, Mapping, Sequence
 from typed_okx import OKX
 from typed_okx.account.config import AccountConfig
+from typed_okx.account.instruments import AccountInstrument
 from typed_okx.account.leverage_info import LeverageInfo
 from typed_okx.account.positions import Position
 from typed_okx.core import Site
+from typed_okx.public.position_tiers import PositionTier
 from typed_okx.schemas import AccountBalance
 from typed_okx.streams.trade.orders import OrderUpdate
 from typed_okx.trade.schemas import Order
@@ -181,6 +183,30 @@ class VenueMixin(Mixin):
       return {row['instId']: row['markPx'] for row in rows if row['markPx'] != ''}
 
     return await self.cache.reads.read(('marks', inst_type), fetch, ttl=ttl)
+
+  async def account_instruments(
+    self, inst_type: Literal['SWAP', 'FUTURES'], *, ttl: timedelta | None
+  ) -> Sequence[AccountInstrument]:
+    """The account's own instruments of a type, with what is left of its limits."""
+    return await self.cache.reads.read(
+      (ACCOUNT_INSTRUMENTS, inst_type),
+      lambda: self.call_okx(lambda: self.client.account.instruments(inst_type)),
+      ttl=ttl,
+    )
+
+  async def position_tiers(
+    self, inst_type: Literal['SWAP', 'FUTURES'], family: str
+  ) -> Sequence[PositionTier]:
+    """A family's leverage tiers in cross margin, at most `INSTRUMENTS_TTL` old."""
+    return await self.cache.reads.read(
+      ('tiers', inst_type, family),
+      lambda: self.call_okx(
+        lambda: self.client.public.position_tiers(
+          inst_type, td_mode='cross', inst_family=family
+        )
+      ),
+      ttl=INSTRUMENTS_TTL,
+    )
 
   async def cross_leverage(
     self, id: str, *, ttl: timedelta | None

@@ -1,5 +1,5 @@
 import logging
-from typing_extensions import AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import AsyncContextManager, AsyncIterable, ClassVar, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -12,6 +12,7 @@ from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Candle,
   CandleInterval,
+  Collateral,
   PerpMarket as _PerpMarket,
   Book,
   Order,
@@ -46,6 +47,8 @@ from .impl import (
   perps_position,
   perp_market_collateral,
   perp_leverage,
+  perp_margin_funding,
+  perp_margin_mark,
   set_perp_leverage,
   perp_available_notional,
   perp_remaining_position_limit,
@@ -66,6 +69,8 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True, kw_only=True)
 class PerpMarket(PerpMarketMixin, _PerpMarket):
+  COMPOSES_MARGIN: ClassVar[bool] = True
+
   @property
   def exchange_id(self) -> str:
     return self.dex_name or ''
@@ -169,6 +174,14 @@ class PerpMarket(PerpMarketMixin, _PerpMarket):
   ) -> RemainingPositionLimit:
     """Nothing at the coin's open-interest cap, else the margin tier limit's room (`perp_remaining_position_limit`)."""
     return await perp_remaining_position_limit(self, ttl=ttl)
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
+    """The unified pool, for the accounts `margin()` accepts; see `perp_margin_funding`."""
+    return await perp_margin_funding(self, ttl=ttl)
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The mark price of `activeAssetData`, which `leverage()` reads too."""
+    return await perp_margin_mark(self, ttl=ttl)
 
   def random_client_order_id(self) -> str:
     """Generate a `cloid`: `0x` and 128 random bits as 32 hex digits."""

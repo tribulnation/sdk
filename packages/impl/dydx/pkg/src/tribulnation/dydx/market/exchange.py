@@ -216,12 +216,9 @@ class Exchange(ExchangeMixin, PerpExchange):
     if market_id is not None:
       m = await self.market(market_id)
       return await m.perp_collateral(ttl=ttl)
-    address = self.address
-    sub, markets = await asyncio.gather(
-      self.indexer.data.get_subaccount(address=address, subaccount=self.subaccount),
-      self.shared.load_markets(),
+    account, markets = await asyncio.gather(
+      self.shared.subaccount(self.subaccount, ttl=ttl), self.shared.load_markets()
     )
-    account = sub['subaccount']
     equity = Decimal(account['equity'])
     free_collateral = Decimal(account['freeCollateral'])
 

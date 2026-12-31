@@ -192,12 +192,12 @@ async def test_account_reads(exchange: ExtendedPerpExchange):
       }
     ]
 
-  async def leverage(markets: list[str]) -> list[Any]:
+  async def leverage() -> list[Any]:
     """The account's leverage setting."""
     calls.append('leverage')
     return [{'market': 'BTC-USD', 'leverage': Decimal('10')}]
 
-  async def positions(markets: list[str]) -> list[Any]:
+  async def positions() -> list[Any]:
     """One short position."""
     return [
       {
@@ -249,10 +249,10 @@ async def test_set_leverage_patches_the_market_and_forgets_the_read(
   calls: list[Any] = []
   setting = {'BTC-USD': Decimal('10')}
 
-  async def leverage(markets: list[str]) -> list[Any]:
+  async def leverage() -> list[Any]:
     """The account's current setting."""
-    calls.append(('leverage', markets))
-    return [{'market': m, 'leverage': setting[m]} for m in markets]
+    calls.append('leverage')
+    return [{'market': m, 'leverage': value} for m, value in setting.items()]
 
   async def update_leverage(market: str, *, leverage: Decimal) -> Any:
     """Record the update, as the venue's empty acknowledgement."""
@@ -268,10 +268,10 @@ async def test_set_leverage_patches_the_market_and_forgets_the_read(
   await exchange.set_leverage('BTC-USD', Decimal('2.5'))
   assert await exchange.leverage('BTC-USD', ttl=ttl) == Decimal('2.5')
   assert calls == [
-    ('leverage', ['BTC-USD']),
+    'leverage',
     ('update_leverage', 'BTC-USD', Decimal('5')),
     ('update_leverage', 'BTC-USD', Decimal('2.5')),
-    ('leverage', ['BTC-USD']),
+    'leverage',
   ]
 
 
@@ -298,7 +298,7 @@ async def test_a_refused_leverage_keeps_the_shared_read(exchange: ExtendedPerpEx
   account = exchange.shared.client.account
   calls: list[str] = []
 
-  async def leverage(markets: list[str]) -> list[Any]:
+  async def leverage() -> list[Any]:
     """The account's current setting."""
     calls.append('leverage')
     return [{'market': 'BTC-USD', 'leverage': Decimal('10')}]

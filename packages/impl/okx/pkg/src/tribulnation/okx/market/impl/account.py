@@ -9,7 +9,7 @@ from typed_okx.account.leverage_info import LeverageInfo
 from typed_okx.account.positions import Position
 from typed_okx.account.trade_fee import TradeFee
 from typed_okx.schemas import AccountBalance, CurrencyBalance
-from tribulnation.sdk.core import ApiError, MissingData
+from tribulnation.sdk.core import ApiError, MissingData, NotSupported
 from tribulnation.sdk.market import Balance, Fees, PerpCollateral, PerpPosition
 
 from tribulnation.okx.core import number, present
@@ -25,9 +25,7 @@ MODES: Mapping[Literal['1', '2', '3', '4'], str] = {
 """OKX's account modes, by `acctLv`."""
 
 
-def unsupported_mode(
-  config: AccountConfig, what: str, *, instead: str
-) -> NotImplementedError:
+def unsupported_mode(config: AccountConfig, what: str, *, instead: str) -> NotSupported:
   """The error of something that the account's mode does not serve.
 
   Args:
@@ -35,7 +33,7 @@ def unsupported_mode(
     instead: The modes that serve it.
   """
   mode = config['acctLv']
-  return NotImplementedError(
+  return NotSupported(
     f'OKX account mode {mode} ({MODES[mode]}) is not supported for {what}; '
     f'use {instead} mode'
   )
@@ -45,7 +43,7 @@ def check_orders(config: AccountConfig, kind: ExchangeId):
   """Refuse to trade under settings that would change what an order means.
 
   Raises:
-    NotImplementedError: The account mode does not serve such orders, spot mode borrows
+    NotSupported: The account mode does not serve such orders, spot mode borrows
       automatically, or perpetuals keep long and short positions apart.
   """
   mode = config['acctLv']
@@ -53,7 +51,7 @@ def check_orders(config: AccountConfig, kind: ExchangeId):
     if mode not in ('1', '2'):
       raise unsupported_mode(config, 'orders', instead='spot or futures')
     if mode == '1' and config['enableSpotBorrow']:
-      raise NotImplementedError(
+      raise NotSupported(
         'OKX spot orders are not supported while the account borrows in spot mode '
         '(enableSpotBorrow): one could sell more than the balance'
       )
@@ -61,7 +59,7 @@ def check_orders(config: AccountConfig, kind: ExchangeId):
     if mode != '2':
       raise unsupported_mode(config, 'perpetual orders', instead='futures')
     if config['posMode'] != 'net_mode':
-      raise NotImplementedError(
+      raise NotSupported(
         'OKX perpetual orders are not supported in the position mode long_short_mode: '
         'an order does not say whether it opens or closes; use net_mode'
       )
@@ -71,7 +69,7 @@ def check_perp_money(config: AccountConfig):
   """Refuse the modes without one margin pool per currency.
 
   Raises:
-    NotImplementedError: The account is not in futures mode.
+    NotSupported: The account is not in futures mode.
   """
   if config['acctLv'] != '2':
     raise unsupported_mode(
@@ -83,12 +81,89 @@ def check_spot_fills(config: AccountConfig):
   """Refuse the modes where OKX does not say under which type it files spot orders.
 
   Raises:
-    NotImplementedError: The account is in multi-currency or portfolio margin mode.
+    NotSupported: The account is in multi-currency or portfolio margin mode.
   """
   if config['acctLv'] not in ('1', '2'):
     raise unsupported_mode(
       config, 'the history of spot fills', instead='spot or futures'
     )
+
+
+def check_copy_trading(row: CurrencyBalance | None):
+  """Refuse a currency that copy trading holds a part of: OKX does not say whether what
+  is free counts it.
+
+  Raises:
+    NotSupported: Part of the balance belongs to copy trading.
+  """
+  if row is not None and any(
+    number(row[field]) for field in ('spotIsoBal', 'smtSyncEq', 'spotCopyTradingEq')
+  ):
+    raise NotSupported(
+      f'OKX does not say how much {row["ccy"]} copy trading leaves free for orders'
+    )
+
+
+def check_spot_margin(
+  config: AccountConfig, account: AccountBalance, assets: Sequence[str]
+):
+  """Refuse an account where a balance may be more than what spot orders can spend.
+
+  Raises:
+    NotSupported: Its settings do not serve spot orders, it owes a currency, or OKX does
+      not say what its positions, a trading bonus or copy trading leave of one of
+      `assets`.
+  """
+  check_orders(config, 'spot')
+  if any(number(row['liab']) for row in account['details']):
+    raise NotSupported(
+      'A margin snapshot of an OKX account that owes a currency is not supported'
+    )
+  for asset in assets:
+    row = currency_row(account, asset)
+    if config['acctLv'] == '2' and row is not None and row['availEq'] == '':
+      raise NotSupported(
+        f'OKX does not say how much {asset} positions leave free (availEq)'
+      )
+    if row is not None and number(row['rewardBal']):
+      raise NotSupported(
+        f'The {asset} balance has a trading bonus, which spot orders cannot spend: OKX '
+        'does not say whether it counts as free'
+      )
+    check_copy_trading(row)
+
+
+def check_perp_margin(
+  config: AccountConfig,
+  account: AccountBalance,
+  rows: Sequence[Position],
+  instrument: Instrument,
+):
+  """Refuse an account or a contract whose cross pool does not fund the next order.
+
+  Raises:
+    NotSupported: The account's modes do not serve perpetual orders, the contract settles
+      in another currency than its quote, its position is isolated, OKX takes no more of
+      the currency as margin, or copy trading holds a part of it.
+  """
+  check_orders(config, 'perp')
+  currency = settlement(instrument)
+  if currency != instrument.quote:
+    raise NotSupported(
+      f'A margin snapshot of {instrument.id} is not supported: it is priced in '
+      f'{instrument.quote} and margined in {currency}'
+    )
+  if any(
+    row['instId'] == instrument.id and row['mgnMode'] == 'isolated' and row['pos'] != 0
+    for row in rows
+  ):
+    raise NotSupported(
+      f'A margin snapshot of an isolated position is not supported: {instrument.id}'
+    )
+  balance = currency_row(account, currency)
+  if balance is not None and balance['colRes'] == '2':
+    raise NotSupported(f'OKX takes no more {currency} as the margin of new orders')
+  check_copy_trading(balance)
 
 
 def currency_row(account: AccountBalance, asset: str) -> CurrencyBalance | None:
@@ -112,10 +187,10 @@ def settlement(instrument: Instrument) -> str:
   """The currency whose balance margins a contract in futures mode.
 
   Raises:
-    NotImplementedError: The contract is an X-Perp, margined by a choice of assets.
+    NotSupported: The contract is an X-Perp, margined by a choice of assets.
   """
   if instrument.row['instType'] == 'FUTURES':
-    raise NotImplementedError(
+    raise NotSupported(
       f'The collateral of X-Perps is not supported ({instrument.id}): OKX does not '
       'document which balances margin them'
     )
@@ -130,7 +205,7 @@ def collateral(account: AccountBalance, instrument: Instrument) -> PerpCollatera
   leaves them empty otherwise: they are 0 then.
 
   Raises:
-    NotImplementedError: The contract is an X-Perp.
+    NotSupported: The contract is an X-Perp.
     MissingData: OKX sends no value for the equity or what is free.
   """
   row = currency_row(account, settlement(instrument))

@@ -147,17 +147,16 @@ async def test_prices_are_read_afresh(public: OndoPerpsMarket, fake: Fake):
 
 
 async def test_a_reused_answer_is_the_markets_own(venue: OndoPerpsMarket, fake: Fake):
-  """Reads of one market never serve another."""
+  """Reads of one market never serve another. One of every leverage serves each its own."""
   aave = await venue.perp.market('AAVE-USD.P')
   btc = await venue.perp.market('BTC-USD.P')
   for market in (aave, btc, aave):
     await market.next_funding(ttl=HOUR)
   asked = [query['market'] for query in fake.asked('/v1/perps/funding_rates')]
   assert asked == ['AAVE-USD.P', 'BTC-USD.P']
-  for market in (aave, btc, aave):
-    await market.leverage(ttl=HOUR)
-  asked = [query['market'] for query in fake.asked('/v1/perps/leverage')]
-  assert asked == ['AAVE-USD.P', 'BTC-USD.P']
+  settings = [await market.leverage(ttl=HOUR) for market in (aave, btc, aave)]
+  assert settings == [5, 40, 5]
+  assert fake.asked('/v1/perps/leverage') == [{}]
 
 
 async def test_account_fees_and_leverage(venue: OndoPerpsMarket):

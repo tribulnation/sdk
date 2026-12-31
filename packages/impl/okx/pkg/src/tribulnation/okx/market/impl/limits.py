@@ -7,10 +7,66 @@ from typed_okx.account.instruments import AccountInstrument
 from typed_okx.account.positions import Position
 from typed_okx.public.position_tiers import PositionTier
 from typed_okx.trade.schemas import Order
+from tribulnation.sdk.core import NotSupported
 from tribulnation.sdk.market import RemainingPositionLimit
 
 from tribulnation.okx.core import number
 from .account import ZERO, contracts
+
+
+def account_row(rows: Sequence[AccountInstrument], id: str) -> AccountInstrument:
+  """The account's row of a market.
+
+  Raises:
+    NotSupported: OKX does not list it.
+  """
+  for row in rows:
+    if row['instId'] == id:
+      return row
+  raise NotSupported(
+    f'The position limit of {id} is not available: OKX does not list it for this account'
+  )
+
+
+def check_caps(
+  row: AccountInstrument, tiers: Sequence[PositionTier], leverage: Decimal
+):
+  """Refuse a market where OKX has a cap that `remaining_position_limit` leaves out, or
+  does not send one that it needs.
+
+  Raises:
+    NotSupported: A cap on the market's whole open interest is set, a limit is missing, or
+      the leverage is not known to be allowed.
+  """
+  id, maximum = row['instId'], number(row['lever'])
+  if row['maxPlatOILmt'] != '' or row['maxPlatOICoinLmt'] != '':
+    raise NotSupported(
+      f'A margin snapshot of {id} is not supported: OKX caps the open interest of the '
+      'whole market'
+    )
+  if (
+    row['longPosRemainingQuota'] == ''
+    or row['shortPosRemainingQuota'] == ''
+    or maximum is None
+    or tier_size(tiers, maximum) is None
+  ):
+    raise NotSupported(f'OKX does not send every position limit of {id}')
+  if leverage > maximum:
+    raise NotSupported(
+      f'The leverage of {id}, {leverage}, is above its maximum of {maximum}'
+    )
+
+
+def without_turning(
+  limit: RemainingPositionLimit, orders: Sequence[Order], id: str
+) -> RemainingPositionLimit:
+  """`limit`, with nothing left on a side where a reduce-only order of the market rests:
+  OKX then refuses an order that would turn the position around (51206)."""
+  sides = {o['side'] for o in orders if o['instId'] == id and o.get('reduceOnly')}
+  return RemainingPositionLimit(
+    long=ZERO if 'buy' in sides else limit.long,
+    short=ZERO if 'sell' in sides else limit.short,
+  )
 
 
 def leverage_in_use(rows: Sequence[Position], row: AccountInstrument) -> Decimal | None:

@@ -6,12 +6,23 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 import asyncio
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import (
+  Any,
+  AsyncContextManager,
+  AsyncIterable,
+  ClassVar,
+  Sequence,
+)
 from typed_lighter.tx.cancel_all_orders import (
   AbortScheduledCancelAll,
   ScheduleCancelAll,
 )
-from tribulnation.sdk.core import ApiError, OverflowPolicy, PaginatedResponse
+from tribulnation.sdk.core import (
+  ApiError,
+  NotSupported,
+  OverflowPolicy,
+  PaginatedResponse,
+)
 from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
@@ -19,6 +30,7 @@ from tribulnation.sdk.market import (
   CancelAfter,
   Candle,
   CandleInterval,
+  Collateral,
   Fees,
   FundingPayment,
   FundingRate,
@@ -165,6 +177,9 @@ class MarketBase(Public, Market):
 class LighterPerpMarket(MarketBase, PerpMarket):
   """A perpetual market, settled in USDC."""
 
+  COMPOSES_MARGIN: ClassVar[bool] = True
+  MARGIN_TURNS_AROUND: ClassVar[bool] = True
+
   @property
   def exchange_id(self) -> str:
     """The perpetual exchange."""
@@ -307,7 +322,7 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     spot USDC balance; the perpetual pool `<account_id>:perp` on a classic one.
 
     Isolated positions are funded from cross collateral, so they return the same ID.
-    The account's mode is read once and cached on `Shared`.
+    The account's mode is that of its last read, and is only asked for before the first.
     """
     index = await self.shared.account_index()
     if (mode := self.shared.trading_modes.get(index)) is None:
@@ -350,6 +365,57 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     (`stats.open_interest_room`); `None` both ways on an uncapped market."""
     return await stats.remaining_position_limit(self.shared, self.market_index, ttl=ttl)
 
+  async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
+    """The cross pool, for `margin()`, where it says what a new order can use.
+
+    Raises:
+      NotSupported: The market does not take every order or is isolated, other assets than
+        USDC back the account, it has open orders (their margin is not reported), it is below
+        its initial margin, or its leverage is above the market's maximum.
+    """
+    cached = await self.shared.perp(self.market_index)
+    acct, _ = await asyncio.gather(
+      self.shared.account(ttl=ttl), self.shared.refresh_details()
+    )
+    detail = await self.shared.perp(self.market_index)
+    reason = account.perp_refusal(
+      acct,
+      self.market_index,
+      detail,
+      # `leverage()` may have read the details from before the refresh.
+      leverage=max(
+        account.perp_leverage(acct, self.market_index, d) for d in (cached, detail)
+      ),
+    )
+    if reason is not None:
+      raise NotSupported(f'A margin snapshot of {self.id} is not supported: {reason}')
+    return account.cross_bucket(acct)
+
+  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+    """`remaining_position_limit()`, and no more than one order may be worth, for `margin()`.
+
+    Raises:
+      NotSupported: The position is worth more than one order may be.
+    """
+    acct, row, _ = await asyncio.gather(
+      self.shared.account(ttl=ttl),
+      stats.perp_row(self.shared, self.market_index, ttl=ttl),
+      self.shared.refresh_details(),
+    )
+    detail = await self.shared.perp(self.market_index)
+    limits = stats.open_interest_room(row)
+    room = account.order_room(acct, self.market_index, detail, limits)
+    if room is None:
+      raise NotSupported(
+        f'A margin snapshot of {self.id} is not supported: one order cannot close the '
+        'position'
+      )
+    return room
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The mark price, from the snapshot that the limits use."""
+    return (await stats.perp_row(self.shared, self.market_index, ttl=ttl))['mark_price']
+
   def funding_rates(
     self, start: datetime | None = None, end: datetime | None = None
   ) -> PaginatedResponse[FundingRate]:
@@ -371,6 +437,7 @@ class LighterPerpMarket(MarketBase, PerpMarket):
 class LighterSpotMarket(MarketBase, SpotMarket):
   """A spot market; fees are charged in the asset each fill delivers."""
 
+  COMPOSES_MARGIN: ClassVar[bool] = True
   base_asset: int
   """The base asset id."""
   quote_asset: int
@@ -437,3 +504,22 @@ class LighterSpotMarket(MarketBase, SpotMarket):
       base=account.spot_balance(acct, self.base_asset),
       quote=account.spot_balance(acct, self.quote_asset),
     )
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """What the account can surely spend of the pair's assets, for `margin()`. A buy is worth
+    at most the market's `order_quote_limit`.
+
+    Raises:
+      NotSupported: The market is inactive, the account is classic or has open orders, or an
+        asset of the pair other than USDC also counts for perpetuals.
+    """
+    acct, _ = await asyncio.gather(
+      self.shared.account(ttl=ttl), self.shared.refresh_details()
+    )
+    detail = await self.shared.spot(self.market_index)
+    reason = account.spot_refusal(acct, detail, self.base_asset, self.quote_asset)
+    if reason is not None:
+      raise NotSupported(f'A margin snapshot of {self.id} is not supported: {reason}')
+    quote = account.spendable(acct, self.quote_asset)
+    quote.free = min(quote.free, detail['order_quote_limit'])
+    return SpotBalances(base=account.spendable(acct, self.base_asset), quote=quote)

@@ -148,4 +148,4 @@ class ExtendedPerpExchange(Public, PerpExchange):
     """The sub-account's one cross bucket, whatever the market."""
     if market_id is not None:
       await self.shared.perp(market_id)
-    return account.bucket(await self.shared.call(self.shared.client.account.balance))
+    return account.bucket(await self.shared.balance(ttl=ttl))

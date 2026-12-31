@@ -66,6 +66,9 @@ ABSTRACTION_TTL = timedelta(minutes=1)
 """How long one `userAbstraction` answer (the account mode) is reused: it changes only
 by hand, and every collateral read checks it. Internal, unlike the account state reads,
 whose staleness the caller chooses (ADR 0054)."""
+DEXS_TTL = timedelta(minutes=1)
+"""How long one `allPerpMetas` answer (each dex's collateral token) is reused: a token
+never changes, but a new dex can appear."""
 
 
 class BboUpdate(TypedDict):
@@ -308,6 +311,26 @@ class Shared(SDK):
       lambda: self.client.info.active_asset_data(user=address, coin=coin),
       ttl=ttl,
     )
+
+  async def dex_tokens(self) -> dict[str | None, int]:
+    """Each perpetual dex's collateral token index, `None` naming the default dex, from
+    one `allPerpMetas` request per `DEXS_TTL`.
+
+    The answer lists the default dex first and names no dex: the others are the prefix of
+    their coins (`xyz:XYZ100`). A dex without coins, so without positions, is left out.
+    """
+
+    async def read() -> dict[str | None, int]:
+      """The tokens by dex name."""
+      default, *others = await self.client.info.all_perp_metas()
+      named = {
+        meta['universe'][0]['name'].partition(':')[0]: meta['collateralToken']
+        for meta in others
+        if meta['universe']
+      }
+      return {None: default['collateralToken'], **named}
+
+    return await self.reads.read('allPerpMetas', read, ttl=DEXS_TTL)
 
   async def perps_at_open_interest_cap(
     self, dex: str | None, *, ttl: timedelta | None

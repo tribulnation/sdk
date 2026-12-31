@@ -4,7 +4,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
+from typing_extensions import (
+  Any,
+  AsyncContextManager,
+  AsyncIterable,
+  ClassVar,
+  Sequence,
+)
 from tribulnation.sdk.core import NotSupported, OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
@@ -42,6 +48,8 @@ class PhoenixPerpMarket(Public, PerpMarket):
   symbol: str
   """Phoenix's symbol, case-sensitive (`SOL`, `kBONK`)."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
+  COMPOSES_MARGIN: ClassVar[bool] = True
+  MARGIN_TURNS_AROUND: ClassVar[bool] = True
 
   @property
   def market_id(self) -> str:
@@ -280,6 +288,19 @@ class PhoenixPerpMarket(Public, PerpMarket):
     """The room under the market's open-interest cap: the same for everyone, and in both
     directions. Needs no account."""
     return await account.remaining_position_limit(self.shared, self.symbol, ttl=ttl)
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> PerpCollateral:
+    """What funds new orders, for `margin()`: see `account.margin_funding`."""
+    return await account.margin_funding(self.shared, self.symbol, ttl=ttl)
+
+  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+    """The room within the first leverage tier, for `margin()`: see
+    `account.margin_limits`."""
+    return await account.margin_limits(self.shared, self.symbol, ttl=ttl)
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The mark price, for `margin()`."""
+    return (await self.shared.market_stats(self.symbol, ttl=ttl))['mark_price']
 
   async def index(self, *, settings: Settings = {}) -> Decimal:
     """The market's oracle price."""

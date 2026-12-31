@@ -6,13 +6,15 @@ pool (`account.assets`) every product line draws on. Each read below dispatches 
 account's detected mode.
 """
 
-from typing_extensions import Literal, Mapping
+from typing_extensions import Collection, Literal, Mapping
 from datetime import timedelta
 from decimal import Decimal
 import asyncio
 
+from tribulnation.sdk.core import NotSupported
 from tribulnation.sdk.market import Balance, PerpCollateral, PerpPosition, Position
 from typed_bitget.classic.mix.account.get import MixAccountAsset
+from typed_bitget.classic.spot.account.assets import SpotAccountAsset
 from typed_bitget.uta.account.assets import AccountAsset, AccountAssets
 
 from .mixin import MarketMixin, VenueMixin
@@ -22,6 +24,26 @@ from .parse import MARGIN_COIN, PERP, futures_product
 async def uta_assets(self: VenueMixin) -> AccountAssets:
   """A UTA account's unified pool: equity, margin figures and per-coin balances."""
   return await self.call(lambda: self.client.uta.account.assets(validate=self.validate))
+
+
+async def shared_uta_assets(
+  self: VenueMixin, *, ttl: timedelta | None
+) -> AccountAssets:
+  """`uta_assets`, from one read shared by the client's spot markets."""
+  return await self.cache.reads.read('uta.assets', lambda: uta_assets(self), ttl=ttl)
+
+
+async def shared_classic_assets(
+  self: VenueMixin, *, ttl: timedelta | None
+) -> list[SpotAccountAsset]:
+  """A Classic account's spot wallet, from one read shared by the client's spot markets."""
+  return await self.cache.reads.read(
+    'spot.assets',
+    lambda: self.call(
+      lambda: self.client.classic.spot.account.assets(validate=self.validate)
+    ),
+    ttl=ttl,
+  )
 
 
 async def uta_coin(self: VenueMixin, coin: str) -> AccountAsset | None:
@@ -45,24 +67,57 @@ async def spot_balances(
   coin is owed.
   """
 
-  async def fetch() -> Mapping[str, Balance]:
-    if await self.is_uta():
-      return {
-        a['coin']: Balance(total=spot_holding(a), free=max(a['available'], Decimal(0)))
-        for a in (await uta_assets(self))['assets']
-      }
-    else:
-      rows = await self.call(
-        lambda: self.client.classic.spot.account.assets(validate=self.validate)
+  if await self.is_uta():
+    return {
+      a['coin']: Balance(total=spot_holding(a), free=max(a['available'], Decimal(0)))
+      for a in (await shared_uta_assets(self, ttl=ttl))['assets']
+    }
+  else:
+    return {
+      r['coin']: Balance(
+        total=r['available'] + r['frozen'] + r['locked'], free=r['available']
       )
-      return {
-        r['coin']: Balance(
-          total=r['available'] + r['frozen'] + r['locked'], free=r['available']
-        )
-        for r in rows
-      }
+      for r in await shared_classic_assets(self, ttl=ttl)
+    }
 
-  return await self.cache.reads.read('spot.balances', fetch, ttl=ttl)
+
+async def check_spot_margin(
+  self: VenueMixin, coins: Collection[str], *, ttl: timedelta | None
+):
+  """Refuse an account whose `available` may be more than what spot orders can spend.
+
+  With a position or a debt, Bitget bounds spot orders by the margin too, and `available`
+  counts unrealized gains. Whether it counts a bonus is not documented. A Classic
+  account keeps its spot wallet apart from futures, but has a restricted amount for copy
+  trading. Reads the same answer as `spot_balances`.
+
+  Raises:
+    NotSupported: The account uses margin or owes a coin, or one of `coins` has a bonus or
+      a restricted amount.
+  """
+  if await self.is_uta():
+    pool = await shared_uta_assets(self, ttl=ttl)
+    if any(pool[field] != 0 for field in ('imr', 'mmr', 'positionValue')) or any(
+      a['debt'] != 0 for a in pool['assets']
+    ):
+      raise NotSupported(
+        'A spot margin snapshot is not supported while the Bitget unified account has '
+        'futures positions or orders, or debts: they lower what spot orders can spend'
+      )
+    if any(a['bonus'] != 0 for a in pool['assets'] if a['coin'] in coins):
+      raise NotSupported(
+        'A spot margin snapshot is not supported while Bitget holds a bonus in the '
+        'pair: it does not say whether orders can spend it'
+      )
+  elif any(
+    r['limitAvailable']
+    for r in await shared_classic_assets(self, ttl=ttl)
+    if r['coin'] in coins
+  ):
+    raise NotSupported(
+      'A spot margin snapshot is not supported while Bitget restricts part of a balance '
+      'of the pair (limitAvailable): it does not say whether orders can spend it'
+    )
 
 
 def coin_balance(balances: Mapping[str, Balance], coin: str) -> Balance:

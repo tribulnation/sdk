@@ -2,7 +2,7 @@
 
 import logging
 from abc import abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import asyncio
@@ -28,6 +28,7 @@ from typed_margin_trade.schemas import (
 from tribulnation.sdk.core import (
   ApiError,
   MissingData,
+  NotSupported,
   OrderNotFound,
   OrderRejected,
   OverflowPolicy,
@@ -39,6 +40,7 @@ from tribulnation.sdk.market import (
   Book,
   Candle,
   CandleInterval,
+  Collateral,
   Fees,
   FundingPayment,
   FundingRate,
@@ -74,7 +76,7 @@ from ..core import (
   tick_size,
 )
 from ..perps import halted
-from .collateral import cross_collateral, spot_balance
+from .collateral import cross_collateral, order_size_cap, spot_balance
 
 log = logging.getLogger(__name__)
 
@@ -436,6 +438,7 @@ class NativeMarket(Public, Market):
 class SpotMarket(NativeMarket, SDKSpotMarket):
   """A spot pair, named `<base>/<quote>`, in the spot wallet (separate from perps)."""
 
+  COMPOSES_MARGIN: ClassVar[bool] = True
   meta: Pair
 
   @property
@@ -489,9 +492,7 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
   async def balances(self, *, ttl: timedelta | None = None) -> SpotBalances:
     """The base and quote spot balances, from one `spotClearinghouseState`; free is
     what resting orders do not hold."""
-    state = await self.shared.call(
-      lambda: self.client.info.spot_clearinghouse_state(self.shared.address)
-    )
+    state = await self.shared.spot_state(ttl=ttl)
     return SpotBalances(
       base=spot_balance(state, self.meta.base['index']),
       quote=spot_balance(state, self.meta.quote['index']),
@@ -502,6 +503,7 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
 class PerpMarket(NativeMarket, SDKPerpMarket):
   """A USDC-margined perpetual, named by its coin."""
 
+  COMPOSES_MARGIN: ClassVar[bool] = True
   meta: PerpUniverseItem
 
   @property
@@ -592,9 +594,7 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
     """The one-way position, flat when absent."""
-    state = await self.shared.call(
-      lambda: self.client.info.clearinghouse_state(user=self.shared.address)
-    )
+    state = await self.shared.clearinghouse_state(ttl=ttl)
     for entry in state['assetPositions']:
       if (pos := entry['position'])['coin'] == self.coin:
         return PerpPosition(size=pos['szi'], entry_price=pos['entryPx'])
@@ -608,14 +608,7 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
     """The account's `activeAssetData` leverage on this market, read per coin and
     shared for the caller's `ttl`."""
-    address, coin = self.shared.address, self.coin
-    data = await self.shared.reads.read(
-      ('activeAssetData', coin),
-      lambda: self.shared.call(
-        lambda: self.client.info.active_asset_data(user=address, coin=coin)
-      ),
-      ttl=ttl,
-    )
+    data = await self.shared.asset_data(self.coin, ttl=ttl)
     return Decimal(data['leverage']['value'])
 
   async def set_leverage(self, leverage: Decimal):
@@ -646,16 +639,75 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
 
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
     """The cross bucket; an isolated position's own bucket is not supported."""
-    state = await self.shared.call(
-      lambda: self.client.info.clearinghouse_state(user=self.shared.address)
-    )
+    state = await self.shared.clearinghouse_state(ttl=ttl)
     for entry in state['assetPositions']:
       pos = entry['position']
       if pos['coin'] == self.coin and pos['leverage']['type'] == 'isolated':
-        raise NotImplementedError(
+        raise NotSupported(
           f'margin.trade isolated collateral is not supported [{self.id}]'
         )
     return cross_collateral(state)
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
+    """The cross bucket, its free part capped by the venue's own largest order.
+
+    The venue does not say whether a resting order lowers `withdrawable`, so an account
+    with one on any perpetual is refused.
+
+    Raises:
+      NotSupported: A perpetual order rests, the market or a position is isolated, a margin
+        tier or the market's maximum is below the account's leverage, or the venue answers
+        no mark price.
+    """
+    state, data, orders, universe = await asyncio.gather(
+      self.shared.clearinghouse_state(ttl=ttl),
+      self.shared.asset_data(self.coin, ttl=ttl),
+      self.shared.resting_orders(ttl=ttl),
+      self.shared.perp_universe(),
+    )
+    if any('/' not in order['coin'] for order in orders):
+      raise NotSupported(
+        'A margin.trade margin snapshot does not support resting perpetual orders'
+      )
+    positions = [entry['position'] for entry in state['assetPositions']]
+    modes = {data['leverage']['type'], *(p['leverage']['type'] for p in positions)}
+    item = universe[self.coin]
+    strict = item.get('marginMode') == 'strictIsolated'  # isolated only on Hyperliquid
+    if modes != {'cross'} or isolated_only(item) or strict:
+      raise NotSupported(
+        f'A margin.trade margin snapshot does not support isolated margin [{self.id}]'
+      )
+    leverage = data['leverage']['value']
+    maximum = item['maxLeverage']
+    tiers = [
+      int(tier['maxLeverage'])
+      for name, table in self.shared.margin_tables
+      if int(name) == maximum
+      for tier in table['marginTiers']
+    ]
+    if not tiers or min(maximum, *tiers) < leverage:
+      raise NotSupported(
+        f'margin.trade margin tiers do not all allow {leverage}x [{self.id}]'
+      )
+    bucket = cross_collateral(state)
+    cap = order_size_cap(
+      data['maxTradeSzs'],
+      position=sum((p['szi'] for p in positions if p['coin'] == self.coin), Decimal(0)),
+      mark=await self.margin_mark(ttl=ttl),
+      leverage=Decimal(leverage),
+    )
+    return replace(bucket, free_collateral=min(bucket.free_collateral, cap))
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The mark price of `activeAssetData`, which `leverage()` reads too.
+
+    Raises:
+      NotSupported: The answer has no mark price.
+    """
+    mark = (await self.shared.asset_data(self.coin, ttl=ttl)).get('markPx')
+    if mark is None:
+      raise NotSupported(f'margin.trade answered no mark price [{self.id}]')
+    return mark
 
 
 def isolated_only(item: PerpUniverseItem) -> bool:

@@ -38,6 +38,7 @@ from .collateral import (
   spot_market_balances,
   spot_token_balance,
 )
+from .margin import perp_margin_funding, perp_margin_mark, spot_margin_balances
 from .quota import volume_quota
 from .leverage import (
   perp_leverage,
@@ -69,6 +70,8 @@ __all__ = [
   'perp_available_notional',
   'perp_exchange_collateral',
   'perp_leverage',
+  'perp_margin_funding',
+  'perp_margin_mark',
   'perp_market_collateral',
   'perp_remaining_position_limit',
   'perp_stats',
@@ -81,6 +84,7 @@ __all__ = [
   'replace_order',
   'replace_orders',
   'set_perp_leverage',
+  'spot_margin_balances',
   'spot_market_balances',
   'spot_rules',
   'spot_token_balance',
