@@ -114,10 +114,10 @@ units is not a quantity, and closing a position is possible with nothing free.
    `remaining_position_limit()`: unknown, not unlimited.
 3. **Orders of the caller that already rest to close the position.** They use up what they
    close, and the next order opens. The caller knows its orders, so it leaves their quantity
-   out of `position`; reading them would cost each snapshot a request, which is sent only on
-   a venue that needs it for their margin. When they close all of
+   out of `position`; reading them would cost each snapshot a request. When they close all of
    it, the position given is 0, as after a fill that closed it. The snapshot cannot tell the
    two apart, so it offers an order that opens, also where `turns_around` is false.
+   Lighter's snapshot reads them for their margin, and the caller still leaves them out.
 4. **Several orders on one side of the limits.** Holds add up; room under the limits is the
    caller's to share out.
 5. **The margin of an order that is being replaced.** The snapshot counts it as used. What a

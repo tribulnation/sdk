@@ -175,7 +175,7 @@ All are for cross margin. An isolated position or setting is refused.
 | dYdX | A child subaccount with a position in the parent's market; an isolated market sharing a subaccount; below initial margin; markets not active | yes | 4, 4 | no |
 | Extended | A negative available balance; margin ratio above 66%; markets not active; a position larger than one order may be | yes | 5, 5 | no |
 | Hyperliquid | Accounts that are not unified | no | 3 + D, 2 + N + D; +2 a minute | Leverage tiers: read once per client |
-| Lighter | Open orders that use more margin than is free, are for binary options, or are read without an API key or auth token; collateral other than USDC; below initial margin; leverage above the market's maximum; markets not active; a position larger than one order may be | yes | 3, 3; +1 a minute | Largest order: up to 1 minute |
+| Lighter | Open orders that use more margin than is free, in other markets or on the side that closes the position; any for binary options, or read without an API key or auth token; collateral other than USDC; below initial margin; leverage above the market's maximum; markets not active; a position larger than one order may be | yes | 3, 3; +1 a minute | Largest order: up to 1 minute |
 | margin.trade | Any open perpetual order; leverage above any tier's maximum | no | 3, 2 + N | None published |
 | Nado | Any spot asset but USDT0; markets not live or that only take isolated orders | no | 4, 4; +2 a minute; +1 per position | The cap itself: up to 1 minute |
 | OKX (USDT swaps) | Other modes than futures with net positions; copy trading; leverage above the market's maximum; markets with an open-interest cap | yes | 6, 5 + N; +1 every 5 minutes | Leverage tiers: up to 1 hour |
@@ -214,7 +214,7 @@ Per venue:
 Lighter checks a new perpetual order against the ones that rest, but its account figures leave
 them out. The snapshot reads them, for all markets in one request, and counts them by
 [Lighter's formula](https://docs.lighter.xyz/trading/order-types-and-matching#order-margin) or
-a little higher.
+higher.
 
 - **Bids and asks count apart.** A bid that uses all your margin leaves nothing for another
   bid, and all of it for an ask. `funding.free_collateral` is what the side with more room has.
@@ -226,7 +226,10 @@ a little higher.
   nothing free.
 - **Other markets** take the larger of their two sides off both sides here.
 - **Counted higher than Lighter may:** a partly filled order at its full size, and an order
-  priced below the mark at the mark. A spot bid takes off the USDC that it locks.
+  priced below the mark at the mark. One priced beyond the mark also counts what it would
+  lose on filling. A spot bid takes off the USDC that it locks.
+- **On a market with an open-interest cap,** what each side's orders use, times the leverage,
+  also comes off that side's `limits`, although Lighter counts them only when they fill.
 - **Untriggered stops and take-profits count as well,** although the testnet did not count
   them. A stop and a take-profit for one position use about that position's margin on the side
   that closes it. Where less than that is free, the snapshot is refused.
@@ -236,8 +239,14 @@ That bids and asks count apart, and that a plain closing order needs no margin, 
 Lighter's testnet only.
 
 The orders are read before the position, so one that fills in between counts twice until the
-next snapshot. One placed in between can raise `MissingData`: take a new snapshot. With a
-`ttl`, that can last until the stored list is that old, so use `ttl=None` after placing orders.
+next snapshot. **An order placed or modified after the list was read is not counted.** The
+snapshot raises `MissingData` only when the account then has more orders than the list: one
+that replaced another goes unnoticed, and the snapshot can offer too much. With a `ttl`, that
+can last until the stored list is that old, so use `ttl=None` after placing, modifying or
+replacing orders.
+
+Under one `ttl`, take the perpetual snapshots before the spot ones. After a spot snapshot, a
+perpetual one reads the account again, since the stored answer is older than the orders.
 
 The orders are private. A client with only an account index or an address gets a snapshot while
 no order is open. It sends 2 requests instead of 3.

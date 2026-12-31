@@ -215,6 +215,16 @@ def spot_balance(acct: DetailedAccount, asset_id: int) -> Balance:
     return Balance(total=row['balance'], free=row['balance'] - row['locked_balance'])
 
 
+def open_orders(acct: DetailedAccount) -> int:
+  """How many orders the account has open at least. Lighter does not say whether the total
+  includes the isolated and the untriggered ones."""
+  return max(
+    acct['total_order_count'],
+    acct['total_isolated_order_count'],
+    acct['pending_order_count'],
+  )
+
+
 def perp_refusal(
   acct: DetailedAccount,
   market_id: int,
@@ -294,7 +304,7 @@ def spot_refusal(
     return (
       'an asset of the pair also counts for perpetuals, and what is free is not read'
     )
-  elif acct['total_order_count'] > 0:
+  elif open_orders(acct) > 0:
     return 'open orders may use margin that the account does not report'
 
 

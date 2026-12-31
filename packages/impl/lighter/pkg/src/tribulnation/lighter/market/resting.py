@@ -22,6 +22,7 @@ from .account import (
   balance_of,
   cross_free,
   margin_mode,
+  open_orders,
   perp_position,
   position_of,
 )
@@ -54,8 +55,8 @@ class MarginRoom:
   def limits(
     self, limits: RemainingPositionLimit, *, leverage: Decimal
   ) -> RemainingPositionLimit:
-    """`limits` less what each side's orders open, and on the side that uses more margin no
-    more than what it has left opens."""
+    """`limits` less what each side's orders use, times the leverage, and on the side that
+    uses more margin no more than what it has left opens."""
     buys, sells = self.used.buys, self.used.sells
     long = None if limits.long is None else limits.long - buys * leverage
     short = None if limits.short is None else limits.short - sells * leverage
@@ -84,12 +85,13 @@ async def margin_room(
     ttl: The snapshot's, so that the orders are those it read first.
 
   Raises:
-    NotSupported: The orders cannot be read or one is for a binary option, or they use more
-      than is free, so Lighter may refuse an order that closes.
+    NotSupported: The orders cannot be read or one is for a binary option, or those of other
+      markets or on the side that closes the position use more than is free, so Lighter may
+      refuse an order that closes.
     MissingData: The answers lack an order, or the leverage or mark price of its market.
   """
   used: dict[int, Sides] = {}
-  if acct['total_order_count'] > 0:
+  if open_orders(acct) > 0:
     for market, rows in (
       await orders_by_market(shared, market_id, acct, ttl=ttl)
     ).items():
@@ -131,7 +133,7 @@ async def orders_by_market(
       'needs an API key or an auth token'
     )
   answer = await shared.resting_orders(ttl=ttl)
-  if answer.get('next_cursor') or len(answer['orders']) < acct['total_order_count']:
+  if answer.get('next_cursor') or len(answer['orders']) < open_orders(acct):
     raise MissingData(
       'Lighter did not list every open order of the account: one may be new',
       market_id=str(market_id),
@@ -184,9 +186,10 @@ def market_margin(
 
 
 def order_size(o: Order, p: AccountPosition) -> Decimal:
-  """An order's size as placed, whatever has filled: Lighter does not say which it counts. A
-  stop or take-profit of size 0 is for the whole position."""
-  return o['initial_base_amount'] or p['position']
+  """An order's size as placed, whatever has filled: Lighter does not say which it counts,
+  nor whether a modify that raises the size changes it. A stop or take-profit of size 0 is
+  for the whole position."""
+  return max(o['initial_base_amount'], o['remaining_base_amount']) or p['position']
 
 
 def order_margin(

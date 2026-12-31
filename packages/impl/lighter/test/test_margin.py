@@ -82,6 +82,8 @@ def unified(**fields: Any) -> dict[str, Any]:
   row: dict[str, Any] = {
     'account_trading_mode': 1,
     'total_order_count': 0,
+    'total_isolated_order_count': 0,
+    'pending_order_count': 0,
     'available_balance': D(1000),
     'cross_asset_value': D(1100),
     'cross_initial_margin_requirement': D(100),
@@ -422,6 +424,20 @@ async def test_markets_share_the_requests_of_one_ttl():
   assert sorted(venue.requests) == sorted(2 * ['account', 'orders', 'stats/all'])
 
 
+async def test_a_perpetual_after_a_pair_reads_the_account_again():
+  """What the pair stored is older than the orders."""
+  venue = Venue()
+  market = await perp(venue)
+  pair = LighterSpotMarket(
+    shared=market.shared, market_index=2049, base_asset=LIT, quote_asset=USDC
+  )
+  await pair.margin(ttl=TTL)
+  assert sorted(venue.requests) == ['account', 'details']
+  venue.requests.clear()
+  await market.margin(ttl=TTL)
+  assert venue.requests == ['orders', 'account', 'stats/all']
+
+
 async def test_requests_do_not_depend_on_what_rests():
   """The same for one market and for two, with orders in both."""
   venue = Venue(account=unified(positions=[position(1), position(2)]))
@@ -486,6 +502,7 @@ async def test_resting_bids_and_asks_count_apart(orders: Any, buy: Any, sell: An
     (order('10', '110'), 210),  # margined at its price, and loses 10 a unit on filling
     (order('10', '90'), 100),
     (order('10', filled_base_amount=D(4), remaining_base_amount=D(6)), 100),
+    (order('10', remaining_base_amount=D(60)), 600),  # a modify raised it
     (order('10', reduce_only=True), 100),
     (waiting('10', '110', 'stop-loss-limit'), 110),  # not what it could lose
     (waiting('10', '110', 'stop-loss'), 110),
@@ -686,6 +703,19 @@ async def test_a_fill_between_the_reads_counts_twice(ttl: timedelta | None):
   assert margin.available_qty('sell', D(100), D(30)) == 30 + 70
 
 
+@pytest.mark.parametrize('count', ['total_isolated_order_count', 'pending_order_count'])
+async def test_orders_that_the_total_leaves_out_count(count: str):
+  """Lighter does not say that its total has the isolated and the untriggered ones."""
+  venue = Venue(
+    account=unified(positions=[position(), position(2, margin_mode=1)], **{count: 1})
+  )
+  venue.orders = [order('90', market=2)]
+  assert await sized(venue) == (10, 10)
+  venue.orders = []
+  with pytest.raises(MissingData):
+    await (await perp(venue)).margin()
+
+
 async def test_orders_that_all_filled_do_not_count():
   """The account answer is the newer one, and has none left."""
   venue = Venue()
@@ -714,8 +744,8 @@ def placed(venue: Venue, sign: int, qty: Decimal, price: Decimal) -> Decimal:
 
 
 async def test_never_more_than_the_published_formula(monkeypatch: pytest.MonkeyPatch):
-  """Random accounts: each side alone, then a bid and an ask from one snapshot, and what
-  opens leaves the account healthy if it fills at once."""
+  """Random accounts: each side alone, and what opens leaves the account healthy if it fills
+  at once, also with a bid and an ask from one snapshot."""
   monkeypatch.setattr(asyncio, 'sleep', no_sleep(asyncio.sleep))
   rng = random.Random(1401)
   tolerance, opened_some, at_limit = D('1e-15'), 0, 0
@@ -770,7 +800,8 @@ async def test_never_more_than_the_published_formula(monkeypatch: pytest.MonkeyP
       continue
     mark, size = marks[1], rows[0]['position'] * rows[0]['sign']
     fraction = rows[0]['initial_margin_fraction'] / 100
-    quotes = list[tuple[int, Decimal, Decimal, Decimal]]()
+    free = venue.account['cross_asset_value'] - requirement
+    quotes = list[tuple[Decimal, Decimal, Decimal, Decimal, Decimal]]()
     for side, sign in SIDES:
       price = mark * number(0.6, 1.9)
       resting = sum(
@@ -784,17 +815,16 @@ async def test_never_more_than_the_published_formula(monkeypatch: pytest.MonkeyP
       against = max(-sign * size - resting, D(0))
       given = -sign * against if against or sign * size < 0 else size
       qty = margin.available_qty(side, price, given)
-      opening = qty - against
+      opening = max(qty - against, D(0))
+      cost = mark * fraction + max(sign * (price - mark), D(0))
       if qty > 0:
         assert placed(venue, sign, qty, price) >= -tolerance
       if opening > 0:
         opened_some += 1
         at_limit += placed(venue, sign, qty * D('1.02'), price) < 0
-        loss = max(sign * (price - mark), D(0))
-        free = venue.account['cross_asset_value'] - requirement
-        assert free - opening * (mark * fraction + loss) >= -tolerance
-      quotes.append((sign, qty, price, given))
-    (_, bid, bid_price, bid_given), (_, ask, ask_price, ask_given) = quotes
+        assert free - opening * cost >= -tolerance
+      quotes.append((qty, price, given, against, opening * cost))
+    (bid, bid_price, bid_given, _, bid_used), (_, price, given, against, _) = quotes
     held = margin.hold(bid, bid_price, bid_given).amount
     rest = replace(
       margin,
@@ -802,10 +832,10 @@ async def test_never_more_than_the_published_formula(monkeypatch: pytest.MonkeyP
         margin.funding, free_collateral=margin.funding.free_collateral - held
       ),
     )
-    ask = rest.available_qty('sell', ask_price, ask_given)
-    if ask > 0:
-      venue.orders = [*orders, order(str(bid), str(bid_price))]
-      assert placed(venue, -1, ask, ask_price) >= -tolerance
+    opening = rest.available_qty('sell', price, given) - against
+    if opening > 0:
+      cost = mark * fraction + max(mark - price, D(0))
+      assert free - bid_used - opening * cost >= -tolerance
   assert opened_some > 1_000 and at_limit > 100
 
 
@@ -862,7 +892,12 @@ async def test_spot_refuses_an_asset_that_also_backs_perpetuals():
 
 @pytest.mark.parametrize(
   ('fields', 'reason'),
-  [({'total_order_count': 1}, 'open orders'), ({'account_trading_mode': 0}, 'classic')],
+  [
+    ({'total_order_count': 1}, 'open orders'),
+    ({'total_isolated_order_count': 1}, 'open orders'),
+    ({'pending_order_count': 1}, 'open orders'),
+    ({'account_trading_mode': 0}, 'classic'),
+  ],
 )
 async def test_spot_refuses_accounts(fields: dict[str, Any], reason: str):
   """Open orders may hold perpetual margin; classic balances are not read."""
