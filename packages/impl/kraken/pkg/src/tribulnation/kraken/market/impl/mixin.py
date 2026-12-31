@@ -38,6 +38,7 @@ from typed_kraken.streams.private.executions import ExecutionTradeEvent
 from .depth import BookFeed, best_books, fold_books
 from .futures_state import FuturesState
 from .pairs import Meta, PairInfo, join_pairs
+from .perp_feeds import PerpFeeds
 from .streaming import context
 
 T = TypeVar('T')
@@ -51,8 +52,8 @@ has perpetuals only."""
 class Shared(Calls):
   """State shared by every market of one Kraken client.
 
-  Spot and the public perpetual reads go through `client`; the Futures account, orders
-  and feeds through `perp`, which holds the separate Futures API key.
+  Spot, the public perpetual reads and the perpetual streams go through `client`; the
+  Futures account and orders through `perp`, which holds the separate Futures API key.
   """
 
   client: Kraken
@@ -133,6 +134,11 @@ class Shared(Calls):
       wrap_enter=wrap_exceptions,
       wrap_exit=wrap_exceptions,
     )
+
+  @cached_property
+  def perp_feeds(self) -> PerpFeeds:
+    """The streams of every perpetual."""
+    return PerpFeeds(client=self.client, demo=self.venue == 'kraken_testnet')
 
   def resources(self) -> Iterable[AsyncContextManager[object]]:
     yield self.client_resource

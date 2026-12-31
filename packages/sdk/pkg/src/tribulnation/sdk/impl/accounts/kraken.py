@@ -8,9 +8,9 @@ from .base import VenueAccount, resolve_env_var
 
 @dataclass(frozen=True)
 class Kraken(VenueAccount):
-  """Kraken account: Spot keys for Spot, and the separate Futures keys for the
-  perpetuals. `kraken_testnet` is the Futures demo environment (perpetuals only, with
-  its own Futures keys)."""
+  """Kraken account: Spot keys for Spot and the fills stream of the perpetuals, and the
+  separate Futures keys for everything else on perpetuals. `kraken_testnet` is the Futures
+  demo environment (perpetuals only, with its own Futures keys and without streams)."""
 
   venue: Literal['kraken', 'kraken_testnet'] = 'kraken'
   api_key: str = '$KRAKEN_API_KEY'

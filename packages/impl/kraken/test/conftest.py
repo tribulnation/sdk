@@ -17,6 +17,7 @@ import hashlib
 import hmac
 import itertools
 import json
+from zlib import crc32
 from typing_extensions import Any
 
 import httpx
@@ -29,12 +30,16 @@ from tribulnation.kraken.market.impl.futures_state import FuturesState
 from tribulnation.kraken.market.impl.mixin import Shared
 from tribulnation.kraken.market.perp_market import PerpMarket
 from typed_kraken import Kraken
+from typed_kraken.core.auth import AuthResult, Credentials, TokenCache
+from typed_kraken.core.transport.http import HttpRpcClient
+from typed_kraken.core.transport.ws import FuturesConnection, KrakenSocketClient
 from typed_kraken.futures_trading.client import KrakenFutures
 
 SECRET = base64.b64encode(b'fake-kraken-futures-secret').decode()
 API_KEY = 'fake-key'
 SYMBOL = 'PF_POPCATUSD'
 NOW = '2026-11-16T10:00:00.000Z'
+TOKEN = 'fake-token'
 
 
 def authent(post_data: str, nonce: str, path: str) -> str:
@@ -101,6 +106,8 @@ class FakeFutures:
   book_subscribers: set[ServerConnection] = field(default_factory=set[ServerConnection])
   ids: 'itertools.count[int]' = field(default_factory=lambda: itertools.count(1))
   loop: asyncio.AbstractEventLoop | None = None
+  pushes: 'list[BookPush]' = field(default_factory=lambda: list(BOOK_PUSHES))
+  """The book's snapshot, then its updates."""
   edit_refusal: str | None = None
   """A status `editorder` answers instead of editing, the order left as it was."""
 
@@ -328,115 +335,96 @@ class FakeFutures:
       self.closed[id] = (order, 'FULLY_EXECUTED')
 
   def push_fill(self, fill: dict[str, Any], *, fee: Decimal):
-    """Push a fill on every `fills` subscriber."""
-    message = json.dumps(
-      {
-        'feed': 'fills',
-        'username': 'fake',
-        'fills': [
-          {
-            'instrument': SYMBOL,
-            'time': int(datetime.now(timezone.utc).timestamp() * 1000),
-            'price': fill['price'],
-            'seq': len(self.fills),
-            'buy': fill['side'] == 'buy',
-            'qty': fill['size'],
-            'order_id': fill['order_id'],
-            'cli_ord_id': fill['cliOrdId'],
-            'fill_id': fill['fill_id'],
-            'fill_type': fill['fillType'],
-            'fee_paid': num(fee),
-            'fee_currency': 'USD',
-          }
-        ],
-      }
-    )
+    """Push a fill on every `executions` subscriber."""
+    event = {
+      'exec_type': 'trade',
+      'order_status': 'partially_filled',
+      'exec_id': fill['fill_id'],
+      'order_id': fill['order_id'],
+      'symbol': SYMBOL,
+      'side': fill['side'],
+      'last_qty': fill['size'],
+      'last_price': fill['price'],
+      'liquidity_ind': 'm' if fill['fillType'] == 'maker' else 't',
+      'order_type': 'limit',
+      'timestamp': datetime.now(timezone.utc).isoformat(),
+      'fees': [{'asset': 'USD', 'qty': num(fee)}],
+    }
+    if fill['cliOrdId'] is not None:
+      event['cl_ord_id'] = fill['cliOrdId']
+    message = {
+      'channel': 'executions',
+      'type': 'update',
+      'data': [event],
+      'sequence': len(self.fills),
+    }
     for ws in list(self.fill_subscribers):
-      asyncio.ensure_future(ws.send(message))
+      asyncio.ensure_future(ws.send(json.dumps(message)))
 
   async def serve(self, ws: ServerConnection):
-    """The WebSocket side: challenge, `book` and `fills`."""
+    """The unified WebSocket: `book` and `executions`."""
     self.sockets.add(ws)
     try:
       async for raw in ws:
         msg = json.loads(raw)
-        if msg['event'] == 'challenge':
-          await ws.send(json.dumps({'event': 'challenge', 'message': 'fake-challenge'}))
-        elif msg['event'] == 'subscribe' and msg['feed'] == 'fills':
-          sha = hashlib.sha256(b'fake-challenge').digest()
-          expected = base64.b64encode(
-            hmac.new(base64.b64decode(SECRET), sha, hashlib.sha512).digest()
-          ).decode()
-          if msg.get('signed_challenge') != expected:
-            await ws.send(
-              json.dumps(
-                {
-                  'event': 'alert',
-                  'message': 'Failed to subscribe to authenticated feed',
-                }
-              )
-            )
-            continue
-          await ws.send(json.dumps({'event': 'subscribed', 'feed': 'fills'}))
-          await ws.send(
-            json.dumps({'feed': 'fills_snapshot', 'account': 'fake', 'fills': []})
-          )
-          self.fill_subscribers.add(ws)
-        elif msg['event'] == 'subscribe' and msg['feed'] == 'book':
-          product = msg['product_ids'][0]
-          if ws in self.book_subscribers:
+        params = msg['params']
+        assert params['asset_class'] == 'derivatives'
+        reply = {'method': msg['method'], 'req_id': msg['req_id'], 'success': True}
+        subscribed = msg['method'] == 'subscribe'
+        if params['channel'] == 'executions':
+          assert params['token'] == TOKEN
+          if subscribed:
+            self.fill_subscribers.add(ws)
+          await ws.send(json.dumps(reply))
+        else:
+          symbol = params['symbol'][0]
+          if subscribed and ws in self.book_subscribers:
             # Kraken still sends the previous subscription's updates here.
-            await ws.send(json.dumps(self.book_update(product, 104, BOOK_UPDATES[0])))
-          self.book_subscribers.add(ws)
-          await ws.send(
-            json.dumps(
-              {'event': 'subscribed', 'feed': 'book', 'product_ids': [product]}
-            )
-          )
-          await ws.send(json.dumps(self.book_snapshot(product)))
-          for seq, update in enumerate(BOOK_UPDATES, start=101):
-            await ws.send(json.dumps(self.book_update(product, seq, update)))
+            await ws.send(self.book_push('update', symbol, self.pushes[1]))
+          await ws.send(json.dumps(reply))
+          if subscribed:
+            self.book_subscribers.add(ws)
+            await ws.send(self.book_push('snapshot', symbol, self.pushes[0]))
+            for push in self.pushes[1:]:
+              await ws.send(self.book_push('update', symbol, push))
     finally:
       self.sockets.discard(ws)
       self.fill_subscribers.discard(ws)
       self.book_subscribers.discard(ws)
 
-  def book_update(
-    self, product: str, seq: int, update: tuple[str, float, float]
-  ) -> dict[str, Any]:
-    """One `book` frame: a level's new size."""
-    side, price, qty = update
-    return {
-      'feed': 'book',
-      'product_id': product,
-      'side': side,
-      'seq': seq,
-      'price': price,
-      'qty': qty,
-      'timestamp': 1700000000100 + seq,
-    }
+  def book_push(self, type: str, symbol: str, push: 'BookPush') -> str:
+    """One `book` frame. Its numbers are written by hand: the digits matter."""
+    bids, asks, best = push
 
-  def book_snapshot(self, product: str) -> dict[str, Any]:
-    """The `book_snapshot` frame."""
-    return {
-      'feed': 'book_snapshot',
-      'product_id': product,
-      'timestamp': 1700000000000,
-      'seq': 100,
-      'tickSize': None,
-      'bids': [
-        {'price': num(self.bid), 'qty': num(self.depth)},
-        {'price': 0.0275, 'qty': 500.0},
-      ],
-      'asks': [
-        {'price': num(self.ask), 'qty': num(self.depth)},
-        {'price': 0.0278, 'qty': 700.0},
-      ],
-    }
+    def rows(levels: list[tuple[str, str]]) -> str:
+      """One side."""
+      return ','.join(f'{{"price":{p},"qty":{q}}}' for p, q in levels)
+
+    checksum = crc32(best.replace('.', '').encode())
+    return (
+      f'{{"channel":"book","type":"{type}","data":[{{"symbol":"{symbol}",'
+      f'"bids":[{rows(bids)}],"asks":[{rows(asks)}],"checksum":{checksum},'
+      '"timestamp":"2026-12-31T10:00:00.000000Z"}]}'
+    )
 
 
-BOOK_UPDATES = [('sell', 0.0277, 0.0), ('buy', 0.02765, 42.0)]
-"""Updates after the snapshot: the best ask leaves, a bid joins inside the spread."""
+BookPush = tuple[list[tuple[str, str]], list[tuple[str, str]], str]
+"""Bids, asks, and the digits Kraken's checksum covers after the push."""
+
+BOOK_PUSHES: list[BookPush] = [
+  (
+    [('0.02760', '10000'), ('0.02750', '500')],
+    [('0.02770', '10000'), ('0.02780', '700')],
+    '27701000027807002760100002750500',
+  ),
+  ([], [('0.02770', '0')], '27807002760100002750500'),
+  (
+    [('0.02765', '42')],
+    [],
+    '27807002765422760100002750500',
+  ),
+]
+"""A snapshot; then the best ask leaves, and a bid joins inside the spread."""
 
 FEE_UID = '723888f7-0a8e-4183-8648-f920a22339e3'
 FEE_SCHEDULES: list[dict[str, Any]] = [
@@ -511,24 +499,48 @@ async def venue():
     port = server.sockets[0].getsockname()[1]
     url = f'ws://localhost:{port}'
 
-    def factory(*, schedule: str | None = None) -> PerpMarket:
+    def factory(*, schedule: str | None = None, spot_key: bool = True) -> PerpMarket:
       """A market on this venue."""
-      return market_on(fake, url, schedule=schedule)
+      return market_on(fake, url, schedule=schedule, spot_key=spot_key)
 
     yield fake, factory
 
 
+def client_on(ws_url: str, *, spot_key: bool = True) -> Kraken:
+  """A client whose derivatives sockets talk to the fake venue, with a Spot key or not."""
+
+  async def fetch_token() -> AuthResult:
+    """What `GetWebSocketsToken` answers."""
+    return {'access_token': TOKEN, 'expires_in': 900}
+
+  credentials = Credentials(api_key='spot', private_key=SECRET) if spot_key else None
+  return Kraken(
+    spot_client=HttpRpcClient(credentials=credentials),
+    market_client=KrakenSocketClient.new(ws_url),
+    private_client=KrakenSocketClient.new(ws_url),
+    futures_market_client=KrakenSocketClient.new(ws_url, connection=FuturesConnection),
+    futures_private_client=KrakenSocketClient.new(
+      ws_url,
+      connection=FuturesConnection,
+      token_cache=TokenCache(),
+      fetch_token=fetch_token,
+    ),
+  )
+
+
 def market_on(
-  fake: FakeFutures, ws_url: str, *, schedule: str | None = None
+  fake: FakeFutures,
+  ws_url: str,
+  *,
+  schedule: str | None = None,
+  spot_key: bool = True,
 ) -> PerpMarket:
   """A market whose Futures client talks to `fake`."""
   http = HttpClient()
   http._client = httpx.AsyncClient(transport=fake.transport())
-  futures = KrakenFutures.new(
-    api_key=API_KEY, private_key=SECRET, http=http, ws_url=ws_url
-  )
+  futures = KrakenFutures.new(api_key=API_KEY, private_key=SECRET, http=http)
   shared = Shared(
-    client=Kraken.new(public=True),
+    client=client_on(ws_url, spot_key=spot_key),
     perp=FuturesState(client=futures, margin_schedule=schedule),
     perp_instruments={SYMBOL: INSTRUMENT},  # type: ignore[dict-item]
     fee_asset='ZUSD',

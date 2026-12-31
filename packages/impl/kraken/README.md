@@ -41,7 +41,8 @@ Perpetuals serve public data without a key; with a Futures API key (separate fro
 keys: `futures_api_key`/`futures_private_key`, or `KRAKEN_FUTURES_API_KEY`/
 `KRAKEN_FUTURES_PRIVATE_KEY`) they also trade: orders (`lmt`, `post`, `ioc`, batches,
 in-place edits), positions, the multi-collateral pool, leverage, fees, own fills and
-funding payments, and the WebSocket book and fills feeds.
+funding payments. The perpetual book stream needs no key. The perpetual fills stream needs
+the Spot API key of the same Kraken account, with WebSocket turned on.
 
 ```python
 async with KrakenMarket.new(futures_api_key=..., futures_private_key=...) as kraken:
@@ -67,8 +68,8 @@ async with KrakenMarket.new(
   print(await spot.balances(), await spot.collateral_ids())
 ```
 
-The `kraken_testnet` venue is the Futures demo environment (perpetuals only). Spot has
-no testnet.
+The `kraken_testnet` venue is the Futures demo environment (perpetuals only, without
+streams). Spot has no testnet.
 
 ## Identifiers
 

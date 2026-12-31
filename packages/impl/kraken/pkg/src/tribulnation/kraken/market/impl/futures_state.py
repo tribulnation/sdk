@@ -1,13 +1,12 @@
-"""State the perpetual markets of one Kraken client share: the Futures client, its
-account-wide reads and its fan-out feeds."""
+"""State the perpetual markets of one Kraken client share: the Futures client and its
+account-wide reads."""
 
 from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import cached_property
 from typing_extensions import Awaitable, Callable, Literal, TypeVar
 
-from tribulnation.sdk.core import ManagedResource, SharedReads, Subscription
-from tribulnation.sdk.market import Book
+from tribulnation.sdk.core import ManagedResource, SharedReads
 from tribulnation.kraken.core import Calls, wrap_exceptions
 
 from typed_kraken.futures_trading.client import FuturesEnvironment, KrakenFutures
@@ -16,10 +15,6 @@ from typed_kraken.futures_trading.types import (
   LeveragePreferencesResult,
   OpenPositionsResult,
 )
-from typed_kraken.futures_trading.ws import WsFill
-
-from .perp_streams import fold_futures_books, futures_fills
-from .streaming import context
 
 T = TypeVar('T')
 KNOWN_ORDERS = 4096
@@ -36,10 +31,6 @@ class FuturesState(Calls):
   `None` reads the instrument's top-level `retailMarginLevels`."""
   reads: SharedReads = field(default_factory=SharedReads)
   """Account-wide reads (positions, accounts, leverage), shared per `ttl`."""
-  books: dict[str, Subscription[Book]] = field(
-    default_factory=dict[str, Subscription[Book]]
-  )
-  fills: Subscription[WsFill] | None = None
   orders: dict[str, tuple[str, Literal['buy', 'sell']]] = field(
     default_factory=dict[str, tuple[str, Literal['buy', 'sell']]]
   )
@@ -116,31 +107,3 @@ class FuturesState(Calls):
     self.orders[id] = (symbol, side)
     while len(self.orders) > KNOWN_ORDERS:
       del self.orders[next(iter(self.orders))]
-
-  def book(self, symbol: str) -> Subscription[Book]:
-    """The shared book feed of one perpetual, created on first use."""
-    if symbol not in self.books:
-
-      @wrap_exceptions
-      async def subscribe() -> Subscription.Context[Book]:
-        stream = await self.client.streams.book(symbol)
-        return context(fold_futures_books(stream, symbol), stream.unsubscribe)
-
-      self.books[symbol] = Subscription(subscribe)
-    return self.books[symbol]
-
-  def fills_feed(self) -> Subscription[WsFill]:
-    """The shared own-fills feed of every perpetual, created on first use.
-
-    Fills before the subscription (the feed's snapshot) are skipped; each market
-    filters the rest by its symbol.
-    """
-    if self.fills is None:
-
-      @wrap_exceptions
-      async def subscribe() -> Subscription.Context[WsFill]:
-        stream = await self.client.streams.fills()
-        return context(futures_fills(stream), stream.unsubscribe)
-
-      self.fills = Subscription(subscribe)
-    return self.fills

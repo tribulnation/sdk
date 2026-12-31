@@ -1,5 +1,5 @@
-"""One Kraken linear perpetual: public data, and with a Futures key, its account,
-orders and feeds."""
+"""One Kraken linear perpetual: public data and streams, and with a Futures key, its account
+and orders."""
 
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -37,11 +37,12 @@ from tribulnation.sdk.market import (
   detached_books,
 )
 from typed_kraken.futures.instruments import FuturesInstrument
-from typed_kraken.futures_trading.ws import WsFill
+from typed_kraken.schemas import FuturesExecutionTradeEvent
 
 from .impl import SharedMixin
 from .impl.futures_state import FuturesState
 from .impl import perp_orders
+from .impl.depth import book_depth
 from .impl.perp_account import (
   fees_of,
   funding_payment,
@@ -53,7 +54,7 @@ from .impl.perp_account import (
 from .impl.perp_candles import CANDLE_INTERVALS, candles
 from .impl.perp_data import is_market_ticker, parse_book, parse_rules
 from .impl.perp_pool import pool_collateral
-from .impl.perp_streams import parse_ws_fill
+from .impl.perp_streams import parse_execution
 
 FUNDING_INTERVAL = timedelta(hours=1)
 """Fee tiers follow 30-day volume, so an hour-old answer is current enough."""
@@ -71,7 +72,8 @@ class PerpMarket(SharedMixin, BasePerpMarket):
   """A unit-size linear perpetual (`PF_`) on the multi-collateral account.
 
   Quantities are contracts, which are base units. Orders and account reads need the
-  account's Futures API key; without one, only public data works.
+  account's Futures API key; without one, only public data works. `trades_stream` needs its
+  Spot API key.
 
   Settings, under `settings['kraken']` (see `KrakenSettings`):
   `{'time_in_force': 'ioc'}` sends a `LIMIT` as immediate-or-cancel (`'post'`:
@@ -117,12 +119,14 @@ class PerpMarket(SharedMixin, BasePerpMarket):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """The full book from the public `book` feed, trimmed to `levels`."""
+    """The public `book` channel at the smallest of Kraken's fixed depths holding `levels`,
+    trimmed to it; the deepest, 1000 levels, without one."""
 
     @asynccontextmanager
     async def stream():
       """Subscribe to the shared feed and detach each book."""
-      async with self.perp.book(self.symbol).subscribe(
+      depth = 1000 if levels is None else book_depth(levels)
+      async with self.shared.perp_feeds.book(self.symbol, depth).subscribe(
         queue_size=queue_size, overflow=overflow
       ) as books:
         yield detached_books(books, levels)
@@ -260,18 +264,24 @@ class PerpMarket(SharedMixin, BasePerpMarket):
     overflow: OverflowPolicy = 'fail',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Trade]]:
-    """This market's fills, with fees, from the account's shared `fills` feed."""
+    """This market's fills, with fees, from the account's shared `executions` channel.
 
-    async def parsed(fills: AsyncIterable[WsFill]) -> AsyncIterator[Trade]:
+    Raises:
+      AuthError: There is no Spot API key: this channel does not take the Futures one.
+    """
+
+    async def parsed(
+      fills: AsyncIterable[FuturesExecutionTradeEvent],
+    ) -> AsyncIterator[Trade]:
       """Keep this market's fills."""
       async for fill in fills:
-        if self.owns(fill['instrument']):
-          yield parse_ws_fill(fill)
+        if self.owns(fill['symbol']):
+          yield parse_execution(fill)
 
     @asynccontextmanager
     async def stream():
       """Subscribe to the shared feed."""
-      async with self.perp.fills_feed().subscribe(
+      async with self.shared.perp_feeds.fills().subscribe(
         queue_size=queue_size, overflow=overflow
       ) as fills:
         yield parsed(fills)
