@@ -67,9 +67,10 @@ INSIDE_SPREAD_VENUES = frozenset({'gate'})
 the book: a side worse than the book's must still match it (ADR 0095)."""
 
 # Bitget UTA coin is an explicitly deferred product, and Coinbase INTX perpetuals were
-# dropped ahead of their Advanced Trade retirement (ADR 0031). gTrade serves USDC on
-# Arbitrum only: every other chain and collateral is a separate exchange. So does
-# GMX, whose `perp` rows are indexes, not markets: each pool of an index has its own ID.
+# dropped ahead of their Advanced Trade retirement (ADR 0031). gTrade and GMX serve
+# USDC on Arbitrum only: every other chain and collateral is a separate exchange. GMX's
+# `perp` is left out too: its rows are indexes, not markets, and each pool of an index has
+# its own ID.
 # Keep their Catalogue rows visible as exclusions; never infer scope from discovery
 # failures or automatically exclude other unrecognized exchange IDs.
 CATALOGUE_EXCLUSIONS = frozenset(

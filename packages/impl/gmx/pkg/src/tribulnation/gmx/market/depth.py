@@ -65,7 +65,7 @@ async def depth(shared: Shared, market_token: str, *, levels: int | None) -> Boo
   )
 
 
-def book_frames(shared: Shared, address: str) -> Subscription[BookFrame]:
+def book_frames(shared: Shared, market_token: str) -> Subscription[BookFrame]:
   """A market's books, over the connections that GMX closes every 12 to 18 minutes.
 
   Every frame is a whole book, so a reopened one just goes on.
@@ -83,7 +83,7 @@ def book_frames(shared: Shared, address: str) -> Subscription[BookFrame]:
       if shared.closed.is_set():
         raise NetworkError('The GMX client was closed')
       try:
-        return await shared.client.streams.book(address)
+        return await shared.client.streams.book(market_token)
       except NetworkError:
         if loop.time() + delay > end:
           raise
@@ -96,7 +96,7 @@ def book_frames(shared: Shared, address: str) -> Subscription[BookFrame]:
   ]:
     """Subscribe to the book."""
     stream: Stream[BookFrame, object, object]
-    stream = await shared.client.streams.book(address)
+    stream = await shared.client.streams.book(market_token)
 
     @wrap_exceptions
     async def frames() -> AsyncIterator[BookFrame]:
@@ -108,7 +108,7 @@ def book_frames(shared: Shared, address: str) -> Subscription[BookFrame]:
             yield frame
           break
         except NetworkError as error:
-          log.info('GMX book %s dropped, reopening: %s', address, error)
+          log.info('GMX book %s dropped, reopening: %s', market_token, error)
         stream = await reopen()
 
     @wrap_exceptions

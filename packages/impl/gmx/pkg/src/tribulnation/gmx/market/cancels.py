@@ -36,7 +36,6 @@ async def cancel_order(
   """Cancel a limit or stop order, and wait until it is: GMX first takes the request, and
   drops the order seconds later. The errors are those of `GMXPerpMarket.cancel_order`."""
   shared.require_key()
-  own = route == 'rpc'
   waiting = any(
     sent.key == id and sent.end is None and sent.placement.market_token == market_token
     for sent in shared.sent.values()
@@ -63,7 +62,7 @@ async def cancel_order(
       f'GMX has no open order {id} on {shared.market_id(market_token)}'
     )
   try:
-    await (transactions.send_cancel if own else send_cancel)(shared, id)
+    await (transactions.send_cancel if route == 'rpc' else send_cancel)(shared, id)
   except BadRequest as error:
     # It ended, or is so new that GMX's API does not know it yet.
     try:

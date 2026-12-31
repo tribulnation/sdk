@@ -168,10 +168,7 @@ class GMXPerpMarket(Public, PerpMarket):
     Raises:
       MissingData: GMX has no current figure.
     """
-    listing, tickers = await asyncio.gather(
-      self.shared.market(self.market_token), self.shared.tickers(ttl=ttl)
-    )
-    ticker = tickers.get(listing.address)
+    ticker = (await self.shared.tickers(ttl=ttl)).get(self.market_token)
     if ticker is None:
       raise self.shared.missing(self.market_token, field='capacity')
     long, short = ticker['capacityLong'], ticker['capacityShort']

@@ -76,8 +76,8 @@ class Pool:
   """What never changes of a market, all that closing a position on it takes."""
 
   address: str
-  """The market token's address, which every GMX service names the market by, and its
-  market ID too."""
+  """The market token's address, which GMX's services and the market ID name the market
+  by."""
   index_token: str
   long_token: str
   short_token: str

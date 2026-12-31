@@ -224,7 +224,7 @@ answer. You choose the route on each call.
 | Your node and GMX's oracle | Yes | Yes | Yes |
 | GMX's API | **Yes**: room in the market, listed price, leverage limits, balances | No | No |
 
-- The oracle, which has the prices, market names and sessions, and the indexer, which has the fills,
+- The oracle, which has the prices, token decimals and sessions, and the indexer, which has the fills,
   are other servers than the API. If only the indexer is down, an order is placed, but how it ended
   is unknown, a cancel cannot be confirmed, and the next order on that market is refused for about
   30 seconds after the earlier one got on the chain.

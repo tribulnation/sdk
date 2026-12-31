@@ -146,8 +146,7 @@ async def next_fill(trader: str) -> dict[str, object]:
   """The next fill of a trader, on the market it last opened on."""
   row = next(row for row in opened if row['account'] == trader)
   async with GMXMarket.new(address=trader) as venue:
-    listing = listings[row['marketAddress'] or '']
-    market = await venue.perp.market(venue.shared.market_id(listing.address))
+    market = await venue.perp.market(venue.shared.market_id(row['marketAddress'] or ''))
     async with market.trades_stream() as trades:
       async for trade in trades:
         delay = None if trade.time is None else datetime.now(timezone.utc) - trade.time
@@ -174,9 +173,9 @@ resting: dict[str, list[OrderState]] = {}
 for trader, _ in traders.most_common(15):
   async with GMXMarket.new(address=trader) as venue:
     for row in await venue.shared.orders():
-      listing = listings.get(row['order']['addresses']['market'])
-      if listing is not None:
-        market = await venue.perp.market(venue.shared.market_id(listing.address))
+      address = row['order']['addresses']['market']
+      if address in listings:
+        market = await venue.perp.market(venue.shared.market_id(address))
         resting[market.market_id] = list(await market.open_orders())
   if resting:
     break
