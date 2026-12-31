@@ -1,4 +1,48 @@
-# Unreleased
+# tribulnation-bitget 0.21.0
+
+Requires SDK >=5.0.0,<6 and typed-bitget >=0.6.5 (unchanged).
+
+A minor release: `depth_stream` reads the channel that suits `levels`, and books have a time.
+
+Changed:
+
+1. **`levels` picks the channel of `depth_stream`**
+   ([ADR 0101](../../../dev-docs/adr/0101-levels-choose-the-depth-feed.md)). `levels=1` reads
+   `books1`, the best bid and ask on change, and 2 to 50 `books50`, every 20 ms, where both were
+   cut from the full book, every 50 ms. More levels, and none given, are as before. With
+   `overflow='fail'`, the first two deliver more books. An estimate (`estimated_depth_stream`)
+   reads all three. `books1` can send nothing on subscribe, so on a quiet market the first
+   `levels=1` book can take minutes; the other channels still send a book at once.
+2. **Books have a time**: `Book.time` is the matching engine's on `depth_stream`, and the
+   snapshot's on `depth`. It was `None`.
+
+# tribulnation-bitget 0.20.0
+
+Requires typed-bitget >=0.6.5 and SDK >=5.0.0,<6, as 0.19.0 did. A minor release: USDC-margined
+futures trade (#601), daily candles open at 00:00 UTC (#604), and one market's rules no longer
+read the whole catalogue (#590).
+
+Added:
+
+1. **Trading and account reads on `usdc`** (`bitget:usdc:BTCPERP`), on a Unified Trading
+   Account: orders, open orders, position, fills, fees, leverage and collateral, as on `usdt`.
+   Until now `usdc` had public data only. A Classic account still raises
+   `NotImplementedError`.
+2. **`funding_payments`** on `usdt` and `usdc`, from the unified account's ledger, which
+   keeps 90 days.
+
+Changed:
+
+1. **`rules().min_value` on `usdc`** is Bitget's minimum order value, in USDC. It was `None`.
+2. **`rules()` of one market asks Bitget for that symbol only.** A `spot` refresh reads
+   0.5 kB, not 1.7 MB.
+3. **`rules(refetch=True)` refreshes that market only.** `markets()` refreshes them all, once
+   the catalogue is 15 minutes old. `tickers()` on `margin` and futures, and `perp_stats()`,
+   leave out a symbol listed since then until `market()` or `markets()` has read it.
+4. **A Classic account with API keys can no longer open a `margin` market**, not even for
+   public data: `market()` raises `NotImplementedError`, instead of each account call.
+   Read the pair on `spot`: it is the same book. Unified accounts, and clients without
+   keys, are unchanged.
 
 Fixed:
 
@@ -16,21 +60,26 @@ Fixed:
 5. **`query_order` on `margin` with a Classic account** raises `NotImplementedError`, like
    the other margin calls, and no longer `ValueError: MARGIN is not a futures product`.
 
-Changed:
+Know before you upgrade:
 
-1. **A Classic account with API keys can no longer open a `margin` market**, not even for
-   public data: `market()` raises `NotImplementedError`, instead of each account call.
-   Read the pair on `spot`: it is the same book. Unified accounts, and clients without
-   keys, are unchanged.
-2. **`levels` picks the channel of `depth_stream`**
-   ([ADR 0101](../../../dev-docs/adr/0101-levels-choose-the-depth-feed.md)). `levels=1` reads
-   `books1`, the best bid and ask on change, and 2 to 50 `books50`, every 20 ms, where both were
-   cut from the full book, every 50 ms. More levels, and none given, are as before. With
-   `overflow='fail'`, the first two deliver more books. An estimate (`estimated_depth_stream`)
-   reads all three. `books1` can send nothing on subscribe, so on a quiet market the first
-   `levels=1` book can take minutes; the other channels still send a book at once.
-3. **Books have a time**: `Book.time` is the matching engine's on `depth_stream`, and the
-   snapshot's on `depth`. It was `None`.
+1. **Leverage.** Set a cross leverage once on each `usdc` contract with `set_leverage()`.
+   Until then `leverage()` raises `LeverageNotSet`.
+2. **One margin pool.** `usdt` and `usdc` share it, and `collateral_id()` is
+   `<account>:usdt` on both. Do not add the two.
+3. **USDC balance.** `usdc` contracts settle fees, funding and P&L in USDC. An account short
+   of it borrows it from Bitget, with interest.
+
+Not checked live: an order on a `usdc` contract, and a real funding payment, whose sign is
+taken from Bitget's ledger type. Compare your first ones with the Bitget app.
+
+Unchanged: order books, tickers, and the Report, Wallet and Earn surfaces.
+
+Upgrade: `pip install -U tribulnation-bitget`.
+
+Release qualification on 2026-12-31 passed the read suites (93 passed, 20 excluded) and
+market consistency (2838 pass, 38 excluded, 19 deferred) with SDK 5.3.0 and typed-bitget
+0.6.5, against pinned Catalogue `fb0824b0f9f87c27907dfd1dfa3d5d546193a201` (account
+`bitget_uta`). Evidence is in `release-evidence/bitget/`.
 
 # tribulnation-bitget 0.19.0
 
