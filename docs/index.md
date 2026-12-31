@@ -23,7 +23,7 @@
 
 ## Installation
 
-You need Python 3.10 or newer.
+You need Python 3.11 or newer.
 
 ```sh
 pip install 'tribulnation-sdk[hyperliquid,kraken]'
