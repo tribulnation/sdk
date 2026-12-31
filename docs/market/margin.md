@@ -197,8 +197,9 @@ Per venue:
 4. **OKX:** the value of one order also has a maximum, `maxLmtAmt` in `rules().details`. On
    swaps, nothing opens on a side where a reduce-only order rests.
 5. **Lighter:** the value of one order has a maximum, `order_quote_limit` in
-   `rules().details`. A spot sell can be worth more, and so can a perpetual sell more than
-   5% above the mark that closes a long.
+   `rules().details`. A spot sell can be worth more, and so can an order more than 5%
+   above the mark that closes a perpetual position. Lighter itself refuses such a buy sent
+   alone, but not one placed together with others.
 6. **RISEx:** it charges the largest loss beyond the mark among a side's orders on all of that
    side. For several orders on one side, add `quantity × (largest loss - own loss)` to the
    `hold` of each, and keep that sum within the free collateral.

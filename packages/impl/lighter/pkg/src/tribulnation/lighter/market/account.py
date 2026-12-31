@@ -31,7 +31,8 @@ UNIFIED = 1
 FRACTION_UNITS = 10_000
 """Fixed-point initial margin fractions (market details, `L2UpdateLeverage`) are in 1e-4."""
 MAX_BUY_PRICE = Decimal('1.05')
-"""Highest price of a perpetual buy, times the mark (Lighter's fat-finger check)."""
+"""Highest price of a perpetual buy sent alone, times the mark (Lighter's fat-finger check,
+which a batch skips)."""
 
 
 def position_of(acct: DetailedAccount, market_id: int) -> AccountPosition | None:
@@ -257,7 +258,8 @@ def order_room(
 ) -> RemainingPositionLimit:
   """How much one order may open per direction under `order_quote_limit`, for `margin()`. An
   order that turns the position around uses a part of that to close it, counted at the
-  highest price a buy may have: a sell priced above it can be worth more than the limit.
+  highest price a buy sent alone may have: an order priced above it, a sell or a buy in a
+  batch, can be worth more than the limit.
 
   Raises:
     NotSupported: The position is worth more than one order may be.
