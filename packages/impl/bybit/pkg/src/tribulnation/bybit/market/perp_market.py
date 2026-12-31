@@ -8,6 +8,7 @@ from decimal import Decimal
 import secrets
 
 from typed_bybit import ApiError as ClientApiError
+from typed_bybit.core import timestamp_millis
 from typed_bybit.position.list import Position
 
 from tribulnation.sdk.core import MissingData, OverflowPolicy, PaginatedResponse
@@ -29,7 +30,7 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
-from tribulnation.sdk.util import inactive_fill, wait_final
+from tribulnation.sdk.util import epoch_time, inactive_fill, wait_final
 
 from tribulnation.bybit.core import num
 from .impl import (
@@ -118,7 +119,8 @@ class PerpMarket(MarketMixin, _PerpMarket):
         'linear', symbol=self.symbol, limit=levels, validate=self.validate
       )
     )
-    return parse_book(book['b'], book['a'])
+    time = epoch_time(book['ts'], timestamp_millis)
+    return parse_book(book['b'], book['a'], time=time)
 
   def depth_stream(
     self,

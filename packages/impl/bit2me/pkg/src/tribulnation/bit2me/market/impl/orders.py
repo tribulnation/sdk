@@ -28,12 +28,15 @@ def parse_order(order: Bit2MeOrder) -> OrderState:
   id = order.get('id')
   if id is None:
     raise ValidationError('Bit2Me order is missing its id')
+  size = order.get('orderAmount')
+  if size is None:
+    raise ValidationError(f'Bit2Me order {id} is missing its orderAmount')
   sign = 1 if order.get('side') == 'buy' else -1
   price = order.get('price')
   return OrderState(
     id=id,
     price=Decimal(str(price)) if price is not None else Decimal(0),
-    qty=sign * order.get('amount', Decimal(0)),
+    qty=sign * Decimal(str(size)),
     filled_qty=sign * (filled_amount(order) or Decimal(0)),
     # A stop-limit order sits `inactive` until its stop price is reached: not yet in
     # the book, but not finished with either.
@@ -43,12 +46,12 @@ def parse_order(order: Bit2MeOrder) -> OrderState:
 
 
 def filled_amount(order: Bit2MeOrder) -> Decimal | None:
-  """The order's unsigned fill: `filledAmount`, or the whole `amount` of a `filled`
+  """The order's unsigned fill: `filledAmount`, or the whole `orderAmount` of a `filled`
   order that omits it (both are optional in the schema); `None` when unknown."""
   if (filled := order.get('filledAmount')) is not None:
     return Decimal(str(filled))
-  if order.get('status') == 'filled' and (amount := order.get('amount')) is not None:
-    return Decimal(str(amount))
+  if order.get('status') == 'filled' and (size := order.get('orderAmount')) is not None:
+    return Decimal(str(size))
   return None
 
 

@@ -22,7 +22,8 @@ from tribulnation.sdk.market import (
   Settings,
   Trade,
 )
-from tribulnation.sdk.util import inactive_fill, wait_final
+from tribulnation.sdk.util import epoch_time, inactive_fill, wait_final
+from typed_bybit.core import timestamp_millis
 
 from tribulnation.bybit.core import num
 from .impl import (
@@ -65,7 +66,8 @@ class SpotMarket(MarketMixin, Market):
         'spot', symbol=self.symbol, limit=levels, validate=self.validate
       )
     )
-    return parse_book(book['b'], book['a'])
+    time = epoch_time(book['ts'], timestamp_millis)
+    return parse_book(book['b'], book['a'], time=time)
 
   def depth_stream(
     self,

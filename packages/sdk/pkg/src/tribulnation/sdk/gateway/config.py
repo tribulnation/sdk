@@ -6,14 +6,9 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 import ipaddress
 import os
-import sys
+import tomllib
 
 import pydantic
-
-if sys.version_info >= (3, 11):
-  import tomllib
-else:
-  import tomli as tomllib
 
 
 DEFAULT_SOCKET = '/tmp/tribulnation-sdk.sock'
