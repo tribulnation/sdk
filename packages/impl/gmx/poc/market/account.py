@@ -22,10 +22,10 @@ start = end - timedelta(days=5)
 testnet = await GMXMarket.new(
   venue='gmx_testnet', address=os.environ['GMX_TESTNET_ADDRESS']
 ).__aenter__()
-eth = await testnet.perp.market('arbitrum-sepolia-usdc:ETH/USD [WETH-USDC.SG]')
+eth = await testnet.perp.market('arbitrum-sepolia-usdc:0xb6fC4C9eB02C35A134044526C62bb15014Ac0Bcc')
 
 async with GMXMarket.new() as public:
-  listings = await public.shared.listings()
+  listings = await public.shared.markets()
   opened = await public.shared.client.indexer.trade_action(
     {
       'eventName': {'_eq': 'OrderExecuted'},
@@ -85,7 +85,7 @@ for trader, _ in traders.most_common(25):
     addresses = Counter(row['addresses']['market'] for row in rows)
     for address, count in addresses.items():
       if address in listings and count == 1:
-        id = venue.shared.market_id(listings[address].symbol)
+        id = venue.shared.market_id(address)
         market = await venue.perp.market(id)
         try:
           position = await market.perp_position()
@@ -147,7 +147,7 @@ async def next_fill(trader: str) -> dict[str, object]:
   row = next(row for row in opened if row['account'] == trader)
   async with GMXMarket.new(address=trader) as venue:
     listing = listings[row['marketAddress'] or '']
-    market = await venue.perp.market(venue.shared.market_id(listing.symbol))
+    market = await venue.perp.market(venue.shared.market_id(listing.address))
     async with market.trades_stream() as trades:
       async for trade in trades:
         delay = None if trade.time is None else datetime.now(timezone.utc) - trade.time
@@ -176,7 +176,7 @@ for trader, _ in traders.most_common(15):
     for row in await venue.shared.orders():
       listing = listings.get(row['order']['addresses']['market'])
       if listing is not None:
-        market = await venue.perp.market(venue.shared.market_id(listing.symbol))
+        market = await venue.perp.market(venue.shared.market_id(listing.address))
         resting[market.market_id] = list(await market.open_orders())
   if resting:
     break

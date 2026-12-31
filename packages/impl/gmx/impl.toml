@@ -26,7 +26,7 @@ note = "Snapshots of one wallet on Arbitrum, from the address alone: its USDC an
 
 [ids]
 asset = "symbol"
-market = "`arbitrum-usdc:<index>/USD [<long token>-<short token>]` (`arbitrum-usdc:ETH/USD [WETH-USDC]`): the chain and collateral, then GMX's own symbol, which names the pool."
+market = "`arbitrum-usdc:<market token address>` (`arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336` is `ETH/USD [WETH-USDC]`): the chain and collateral, then the checksummed address of the pool's market token."
 note = "`USDC` is the collateral and fee asset (`USDC.SG` on the testnet); a Report also has `WETH`. `kPEPE` and the other `k` names are priced and sized per 1 token, not per 1000."
 
 # Release qualification of account reads (ADR 0042); not shown in the support matrix.

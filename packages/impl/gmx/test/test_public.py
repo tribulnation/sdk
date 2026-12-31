@@ -15,18 +15,18 @@ from tribulnation.sdk.core import ApiError, MissingData
 from tribulnation.sdk.impl import accounts
 from tribulnation.sdk.market import Ticker
 
-from .conftest import ETH, PEPE, XRP, Venue, eth_row
+from .conftest import ETH, ETH_ADDRESS, PEPE, XRP, Venue, eth_row
 from .wallet import KEY, OWNER, WETH
 
 LIST, TICKERS = 'GET /v1/markets', 'GET /v1/markets/tickers'
-XAU = 'arbitrum-sepolia-usdc:XAU/USD [WETH-USDC.SG]'
+XAU = 'arbitrum-sepolia-usdc:0x860F6B4B2F218885935C306B1c782a864ed2d67f'
 
 
 async def test_markets_are_the_perpetuals_of_usdc_pools(venue: Venue, gmx: GMXMarket):
   """Swap-only and USDG pools are left out, from one cached read."""
   assert [row['id'] for row in await gmx.exchanges()] == ['arbitrum-usdc']
-  assert sorted(await gmx.perp.markets()) == [ETH, XRP, PEPE]
-  assert sorted(await gmx.perp.markets()) == [ETH, XRP, PEPE]
+  assert set(await gmx.perp.markets()) == {ETH, XRP, PEPE}
+  assert set(await gmx.perp.markets()) == {ETH, XRP, PEPE}
   assert len(venue.requests(LIST)) == 1
 
 
@@ -49,19 +49,34 @@ async def test_a_market_that_takes_no_orders_still_opens(
 @pytest.mark.parametrize(
   'id',
   [
-    'ETH/USD [WETH-USDC]',
+    ETH_ADDRESS,
     XAU,
-    'arbitrum-usdc:ETH/USD',
-    'arbitrum-usdc:XRP/USD [USDG-USDG]',
-    'arbitrum-usdc:SWAP-ONLY [USDC-USDT]',
+    'arbitrum-usdc:ETH/USD [WETH-USDC]',
+    ETH.lower(),
   ],
 )
-async def test_other_market_ids_are_refused(gmx: GMXMarket, id: str):
-  """Without the exchange, of the other chain, unknown, of a USDG pool, or swap-only."""
-  with pytest.raises(ValueError, match='GMX'):
+async def test_malformed_market_ids_are_refused(gmx: GMXMarket, id: str):
+  """Without the exchange, of the other chain, GMX's name, or without the checksum."""
+  with pytest.raises(ValueError, match='checksummed address'):
     await gmx.perp.market(id)
-  with pytest.raises(ValueError, match='GMX'):
+  with pytest.raises(ValueError, match='checksummed address'):
     await gmx.perp.tickers([id])
+
+
+@pytest.mark.parametrize(
+  'address',
+  [
+    WETH,
+    '0xc9ED746D613eEfC0F196658f6030e90482593004',
+    '0xB686BcB112660343E6d15BDb65297e110C8311c4',
+  ],
+)
+async def test_markets_not_served_are_refused(gmx: GMXMarket, address: str):
+  """Unknown, of a USDG pool, or swap-only."""
+  with pytest.raises(ValueError, match='has no market'):
+    await gmx.perp.market(f'arbitrum-usdc:{address}')
+  with pytest.raises(ValueError, match='has no market'):
+    await gmx.perp.tickers([f'arbitrum-usdc:{address}'])
 
 
 async def test_another_exchange_is_refused(gmx: GMXMarket):
@@ -111,7 +126,7 @@ async def test_kpepe_is_priced_per_pepe(gmx: GMXMarket):
 async def test_perp_stats_have_no_funding(gmx: GMXMarket):
   """Each side pays another rate. Open interest is both sides' tokens."""
   stats = await gmx.perp.perp_stats()
-  assert sorted(stats) == [ETH, XRP, PEPE]
+  assert set(stats) == {ETH, XRP, PEPE}
   assert stats[ETH].open_interest == Decimal('4194.721514168393394738')
   assert stats[ETH].funding is None and stats[ETH].next_funding_time is None
   assert await gmx.perp.perp_stats([]) == {}

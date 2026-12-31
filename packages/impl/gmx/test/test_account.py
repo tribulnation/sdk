@@ -11,7 +11,7 @@ from tribulnation.gmx.market.markets import GMXPerpMarket
 from tribulnation.sdk.core import AuthError, LeverageNotSet
 from tribulnation.sdk.market import Trade
 
-from .conftest import ETH, Venue
+from .conftest import ETH, PEPE, Venue
 from .wallet import (
   ETH_MARKET,
   KEY,
@@ -96,7 +96,7 @@ async def test_leverage_is_kept_by_this_client(trader: GMXPerpMarket, gmx: GMXMa
     with pytest.raises(ValueError, match='up to 200.00'):
       await other.set_leverage(Decimal(leverage))
   with pytest.raises(LeverageNotSet):
-    await (await gmx.perp.market(ETH.replace('ETH/', 'kPEPE/'))).available_notional()
+    await (await gmx.perp.market(PEPE)).available_notional()
 
 
 async def test_account_reads_need_an_address(eth: GMXPerpMarket):

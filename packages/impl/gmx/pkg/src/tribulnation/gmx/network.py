@@ -65,18 +65,6 @@ NETWORKS: Mapping[VenueId, Network] = {
 }
 """The chain of each venue."""
 
-INDEX_NAMES = {
-  'BONK': 'kBONK',
-  'FLOKI': 'kFLOKI',
-  'PEPE': 'kPEPE',
-  'SHIB': 'kSHIB',
-  'XAUT': 'XAUT.v1',
-  'XAUT.v2': 'XAUT',
-}
-"""What GMX's API calls an index token, where its oracle has another name."""
-POOL_NAMES = {'ETH': 'WETH', 'USDe': 'USDE', 'WBTC.b': 'BTC'}
-"""The same for the long token of a pool."""
-
 
 def scaled(amount: int, decimals: int) -> Decimal:
   """A whole number of GMX's as the number it stands for."""
@@ -87,10 +75,9 @@ def scaled(amount: int, decimals: int) -> Decimal:
 class Pool:
   """What never changes of a market, all that closing a position on it takes."""
 
-  symbol: str
-  """GMX's name of the market, `ETH/USD [WETH-USDC]`."""
   address: str
-  """The market token's address, which every GMX service names the market by."""
+  """The market token's address, which every GMX service names the market by, and its
+  market ID too."""
   index_token: str
   long_token: str
   short_token: str

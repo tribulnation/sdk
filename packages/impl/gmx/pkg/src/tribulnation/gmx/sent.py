@@ -23,8 +23,8 @@ ID_MARK = '0x' + b'apisdk'.hex()
 class Placement:
   """What the caller asked for."""
 
-  symbol: str
-  """The market (`ETH/USD [WETH-USDC]`)."""
+  market_token: str
+  """The address that names the market."""
   qty: Decimal
   """Signed: negative sells."""
   price: Decimal
@@ -39,7 +39,7 @@ class Placement:
     """The ID GMX knows the order by, 16 bytes in hex: 8 for the wallet and the client
     order ID, then 8 for what was asked. So the same call finds its order after a restart."""
     terms = (
-      f'{self.symbol} {self.qty.normalize()} {self.price.normalize()} '
+      f'{self.market_token} {self.qty.normalize()} {self.price.normalize()} '
       f'{self.reduce_only}'
     )
     return hash_of(f'{address.lower()} {self.client_id}') + hash_of(terms)

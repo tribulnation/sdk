@@ -70,7 +70,7 @@ def market_prices(
   """
   index, long, short = pool.index_token, pool.long_token, pool.short_token
   if not {index, long, short} <= prices.keys():
-    raise shared.missing(pool.symbol, field='price')
+    raise shared.missing(pool.address, field='price')
   return {
     'indexTokenPrice': prices[index],
     'longTokenPrice': prices[long],
@@ -114,8 +114,8 @@ def open_change(
     OrderRejected: GMX would not take the order.
     OpenInterestCapped: The market has less room than its size.
   """
-  multiple = leverage(shared, listing.symbol)
-  id = shared.market_id(listing.symbol)
+  multiple = leverage(shared, listing.address)
+  id = shared.market_id(listing.address)
   if multiple > max_leverage(listing):
     raise OrderRejected(
       f'{id} now takes a leverage up to {max_leverage(listing):.2f}, not {multiple}. '
@@ -127,7 +127,7 @@ def open_change(
   market = listing.market
   side = 'capacityLong' if buys else 'capacityShort'
   if ticker is None or ticker[side]['marketDataStatus'] == 'stale':
-    raise shared.missing(listing.symbol, field='ticker')
+    raise shared.missing(listing.address, field='ticker')
   oracle = market_prices(shared, listing, prices)
   index = oracle['indexTokenPrice']['max' if buys else 'min']
   price, mark = listing.price(index), scaled(ticker['markPrice'], USD_DECIMALS)
@@ -177,7 +177,7 @@ async def check_session(shared: Shared, pool: Pool, *, closes: bool):
     OrderRejected: It is closed.
     Error: The order opens, and the sessions were not read.
   """
-  id = shared.market_id(pool.symbol)
+  id = shared.market_id(pool.address)
   try:
     closed = await shared.closed_markets(ttl=None)
   except Error as error:
@@ -207,7 +207,7 @@ async def check_price(
     OrderRejected: GMX would cancel the order.
   """
   opens = change.type == INCREASE
-  id = shared.market_id(pool.symbol)
+  id = shared.market_id(pool.address)
   held = None if position is None else position['numbers']
   reader = shared.client.contracts.reader
   try:

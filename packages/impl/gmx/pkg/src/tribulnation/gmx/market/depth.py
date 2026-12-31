@@ -56,11 +56,10 @@ def book_of(
   )
 
 
-async def depth(shared: Shared, symbol: str, *, levels: int | None) -> Book:
+async def depth(shared: Shared, market_token: str, *, levels: int | None) -> Book:
   """The book now."""
   require_book(shared)
-  address = (await shared.market(symbol)).address
-  book = await shared.call(lambda: shared.client.api.markets.book(address))
+  book = await shared.call(lambda: shared.client.api.markets.book(market_token))
   return book_of(
     asks=book['asks'], bids=book['bids'], time=book['originTs'], levels=levels
   )
@@ -125,7 +124,7 @@ def book_frames(shared: Shared, address: str) -> Subscription[BookFrame]:
 @asynccontextmanager
 async def depth_stream(
   shared: Shared,
-  symbol: str,
+  market_token: str,
   *,
   levels: int | None,
   queue_size: int,
@@ -133,10 +132,9 @@ async def depth_stream(
 ):
   """The book, each time GMX sends it."""
   require_book(shared)
-  address = (await shared.market(symbol)).address
-  if address not in shared.books:
-    shared.books[address] = book_frames(shared, address)
-  async with shared.books[address].subscribe(
+  if market_token not in shared.books:
+    shared.books[market_token] = book_frames(shared, market_token)
+  async with shared.books[market_token].subscribe(
     queue_size=queue_size, overflow=overflow
   ) as frames:
 

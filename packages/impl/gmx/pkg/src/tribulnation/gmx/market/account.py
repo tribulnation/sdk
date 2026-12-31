@@ -21,9 +21,11 @@ def taker_fee(listing: Listing) -> int:
   )
 
 
-async def fees(shared: Shared, symbol: str, *, refetch: bool) -> Fees:
+async def fees(shared: Shared, market_token: str, *, refetch: bool) -> Fees:
   """The market's higher rate, for every fill."""
-  rate = scaled(taker_fee(await shared.market(symbol, refetch=refetch)), USD_DECIMALS)
+  rate = scaled(
+    taker_fee(await shared.market(market_token, refetch=refetch)), USD_DECIMALS
+  )
   return Fees.symmetric(maker=rate, taker=rate)
 
 
@@ -36,7 +38,7 @@ def one_position(
     NotImplementedError: A long and a short are open, or one has another collateral.
   """
   rows = [row for row in rows if row['addresses']['market'] == pool.address]
-  id, network = shared.market_id(pool.symbol), shared.network
+  id, network = shared.market_id(pool.address), shared.network
   if any(
     row['addresses']['collateralToken'] != network.collateral_address for row in rows
   ):
@@ -60,10 +62,10 @@ def position_of(pool: Pool, row: ContractPosition) -> PerpPosition:
 
 
 async def perp_position(
-  shared: Shared, symbol: str, *, ttl: timedelta | None
+  shared: Shared, market_token: str, *, ttl: timedelta | None
 ) -> PerpPosition:
   """The wallet's position on a market, flat when there is none."""
-  pool = await shared.pool(symbol)
+  pool = await shared.pool(market_token)
   row = one_position(shared, pool, await shared.positions(ttl=ttl))
   return PerpPosition() if row is None else position_of(pool, row)
 
@@ -76,30 +78,30 @@ def max_leverage(listing: Listing) -> Decimal:
   return min(scaled(figure, 4), Decimal(10**USD_DECIMALS) / factor)
 
 
-def leverage(shared: Shared, symbol: str) -> Decimal:
+def leverage(shared: Shared, market_token: str) -> Decimal:
   """The leverage set on a market.
 
   Raises:
     LeverageNotSet: None was set since this client started.
   """
-  value = shared.leverages.get(symbol)
+  value = shared.leverages.get(market_token)
   if value is None:
-    raise LeverageNotSet(f'Set the leverage of {shared.market_id(symbol)} first')
+    raise LeverageNotSet(f'Set the leverage of {shared.market_id(market_token)} first')
   return value
 
 
-async def set_leverage(shared: Shared, symbol: str, leverage: Decimal):
+async def set_leverage(shared: Shared, market_token: str, leverage: Decimal):
   """Keep the leverage a market opens at.
 
   Raises:
     ValueError: It is not positive, or above the market's maximum.
   """
-  most = max_leverage(await shared.market(symbol))
+  most = max_leverage(await shared.market(market_token))
   if not leverage.is_finite() or not 0 < leverage <= most:
     raise ValueError(
-      f'{shared.market_id(symbol)} takes a leverage up to {most:.2f}, not {leverage}'
+      f'{shared.market_id(market_token)} takes a leverage up to {most:.2f}, not {leverage}'
     )
-  shared.leverages[symbol] = leverage
+  shared.leverages[market_token] = leverage
 
 
 async def spendable(shared: Shared, *, ttl: timedelta | None) -> Decimal:
@@ -113,11 +115,11 @@ async def spendable(shared: Shared, *, ttl: timedelta | None) -> Decimal:
 
 
 async def available_notional(
-  shared: Shared, symbol: str, *, ttl: timedelta | None
+  shared: Shared, market_token: str, *, ttl: timedelta | None
 ) -> Decimal:
   """What the wallet's USDC can open at the leverage set, with two `max_order_fee` put
   aside. The position fee comes on top of the collateral."""
-  multiple = leverage(shared, symbol)
-  rate = scaled(taker_fee(await shared.market(symbol)), USD_DECIMALS)
+  multiple = leverage(shared, market_token)
+  rate = scaled(taker_fee(await shared.market(market_token)), USD_DECIMALS)
   free = await spendable(shared, ttl=ttl) - 2 * shared.max_order_fee
   return max(free, Decimal(0)) / (1 / multiple + rate)
