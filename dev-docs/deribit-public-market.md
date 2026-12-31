@@ -12,7 +12,7 @@ Deribit 0.3.0 and SDK 2.2.0, separate from Terminal collection/serving rollout.
 | Discovery | Active spot and linear perpetuals with quote=settlement | `get_instruments`, explicit product metadata |
 | Tickers | All discovered or selected instruments | Product-scoped `get_book_summary_by_currency` |
 | REST depth | 1–100 levels, default 20 | `get_order_book`, native base quantities |
-| Depth stream | 1–20 levels, default 20 | Shared `book_grouped`, `100ms`, full snapshots |
+| Depth stream | 1–20 levels, default 20 | Shared `book_grouped`, `100ms`, full snapshots; `quote` at `levels=1` ([ADR 0099](adr/0099-one-level-streams-read-the-bbo-feed.md)) |
 | Trade candles | Native spot and linear perpetuals; four intraday intervals | `get_tradingview_chart_data`, `transport='ws'` |
 | Index/statistics | Native index, mark, optional base open interest | Bulk: one futures `get_book_summary_by_currency` per quote currency (index = `estimated_delivery_price`); single market and fallback: paced `ticker` |
 | Rules/account fees | Unsupported | Fee denomination and quantity-step fallback unqualified |

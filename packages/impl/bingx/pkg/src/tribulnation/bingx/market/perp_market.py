@@ -82,7 +82,8 @@ class BingXPerpMarket(NativeMarket, PerpMarket):
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
     """The book as it changes, at most 100 levels per side, whole in every message.
-    Consumers of one market and depth share a single upstream.
+    `levels=1` reads the best bid/offer channel, except on `BTC-USDT`, `ETH-USDT` and
+    demo trading. Consumers of one market and depth share a single upstream.
 
     Raises:
       ValueError: `levels` is below 1.

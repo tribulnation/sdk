@@ -41,7 +41,9 @@ no futures permission and showed no testnet keys.
    Gate's own, and a pair and a contract can have the same one (`BTC_USDT`). Sizes are always
    in the base asset, never in contracts.
 2. `depth` has at most 100 levels per side for a pair, because Gate serves deeper ones up to a
-   minute late, and 300 for a contract. `depth_stream` has 400 for both, every 100 ms.
+   minute late, and 300 for a contract. `depth_stream` has 400 for both, every 100 ms;
+   `levels=1` reads the faster `book_ticker`, which sends nothing until the best bid or ask
+   changes.
 3. Candles go back 10,000 intervals: about 7 days of `1m`. Funding rates go back years.
 4. `rules().fees` is `None`: Gate does not publish which accounts pay the rates it lists.
    `fees()` reads the account's own.

@@ -39,8 +39,8 @@ trading = NadoMarket.new(private_key='0x…', network='testnet')
    `KBTC`); asset ids are spot symbols and `USDT0`, the quote of every market.
 2. Public data: discovery, tickers and `perp_stats` (bulk requests), rules with the
    products' default rates, REST depth and a shared diff depth stream (100 levels per
-   side), candles in the six SDK intervals, index, next funding and hourly funding-rate
-   history.
+   side; `levels=1` reads the `best_bid_offer` feed), candles in the six SDK intervals,
+   index, next funding and hourly funding-rate history.
 3. Account and trading, on one subaccount (`default` unless `subaccount` names another),
    a unified cross-margin account: per-product fee rates, order queries, open orders,
    trade history (per market or exchange-wide) and fill streams, positions, the cross

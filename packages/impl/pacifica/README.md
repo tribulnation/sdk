@@ -48,8 +48,9 @@ on testnet).
    its fee in the asset bought.
 2. Pacifica counts both sides of each trade and position. Candle volume, 24h volume and
    open interest are halved here, so they are half of what its site shows.
-3. Books hold at most 10 levels a side. Tickers carry only the 24h quote volume: Pacifica
-   publishes no last price, bid or ask in bulk.
+3. Books hold at most 10 levels a side; `depth_stream(levels=1)` reads the faster `bbo`
+   channel, whose first book waits for a change. Tickers carry only the 24h quote volume:
+   Pacifica publishes no last price, bid or ask in bulk.
 4. `MARKET` is an immediate-or-cancel limit at `price`, `LIMIT` is `GTC` and `POST_ONLY` is
    `ALO`. Placement answers only an order id, so `filled_qty` needs `confirm`. A
    `POST_ONLY` order that would take is accepted, then rejected: `place_order` does not

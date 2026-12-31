@@ -117,12 +117,24 @@ venue's depth feed:
 | Aster | `bookTicker`, its `'bbo'` source |
 | Hyperliquid | `bbo`, its `'bbo'` source |
 | Lighter | `ticker`, its `'bbo'` source |
+| BingX perpetuals, except `BTC-USDT` and `ETH-USDT` | `bookTicker` |
+| Deribit | `quote` |
+| Extended | `orderbooks` at `depth=1` |
+| Gate | `book_ticker` |
+| GRVT | `mini.d`, the raw mini ticker |
+| Kraken spot | `ticker`, triggered by the best bid and offer |
+| KuCoin | `level1` for spot, `tickerV2` for futures |
+| MEXC spot | `bookTicker.batch` |
+| Nado | `best_bid_offer` |
+| OKX | `bbo-tbt` |
+| Ondo Perps | `topOfBooksPerps` |
+| Pacifica | `bbo` |
 
 Every other venue serves its depth feed, trimmed to one level.
 
-Except on Bybit and Lighter, which send the current quote on subscribe, the first book waits
-for the next change of the best bid or offer. On a quiet market that can take minutes: read
-`depth(levels=1)` first if you need a quote at once.
+Bybit, Deribit, GRVT, Kraken, Lighter, OKX and Ondo send the current quote on subscribe. On
+the others the first book waits for the next change of the best bid or offer. On a quiet
+market that can take minutes: read `depth(levels=1)` first if you need a quote at once.
 
 **Far from Binance, `levels=1` can fall behind.** On busy USD-M markets `bookTicker` sends
 hundreds of messages a second, and over a long round trip (300 ms and more) BTCUSDT books

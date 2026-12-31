@@ -1,13 +1,15 @@
 """REST depth, and the shared stream of books."""
 
 import asyncio
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from typing_extensions import Any
+from typing_extensions import Any, Callable
 
 from tribulnation.ondo_perps import OndoPerpsMarket
 from tribulnation.sdk import NetworkError
+from tribulnation.sdk.core import skipped
 from tribulnation.sdk.market import Book
 
 from .conftest import Fake
@@ -56,17 +58,62 @@ async def test_depth_without_a_side(venue: OndoPerpsMarket, fake: Fake):
 async def test_subscribers_share_one_subscription(venue: OndoPerpsMarket, fake: Fake):
   """Every subscriber gets each book; the last one to leave ends the subscription."""
   market = await venue.market(PERP)
-  async with market.depth_stream() as whole, market.depth_stream(levels=1) as best:
+  async with market.depth_stream() as whole, market.depth_stream(levels=0) as none:
     await fake.push('depthBooksPerps', book('3638.12'))
-    first, second = await asyncio.gather(anext(aiter(whole)), anext(aiter(best)))
-    assert (len(first.bids), len(second.bids)) == (2, 1)
-    assert first.best_bid == second.best_bid
+    first, second = await asyncio.gather(anext(aiter(whole)), anext(aiter(none)))
+    assert (len(first.bids), len(second.bids)) == (2, 0)
   assert [
     (f['op'], f['markets'], f['limit']) for f in fake.frames if f['op'] != 'login'
   ] == [
     ('subscribe', ['XAU-USD.P'], 100),
     ('unsubscribe', ['XAU-USD.P'], 100),
   ]
+
+
+def quote(bid: str, **changes: Any) -> dict[str, Any]:
+  """A top-of-book message, last changed a second before `book`."""
+  row: dict[str, Any] = {
+    'market': 'XAU-USD.P',
+    'time': '2026-12-26T22:13:30.063372297Z',
+    'asks': [['3638.13', '3.547']],
+    'bids': [[bid, '29.143']],
+  }
+  return row | changes
+
+
+async def test_one_level_reads_the_top_of_book(venue: OndoPerpsMarket, fake: Fake):
+  """`levels=1` subscribers share the top-of-book channel, beside the book channel every
+  other `levels` reads."""
+  market = await venue.market(PERP)
+  async with (
+    market.depth_stream(levels=1) as top,
+    market.depth_stream(levels=1) as top_again,
+    market.depth_stream(levels=2) as two,
+    market.depth_stream() as whole,
+  ):
+    await fake.push('topOfBooksPerps', quote('3638.12'))
+    await fake.push('depthBooksPerps', book('3638.11'))
+    streams = (top, top_again, two, whole)
+    found = await asyncio.gather(*(anext(aiter(s)) for s in streams))
+  asked = [(f['channel'], f['markets']) for f in fake.frames if f['op'] == 'subscribe']
+  assert asked == [
+    ('topOfBooksPerps', ['XAU-USD.P']),
+    ('depthBooksPerps', ['XAU-USD.P']),
+  ]
+  assert found[0] == found[1]
+  assert found[0].bids == [Book.Entry(Decimal('3638.12'), Decimal('29.143'))]
+  assert found[0].asks == [Book.Entry(Decimal('3638.13'), Decimal('3.547'))]
+  assert [b.best_bid.price for b in found[2:]] == [Decimal('3638.11')] * 2
+  assert found[0].time is not None and found[3].time is not None
+  assert found[3].time - found[0].time == timedelta(seconds=1)
+
+
+async def test_one_level_empty_side(venue: OndoPerpsMarket, fake: Fake):
+  """A side without orders is empty."""
+  async with (await venue.market(PERP)).depth_stream(levels=1) as books:
+    await fake.push('topOfBooksPerps', quote('3638.12', asks=[]))
+    found = await anext(aiter(books))
+  assert (len(found.bids), found.asks) == (1, [])
 
 
 async def test_each_market_has_its_own_stream(venue: OndoPerpsMarket, fake: Fake):
@@ -79,21 +126,32 @@ async def test_each_market_has_its_own_stream(venue: OndoPerpsMarket, fake: Fake
   assert [b.best_bid.price for b in found] == [Decimal('3638.12'), Decimal('3638.13')]
 
 
-async def test_a_slow_subscriber(venue: OndoPerpsMarket, fake: Fake):
+@pytest.mark.parametrize(
+  ('levels', 'channel', 'message'),
+  [(None, 'depthBooksPerps', book), (1, 'topOfBooksPerps', quote)],
+)
+async def test_a_slow_subscriber(
+  venue: OndoPerpsMarket,
+  fake: Fake,
+  levels: int | None,
+  channel: str,
+  message: Callable[[str], dict[str, Any]],
+):
   """It gets the newest book by default, and every book from a queue that holds them."""
   market = await venue.market(PERP)
   async with (
-    market.depth_stream() as newest,
-    market.depth_stream(queue_size=10, overflow='fail') as every,
-    market.depth_stream(queue_size=10, overflow='fail') as watched,
+    market.depth_stream(levels=levels) as newest,
+    market.depth_stream(levels=levels, queue_size=10, overflow='fail') as every,
+    market.depth_stream(levels=levels, queue_size=10, overflow='fail') as watched,
   ):
     watching = aiter(watched)
     for bid in ('3636', '3637', '3638'):
-      await fake.push('depthBooksPerps', book(bid))
+      await fake.push(channel, message(bid))
       await anext(watching)
     books = aiter(every)
     assert [(await anext(books)).bids[0].price for _ in range(3)] == [3636, 3637, 3638]
     assert (await anext(aiter(newest))).bids[0].price == 3638
+    assert skipped(newest) == 2
 
 
 async def test_an_update_without_a_book_is_skipped(venue: OndoPerpsMarket, fake: Fake):

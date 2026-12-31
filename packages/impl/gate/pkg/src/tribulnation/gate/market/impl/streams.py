@@ -1,8 +1,10 @@
-"""The live books, one upstream per market, and the account's fills, one per exchange."""
+"""The live books, one upstream per market and channel, and the account's fills, one per
+exchange."""
 
 from decimal import Decimal
 
 from typing_extensions import AsyncIterable, AsyncIterator, Awaitable, Callable, TypeVar
+from typed_core.validation import validator
 from typed_gate.streams.futures.obu import ObuMessage as PerpBookMessage
 from typed_gate.streams.futures.usertrades import UsertradesMessage as PerpFillsMessage
 from typed_gate.streams.spot.obu import ObuMessage as SpotBookMessage
@@ -15,6 +17,9 @@ from . import parse
 
 T = TypeVar('T')
 
+QUOTE = validator(parse.QuoteMessage)
+"""Checks a best bid and ask, since the client's own check rejects the empty strings of an
+empty side."""
 FILLS_REMEMBERED = 10_000
 """How many of the last fills are compared to drop a repeated one."""
 
@@ -80,6 +85,18 @@ async def merged_books(
       )
     last = row['u']
     yield current.frozen()
+
+
+@wrap_exceptions
+async def quotes(messages: AsyncIterable[object], size: Decimal) -> AsyncIterator[Book]:
+  """The book of one level after each message: none depends on the previous one.
+
+  Args:
+    messages: Gate's messages, not validated by the client.
+    size: Base units per unit of Gate's sizes.
+  """
+  async for message in messages:
+    yield parse.quote(QUOTE.python(message)['result'], size)
 
 
 async def spot_fills(

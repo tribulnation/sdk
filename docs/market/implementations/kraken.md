@@ -103,6 +103,11 @@ API key (`futures_api_key`/`futures_private_key`). One account can hold both.
   500, 1000) holding `levels`, folds the channel's snapshot-then-updates into whole
   books, cut to that depth after each update as Kraken requires, and trims each to `levels`.
   Subscriptions are shared per symbol and depth.
+- Spot `depth_stream(levels=1)` reads the `ticker` channel instead, sent on subscribe and on
+  every change of the best bid or offer. It is as fast as `book`, with fewer messages, and
+  runs beside a deeper stream of the same pair.
+- Spot stream books are timed by Kraken's `timestamp`, the time of the last change: on a quiet
+  pair it can be old on the first book.
 - Spot REST `depth` serves at most 500 levels per side; a larger `levels` asks for 500,
   since Kraken answers a larger `count` with its 100-level default.
 - Spot `rules()` reads `AssetPairs`: `tick_size` and the `lot_decimals` step, `ordermin` as

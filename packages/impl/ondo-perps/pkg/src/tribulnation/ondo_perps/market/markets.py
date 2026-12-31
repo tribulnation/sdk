@@ -94,6 +94,9 @@ class OndoPerpMarket(Public, PerpMarket):
     """The book as it changes, at most 100 levels per side, whole in every message.
     Consumers of one market share a single upstream.
 
+    `levels=1` reads the top-of-book channel instead, sent on subscribe and on every change
+    of the best bid or ask. Its `time` is the last change, so it is old on a quiet market.
+
     Args:
       levels: Keep at most this many levels per side.
       queue_size: Books buffered for this subscriber.

@@ -39,6 +39,12 @@ Mainnet only, no testnet. `validate` toggles pydantic validation of API response
   `NotImplementedError`. Trading and account reads are spot only.
 - SDK 3.0 removed the spot stand-ins from `Market` (ADR 0051); this venue does not map spot `balances` or collateral IDs yet, so spot `position`, `collateral` and `available_notional` are no longer part of
   the SDK interface.
+- Spot `depth_stream(levels=1)` reads the best bid and offer from MEXC's
+  `bookTicker.batch` channel, ahead of the depth feed. It sends nothing on subscribe, only
+  when the best bid or ask changes, so on a quiet market the first book can wait. Any other
+  `levels` trims the full book, kept from a REST snapshot and the 10 ms depth updates.
+  Consumers of one market and feed share a subscription, and MEXC allows 30 of those per
+  connection. Books of both feeds have no time (`Book.time` is `None`).
 - `collateral` (spot) reports the quote-asset balance: `equity = free + locked`,
   `free_collateral = free`. There is no perp bucket, so only the base `Collateral` type
   applies (no `maintenance_margin`/`leverage`/`margin_mode`).

@@ -2,18 +2,20 @@
 
 from contextlib import asynccontextmanager
 from datetime import datetime
+from decimal import Decimal
 
 from typing_extensions import Any, Callable, Literal, Sequence, TypeVar, get_args
 from typed_bingx.spot.market.depth import SpotBook
 from typed_bingx.spot.streams.public.depth import DepthMessage, SpotBookSnapshot
 from typed_bingx.swap.market.depth import SwapBook
+from typed_bingx.swap.streams.public.book_ticker import BookTickerMessage
 from typed_bingx.swap.streams.public.depth import DepthMessage as SwapDepthMessage
 from typed_bingx.swap.streams.public.depth import SwapBookSnapshot
 from typed_core.util import StreamManager
 from tribulnation.sdk.core import OverflowPolicy
 from tribulnation.sdk.market import Book, detached_books
 
-from ..core import BookLevels, ExchangeId, Shared, upstream
+from ..core import BookFeed, BookLevels, ExchangeId, Shared, upstream
 
 T = TypeVar('T', bound=int)
 
@@ -47,6 +49,21 @@ def parse_message(message: DepthMessage) -> Book:
 def parse_perp_message(message: SwapDepthMessage) -> Book:
   """The book of one stream message of a perpetual."""
   return parse_book(message['data'], time=message['ts'])
+
+
+def ticker_side(price: Decimal, qty: Decimal) -> list[Book.Entry]:
+  """One side of a `bookTicker` message; empty when its price or size is zero."""
+  return [Book.Entry(price, qty)] if price > 0 and qty > 0 else []
+
+
+def parse_perp_ticker(message: BookTickerMessage) -> Book:
+  """The best bid and ask of a perpetual, timed by the matching engine's `T`."""
+  row = message['data']
+  return Book(
+    bids=ticker_side(row['b'], row['B']),
+    asks=ticker_side(row['a'], row['A']),
+    time=row['T'],
+  )
 
 
 def served_levels(levels: int | None, *, most: int = MAX_LEVELS) -> int:
@@ -86,7 +103,7 @@ async def perp_depth(shared: Shared, symbol: str, *, levels: int | None) -> Book
 @asynccontextmanager
 async def shared_stream(
   shared: Shared,
-  key: tuple[ExchangeId, str, BookLevels],
+  key: tuple[ExchangeId, str, BookFeed],
   manager: Callable[[], StreamManager[Book, Any, Any]],
   *,
   levels: int,
@@ -132,18 +149,31 @@ def perp_depth_stream(
   queue_size: int,
   overflow: OverflowPolicy,
 ):
-  """The shared book of a perpetual, of the smallest depth that covers `levels`."""
+  """The shared book of a perpetual: at `levels=1` its best bid/offer channel, else the
+  smallest depth that covers `levels`. `FAST_PERPS` always read the depth, which BingX
+  sends about twice as often as their best bid/offer, and so does demo trading, where
+  the best bid/offer channel stays silent."""
   wanted = served_levels(levels, most=PERP_STREAM_LEVELS[-1])
   level = covering(PERP_STREAM_LEVELS, wanted)
   interval = '200ms' if symbol in FAST_PERPS else '500ms'
   streams = shared.client.swap.streams.public
-  return shared_stream(
-    shared,
-    ('perp', symbol, level),
-    lambda: streams.depth(symbol, level=level, interval=interval).map(
-      parse_perp_message
-    ),
-    levels=wanted,
-    queue_size=queue_size,
-    overflow=overflow,
-  )
+  if wanted == 1 and symbol not in FAST_PERPS and not shared.demo:
+    return shared_stream(
+      shared,
+      ('perp', symbol, 1),
+      lambda: streams.book_ticker(symbol).map(parse_perp_ticker),
+      levels=1,
+      queue_size=queue_size,
+      overflow=overflow,
+    )
+  else:
+    return shared_stream(
+      shared,
+      ('perp', symbol, level),
+      lambda: streams.depth(symbol, level=level, interval=interval).map(
+        parse_perp_message
+      ),
+      levels=wanted,
+      queue_size=queue_size,
+      overflow=overflow,
+    )

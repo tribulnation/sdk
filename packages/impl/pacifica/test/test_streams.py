@@ -1,7 +1,7 @@
 """Books, and the streams every subscriber shares."""
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -15,7 +15,8 @@ from typed_pacifica import Pacifica
 
 from tribulnation.pacifica.core import Shared
 from tribulnation.pacifica.market.markets import PacificaPerpMarket, PacificaSpotMarket
-from tribulnation.sdk.core import NetworkError
+from tribulnation.sdk.core import NetworkError, skipped
+from tribulnation.sdk.market import Book
 
 T0 = datetime(2026, 12, 23, 10, tzinfo=timezone.utc)
 
@@ -111,16 +112,72 @@ async def test_depth_streams_share_one_upstream():
   feed = Feed()
   market = PacificaPerpMarket(shared=shared(orderbook=feed.manager), symbol='BTC')
   async with market.depth_stream() as full:
-    async with market.depth_stream(levels=1) as top:
+    async with market.depth_stream(levels=0) as none:
       feed.queue.put_nowait(book(100))
-      first, trimmed = await anext(aiter(full)), await anext(aiter(top))
-      assert (len(first.bids), len(trimmed.bids)) == (2, 1)
-      first.bids.clear()
-      assert trimmed.bids[0].price == 100
+      first, trimmed = await anext(aiter(full)), await anext(aiter(none))
+      assert (len(first.bids), len(trimmed.bids)) == (2, 0)
       feed.queue.put_nowait(book(200))
       assert (await anext(aiter(full))).best_bid.price == 200
     assert (feed.opened, feed.closed) == (1, 0)
   assert (feed.opened, feed.closed) == (1, 1)
+
+
+def bbo(**changes: Any) -> dict[str, Any]:
+  """A `bbo` message: 2 bid at 100, 3 offered at 101."""
+  row: dict[str, Any] = {'s': 'BTC', 'i': 1, 'li': 2, 't': T0 + timedelta(seconds=1)}
+  quote = {'b': Decimal(100), 'B': Decimal(2), 'a': Decimal(101), 'A': Decimal(3)}
+  return row | quote | changes
+
+
+@pytest.mark.parametrize(
+  ('cls', 'symbol'), [(PacificaPerpMarket, 'BTC'), (PacificaSpotMarket, 'SOL-USDC')]
+)
+async def test_one_level_reads_the_bbo(
+  cls: type[PacificaPerpMarket | PacificaSpotMarket], symbol: str
+):
+  """`levels=1` subscribers share the `bbo` channel, each with its own copy, beside the
+  `book` channel every other `levels` reads."""
+  quotes, books = Feed(), Feed()
+  ctx = shared(bbo=quotes.manager, orderbook=books.manager)
+  market = cls(shared=ctx, symbol=symbol)
+  async with (
+    market.depth_stream(levels=1) as top,
+    market.depth_stream(levels=1) as top_again,
+    market.depth_stream(levels=2) as two,
+    market.depth_stream() as full,
+  ):
+    quotes.queue.put_nowait(bbo())
+    books.queue.put_nowait(book(90))
+    found = [await anext(aiter(s)) for s in (top, top_again, two, full)]
+    found[0].bids.clear()
+    assert (quotes.opened, books.opened) == (1, 1)
+  assert (quotes.closed, books.closed) == (1, 1)
+  assert found[1].bids == [Book.Entry(Decimal(100), Decimal(2))]
+  assert found[1].asks == [Book.Entry(Decimal(101), Decimal(3))]
+  assert found[1].time == T0 + timedelta(seconds=1)
+  assert [(len(b.bids), b.best_bid.price) for b in found[2:]] == [(2, 90), (2, 90)]
+
+
+async def test_one_level_empty_side():
+  """A side without an amount is empty."""
+  feed = Feed()
+  market = PacificaPerpMarket(shared=shared(bbo=feed.manager), symbol='BTC')
+  async with market.depth_stream(levels=1) as stream:
+    feed.queue.put_nowait(bbo(a=Decimal(0), A=Decimal(0)))
+    found = await anext(aiter(stream))
+  assert len(found.bids) == 1 and found.asks == []
+
+
+async def test_one_level_keeps_only_the_latest():
+  """An unread quote is skipped for a newer one, and counted."""
+  feed = Feed()
+  market = PacificaPerpMarket(shared=shared(bbo=feed.manager), symbol='BTC')
+  async with market.depth_stream(levels=1) as stream:
+    feed.queue.put_nowait(bbo())
+    feed.queue.put_nowait(bbo(b=Decimal(99)))
+    await asyncio.sleep(0.01)
+    assert (await anext(aiter(stream))).best_bid.price == 99
+    assert skipped(stream) == 1
 
 
 async def test_fills_are_shared_and_filtered():

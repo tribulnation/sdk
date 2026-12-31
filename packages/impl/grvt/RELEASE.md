@@ -1,52 +1,23 @@
-# tribulnation-grvt 0.7.0
+# tribulnation-grvt 0.8.0
 
-Requires SDK >=5.0.0,<6 (was >=4.6.0) and typed-grvt >=0.2.0, typed-core >=0.13
-(unchanged). A minor release for tribulnation-sdk 5.0.0 (SDK 5.0, #521,
-[ADR 0083](../../../dev-docs/adr/0083-confirm-is-a-place-order-parameter.md)): placing,
-cancelling and every read work as in 0.6.0; the API around `confirm` shrinks, and
-confirmation polls on the SDK's shared schedule and logs every failed read.
+Requires SDK >=5.0.0,<6, typed-grvt >=0.2.0 and typed-core >=0.13 (unchanged).
+
+A minor release: `depth_stream(levels=1)` reads the best bid/offer feed
+([ADR 0099](../../../dev-docs/adr/0099-one-level-streams-read-the-bbo-feed.md)).
 
 Changed:
 
-1. **`confirm` is a `place_order` parameter, and nothing more** (SDK 5.0). The whole
-   confirmation API is `place_order(order, *, settings, confirm: timedelta | None =
-   None)` and `confirm` on `place_orders`: with a `timedelta` the call waits up to that
-   long for the order to be final and returns its total unsigned fill in `filled_qty`,
-   or `None` if it is not final in time, as in 0.6.0. GRVT's reply is always the order
-   as accepted (`PENDING`), so `query_order` is polled by client order id until the
-   order is `FILLED`, `CANCELLED` or `REJECTED`; an order with no state or status
-   `UNSPECIFIED` keeps being polled.
-   - **Poll schedule:** confirmation uses the SDK's one schedule for every venue: the
-     first read after 100 ms, the wait doubling up to 1 s, and each read given at least
-     1 s, so a call can end up to about 1 s past `confirm` (0.6.0: first read after
-     50 ms, up to 500 ms, each read given at least 500 ms).
-   - **Failed reads:** every failed confirmation read is now logged (`WARNING`, with
-     traceback) and retried until the deadline; 0.6.0 logged only a read that failed at
-     the deadline. Nothing raises: the call still returns the placement response, and
-     `filled_qty` is `None` only if no read finds the order final in time.
-2. **The confirm helpers are removed as methods of this package's market classes**, as
-   from the SDK's `Market`: `confirms_orders()`, `confirm_order`, `confirm_orders`,
-   `placement_final`, `final_fill`, `CONFIRM_FIRST_POLL` and `CONFIRM_MAX_POLL`. Code
-   that called them calls `place_order(..., confirm=...)` instead. (One read of an
-   order is now the module-level `final_fill(market, id)` in
-   `tribulnation.grvt.market.markets`, which `place_order` polls.)
+1. **`depth_stream(levels=1)` reads the raw mini ticker** (`v1.mini.d` at rate 0), on
+   perpetuals and spot, instead of the first level of the book's 50 ms deltas. GRVT sends the
+   current quote on subscribe, then every change. Consumers of one market share it, beside the
+   full book's stream. Every other `levels` is as before.
+2. `Book.time` of those books is the `event_time` of the change itself, not of a 50 ms batch.
+   The first book's is that of the last ticker event of any kind, which can be later than the
+   last quote change.
 
-Upgrade: install this release in the same command as tribulnation-sdk 5.0.0, for example
-`pip install -U "tribulnation-sdk[grvt]"`; never upgrade the SDK alone. Releases before
-this one set no upper bound on tribulnation-sdk (0.6.0 requires `>=4.6.0`, 0.5.1 and
-earlier lower floors), so pip lets SDK 5.0.0 in next to them. 0.6.0's `place_order`
-sends the order and only then calls a helper 5.0.0 removed: the call raises
-`AttributeError` for an order that is live on the venue, and a retry places it twice.
-0.5.1 and earlier have no `confirm` parameter, so a call that passes it, as
-`place_orders` and the SDK's exchange and venue `place_order` always do, fails with
-`TypeError` before anything is sent. This release requires `<6`, so the next major SDK
-cannot slip in under it the same way.
+Known limit: GRVT's docs allow an empty string for a side without orders. It was not seen live
+(an empty side came as zeros, which is an empty list), but typed-grvt 0.2.1 rejects it, so the
+`levels=1` stream would then fail.
 
-Unchanged: the price-protected `MARKET` (0.6.0), `LIMIT`, `POST_ONLY`, the
-`time_in_force` setting, `set_leverage`, cancels, every read and the credential modes.
-
-Release qualification on 2026-12-21 passed the read suites (43 passed, 18 excluded) and
-market consistency (389 pass) with tribulnation-sdk 5.0.0 against pinned Catalogue
-`ae579e546653a998abe87996be09e12ad06f5cf3` (account `grvt`, `private` mode); only
-read-only suites ran, and no order was placed. The package's offline tests pass against
-SDK 5.0.0.
+With `overflow='fail'`, `levels=1` delivers more books than before. The default keeps only the
+newest one.

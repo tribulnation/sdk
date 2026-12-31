@@ -44,6 +44,9 @@ class Shared(Mixin):
   books: dict[str, Subscription[Book]] = field(
     default_factory=dict[str, Subscription[Book]]
   )
+  quotes: dict[str, Subscription[Book]] = field(
+    default_factory=dict[str, Subscription[Book]]
+  )
 
   async def symbols(self, *, refetch: bool = False) -> dict[str, InstrumentItem]:
     """Fetch discovery once, including a genuinely empty inventory."""

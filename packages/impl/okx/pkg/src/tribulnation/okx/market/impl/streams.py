@@ -11,7 +11,7 @@ from tribulnation.sdk.market import Book, Trade, detached_books
 
 from tribulnation.okx.core import wrap_exceptions
 from . import parse
-from .mixin import OkxMarketBase
+from .mixin import BookChannel, OkxMarketBase
 
 T = TypeVar('T')
 
@@ -48,6 +48,19 @@ async def merged_books(
       yield current.frozen()
 
 
+async def quotes(
+  messages: AsyncIterable[BooksMessage], size: Decimal
+) -> AsyncIterator[Book]:
+  """The book of one level after each message: none depends on the previous one.
+
+  Args:
+    size: Base units per unit of OKX's sizes.
+  """
+  async for message in messages:
+    for row in message['data']:
+      yield parse.book(bids=row['bids'], asks=row['asks'], time=row['ts'], size=size)
+
+
 async def fill_events(
   messages: AsyncIterable[OrdersMessage],
 ) -> AsyncIterator[OrderUpdate]:
@@ -70,22 +83,23 @@ async def translated(stream: AsyncIterable[T]) -> AsyncIterator[T]:
     yield item
 
 
-def books(market: OkxMarketBase) -> Subscription[Book]:
-  """The market's one subscription: the client refuses a second one."""
-  subscription = market.cache.books.get(market.market_id)
+def books(market: OkxMarketBase, channel: BookChannel) -> Subscription[Book]:
+  """The market's one subscription to a channel: the client refuses a second one."""
+  key = (market.market_id, channel)
+  subscription = market.cache.books.get(key)
   if subscription is None:
 
     @wrap_exceptions
     async def subscribe():
       """Open the channel, and maintain the book once for every reader."""
       stream = await market.client.streams.market.books(
-        'books', inst_id=market.market_id
+        channel, inst_id=market.market_id
       )
-      merged = merged_books(stream, market.instrument.size)
-      return translated(merged), stream.unsubscribe
+      read = quotes if channel == 'bbo-tbt' else merged_books
+      return translated(read(stream, market.instrument.size)), stream.unsubscribe
 
     subscription = Subscription[Book].of(subscribe)
-    market.cache.books[market.market_id] = subscription
+    market.cache.books[key] = subscription
   return subscription
 
 
@@ -112,7 +126,7 @@ async def depth_stream(
   overflow: OverflowPolicy,
 ) -> AsyncGenerator[AsyncIterable[Book]]:
   """Subscribe to the market's book, trimmed to `levels` for this reader."""
-  async with books(market).subscribe(
+  async with books(market, 'bbo-tbt' if levels == 1 else 'books').subscribe(
     queue_size=queue_size, overflow=overflow
   ) as stream:
     yield detached_books(stream, levels)

@@ -8,8 +8,8 @@ import pytest
 from typing_extensions import Any
 from typed_core import exceptions as typed
 from typed_okx import OKX
-from tribulnation.sdk.core import NetworkError, ValidationError
-from tribulnation.sdk.market import Book, Market, PerpMarket
+from tribulnation.sdk.core import NetworkError, ValidationError, skipped
+from tribulnation.sdk.market import Book, Market, PerpMarket, SpotMarket
 
 from .trading_fakes import Answers, Channel
 
@@ -41,6 +41,12 @@ def push(
 SNAPSHOT = push(
   5, -1, bids=[level(100, 3), level(99, 1)], asks=[level(101, 2)], first=True
 )
+
+
+def quote(price: int, *, asks: list[Any]) -> Any:
+  """A message of `bbo-tbt`: no action, and no previous sequence number."""
+  row: Any = {'bids': [level(price, 3)], 'asks': asks, 'ts': NOW, 'seqId': 7}
+  return {'arg': {'channel': 'bbo-tbt', 'instId': 'BTC-USDT-SWAP'}, 'data': [row]}
 
 
 async def read(market: Market, count: int, **kwargs: Any) -> list[Book]:
@@ -138,8 +144,74 @@ async def test_readers_share_one_subscription(
   client: OKX, monkeypatch: pytest.MonkeyPatch, swap: PerpMarket
 ):
   """The client refuses a second one; each reader has its own number of levels."""
-  channel = Channel([[SNAPSHOT]])
+  bids = [level(100, 3), level(99, 1), level(98, 1)]
+  channel = Channel([[push(5, -1, bids=bids, first=True)]])
   monkeypatch.setattr(client.streams.market, 'books', channel)
-  [whole], [top] = await asyncio.gather(read(swap, 1), read(swap, 1, levels=1))
-  assert (len(whole.bids), len(top.bids)) == (2, 1)
+  [whole], [top] = await asyncio.gather(read(swap, 1), read(swap, 1, levels=2))
+  assert (len(whole.bids), len(top.bids)) == (3, 2)
   assert len(channel.subscribed) == 1
+
+
+@pytest.mark.parametrize(
+  ('levels', 'channel'), [(1, 'bbo-tbt'), (2, 'books'), (None, 'books')]
+)
+async def test_one_level_reads_the_best_bid_and_ask(
+  client: OKX,
+  monkeypatch: pytest.MonkeyPatch,
+  spot: SpotMarket,
+  swap: PerpMarket,
+  xperp: PerpMarket,
+  levels: int | None,
+  channel: str,
+):
+  """Any other number reads the 400 levels. Contracts are in BTC."""
+  message = quote(100, asks=[level(101, 2)]) if levels == 1 else SNAPSHOT
+  books = Channel([[message], [message], [message]])
+  monkeypatch.setattr(client.streams.market, 'books', books)
+  for market, bid, ask in (
+    (spot, '3', '2'),
+    (swap, '0.03', '0.02'),
+    (xperp, '0.0003', '0.0002'),
+  ):
+    [book] = await read(market, 1, levels=levels)
+    assert (sides(book)[0][0], sides(book)[1]) == ((100, bid), [(101, ask)])
+    assert len(book.bids) == (1 if levels == 1 else 2)
+    assert book.time == NOW
+  assert books.subscribed == [
+    (channel, id) for id in ('BTC-USDC', 'BTC-USDT-SWAP', 'BTC-USD_UM_XPERP-310404')
+  ]
+
+
+async def test_a_best_bid_without_an_ask(
+  client: OKX, monkeypatch: pytest.MonkeyPatch, swap: PerpMarket
+):
+  """OKX sends an empty list for an empty side."""
+  monkeypatch.setattr(client.streams.market, 'books', Channel([[quote(100, asks=[])]]))
+  [book] = await read(swap, 1, levels=1)
+  assert sides(book) == ([(100, '0.03')], [])
+
+
+async def test_one_level_runs_beside_the_whole_book(
+  client: OKX, monkeypatch: pytest.MonkeyPatch, swap: PerpMarket
+):
+  """Two readers of one level share a subscription of its own, and get the newest."""
+  quotes = [quote(price, asks=[level(101, 2)]) for price in (97, 98, 99)]
+  channel = Channel([[SNAPSHOT], quotes])
+  monkeypatch.setattr(client.streams.market, 'books', channel)
+  async with (
+    asyncio.timeout(2),
+    swap.depth_stream() as deep,
+    swap.depth_stream(levels=1) as top,
+  ):
+    async with swap.depth_stream(levels=1) as again:
+      await asyncio.sleep(0.01)
+      for stream in (top, again):
+        assert (await anext(aiter(stream))).bids[0].price == 99
+        assert skipped(stream) == 2
+    assert channel.unsubscribed == 0
+    assert len((await anext(aiter(deep))).bids) == 2
+  assert channel.subscribed == [
+    ('books', 'BTC-USDT-SWAP'),
+    ('bbo-tbt', 'BTC-USDT-SWAP'),
+  ]
+  assert channel.unsubscribed == 2

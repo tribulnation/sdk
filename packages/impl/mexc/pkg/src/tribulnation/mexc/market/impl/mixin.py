@@ -44,6 +44,10 @@ class Shared(SDK):
   depth_subscriptions: dict[str, Subscription[Book]] = field(
     default_factory=dict[str, Subscription[Book]]
   )
+  ticker_subscriptions: dict[str, Subscription[Book]] = field(
+    default_factory=dict[str, Subscription[Book]]
+  )
+  """One shared best bid/offer upstream per symbol, for one-level streams."""
 
   _markets_lock: asyncio.Lock = field(
     default_factory=asyncio.Lock, init=False, repr=False
@@ -145,6 +149,21 @@ class Shared(SDK):
       self.depth_subscriptions[symbol] = Subscription.of(subscribe)
     return self.depth_subscriptions[symbol]
 
+  def ticker_subscription(self, symbol: str) -> Subscription[Book]:
+    """The symbol's shared `bookTicker` batch feed, the fastest best bid/offer."""
+    if symbol not in self.ticker_subscriptions:
+
+      @wrap_exceptions
+      async def subscribe():
+        # Local import avoids a circular import (depth.py imports MarketMixin).
+        from .depth import ticker_books
+
+        stream = await self.client.spot.streams.market.book_ticker_batch(symbol)
+        return ticker_books(stream), stream.unsubscribe
+
+      self.ticker_subscriptions[symbol] = Subscription.of(subscribe)
+    return self.ticker_subscriptions[symbol]
+
   def my_trades_sub(self) -> Subscription[PrivateDealsV3Api]:
     if self.my_trades_subscription is None:
 
@@ -235,6 +254,14 @@ class MarketMixin(ExchangeMixin):
     self, *, queue_size: int = 1, overflow: OverflowPolicy = 'latest'
   ):
     return self.shared.depth_subscription(self.instrument).subscribe(
+      queue_size=queue_size, overflow=overflow
+    )
+
+  def subscribe_ticker(
+    self, *, queue_size: int = 1, overflow: OverflowPolicy = 'latest'
+  ):
+    """Subscribe to this market's shared best bid/offer."""
+    return self.shared.ticker_subscription(self.instrument).subscribe(
       queue_size=queue_size, overflow=overflow
     )
 

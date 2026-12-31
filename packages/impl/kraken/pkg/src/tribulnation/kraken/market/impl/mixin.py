@@ -35,7 +35,7 @@ from typed_kraken.spot.account.balance_ex import ExtendedBalance
 from typed_kraken.spot.market_data.asset_pairs import AssetPair
 from typed_kraken.streams.private.executions import ExecutionTradeEvent
 
-from .depth import BookDepth, fold_books
+from .depth import BookFeed, best_books, fold_books
 from .futures_state import FuturesState
 from .pairs import Meta, PairInfo, join_pairs
 from .streaming import context
@@ -71,8 +71,8 @@ class Shared(Calls):
   0.33 to 1 point per second depending on the verification tier, and every market and
   collateral ID of the account reads the same `BalanceEx` answer.
   """
-  depth_subscriptions: dict[tuple[str, BookDepth], Subscription[Book]] = field(
-    default_factory=dict[tuple[str, BookDepth], Subscription[Book]]
+  depth_subscriptions: dict[tuple[str, BookFeed], Subscription[Book]] = field(
+    default_factory=dict[tuple[str, BookFeed], Subscription[Book]]
   )
   executions: Subscription[ExecutionTradeEvent] | None = None
   pairs_lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False, repr=False)
@@ -198,17 +198,20 @@ class Shared(Calls):
     """Drop the shared balances, after an order or cancel that may have changed them."""
     self.spot_reads.forget('balances')
 
-  def depth_subscription(self, symbol: str, depth: BookDepth) -> Subscription[Book]:
+  def depth_subscription(self, symbol: str, depth: BookFeed) -> Subscription[Book]:
     """The shared order-book subscription for one symbol and depth, created on
     first use."""
     if (symbol, depth) not in self.depth_subscriptions:
 
       @wrap_exceptions
       async def subscribe() -> Subscription.Context[Book]:
-        stream = await self.client.streams.market_data.book(
-          symbol=[symbol], depth=depth
-        )
-        return context(fold_books(stream, depth), stream.unsubscribe)
+        streams = self.client.streams.market_data
+        if depth == 'bbo':
+          ticker = await streams.ticker(symbol=[symbol], event_trigger='bbo')
+          return context(best_books(ticker), ticker.unsubscribe)
+        else:
+          stream = await streams.book(symbol=[symbol], depth=depth)
+          return context(fold_books(stream, depth), stream.unsubscribe)
 
       self.depth_subscriptions[(symbol, depth)] = Subscription(subscribe)
     return self.depth_subscriptions[(symbol, depth)]
@@ -348,12 +351,13 @@ class MarketMixin(ExchangeMixin):
 
   def subscribe_depth(
     self,
-    depth: BookDepth,
+    depth: BookFeed,
     *,
     queue_size: int = 1,
     overflow: OverflowPolicy = 'latest',
   ):
-    """Subscribe to this market's shared order-book stream at one of Kraken's depths."""
+    """Subscribe to this market's shared order-book stream at one of Kraken's depths, or
+    its best bid and offer."""
     return self.shared.depth_subscription(self.ws_symbol, depth).subscribe(
       queue_size=queue_size, overflow=overflow
     )

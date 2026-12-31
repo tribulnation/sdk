@@ -74,6 +74,9 @@ to unified and account. Gate does not say which permission those two need.
 - `depth` has at most 100 levels a side for a pair, because Gate serves deeper books up to a
   minute late, and 300 for a contract. `depth_stream` has 400 for both and changes every
   100 ms.
+- `depth_stream(levels=1)` reads `book_ticker` instead, which sends the best bid and ask when
+  they change. **It sends nothing on subscribe**, so the first book of a quiet market can take
+  minutes: read `depth(levels=1)` first if you need a quote at once.
 - The tickers of an exchange come from one request. Those of pairs have no sizes of the best
   bid and ask.
 - **The bid and ask of a ticker can be better than any price in the book**, on pairs and on
@@ -199,7 +202,7 @@ at the same time, so keep a batch within that.
 
 ## Streams
 
-- All readers of a market share one book.
+- All readers of a market share one book, and those of `levels=1` another.
 - `trades_stream` is one subscription per exchange, shared by its markets. `queue_size` counts
   the fills of all of them.
 - **Subscribe again on any SDK `Error`**, not only on `NetworkError`. A stream ends for all its

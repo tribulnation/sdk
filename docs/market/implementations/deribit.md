@@ -38,7 +38,7 @@ Canonical Catalogue market translations still need to be added.
 | --- | --- |
 | Discovery/tickers | All active supported markets or selected ticker IDs; native bid/ask/last and base volume |
 | REST depth | Up to 100 levels, default 20 (a larger `levels` serves 100); quantities in base units |
-| Depth stream | Shared public full snapshots, up to 20 levels, default 20 (a larger `levels` serves 20); bounded subscriber queues |
+| Depth stream | Shared public full snapshots, up to 20 levels, default 20 (a larger `levels` serves 20); `levels=1` reads the `quote` feed (best bid and offer), which is ahead of the 20-level one. Both send a book on subscribe, timed by its last change; bounded subscriber queues |
 | Candles | Native spot and linear perpetual trade prices; `1m`, `5m`, `15m`, `1h` |
 | Index/statistics | Native index/mark and optional base-unit open interest for linear perpetuals |
 

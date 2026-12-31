@@ -9,7 +9,10 @@ from tribulnation.sdk.core import NetworkError, OverflowPolicy
 from tribulnation.mexc.core.exc import wrap_exceptions
 from typed_mexc import MEXC
 from typed_mexc.spot.http.market.depth import OrderBook
-from typed_mexc.spot.streams.core.proto import PublicAggreDepthsV3Api
+from typed_mexc.spot.streams.core.proto import (
+  PublicAggreDepthsV3Api,
+  PublicBookTickerBatchV3Api,
+)
 
 from .mixin import MarketMixin
 
@@ -167,6 +170,26 @@ async def reconstruct_books(
       await collector
 
 
+def ticker_side(price: str, qty: str) -> list[Book.Entry]:
+  """One side of a `bookTicker` quote; empty when its price or quantity is missing or
+  zero."""
+  entry = Book.Entry(Decimal(price or 0), Decimal(qty or 0))
+  return [entry] if entry.price > 0 and entry.qty > 0 else []
+
+
+@wrap_exceptions
+async def ticker_books(
+  batches: AsyncIterable[PublicBookTickerBatchV3Api],
+) -> AsyncIterator[Book]:
+  """Every quote of the `bookTicker` batches as a one-level book; none carries a time."""
+  async for batch in batches:
+    for quote in batch.items:
+      yield Book(
+        bids=ticker_side(quote.bid_price, quote.bid_quantity),
+        asks=ticker_side(quote.ask_price, quote.ask_quantity),
+      )
+
+
 @asynccontextmanager
 @wrap_exceptions
 async def depth_stream(
@@ -176,7 +199,8 @@ async def depth_stream(
   queue_size: int = 1,
   overflow: OverflowPolicy = 'latest',
 ):
-  """Subscribe to the shared streaming book; `levels` trims each subscriber's copy
-  rather than sizing the shared book."""
-  async with self.subscribe_depth(queue_size=queue_size, overflow=overflow) as stream:
+  """Subscribe to a shared streaming book: MEXC's best bid/offer feed at `levels=1`, else
+  the full book, of which `levels` trims each subscriber's copy."""
+  subscribe = self.subscribe_ticker if levels == 1 else self.subscribe_depth
+  async with subscribe(queue_size=queue_size, overflow=overflow) as stream:
     yield detached_books(stream, levels)

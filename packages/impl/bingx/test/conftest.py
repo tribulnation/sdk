@@ -178,11 +178,14 @@ class Fake:
       set_leverage=AsyncMock(),
     )
     self.swap_books = Feed()
+    self.swap_quotes = Feed()
     swap = SimpleNamespace(
       market=self.swap_market,
       account=self.swap_account,
       trade=self.swap_trade,
-      streams=SimpleNamespace(public=SimpleNamespace(depth=self.swap_books)),
+      streams=SimpleNamespace(
+        public=SimpleNamespace(depth=self.swap_books, book_ticker=self.swap_quotes)
+      ),
     )
     wallet = SimpleNamespace(spot_balance=self.spot_balance)
     self.shared = Shared(

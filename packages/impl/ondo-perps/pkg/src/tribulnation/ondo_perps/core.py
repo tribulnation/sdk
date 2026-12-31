@@ -119,6 +119,10 @@ class Shared(SDK):
     default_factory=dict[str, Subscription[Book]]
   )
   """One shared upstream book per market."""
+  quotes: dict[str, Subscription[Book]] = field(
+    default_factory=dict[str, Subscription[Book]]
+  )
+  """One shared upstream best bid and offer per market."""
 
   @property
   def venue_id(self) -> VenueId:

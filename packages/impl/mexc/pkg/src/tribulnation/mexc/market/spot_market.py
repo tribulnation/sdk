@@ -63,6 +63,8 @@ class SpotMarket(MarketMixin, Market):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
+    """The full book, or at `levels=1` MEXC's best bid/offer feed, which sends nothing
+    until the best bid or ask changes. Neither carries a time."""
     return depth_stream(self, levels=levels, queue_size=queue_size, overflow=overflow)
 
   async def rules(self, *, refetch: bool = False) -> Rules:

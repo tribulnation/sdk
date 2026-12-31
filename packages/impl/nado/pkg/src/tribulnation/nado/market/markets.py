@@ -90,7 +90,10 @@ class OrderBookMarket(Public, Market):
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
     """A 100-level snapshot kept current by the `book_depth` diffs (about every 50 ms),
-    shared by every consumer of the market; at most 100 levels per side."""
+    shared by every consumer of the market; at most 100 levels per side.
+
+    `levels=1` reads the `best_bid_offer` feed instead, pushed on every change of the best
+    bid or offer. It sends nothing on subscribe, so the first book waits for a change."""
     return books.depth_stream(
       self.shared,
       self.product_id,

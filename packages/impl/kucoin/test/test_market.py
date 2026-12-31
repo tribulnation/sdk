@@ -308,9 +308,9 @@ async def test_funding_open_start_paging_and_inclusive_boundaries():
 
 async def test_stream_fans_out_once_and_unsubscribes_after_last_reader():
   """Two market objects share one upstream and receive independent Book objects."""
-  queue: asyncio.Queue[dict[str, list[tuple[Decimal, int]]]] = asyncio.Queue()
+  queue: asyncio.Queue[dict[str, object]] = asyncio.Queue()
 
-  async def iterate() -> AsyncIterator[dict[str, list[tuple[Decimal, int]]]]:
+  async def iterate() -> AsyncIterator[dict[str, object]]:
     """Keep the fake upstream open until subscribers leave."""
     while True:
       yield await queue.get()
@@ -331,8 +331,8 @@ async def test_stream_fans_out_once_and_unsubscribes_after_last_reader():
   a = LinearPerpMarket(shared=shared, symbol='XBTUSDTM', contract_multiplier=D('.001'))
   b = LinearPerpMarket(shared=shared, symbol='XBTUSDTM', contract_multiplier=D('.001'))
   async with a.depth_stream() as first:
-    async with b.depth_stream(levels=1) as second:
-      queue.put_nowait({'bids': [(D(99), 2)], 'asks': [(D(101), 3)]})
+    async with b.depth_stream(levels=2) as second:
+      queue.put_nowait({'bids': [(D(99), 2)], 'asks': [(D(101), 3)], 'timestamp': NOW})
       x, y = await asyncio.wait_for(
         asyncio.gather(anext(aiter(first)), anext(aiter(second))), 1
       )
@@ -345,9 +345,9 @@ async def test_stream_fans_out_once_and_unsubscribes_after_last_reader():
 
 async def test_stream_above_five_levels_serves_the_five_level_feed():
   """`levels` above the stream's five-level maximum serves the five-level snapshot."""
-  queue: asyncio.Queue[dict[str, list[tuple[Decimal, int]]]] = asyncio.Queue()
+  queue: asyncio.Queue[dict[str, object]] = asyncio.Queue()
 
-  async def iterate() -> AsyncIterator[dict[str, list[tuple[Decimal, int]]]]:
+  async def iterate() -> AsyncIterator[dict[str, object]]:
     """Keep the fake upstream open until the subscriber leaves."""
     while True:
       yield await queue.get()
@@ -373,6 +373,7 @@ async def test_stream_above_five_levels_serves_the_five_level_feed():
       {
         'bids': [(D(99 - i), 1) for i in range(5)],
         'asks': [(D(101 + i), 1) for i in range(5)],
+        'timestamp': NOW,
       }
     )
     book = await asyncio.wait_for(anext(aiter(books)), 1)

@@ -2,9 +2,13 @@
 
 from contextlib import asynccontextmanager
 from decimal import Decimal
-from typing_extensions import AsyncIterable, AsyncIterator, Literal
+from typing_extensions import AsyncIterator, Literal
+from typed_deribit.core import timestamp_millis
+from typed_deribit.streams.market_data.book_grouped import GroupedBookUpdate
+from typed_deribit.streams.market_data.quote import QuoteUpdate
 from tribulnation.sdk.core import OverflowPolicy, Subscription, exception_wrapper
-from tribulnation.sdk.market import Book
+from tribulnation.sdk.market import Book, detached_books
+from tribulnation.sdk.util import epoch_time
 from .common import Shared
 
 
@@ -19,6 +23,29 @@ def parse_book(
     ],
     asks=[Book.Entry(Decimal(str(p)), Decimal(str(q))) for p, q in sorted(asks)],
   )
+
+
+def parse_push(row: GroupedBookUpdate) -> Book:
+  """A twenty-level push, timed by its last change."""
+  book = parse_book(row['bids'], row['asks'])
+  if (time := row.get('timestamp')) is not None:
+    book.time = epoch_time(time, timestamp_millis)
+  return book
+
+
+def parse_quote(row: QuoteUpdate) -> Book:
+  """A `quote` push as a one-level book, timed by its last change.
+
+  An empty side has no price or amount: null or 0.
+  """
+  bid, bid_qty = row['best_bid_price'], row['best_bid_amount']
+  ask, ask_qty = row['best_ask_price'], row['best_ask_amount']
+  book = parse_book(
+    [(bid, bid_qty)] if bid and bid_qty else [],
+    [(ask, ask_qty)] if ask and ask_qty else [],
+  )
+  book.time = epoch_time(row['timestamp'], timestamp_millis)
+  return book
 
 
 def check_levels(levels: int | None, *, maximum: int) -> int:
@@ -44,27 +71,32 @@ async def depth(shared: Shared, symbol: str, *, levels: int | None = None) -> Bo
   return parse_book(row['bids'], row['asks']).limit(size)
 
 
-def subscription(shared: Shared, symbol: str) -> Subscription[Book]:
-  """Reuse one public twenty-level full-snapshot source per native instrument."""
-  if symbol not in shared.books:
+def subscription(shared: Shared, symbol: str, *, top: bool) -> Subscription[Book]:
+  """One public source per instrument and feed: `quote` for the `top`, else 20 levels."""
+  sources = shared.quotes if top else shared.books
+  if symbol not in sources:
 
     @exception_wrapper()
     async def connect() -> Subscription.Context[Book]:
       """Translate acquisition, iteration and unsubscribe errors at their boundaries."""
-      stream = await shared.client.streams.market_data.book_grouped(
-        symbol, group='none', depth='20', interval='100ms'
-      )
+      feeds = shared.client.streams.market_data
+      if top:
+        stream = await feeds.quote(symbol).map(parse_quote)
+      else:
+        stream = await feeds.book_grouped(
+          symbol, group='none', depth='20', interval='100ms'
+        ).map(parse_push)
 
       @exception_wrapper()
       async def updates() -> AsyncIterator[Book]:
         """Each notification replaces the full book, rather than applying deltas."""
-        async for row in stream:
-          yield parse_book(row['bids'], row['asks'])
+        async for book in stream:
+          yield book
 
       return Subscription.Context(updates(), exception_wrapper()(stream.unsubscribe))
 
-    shared.books[symbol] = Subscription(connect)
-  return shared.books[symbol]
+    sources[symbol] = Subscription(connect)
+  return sources[symbol]
 
 
 @asynccontextmanager
@@ -76,17 +108,11 @@ async def depth_stream(
   queue_size: int = 1,
   overflow: OverflowPolicy = 'latest',
 ):
-  """Fan out fresh, independently trimmed books with bounded subscriber queues."""
+  """Fan out fresh, independently trimmed books with bounded subscriber queues.
+
+  `levels=1` reads the `quote` feed, any other `levels` the twenty-level one.
+  """
   size = check_levels(levels, maximum=20)
-  source = subscription(shared, symbol)
-
-  async def trimmed(stream: AsyncIterable[Book]) -> AsyncIterator[Book]:
-    """Do not expose a mutable book shared with another subscriber."""
-    async for book in stream:
-      yield Book(
-        bids=[Book.Entry(e.price, e.qty) for e in book.bids[:size]],
-        asks=[Book.Entry(e.price, e.qty) for e in book.asks[:size]],
-      )
-
+  source = subscription(shared, symbol, top=size == 1)
   async with source.subscribe(queue_size=queue_size, overflow=overflow) as stream:
-    yield trimmed(stream)
+    yield detached_books(stream, size)

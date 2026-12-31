@@ -41,6 +41,7 @@ sandbox from `ONDO_PERPS_SANDBOX_API_KEY` and `ONDO_PERPS_SANDBOX_API_SECRET`.
 1. One exchange, `perp`. Market ids are Ondo Perps' names, such as `XAU-USD.P`. Perpetuals
    are quoted in USD and settle in USDC.
 2. Books hold at most 100 levels a side, and every stream message is a whole book.
+   `depth_stream(levels=1)` reads the faster top-of-book channel, timed by the last change.
 3. Tickers come in one request, without the sizes at the best prices.
 4. Candles in the six SDK intervals, with base volume; periods without trades are included.
 5. Funding is paid every hour, positive when longs pay.

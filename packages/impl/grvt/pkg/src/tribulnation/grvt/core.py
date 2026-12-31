@@ -95,6 +95,10 @@ class Shared(SDK):
     default_factory=dict[str, Subscription[Book]]
   )
   """One shared order book upstream per instrument."""
+  quotes: dict[str, Subscription[Book]] = field(
+    default_factory=dict[str, Subscription[Book]]
+  )
+  """One shared best bid/offer upstream per instrument, for one-level streams."""
   fills: dict[str, Subscription[Trade]] = field(
     default_factory=dict[str, Subscription[Trade]]
   )

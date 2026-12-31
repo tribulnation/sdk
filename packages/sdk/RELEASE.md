@@ -14,7 +14,9 @@ Changed:
 
 2. **`depth_stream(levels=1)` means the venue's fastest best bid/offer feed**, if it has a
    suitable one, unless `settings` choose a feed ([ADR 0099](../../dev-docs/adr/0099-one-level-streams-read-the-bbo-feed.md)).
-   Only the documentation changes here. Binance 0.12.0, Bybit 0.13.0, Aster 0.22.0, Hyperliquid
-   0.26.0 and Lighter 0.19.0 do it.
+   Only the documentation changes here. These versions do it: Aster 0.22.0, Binance 0.12.0,
+   BingX 0.3.0, Bybit 0.13.0, Deribit 0.9.0, Extended 0.9.0, Gate 0.3.0, GRVT 0.8.0,
+   Hyperliquid 0.26.0, Kraken 0.14.0, KuCoin 0.16.0, Lighter 0.19.0, MEXC 3.3.0, Nado 0.6.0,
+   OKX 0.3.0, Ondo Perps 0.2.0 and Pacifica 0.2.0.
 
-This release works with the venue packages you have; upgrade those five to get item 2.
+This release works with the venue packages you have; upgrade those above to get item 2.

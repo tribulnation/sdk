@@ -53,6 +53,10 @@ class Cache:
     default_factory=dict[str, Subscription[Book]]
   )
   """One upstream book per market, by full market ID."""
+  quotes: dict[str, Subscription[Book]] = field(
+    default_factory=dict[str, Subscription[Book]]
+  )
+  """One upstream best bid and ask per market, by full market ID."""
   fills: dict[str, Subscription[Fill]] = field(
     default_factory=dict[str, Subscription[Fill]]
   )

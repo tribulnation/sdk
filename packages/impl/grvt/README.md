@@ -41,8 +41,8 @@ trading = GrvtMarket.new(api_key='…', private_key='0x…', env='testnet')
 2. Public data: discovery, tickers and `perp_stats` (one `ticker` request per market,
    sent concurrently), rules (perpetuals with GRVT's published tier-1 rates; spot
    publishes none), REST depth and a shared
-   delta depth stream, candles in the six SDK intervals, index, next funding and
-   funding-rate history (4- or 8-hour settlements).
+   delta depth stream (the mini ticker's best bid/offer at `levels=1`), candles in the
+   six SDK intervals, index, next funding and funding-rate history (4- or 8-hour settlements).
 3. Account and trading, on the trading sub-account (`trading_account_id`, else the one
    the API key is scoped to): the account's fee tier, order queries, open orders, trade
    history (per market or exchange-wide) and fill streams, positions, the cross and

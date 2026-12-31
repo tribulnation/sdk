@@ -96,6 +96,11 @@ class Shared(Mixin):
   books: dict[tuple[str, str], Subscription[Book]] = field(
     default_factory=dict[tuple[str, str], Subscription[Book]]
   )
+  """One five-level upstream per exchange and symbol."""
+  quotes: dict[tuple[str, str], Subscription[Book]] = field(
+    default_factory=dict[tuple[str, str], Subscription[Book]]
+  )
+  """One best bid/offer upstream per exchange and symbol."""
   orders: dict[Feed, Subscription[OrderEvent]] = field(
     default_factory=dict[Feed, Subscription[OrderEvent]]
   )

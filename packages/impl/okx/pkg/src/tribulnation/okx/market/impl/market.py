@@ -79,9 +79,13 @@ class OkxTradingMarket(OkxMarketBase, Market):
   ) -> AsyncContextManager[AsyncIterable[Book]]:
     """Subscribe to the order book: 400 levels per side, changing every 100 ms.
 
-    Every reader of the market shares one subscription, trimmed to `levels` for each. It
-    ends for all of them with any SDK `Error`: a `NetworkError` when the connection drops
-    or a message is lost. Subscribing again starts from a new snapshot.
+    `levels=1` reads OKX's faster `bbo-tbt` instead, which sends the best bid and ask at
+    most every 10 ms, when they change, timed by the matching engine.
+
+    Every reader of the market and channel shares one subscription, trimmed to `levels`
+    for each. It ends for all of them with any SDK `Error`: a `NetworkError` when the
+    connection drops or a message of `books` is lost. Subscribing again starts from a new
+    snapshot.
     """
     check_levels(levels)
     return streams.depth_stream(

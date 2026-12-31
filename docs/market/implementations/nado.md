@@ -117,6 +117,10 @@ order immediate-or-cancel (or fill-or-kill); a `POST_ONLY` order with it raises
 - REST `depth` returns at most 100 levels per side. Depth streams apply the `book_depth`
   diffs to a 100-level snapshot, shared per market, and fail on a lost diff; they keep
   at most 100 levels per side.
+- `depth_stream(levels=1)` reads the `best_bid_offer` feed instead, pushed on every change of
+  the best bid or offer, where the diffs are batched about every 50 ms. It sends nothing on
+  subscribe: on a quiet market the first book can take minutes, where the deeper stream starts
+  with a snapshot. `Book.time` is when the best bid or offer changed.
 - `tickers` carry the last price and 24h volumes, which the venue sends as JSON floats,
   and the best bid and ask without sizes.
 - Funding settles hourly. Nado quotes funding as a 24-hour rate; `next_funding`,
