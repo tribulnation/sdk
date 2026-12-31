@@ -135,8 +135,8 @@ async def test_public_resolvers_raise_value_error_for_unknown_market(
   assert (await venue.market('perp:ETC-USD')).id == 'dydx:perp:ETC-USD'
 
 
-async def test_available_notional_defaults_to_free_collateral_times_leverage():
-  """The SDK default: the subaccount's free collateral times the leverage."""
+async def test_available_notional_is_free_collateral_times_leverage():
+  """The subaccount's free collateral times the leverage."""
   m, data = market(perpetual(), perpetual())
   assert await m.available_notional() == Decimal(1200)
   data.get_subaccount.assert_awaited_with(address=ADDRESS, subaccount=0)
@@ -172,6 +172,13 @@ async def test_free_collateral_counts_current_open_interest():
   c = await m.perp_collateral()
   assert c.initial_margin == Decimal(120)  # 30 at the base IMF, and 200 * 0.45
   assert c.free_collateral == Decimal(30)
+
+
+async def test_available_notional_follows_open_interest():
+  """The leverage it multiplies by is not the one of the cached market list."""
+  m, _ = market(perpetual(), perpetual(openInterest=Decimal(750)))
+  assert await m.leverage() == 10
+  assert await m.available_notional() == Decimal(120) * (Decimal(1) / Decimal('0.55'))
 
 
 async def test_free_collateral_is_zero_below_the_initial_margin():

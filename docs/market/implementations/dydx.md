@@ -270,8 +270,8 @@ guarantee ordering. `volume` is `baseTokenVolume`, `quote_volume` is
   own setting for the market (`set_leverage`), read from the chain on every call. The open
   interest and oracle price come from the cached market list shared with `rules()`;
   `refetch=True` reloads it.
-- **`available_notional`** is the SDK default: the addressed subaccount's
-  `perp_collateral().free_collateral` × `leverage()`.
+- **`available_notional`** is the addressed subaccount's
+  `perp_collateral().free_collateral` × `leverage()`, both at the current open interest.
 - **`remaining_position_limit`** reads no limits and returns `None` both ways (the SDK default, ADR 0062): dYdX's `openInterestLowerCap`/`UpperCap`
   scale margin requirements rather than cap positions.
 - **`collateral_id`** is the addressed subaccount's pool: `<account>:perp` for the parent,
