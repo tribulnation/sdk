@@ -65,6 +65,7 @@ class MarginMarket(MarketMixin, _MarginMarket):
   """
 
   CANDLE_INTERVALS = CANDLE_INTERVALS
+  ESTIMATE_FEEDS = ({'levels': 1}, {'levels': 50}, {})
 
   @property
   def product(self) -> Literal['MARGIN']:

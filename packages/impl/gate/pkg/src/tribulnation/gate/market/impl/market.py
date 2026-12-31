@@ -37,7 +37,7 @@ from tribulnation.sdk.market import (
 from tribulnation.sdk.util import inactive_fill, wait_final
 
 from . import history, trading
-from .mixin import VenueMixin
+from .mixin import BookLevel, VenueMixin
 from .orders import random_client_order_id
 from .parse import Fill
 from .streams import once, shared
@@ -65,6 +65,7 @@ class GateTradingMarket(VenueMixin, Market):
   """One market of either exchange."""
 
   CANDLE_INTERVALS = frozenset({'1m', '5m', '15m', '1h', '4h', '1d'})
+  ESTIMATE_FEEDS = ({'levels': 1}, {'levels': 50}, {})
   CANDLES_PAGE: ClassVar[int]
   """How many candles to ask for per request: one less than Gate sends."""
 
@@ -80,9 +81,10 @@ class GateTradingMarket(VenueMixin, Market):
 
   @abstractmethod
   async def open_book(
-    self,
+    self, level: BookLevel
   ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
-    """Open the market's channel of books: the stream, and what closes it."""
+    """Open the market's channel of books of `level` levels: the stream, and what closes
+    it."""
 
   @abstractmethod
   async def open_quotes(
@@ -105,14 +107,15 @@ class GateTradingMarket(VenueMixin, Market):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncGenerator[AsyncIterable[Book]]:
-    """Subscribe to the order book: 400 levels per side, changing every 100 ms.
+    """Subscribe to the order book: 400 levels per side, changing every 100 ms, or 50
+    changing every 20 ms when `levels` is 2 to 50.
 
     `levels=1` reads Gate's faster channel of the best bid and ask instead. It sends
     nothing until they change, so the first book of a quiet market can take minutes.
 
     Every reader of the market and channel shares one subscription, trimmed to `levels`
     for each. It ends for all of them with any SDK `Error`: a `NetworkError` when the
-    connection drops or a message of the 400 levels is lost. Subscribing again to those
+    connection drops or a message of the 50 or 400 levels is lost. Subscribing again to those
     starts from a whole book.
     """
     check_levels(levels)
@@ -121,8 +124,10 @@ class GateTradingMarket(VenueMixin, Market):
         self.id, shared(self.open_quotes, f'the best bid and ask of {self.id}')
       )
     else:
+      level: BookLevel = 50 if levels is not None and levels <= 50 else 400
       subscription = self.cache.books.setdefault(
-        self.id, shared(self.open_book, f'the book of {self.id}')
+        (self.id, level),
+        shared(lambda: self.open_book(level), f'the {level} levels of {self.id}'),
       )
     async with subscription.subscribe(
       queue_size=queue_size, overflow=overflow

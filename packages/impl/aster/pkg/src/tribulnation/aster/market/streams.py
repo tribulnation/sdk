@@ -70,23 +70,20 @@ def depth_tier(levels: int | None) -> DepthTier:
   return next(tier for tier in DEPTH_TIERS if tier >= wanted)
 
 
-def book_feed(
-  scope: Scope, source: DepthSource, levels: int | None
-) -> tuple[DepthSource, int]:
+def book_feed(source: DepthSource, levels: int | None) -> tuple[DepthSource, int]:
   """The native feed serving `levels` from `source`, as `(source, levels per side)`.
 
   `'depth'` subscribes to the smallest partial-depth tier holding `levels`; `'fast'`
-  and `'bbo'` have one size. Spot `'depth'` at 5 levels is the `'fast'` feed itself
+  and `'bbo'` have one size. `'depth'` at 5 levels is the `'fast'` feed itself
   (`@depth5@100ms`), so it is named that way and shares its subscription.
 
   Args:
-    scope: The exchange.
     source: The selected depth source.
     levels: The requested levels per side, or `None` for the source's deepest.
   """
   if source == 'depth':
     tier = depth_tier(levels)
-    return ('fast', tier) if scope == 'spot' and tier == 5 else ('depth', tier)
+    return ('fast', tier) if tier == 5 else ('depth', tier)
   else:
     return source, SOURCE_LEVELS[source]
 
@@ -197,17 +194,14 @@ def depth_feed(
     streams = shared.client.futures.streams
     if source == 'bbo':
       return streams.book_ticker(name, keep_latest=keep_latest).map(parse_bbo)
-    if source == 'fast':
-      return streams.partial_depth_speed(
-        name, levels=5, speed='100ms', keep_latest=keep_latest
-      ).map(parse_book)
-    return streams.partial_depth(name, levels=tier, keep_latest=keep_latest).map(
-      parse_book
-    )
+    levels: DepthTier = 5 if source == 'fast' else tier
+    return streams.partial_depth_speed(
+      name, levels=levels, speed='100ms', keep_latest=keep_latest
+    ).map(parse_book)
   spot = shared.client.spot.streams
   if source == 'bbo':
     return spot.book_ticker(name, keep_latest=keep_latest).map(parse_bbo)
-  levels: DepthTier = 5 if source == 'fast' else tier
+  levels = 5 if source == 'fast' else tier
   return spot.partial_depth(
     name, levels=levels, speed='100ms', keep_latest=keep_latest
   ).map(parse_book)

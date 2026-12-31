@@ -12,7 +12,7 @@ spot-side Wallet/Earn/Report package and Terminal's collection/serving rollout.
 | Tickers | Spot and linear perpetuals; explicit selection or all discovered markets | `spot.all_tickers`, `futures.all_tickers`; futures metadata supplies base 24h volume |
 | Rules | Public constraints; unknown standard fees | Symbol metadata; no account fee reads |
 | Depth | REST 1–100 levels, default 20 | Public partial books, 20/100 native levels |
-| Depth stream | 1–5 levels, default 5 | Public five-level snapshots, shared upstream and bounded SDK subscriber queues |
+| Depth stream | 1–50 levels, default 50 | Public 50-level snapshots, shared upstream and bounded SDK subscriber queues |
 | Candles | Trade-price OHLCV; six SDK intervals | Classic spot/futures klines, explicit time windows |
 | Index | Linear perpetuals | Published contract `indexPrice` |
 | Next funding | Linear perpetuals | Dedicated `current_funding_rate`: `value`, `fundingTime`, `granularity` |

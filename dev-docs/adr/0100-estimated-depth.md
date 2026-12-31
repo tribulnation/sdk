@@ -2,7 +2,8 @@
 
 [ADR index](README.md) · [Developer documentation](../README.md)
 
-1. Status: proposed; implemented for every venue that streams observed depth
+1. Status: proposed; extended by [0101](0101-levels-choose-the-depth-feed.md) (more feeds);
+   implemented for every venue that streams observed depth
    and in the gateway, not release-verified
 2. Date: 2026-12-30
 
@@ -53,7 +54,7 @@ enough cases, 3 to 5 per venue. It is one short sample.
    order after the level was moved.
 6. **Order.** A message older than the last one of its feed is ignored. Feeds are ordered by
    exchange time, never by arrival: Binance's `bookTicker` can arrive seconds late while its
-   depth feed is on time. If any feed sends no time, all are ordered by local arrival, since
+   depth feed is on time. If any feed's books have no time (Binance spot, MEXC), all are ordered by local arrival, since
    the two clocks do not compare.
 7. **Age per size.** Each level has the time of its message, and a quote the oldest among the
    levels it uses. So slow, deep feeds can be included without making small sizes look old.
@@ -91,12 +92,15 @@ enough cases, 3 to 5 per venue. It is one short sample.
    | KuCoin | 100%, 0.54 | 53%, 0.27 | 43%, 0.06 | 35%, 0.01 | 0% |
    | Gate | 100%, 0.61 | 100%, 0.96 | 100%, 1.94 | 100%, 1.31 | 100%, 0.63 |
 
-   What is missing is beyond the feeds: Binance serves 20 levels and KuCoin 5. On Binance, two
+   [ADR 0101](0101-levels-choose-the-depth-feed.md) has newer rows for Bybit, KuCoin and Gate,
+   with the feeds they read since.
+
+   What is missing is beyond the feeds: Binance serves 20 levels and KuCoin served 5. On Binance, two
    quiet contracts also pushed nothing for a while. One of Bybit's markets moved over 100 basis
    points in 5 s.
 2. Where every feed pushes only on change, a quiet healthy market shows a growing age, and
    nothing tells it from a stalled feed. Longest age in one minute on each venue's quietest
-   markets: 73 s on Lighter, 59 s on Bybit, 44 s on Aster spot, 28 s on Binance spot and 16 s
+   markets: 73 s on Lighter, 44 s on Aster spot, 28 s on Binance spot and 16 s
    on USD-M; 1.4 s on Aster perpetuals, whose books repeat. The age is reported as it is, and
    a reader sets its limit per venue. Hiding it behind the time of the last connection check
    would also hide a stalled feed.

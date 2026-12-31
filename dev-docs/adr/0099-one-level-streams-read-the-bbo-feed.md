@@ -3,6 +3,7 @@
 [ADR index](README.md) · [Developer documentation](../README.md)
 
 1. Status: proposed; amends [0071](0071-depth-levels-upper-bound.md) (`levels` only trims);
+   amended by [0101](0101-levels-choose-the-depth-feed.md);
    implemented for the venues in the table of
    [Streaming](../../docs/market/streaming.md#the-best-bid-and-offer-only), not release-verified
 2. Date: 2026-12-30
@@ -19,7 +20,8 @@ only the top of the book matters, got the slower feed trimmed to one level.
 1. With `levels=1` and no `depth_source` in `settings`, `depth_stream` reads the venue's
    fastest suitable best bid/offer feed.
 2. An explicit `depth_source` always wins, also when it names the usual default.
-3. `levels=None`, 0 and 2 or more read the feed they read before. REST `depth` is unchanged.
+3. `levels=None`, 0 and 2 or more read the feed they read before ([ADR 0101](0101-levels-choose-the-depth-feed.md)
+   changes 2 or more on some venues). REST `depth` is unchanged.
 4. A feed is suitable when it gives price and size on both sides, in the book's units, for
    that market type, and is not slower, more often crossed or staler than the depth feed.
    Without one, the venue trims its depth feed, with no error and no warning.
@@ -58,8 +60,6 @@ Measured on public data on 2026-12-30.
 | MEXC futures | no `depth_stream`; the ticker has prices without sizes |
 | Phoenix | no such channel |
 | RISEx | no such channel; depth already pushes every change |
-
-Bitget has a suitable feed, `books1`, not read yet.
 
 ## Consequences
 

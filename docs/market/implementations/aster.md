@@ -68,7 +68,7 @@ perpetuals alike:
 
 | `depth_source` | Feed | Levels per side | Cadence |
 | --- | --- | --- | --- |
-| `'depth'` (default, except at `levels=1`) | `<symbol>@depth20` (perp), `<symbol>@depth20@100ms` (spot) | 20 | at most every 250 ms (perp), 100 ms (spot) |
+| `'depth'` (default, except at `levels=1`) | `<symbol>@depth20@100ms` | 20 | at most every 100 ms |
 | `'fast'` | `<symbol>@depth5@100ms` | 5 | at most every 100 ms |
 | `'bbo'` (default at `levels=1`) | `<symbol>@bookTicker` | 1 (best bid/ask with sizes) | on every change |
 
@@ -80,8 +80,7 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
 
 - These are different feeds and won't agree tick-for-tick: `'bbo'` pushes on every
   change of the best level, while partial depth is sampled at its cadence. `'fast'`
-  is faster than `'depth'` on perpetuals only; on spot both push every 100 ms and
-  `'fast'` is just shallower.
+  is as often as `'depth'`, only shallower.
 - `Book.time` is the event time `E` (else `T`) on partial depth, and the transaction
   time `T` of the change (else `E`) on `'bbo'`. Spot `bookTicker` pushes may omit both,
   leaving `time` `None`. Feeds skip pushes while

@@ -1,4 +1,4 @@
-"""Public depth snapshots and shared WebSocket books of five levels or the best one."""
+"""Public depth snapshots and shared WebSocket books of 50 levels or the best one."""
 
 from contextlib import asynccontextmanager
 from decimal import Decimal
@@ -63,7 +63,7 @@ async def depth(
 def subscription(
   shared: Shared, exchange: str, symbol: str, multiplier: Decimal
 ) -> Subscription[Book]:
-  """Reuse one five-level upstream per exchange and symbol."""
+  """Reuse one 50-level upstream per exchange and symbol."""
   key = (exchange, symbol)
   if key not in shared.books:
 
@@ -71,11 +71,13 @@ def subscription(
     async def connect() -> Subscription.Context[Book]:
       """Translate stream acquisition, iteration and unsubscribe failures."""
       if exchange == 'spot':
-        stream = await shared.client.streams.spot_margin_public.orderbook_level5(symbol)
+        stream = await shared.client.streams.spot_margin_public.orderbook_level50(
+          symbol
+        )
 
         @exception_wrapper()
         async def spot_books() -> AsyncIterator[Book]:
-          """Each push replaces the complete five-level snapshot."""
+          """Each push replaces the complete 50-level snapshot."""
           async for row in stream:
             yield Book(
               bids=[Book.Entry(p, q) for p, q in row['bids']],
@@ -86,7 +88,7 @@ def subscription(
         return Subscription.Context(
           spot_books(), exception_wrapper()(stream.unsubscribe)
         )
-      stream_perp = await shared.client.streams.futures_public.orderbook_level5(symbol)
+      stream_perp = await shared.client.streams.futures_public.orderbook_level50(symbol)
 
       @exception_wrapper()
       async def perp_books() -> AsyncIterator[Book]:
@@ -168,9 +170,9 @@ async def depth_stream(
 ):
   """Fan out a snapshot feed with the SDK's bounded per-subscriber queues.
 
-  `levels=1` reads the best bid/offer feed, any other `levels` the five-level one.
+  `levels=1` reads the best bid/offer feed, any other `levels` the 50-level one.
   """
-  levels = capped_levels(levels, maximum=5)
+  levels = capped_levels(levels, maximum=50)
   open_feed = quote_subscription if levels == 1 else subscription
   source = open_feed(shared, exchange, symbol, multiplier)
 

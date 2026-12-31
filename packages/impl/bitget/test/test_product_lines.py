@@ -120,7 +120,7 @@ async def test_public_requests_address_the_product(
   exchange = await venue.perp_exchange(exchange_id)
   market = await exchange.market('SAME')
   api = venue.client.classic.mix.market
-  book = AsyncMock(return_value={'b': [(99, 1)], 'a': [(101, 2)]})
+  book = AsyncMock(return_value={'b': [(99, 1)], 'a': [(101, 2)], 'ts': '0'})
   prices = AsyncMock(return_value=[{'indexPrice': Decimal(100)}])
   now = datetime.now(timezone.utc)
   funding = AsyncMock(

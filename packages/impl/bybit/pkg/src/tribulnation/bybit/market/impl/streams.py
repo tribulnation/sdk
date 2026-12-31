@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from tribulnation.sdk.core import OverflowPolicy
 from tribulnation.sdk.market import Book, Trade, detached_books
 
-from .mixin import DEFAULT_DEPTH, MarketMixin
+from .mixin import MarketMixin
 from .parse import parse_execution
 
 
@@ -20,12 +20,18 @@ async def depth_stream(
 ) -> AsyncGenerator[AsyncIterable[Book]]:
   """Subscribe to this market's order book.
 
-  `levels=1` reads Bybit's faster 1-level feed; any other `levels` trims the
-  subscriber's copy of the 50-level one. Consumers of one symbol and feed share a
-  single upstream subscription.
+  `levels=1` reads Bybit's faster 1-level feed, and more than 50 the slower 200-level one;
+  any other `levels` trims the subscriber's copy of the 50-level one. Consumers of one
+  symbol and feed share a single upstream subscription.
   """
+  if levels == 1:
+    depth = 1
+  elif levels is not None and levels > 50:
+    depth = 200
+  else:
+    depth = 50
   async with self.subscribe_depth(
-    depth=1 if levels == 1 else DEFAULT_DEPTH, queue_size=queue_size, overflow=overflow
+    depth=depth, queue_size=queue_size, overflow=overflow
   ) as stream:
     yield detached_books(stream, levels)
 

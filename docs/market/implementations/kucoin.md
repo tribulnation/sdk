@@ -80,7 +80,7 @@ that adds `hosts`, over a typed-kucoin release with host overrides.
 
 ## Depth streams
 
-- `depth_stream` serves up to 5 levels, sent every 100 ms. `levels=1` reads KuCoin's faster
+- `depth_stream` serves up to 50 levels, sent every 100 ms. `levels=1` reads KuCoin's faster
   feed of the best bid and offer instead: `level1` on spot, at most every 10 ms, and
   `tickerV2` on perpetuals, in real time. Each is one subscription, shared by its readers.
 - **The feeds of `levels=1` send nothing on subscribe**, so the first book of a quiet market

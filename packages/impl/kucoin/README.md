@@ -63,7 +63,7 @@ async with KucoinMarket.new(public=True) as venue:
   `kucoin:spot:BTC-USDT` and `kucoin:perp:XBTUSDTM`. Native symbols are not renamed.
 - Perpetual support covers open linear contracts. Inverse and dated contracts are
   excluded. Quantities use base units, converted from contract lots where necessary.
-- REST depth accepts 1–100 levels (default 20); streams accept 1–5 (default 5).
+- REST depth accepts 1–100 levels (default 20); streams accept 1–50 (default 50).
   `levels=1` streams read the faster best bid/offer feeds (`level1`, `tickerV2`), which
   send nothing until the quote changes.
   Streams share an upstream per feed and honor SDK queue/overflow settings.

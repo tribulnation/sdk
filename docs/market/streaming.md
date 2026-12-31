@@ -115,6 +115,7 @@ venue's depth feed:
 | Binance spot and USD-M | `bookTicker` |
 | Bybit spot and linear | `orderbook.1` |
 | Aster | `bookTicker`, its `'bbo'` source |
+| Bitget | `books1` |
 | Hyperliquid | `bbo`, its `'bbo'` source |
 | Lighter | `ticker`, its `'bbo'` source |
 | BingX perpetuals, except `BTC-USDT` and `ETH-USDT` | `bookTicker` |
@@ -141,7 +142,16 @@ hundreds of messages a second, and over a long round trip (300 ms and more) BTCU
 arrived 5 to 15 seconds late, getting later with time. Compare `Book.time` with your clock, and
 read `levels=2` if it lags: that is partial depth, ten messages a second.
 
-Any other `levels` trims the depth feed. It is an upper bound: a venue serves at most
+On some venues more `levels` read a deeper, slower feed. `levels=None` is the depth feed they
+always had:
+
+| Venue | 2 to 50 | above 50 | `None` |
+| --- | --- | --- | --- |
+| Bitget | 50 levels, every 20 ms | up to 1000, every 50 ms | 200 of those 1000 |
+| Bybit | 50 levels, every 20 ms | 200, every 100 ms | 50 |
+| Gate | 50 levels, every 20 ms | 400, every 100 ms | 400 |
+
+Elsewhere any other `levels` trims the depth feed. It is an upper bound: a venue serves at most
 `levels` per side, and fewer when it publishes fewer, so a `levels` above a venue's maximum
 is served at that maximum rather than refused.
 
@@ -182,7 +192,7 @@ levels the best price has mostly passed. It takes no parameters: the venue decla
 | Venue | Feeds combined |
 | --- | --- |
 | Hyperliquid | best bid and ask, 5 levels, 20 levels |
-| Aster | best bid and ask, 5 levels, 20 levels |
+| Bitget, Bybit, Gate | best bid and ask, 50 levels, and the deeper feed at up to 100 levels |
 | edgeX | one feed: its smaller book repeats the same updates |
 | gTrade, GMX, Extended's RFQ markets | none: `NotImplementedError`, since their depth is indicative and an estimate would look executable |
 | MEXC perpetuals | none: they have no `depth_stream` |
@@ -196,7 +206,7 @@ Where `levels=1` only trims the depth feed, the second feed adds nothing and cos
   since the 20 levels come every 8 to 18 s. Each level has its own time too (`as_of`).
 - **A high `age` does not always mean stale data.** Most feeds push only on change, so a quiet
   market and a stalled feed look the same, and `age` has no upper limit: on the quietest markets
-  it reached 73 s on Lighter and 59 s on Bybit in one minute. Hyperliquid's 5 levels and Aster
+  it reached 73 s on Lighter in one minute. Hyperliquid's 5 levels and Aster
   perpetuals' books repeat unchanged, so there it stays low. Choose your limit per venue.
 - **`observed_price` is what the venue sent.** `price` differs from it on a moved level. Use it to
   recognise your own order among the levels.
@@ -208,7 +218,7 @@ Where `levels=1` only trims the depth feed, the second feed adds nothing and cos
 - **Where the venue sends times, a late message never replaces a newer one**: Binance USD-M's
   `bookTicker` can fall seconds behind, and the newer book then gives the prices and the age.
 - **Books without an exchange time** (`Book.time` is `None`) are dated by their arrival, so
-  `age` leaves out the network delay: Bybit, Binance spot, dYdX, MEXC and Bitget, among others.
+  `age` leaves out the network delay: Binance spot, dYdX and MEXC, among others.
   If one of several feeds sends none, all are ordered by arrival, and a feed that lags can
   replace a newer one.
 - **Quantities can be late**: a level may still include an order just cancelled or filled,

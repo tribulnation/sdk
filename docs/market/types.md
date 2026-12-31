@@ -83,7 +83,7 @@ raises, rather than quietly placing a different order.
   transaction time `T`) on REST and WS, and `T` first on its `'bbo'` feed; Binance USD-M
   the transaction time `T` on WS (REST `depth` and spot are `None`); Lighter the WS `last_updated_at` (REST `depth`
   is `None`); Bybit the snapshot time `ts` on REST and, at `levels=1`, on WS, and the matching time
-  `cts` at any other `levels` on WS; GRVT the `event_time` on REST and WS; Nado the `timestamp` of a REST
+  `cts` at any other `levels` on WS; Bitget the `ts` of the matching engine on WS and of the snapshot on REST; GRVT the `event_time` on REST and WS; Nado the `timestamp` of a REST
   snapshot and the latest diff's `max_timestamp` on WS; Extended the WS frame `ts` (REST
   `depth` is `None`); OKX the `ts` of the snapshot or message on REST and WS; BingX
   the time of the snapshot or message on REST and WS, and the matching time `T` on the

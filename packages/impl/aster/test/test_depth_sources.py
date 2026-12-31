@@ -27,7 +27,7 @@ TIME = datetime(2026, 10, 7, 10, 56, 34, 322000, tzinfo=timezone.utc)
 EVENT = TIME + timedelta(milliseconds=5)
 """The event time `E`."""
 CHANNELS: dict[tuple[Scope, DepthSource], str] = {
-  ('perp', 'depth'): 'btcusdt@depth20',
+  ('perp', 'depth'): 'btcusdt@depth20@100ms',
   ('perp', 'fast'): 'btcusdt@depth5@100ms',
   ('perp', 'bbo'): 'btcusdt@bookTicker',
   ('spot', 'depth'): 'btcusdt@depth20@100ms',
@@ -207,10 +207,10 @@ async def test_source_channel(
   [
     ('perp', 1, {}, 'btcusdt@bookTicker'),
     ('spot', 1, {}, 'btcusdt@bookTicker'),
-    ('perp', None, {}, 'btcusdt@depth20'),
-    ('perp', 2, {}, 'btcusdt@depth5'),
+    ('perp', None, {}, 'btcusdt@depth20@100ms'),
+    ('perp', 2, {}, 'btcusdt@depth5@100ms'),
     ('spot', 2, {}, 'btcusdt@depth5@100ms'),
-    ('perp', 1, settings('depth'), 'btcusdt@depth5'),
+    ('perp', 1, settings('depth'), 'btcusdt@depth5@100ms'),
     ('perp', 1, settings('fast'), 'btcusdt@depth5@100ms'),
   ],
 )
@@ -235,13 +235,13 @@ async def test_one_level_reads_the_bbo_unless_a_source_is_set(
 @pytest.mark.parametrize(
   ('scope', 'source', 'levels', 'channel', 'kept'),
   [
-    ('perp', 'depth', 50, 'btcusdt@depth20', 20),
+    ('perp', 'depth', 50, 'btcusdt@depth20@100ms', 20),
     ('spot', 'depth', 50, 'btcusdt@depth20@100ms', 20),
-    ('perp', 'depth', 7, 'btcusdt@depth10', 7),
+    ('perp', 'depth', 7, 'btcusdt@depth10@100ms', 7),
     ('spot', 'depth', 7, 'btcusdt@depth10@100ms', 7),
-    ('perp', 'depth', 3, 'btcusdt@depth5', 3),
+    ('perp', 'depth', 3, 'btcusdt@depth5@100ms', 3),
     ('spot', 'depth', 3, 'btcusdt@depth5@100ms', 3),
-    ('perp', 'depth', 20, 'btcusdt@depth20', 20),
+    ('perp', 'depth', 20, 'btcusdt@depth20@100ms', 20),
     ('perp', 'fast', 50, 'btcusdt@depth5@100ms', 5),
     ('spot', 'bbo', 50, 'btcusdt@bookTicker', 1),
   ],
@@ -266,12 +266,15 @@ async def test_levels_is_an_upper_bound(
   assert len(book.bids) == len(book.asks) == kept
 
 
-async def test_spot_shallow_depth_shares_the_fast_feed(monkeypatch: pytest.MonkeyPatch):
-  """Spot `'depth'` at 5 levels or fewer is the `'fast'` feed, so they share it."""
+@pytest.mark.parametrize('scope', ['spot', 'perp'])
+async def test_shallow_depth_shares_the_fast_feed(
+  scope: Scope, monkeypatch: pytest.MonkeyPatch
+):
+  """`'depth'` at 5 levels or fewer is the `'fast'` feed, so they share it."""
   feeds = Feeds()
   feeds.install(monkeypatch)
   async with AsterMarket.new(public=True, mainnet=False) as venue:
-    m = market(venue, 'spot')
+    m = market(venue, scope)
     async with (
       m.depth_stream(levels=3) as shallow,
       m.depth_stream(settings=settings('fast')) as fast,
@@ -410,13 +413,13 @@ async def test_skipped_reports_upstream_skips(
 
 
 @pytest.mark.parametrize('scope', ['spot', 'perp'])
-async def test_an_estimate_reads_every_source(
+async def test_an_estimate_reads_the_bbo_and_the_depth(
   scope: Scope, monkeypatch: pytest.MonkeyPatch
 ):
-  """`estimated_depth_stream` combines the three feeds, shallowest first."""
+  """`'fast'` is as often as `'depth'` and shallower, so it adds nothing."""
   feeds = Feeds()
   feeds.install(monkeypatch)
   async with AsterMarket.new(public=True, mainnet=False) as venue:
     async with market(venue, scope).estimated_depth_stream() as depths:
       await anext(aiter(depths))
-  assert feeds.subscribed == [CHANNELS[scope, s] for s in ('bbo', 'fast', 'depth')]
+  assert feeds.subscribed == [CHANNELS[scope, s] for s in ('bbo', 'depth')]

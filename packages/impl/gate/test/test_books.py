@@ -162,17 +162,17 @@ async def test_a_broken_stream_ends_and_can_start_again(
 async def test_readers_share_one_subscription(
   client: Gate, monkeypatch: pytest.MonkeyPatch, spot: SpotMarket, perp: PerpMarket
 ):
-  """One per market, and each reader has its own number of levels. The pair and the
-  contract of the same name do not share."""
+  """One per market and channel, and each reader has its own number of levels. The pair
+  and the contract of the same name do not share."""
   deep = snapshot()
-  deep['result']['b'] = levels((100, 3), (99, 1), (98, 1))
+  deep['result']['b'] = levels(*((100 - i, 3) for i in range(60)))
   pair, contract = Channel([[deep]]), Channel([[snapshot()]])
   monkeypatch.setattr(client.streams.spot, 'obu', pair)
   monkeypatch.setattr(client.streams.futures, 'obu', contract)
   [whole], [top], [other] = await asyncio.gather(
-    read(spot, 1), read(spot, 1, levels=2), read(perp, 1)
+    read(spot, 1), read(spot, 1, levels=51), read(perp, 1)
   )
-  assert (len(whole.bids), len(top.bids)) == (3, 2)
+  assert (len(whole.bids), len(top.bids)) == (60, 51)
   assert (whole.bids[0].qty, other.bids[0].qty) == (3, Decimal('0.03'))
   assert (len(pair.subscribed), len(contract.subscribed)) == (1, 1)
 
@@ -209,7 +209,7 @@ async def test_one_level_reads_the_best_bid_and_ask(
   channel: str,
   bids: int,
 ):
-  """Any other number reads the 400 levels. Contracts are in BTC."""
+  """Any other number reads a book. Contracts are in BTC."""
   opened: dict[str, list[Channel]] = {'quotes': [], 'obu': []}
   for streams in (client.streams.spot, client.streams.futures):
     quotes, books = Channel([[quote('100', '3', '101', '2')]]), Channel([[snapshot()]])
@@ -236,6 +236,43 @@ async def test_one_level_reads_the_best_bid_and_ask(
       [{'args': (['BTC_USDT'],), 'validate': False}],
       [{'args': (['BTC_USDT'],), 'settle': 'usdt', 'validate': False}],
     ]
+
+
+@pytest.mark.parametrize(
+  ('levels', 'level'), [(2, 50), (50, 50), (51, 400), (1000, 400), (None, 400)]
+)
+async def test_up_to_50_levels_read_the_faster_channel(
+  client: Gate,
+  monkeypatch: pytest.MonkeyPatch,
+  spot: SpotMarket,
+  perp: PerpMarket,
+  levels: int | None,
+  level: int,
+):
+  """Gate sends 50 levels every 20 ms, and 400 every 100 ms."""
+  pair, contract = Channel([[snapshot()]]), Channel([[snapshot()]])
+  monkeypatch.setattr(client.streams.spot, 'obu', pair)
+  monkeypatch.setattr(client.streams.futures, 'obu', contract)
+  await read(spot, 1, levels=levels)
+  await read(perp, 1, levels=levels)
+  assert [c['level'] for c in pair.subscribed + contract.subscribed] == [level, level]
+
+
+async def test_an_estimate_reads_the_three_channels(
+  client: Gate, monkeypatch: pytest.MonkeyPatch, spot: SpotMarket
+):
+  """On one connection: the best bid and ask, 50 levels and 400."""
+  quotes = Channel([[quote('100', '3', '101', '2')]])
+  books = Channel([[snapshot()], [snapshot()]])
+  monkeypatch.setattr(client.streams.spot, 'book_ticker', quotes)
+  monkeypatch.setattr(client.streams.spot, 'obu', books)
+  async with asyncio.timeout(2), spot.estimated_depth_stream() as depths:
+    await anext(aiter(depths))
+    await asyncio.sleep(0.01)
+  assert (len(quotes.subscribed), [c['level'] for c in books.subscribed]) == (
+    1,
+    [50, 400],
+  )
 
 
 @pytest.mark.parametrize('ask', [('', ''), ('', '0'), ('0', '0'), ('101', '0')])

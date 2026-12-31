@@ -35,7 +35,7 @@ from tribulnation.gate.core import present, wrap_exceptions
 from .impl import account, history, parse, trading
 from .impl.market import FEES_TTL, check_levels
 from .impl.errors import NO_ORDER
-from .impl.mixin import LISTING_TTL, MODES_TTL, find
+from .impl.mixin import LISTING_TTL, BookLevel, MODES_TTL, find
 from .impl.perp_account import GatePerpAccount
 from .impl.orders import gate_settings, native_order, perp_request
 from .impl.rules import perp_rules
@@ -92,11 +92,11 @@ class GatePerpMarket(GatePerpAccount):
 
   @wrap_exceptions
   async def open_book(
-    self,
+    self, level: BookLevel
   ) -> tuple[AsyncIterable[Book], Callable[[], Awaitable[object]]]:
     """Open the contract's channel of books."""
     stream = await self.client.streams.futures.obu(
-      self.symbol, level=400, settle='usdt'
+      self.symbol, level=level, settle='usdt'
     )
     return merged_books(stream, self.size), stream.unsubscribe
 

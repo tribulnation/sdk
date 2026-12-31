@@ -139,7 +139,7 @@ class NativeMarket(Public, Market):
     overflow: OverflowPolicy = 'latest',
     settings: Settings = {},
   ) -> AsyncContextManager[AsyncIterable[Book]]:
-    """Subscribe to up to five levels with bounded per-subscriber buffering.
+    """Subscribe to up to 50 levels with bounded per-subscriber buffering.
 
     `levels=1` reads KuCoin's faster best bid/offer feed: `level1` on spot, `tickerV2` on
     perpetuals. It sends nothing on subscribe, so a quiet market's first book can take

@@ -14,7 +14,7 @@ from tribulnation.sdk.market import (
   Ticker,
   Trade,
 )
-from tribulnation.sdk.util import to_decimal
+from tribulnation.sdk.util import epoch_time, to_decimal
 from typed_bitget.classic.mix.market.contracts import MixContract
 from typed_bitget.classic.mix.order.fills import MixOrderFill
 from typed_bitget.classic.mix.order.open import MixOpenOrder
@@ -23,6 +23,7 @@ from typed_bitget.classic.spot.order.open import SpotOpenOrder
 from typed_bitget.classic.spot.symbols import SpotSymbol
 from typed_bitget.classic.spot.tickers import SpotTicker
 from typed_bitget.classic_streams.fill import MixFill1, SpotFill
+from typed_bitget.core import timestamp_millis
 from typed_bitget.schemas import MixTicker
 from typed_bitget.uta.market.funding_rate.current import CurrentFundingRate
 from typed_bitget.uta.trade.order.fills import Fill
@@ -95,16 +96,19 @@ MARGIN_COIN = 'USDT'
 def parse_book(
   bids: Sequence[tuple[Decimal | float, Decimal | float]],
   asks: Sequence[tuple[Decimal | float, Decimal | float]],
+  *,
+  time: datetime | str,
 ) -> Book:
   """Build a `Book` from Bitget's `[price, size]` level arrays, whichever number shape.
 
   Streamed books arrive as decimal strings (parsed to `Decimal`), requested ones as JSON
   numbers (`[78381.6, 0.0205]`), which `to_decimal` reads by their shortest repr so the
-  venue's own digits survive.
+  venue's own digits survive. `time` is a string of milliseconds when not validated.
   """
   return Book(
     bids=[Book.Entry(to_decimal(price), to_decimal(qty)) for price, qty in bids],
     asks=[Book.Entry(to_decimal(price), to_decimal(qty)) for price, qty in asks],
+    time=epoch_time(time, timestamp_millis),
   )
 
 

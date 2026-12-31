@@ -56,6 +56,9 @@ from .parse import (
 )
 
 T = TypeVar('T')
+
+Depth = Literal['1', '50', '']
+"""Levels per side of Bitget's order book channels; empty for the full book."""
 Row = TypeVar('Row', bound=Mapping[str, object])
 
 
@@ -75,10 +78,10 @@ def open_subscription(
 
 
 async def merged_books(pushes: AsyncIterable[OrderbookPush]) -> AsyncIterator[Book]:
-  """Fold Bitget's v3 `books` channel pushes into whole books.
+  """Fold the pushes of a v3 `books`, `books50` or `books1` channel into whole books.
 
-  The channel pushes one full `snapshot` on subscribe (up to 1000 levels a side) and
-  then `update`s carrying only the changed levels, a zero size meaning the level was
+  `books1` pushes only `snapshot`s, each the whole best bid and ask. The others push one on
+  subscribe and then `update`s carrying only the changed levels, a zero size meaning the level was
   removed -- `Book.update`'s exact contract. Each yielded book is `Book.frozen`, so a
   later push never mutates it; `depth_stream` gives each subscriber its own copy.
 
@@ -98,7 +101,7 @@ async def merged_books(pushes: AsyncIterable[OrderbookPush]) -> AsyncIterator[Bo
   async for push in pushes:
     snapshot = push['action'] == 'snapshot'
     for levels in push['data']:
-      delta = parse_book(levels['b'], levels['a'])
+      delta = parse_book(levels['b'], levels['a'], time=levels['ts'])
       pseq = levels['pseq']
       if snapshot:
         book = delta
@@ -442,17 +445,17 @@ class VenueMixin(SDK):
       raise KeyError(symbol)
 
   def depth_subscription(
-    self, category: ClassicProduct, symbol: str
+    self, category: ClassicProduct, symbol: str, *, depth: Depth
   ) -> Subscription[Book]:
-    """Get (or open) the shared full-depth order book subscription for one symbol."""
-    key = f'{category}.{symbol}'
+    """Get (or open) the shared order book subscription for one symbol and channel."""
+    key = f'{category}.{depth}.{symbol}'
     subscription = self.cache.depth.get(key)
     if subscription is None:
 
       @wrap_exceptions
       async def subscribe():
         stream = await self.client.uta_streams.orderbook(
-          STREAM_TYPES[category], symbol=symbol, depth='', validate=self.validate
+          STREAM_TYPES[category], symbol=symbol, depth=depth, validate=self.validate
         )
         # Fold to whole books once here, not per consumer: subscribers then buffer
         # snapshots rather than a growing backlog of deltas they'd have to replay.
@@ -595,14 +598,14 @@ class MarketMixin(VenueMixin):
         validate=self.validate,
       )
     )
-    return parse_book(book['b'], book['a'])
+    return parse_book(book['b'], book['a'], time=book['ts'])
 
   def subscribe_depth(
-    self, *, queue_size: int = 1, overflow: OverflowPolicy = 'latest'
+    self, *, depth: Depth, queue_size: int = 1, overflow: OverflowPolicy = 'latest'
   ):
-    """Subscribe to this market's shared order book stream."""
+    """Subscribe to this market's shared order book stream of one channel."""
     category = public_category(self.product)
-    return self.depth_subscription(category, self.symbol).subscribe(
+    return self.depth_subscription(category, self.symbol, depth=depth).subscribe(
       queue_size=queue_size, overflow=overflow
     )
 

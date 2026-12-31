@@ -153,10 +153,14 @@ dropped).
   in USDT it is `None`, and an order under it is refused by Bitget.
 - **`depth`** and **`depth_stream`** read Bitget's v3 API on every market and account mode;
   a `margin` pair's book is its `spot` pair's. `depth` takes any `levels` up to 1000 and
-  defaults to 150 a side. `depth_stream` folds the `books` channel (a full snapshot, then
-  deltas, up to 20 a second) into whole books, trimmed to `levels`, or to 200 a side by
-  default. Asking for more, up to 1000, costs much more CPU on busy markets. It fails with
-  `NetworkError` on a broken `seq`/`pseq` chain, so be ready to subscribe again.
+  defaults to 150 a side. `depth_stream` picks the channel by `levels`: `books1` at 1,
+  sent on change; `books50` from 2 to 50, every 20 ms; and `books`, every 50 ms, above 50 and
+  by default, when it gives 200 a side. Asking for more, up to 1000, costs much more CPU on
+  busy markets. The last two send a full snapshot, then deltas, and fail with `NetworkError`
+  on a broken `seq`/`pseq` chain, so be ready to subscribe again. `Book.time` is the matching
+  engine's on `depth_stream`, and the snapshot's on `depth`.
+  - **`books1` can send nothing on subscribe**, so the first `levels=1` book of a quiet market
+    can take minutes: read `depth(levels=1)` first if you need a quote at once.
   - Neither includes Bitget's RPI (retail price improvement) orders.
   - Bitget holds at most about 50 levels a side for most stock tokens (e.g. `RMSTRUSDT`).
     Many of their books are empty while US markets are closed: `depth` then answers an

@@ -92,7 +92,7 @@ not a changelog or a substitute for API documentation and tests.
 | [0068](0068-perp-position-liquidation-price.md) | The venue's estimated liquidation price on `PerpPosition` | Proposed; implemented for Hyperliquid, Aster, Lighter and GRVT, not release-verified |
 | [0069](0069-position-limits-shared-by-default.md) | Remaining position limits shared by default, from account-wide reads | Proposed; amends 0054 and 0062; implemented, not release-verified |
 | [0070](0070-book-order-invariant-hot-paths.md) | Book paths rely on the book-order invariant | Proposed; amends 0049; implemented, not release-verified |
-| [0071](0071-depth-levels-upper-bound.md) | Depth `levels` is an upper bound, served at a venue's maximum rather than refused | Proposed; amends 0019 and 0021; implemented, not release-verified; amended by 0099 |
+| [0071](0071-depth-levels-upper-bound.md) | Depth `levels` is an upper bound, served at a venue's maximum rather than refused | Proposed; amends 0019 and 0021; implemented, not release-verified; amended by 0099 and 0101 |
 | [0072](0072-public-only-release-qualification.md) | Public-only release qualification | Accepted; implemented, not release-verified; amends 0042 |
 | [0073](0073-spot-margin-market-kind.md) | Spot margin is a market kind, with borrow interest as its carry | Proposed; amends 0051 and 0056; implemented for Bitget, not release-verified |
 | [0074](0074-venue-scoped-sdk-modules.md) | Per-venue SDK account and factory modules count only for their venue | Accepted; amends 0033; implemented, not release-verified |
@@ -118,5 +118,6 @@ not a changelog or a substitute for API documentation and tests.
 | [0096](0096-gateway-refusals-and-client-timeout.md) | The gateway answers requests it cannot read, and one client timeout covers every request | Accepted; amends 0078; implemented, not release-verified |
 | [0097](0097-several-gateways.md) | Several gateways, each serving some accounts, from one config file | Accepted; amends 0032; implemented, not release-verified |
 | [0098](0098-bitget-trades-usdc-futures.md) | Bitget trades USDC-margined futures on a Unified Trading Account | Proposed; amends 0005 and 0064; implemented, not release-verified |
-| [0099](0099-one-level-streams-read-the-bbo-feed.md) | A one-level depth stream reads the venue's best bid/offer feed | Proposed; amends 0071; implemented, not release-verified |
-| [0100](0100-estimated-depth.md) | Estimated depth combines a market's feeds in a type of its own | Proposed; implemented, not release-verified |
+| [0099](0099-one-level-streams-read-the-bbo-feed.md) | A one-level depth stream reads the venue's best bid/offer feed | Proposed; amends 0071; amended by 0101; implemented, not release-verified |
+| [0100](0100-estimated-depth.md) | Estimated depth combines a market's feeds in a type of its own | Proposed; extended by 0101; implemented, not release-verified |
+| [0101](0101-levels-choose-the-depth-feed.md) | `levels` chooses among a venue's depth feeds | Proposed; amends 0071 and 0099; extends 0100; implemented, not release-verified |
