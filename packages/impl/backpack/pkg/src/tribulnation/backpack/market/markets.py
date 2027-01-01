@@ -234,6 +234,7 @@ class BackpackSpotMarket(NativeMarket, SpotMarket):
   """A spot market against USDC."""
 
   KIND = 'SPOT'
+  COMPOSES_MARGIN: ClassVar[bool] = True
 
   @property
   def exchange_id(self) -> str:
@@ -262,6 +263,15 @@ class BackpackSpotMarket(NativeMarket, SpotMarket):
     m = await self.shared.market(self.symbol, self.KIND)
     base, quote = await account.balances(
       self.shared, m['baseSymbol'], m['quoteSymbol'], ttl=ttl
+    )
+    return SpotBalances(base=base, quote=quote)
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """The balances, `free` also at most what the equity behind the account's positions
+    and debts allows."""
+    m = await self.shared.market(self.symbol, self.KIND)
+    base, quote = await account.margin_balances(
+      self.shared, base=m['baseSymbol'], quote=m['quoteSymbol'], ttl=ttl
     )
     return SpotBalances(base=base, quote=quote)
 

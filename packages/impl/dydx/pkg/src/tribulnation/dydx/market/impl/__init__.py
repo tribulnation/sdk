@@ -5,6 +5,8 @@ from .leverage import (
   effective_imf,
   effective_mmf,
   free_collateral,
+  maintenance_ratio,
+  open_interest_room,
   oracle_price,
 )
 from .depth import parse_book, depth_stream
@@ -36,10 +38,12 @@ __all__ = [
   'effective_imf',
   'effective_mmf',
   'free_collateral',
+  'maintenance_ratio',
   'funding_payments',
   'funding_rates',
   'max_leverage',
   'next_funding',
+  'open_interest_room',
   'open_orders',
   'oracle_price',
   'parse_book',

@@ -2,13 +2,14 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+import asyncio
 
-from typing_extensions import AsyncIterator, Sequence
+from typing_extensions import AsyncIterator, ClassVar, Sequence
 from tribulnation.sdk.core import PaginatedResponse
 from tribulnation.sdk.market import SpotBalances, SpotMarket, SpotRules, Trade
 
 from .impl import history, parse
-from .impl.account import balance, check_spot_fills
+from .impl.account import balance, check_spot_fills, check_spot_margin
 from .impl.instruments import spot_rules
 from .impl.market import OkxTradingMarket
 
@@ -16,6 +17,8 @@ from .impl.market import OkxTradingMarket
 @dataclass(frozen=True, kw_only=True)
 class OkxSpotMarket(OkxTradingMarket, SpotMarket):
   """A pair, traded with the cash of the trading account and never with a loan."""
+
+  COMPOSES_MARGIN: ClassVar[bool] = True
 
   async def rules(self, *, refetch: bool = False) -> SpotRules:
     """Fetch the pair's rules, reused for an hour unless `refetch`.
@@ -36,6 +39,19 @@ class OkxSpotMarket(OkxTradingMarket, SpotMarket):
       base=balance(row, self.instrument.base),
       quote=balance(row, self.instrument.quote),
     )
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """The cash that spot orders spend, for `margin()`.
+
+    Raises:
+      NotSupported: The account's modes do not serve spot orders, it owes a currency, or
+        OKX does not say what its positions, a trading bonus or copy trading leave free.
+    """
+    config, row = await asyncio.gather(
+      self.account_config(), self.account_balance(ttl=ttl)
+    )
+    check_spot_margin(config, row, (self.instrument.base, self.instrument.quote))
+    return await self.balances(ttl=ttl)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
     """Fetch the account's fills within `[start, end]`, newest first.

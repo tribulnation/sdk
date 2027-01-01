@@ -98,7 +98,8 @@ defined in the schema. Two of them need care:
 ## Requests
 
 A request's reply has the same tag, except `exchange_collateral` (answered by
-`collateral`) and `exchange_perp_collateral` (answered by `perp_collateral`). Market
+`collateral`), `exchange_perp_collateral` (answered by `perp_collateral`) and `margin`
+(answered by `cash_margin` for a spot market, else `leveraged_margin`). Market
 requests address a market as `<account_id>:<exchange_id>:<market_id>`, e.g.
 `hl::BTC`; exchange requests address it as `account_id` plus `exchange_id`.
 
@@ -127,6 +128,7 @@ requests address a market as `<account_id>:<exchange_id>:<market_id>`, e.g.
 | `position` | `market_id`, `ttl`? | Fetch a margin market's position. |
 | `available_notional` | `market_id`, `ttl`? | Fetch the notional the account can still open on a margin market. |
 | `remaining_position_limit` | `market_id`, `ttl`? | Fetch how much more position the venue lets the account open on a margin market, per direction. Clients send their default `ttl` (`POSITION_LIMIT_TTL`, 30 s); absent or null asks afresh. |
+| `margin` | `market_id`, `ttl`? | Snapshot what the account can order on a market (`Market.margin`), composed by the gateway. |
 | `balances` | `market_id`, `ttl`? | Fetch a spot market's base and quote balances. |
 | `collateral_id` | `market_id` | Fetch the collateral ID funding new orders on a margin market. |
 | `place_order` | `market_id`, `order`, `settings`?, `confirm`? | Place one order. `order` is `{"type", "qty", "price", "client_order_id"?}`, `type` one of `MARKET`, `LIMIT`, `POST_ONLY`, and a negative `qty` sells. `confirm`, in seconds (0 to 60), asks the gateway to wait up to that long for the order to be final and answer its total fill (`Market.place_order`); left out when not confirming. |
@@ -182,6 +184,8 @@ flight is joined. Null or absent asks the venue afresh (ADR 0054).
 | `collateral_id` | `value`: collateral ID string |
 | `perp_position` | `position`: `PerpPosition`, `{"size", "entry_price", "liquidation_price"}`; `liquidation_price` is a Decimal or `null` when there is none, and gateways predating it omit it (read as `null`) |
 | `remaining_position_limit` | `limit`: `RemainingPositionLimit`, `{"long", "short"}`, each a Decimal or `null` when no limit is known |
+| `cash_margin` | `margin`: `CashMargin`, `{"as_of", "base", "quote"}`, the two assets each `{"collateral_id", "equity", "free_collateral"}`; `as_of` is by the gateway's clock |
+| `leveraged_margin` | `margin`: `LeveragedMargin`, `{"as_of", "funding", "rate", "leverage", "counted_position", "limits", "mark", "turns_around", "maintenance_ratio"}`: `funding` like the assets above, `rate` a Decimal (pool units per quote unit), `limits` a `RemainingPositionLimit`, `mark` a Decimal, `turns_around` a boolean, `maintenance_ratio` a Decimal or `"Infinity"` |
 | `place_order` | `response`: `OrderResponse` |
 | `replace_order` | `response`: `OrderResponse` |
 | `replace_orders` | `results`: list of `{"response"?, "error"?, "exc"?}`, one per entry in request order: the order now resting, or the entry's error and exception class, with `missing` as in `err` |

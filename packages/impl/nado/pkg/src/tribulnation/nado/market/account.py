@@ -17,8 +17,8 @@ from typing_extensions import NoReturn
 from typed_nado.archive.positions import Position
 from typed_nado.gateway.fee_rates import FeeRates
 from typed_nado.gateway.isolated_positions import IsolatedPositions
-from typed_nado.schemas import AllProducts, SubaccountInfo
-from tribulnation.sdk.core import ApiError
+from typed_nado.schemas import AllProducts, PerpProduct, SpotProduct, SubaccountInfo
+from tribulnation.sdk.core import ApiError, NotSupported
 from tribulnation.sdk.market import Balance, Fees, PerpCollateral, PerpPosition
 
 from ..core import QUOTE_ASSET, QUOTE_PRODUCT, Shared, x18
@@ -65,7 +65,7 @@ async def isolated_products(
 
 def unsupported_isolated(symbol: str) -> NoReturn:
   """The error for a market holding an isolated position."""
-  raise NotImplementedError(
+  raise NotSupported(
     f'Nado isolated positions are not supported: {symbol} has one, in its own '
     'isolated subaccount'
   )
@@ -91,13 +91,15 @@ async def fees(shared: Shared, product_id: int, *, refetch: bool = False) -> Fee
   )
 
 
-async def all_products(shared: Shared) -> AllProducts:
-  """Every product's risk weights and state, shared for a minute: the weights are
-  configuration."""
+async def all_products(
+  shared: Shared, *, ttl: timedelta | None = timedelta(minutes=1)
+) -> AllProducts:
+  """Every product's risk weights, state and oracle price, shared for a minute unless told
+  otherwise: the weights are configuration."""
   return await shared.reads.read(
     ('all_products',),
     lambda: shared.call(shared.client.gateway.all_products),
-    ttl=timedelta(minutes=1),
+    ttl=ttl,
   )
 
 
@@ -122,6 +124,36 @@ async def leverage(shared: Shared, product_id: int) -> Decimal:
         x18(risk['short_weight_initial_x18']) - 1,
       )
       return 1 / margin
+  raise ValueError(f'Unknown Nado perpetual product: {product_id}')
+
+
+def health_price(product: PerpProduct | SpotProduct) -> Decimal:
+  """The oracle price that health values a product at.
+
+  Raises:
+    NotSupported: Nado names another price for risk.
+  """
+  price = x18(product['oracle_price_x18'])
+  if x18(product['risk']['price_x18']) != price:
+    raise NotSupported(
+      f'Nado values product {product["product_id"]} at another price than the oracle: '
+      'what an order needs is not known'
+    )
+  return price
+
+
+async def oracle_price(
+  shared: Shared, product_id: int, *, ttl: timedelta | None
+) -> Decimal:
+  """The price a perpetual is margined at.
+
+  Raises:
+    ValueError: Nado lists no perpetual with that product id.
+    NotSupported: Nado names another price for risk.
+  """
+  for p in (await all_products(shared, ttl=ttl))['perp_products']:
+    if p['product_id'] == product_id:
+      return health_price(p)
   raise ValueError(f'Unknown Nado perpetual product: {product_id}')
 
 
@@ -226,6 +258,35 @@ async def market_bucket(
   return cross_bucket(info)
 
 
+async def margin_funding(
+  shared: Shared, symbol: str, product_id: int, *, ttl: timedelta | None
+) -> PerpCollateral:
+  """The cross bucket, where it alone says what an order on a perpetual needs.
+
+  Raises:
+    NotSupported: The market does not take every order now, only takes isolated orders or
+      holds an isolated position, or
+      the account holds or owes a spot asset: with an opposite perpetual that adds health,
+      which closing would lose.
+  """
+  await shared.refresh_symbols()
+  row = await shared.symbol(symbol, type='perp')
+  if row['trading_status'] != 'live':
+    raise NotSupported(
+      f'Nado {symbol} does not take every order: {row["trading_status"]}'
+    )
+  if row['isolated_only']:
+    raise NotSupported(f'Nado {symbol} only takes isolated orders')
+  info = await summary(shared, ttl=ttl)
+  for b in info['spot_balances']:
+    if b['product_id'] != QUOTE_PRODUCT and int(b['balance']['amount']):
+      raise NotSupported(
+        'Nado margins spot balances together with opposite perpetuals: a snapshot of a '
+        f'perpetual needs an account with only {QUOTE_ASSET}'
+      )
+  return await market_bucket(shared, symbol, product_id, ttl=ttl)
+
+
 def spot_amount(info: SubaccountInfo, product_id: int) -> Decimal:
   """The subaccount's balance of a spot product, negative when borrowed."""
   for b in info['spot_balances']:
@@ -247,6 +308,32 @@ def spot_balance(info: SubaccountInfo, product_id: int) -> Balance:
   if product_id == QUOTE_PRODUCT:
     free = max(min(free, x18(info['healths'][INITIAL]['health'])), Decimal(0))
   return Balance(total=total, free=free)
+
+
+def margin_balance(info: SubaccountInfo, product_id: int) -> Balance:
+  """A spot asset's balance, `free` at most what a sale at any price leaves enough health
+  for: it loses less than the asset counts for.
+
+  Raises:
+    NotSupported: The account is short a perpetual, which a spot holding may hedge: selling
+      that loses health Nado gives the pair. Or it does not say what the asset counts for.
+  """
+  if any(int(b['balance']['amount']) < 0 for b in info['perp_balances']):
+    raise NotSupported(
+      'Nado margins spot balances together with short perpetuals: a snapshot of a spot '
+      'market needs an account without shorts'
+    )
+  held = spot_balance(info, product_id)
+  if not held.free:
+    return held
+  for p in info['spot_products']:
+    if p['product_id'] == product_id:
+      weight = x18(p['risk']['long_weight_initial_x18'])
+      if not (counts := health_price(p) * weight):
+        return held
+      health = max(x18(info['healths'][INITIAL]['health']), Decimal(0))
+      return Balance(total=held.total, free=min(held.free, health / counts))
+  raise NotSupported(f'Nado sent no weight for spot product {product_id}')
 
 
 async def balance(

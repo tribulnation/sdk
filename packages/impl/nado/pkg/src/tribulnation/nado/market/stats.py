@@ -24,6 +24,7 @@ from tribulnation.sdk.market import (
 from tribulnation.sdk.util import to_decimal
 
 from ..core import ProductType, Shared, x18
+from .account import oracle_price
 
 FUNDING_INTERVAL = timedelta(hours=1)
 """Funding settles every hour, on the hour."""
@@ -229,6 +230,22 @@ async def remaining_position_limit(
   raise MissingData(
     f'Nado sent no open interest for {symbol}', market_id=symbol, field='open_interest'
   )
+
+
+async def margin_limits(
+  shared: Shared, symbol: str, product_id: int, *, ttl: timedelta | None
+) -> RemainingPositionLimit:
+  """`remaining_position_limit`, as notional at the oracle price where that is lower than
+  the mark: a snapshot has one price, the oracle's, and this keeps the quantity."""
+  await shared.refresh_symbols()
+  limits = await remaining_position_limit(shared, symbol, product_id, ttl=ttl)
+  if limits.long is None or limits.short is None:
+    return limits
+  prices, oracle = await asyncio.gather(
+    perp_prices(shared, ttl=ttl), oracle_price(shared, product_id, ttl=ttl)
+  )
+  scale = min(oracle / x18(prices[str(product_id)]['mark_price_x18']), Decimal(1))
+  return RemainingPositionLimit(long=limits.long * scale, short=limits.short * scale)
 
 
 async def perp_prices(

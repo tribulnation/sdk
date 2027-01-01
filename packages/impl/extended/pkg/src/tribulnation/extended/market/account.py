@@ -7,9 +7,14 @@ balance, so every market's collateral is the same bucket.
 from decimal import Decimal
 
 from typed_extended.account.balance import Balance
-from typed_extended.account.schemas import Position as PositionRow
+from typed_extended.account.schemas import Order as OrderRow, Position as PositionRow
 from typed_extended.info.markets import Market as MarketRow
+from tribulnation.sdk.core import NotSupported
 from tribulnation.sdk.market import PerpCollateral, PerpPosition, RemainingPositionLimit
+
+
+MARGIN_CALL = Decimal('0.66')
+"""Margin ratio above which the venue only takes reduce-only orders."""
 
 
 def bucket(balance: Balance | None) -> PerpCollateral:
@@ -96,4 +101,62 @@ def remaining_position_limit(
     max_notional=leverage_cap(market, leverage=leverage),
     position=value,
     remaining=open_interest_room(market),
+  )
+
+
+def refusal(market: MarketRow, balance: Balance | None) -> str | None:
+  """Why the venue may refuse even an order that closes, unless it is reduce-only; `None`
+  when it takes orders as usual."""
+  if market['status'] != 'ACTIVE' or market.get('isOffHours', False):
+    return 'the market does not take every order now'
+  elif market['marketStats']['markPrice'] <= 0:
+    return 'the market has no mark price'
+  elif balance is not None and balance['availableForTrade'] < 0:
+    return 'the available balance is negative, so only reduce-only orders are taken'
+  elif balance is not None and balance['marginRatio'] > MARGIN_CALL:
+    return 'the account is in margin call, so only reduce-only orders are taken'
+
+
+def order_room(
+  market: MarketRow,
+  rows: list[PositionRow],
+  orders: list[OrderRow],
+  limits: RemainingPositionLimit,
+) -> RemainingPositionLimit:
+  """How much one more order may open per direction, for `margin()`.
+
+  Open orders count against the position limits, so each side's are taken off its room:
+  conditional and TP/SL ones too, which is more than the venue counts. One order is worth at
+  most the smaller of `maxMarketOrderValue` and `maxLimitOrderValue`, of which an order that
+  turns the position around uses a part to close it, at up to the highest price a buy may
+  have (`limitPriceCap` above the mark).
+
+  Raises:
+    NotSupported: The position is worth more than one order may be.
+  """
+  name, config = market['name'], market['tradingConfig']
+  mark = market['marketStats']['markPrice']
+  cap = min(config['maxMarketOrderValue'], config['maxLimitOrderValue'])
+  held = {'LONG': Decimal(0), 'SHORT': Decimal(0)}
+  for p in rows:
+    if p['market'] == name:
+      held[p['side']] = p['value'] * (1 + config['limitPriceCap'])
+  resting = {'BUY': Decimal(0), 'SELL': Decimal(0)}
+  for o in orders:
+    if o['market'] == name:
+      left = o['qty'] - (o.get('filledQty') or 0)
+      resting[o['side']] += left * max(o.get('price') or mark, mark)
+
+  def room(limit: Decimal | None, *, ordered: Decimal, closing: Decimal) -> Decimal:
+    """What one order may open in a direction."""
+    left = cap - closing if limit is None else min(limit - ordered, cap - closing)
+    return max(left, Decimal(0))
+
+  if max(held.values()) > cap:
+    raise NotSupported(
+      f'No Extended margin snapshot of {name}: one order cannot close the position'
+    )
+  return RemainingPositionLimit(
+    long=room(limits.long, ordered=resting['BUY'], closing=held['SHORT']),
+    short=room(limits.short, ordered=resting['SELL'], closing=held['LONG']),
   )

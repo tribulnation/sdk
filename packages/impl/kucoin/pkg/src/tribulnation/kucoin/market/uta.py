@@ -10,6 +10,7 @@ References:
 """
 
 from dataclasses import dataclass
+import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing_extensions import (
@@ -30,6 +31,7 @@ from typed_kucoin.uta.orders.batch_cancel import (
 from tribulnation.sdk.core import (
   Error,
   LeverageNotSet,
+  NotSupported,
   OrderRejected,
   OverflowPolicy,
   PaginatedResponse,
@@ -294,6 +296,31 @@ class UtaSpotMarket(UtaOrders, SpotMarket):
       base=unified.balance(account, rules.base),
       quote=unified.balance(account, rules.quote),
     )
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """`balances()`, on an account that has nothing else on its margin.
+
+    KuCoin also limits a spot order by the account's available margin. Without debts,
+    margin in use or futures positions, that margin is worth at least what an order spends.
+
+    Raises:
+      NotSupported: The account has debts, margin in use or futures positions.
+    """
+    balances, overview, positions = await asyncio.gather(
+      self.balances(ttl=ttl),
+      self.shared.uta_overview(ttl=ttl),
+      self.shared.uta_positions(ttl=ttl),
+    )
+    if (
+      overview['liability'] != 0
+      or overview['im'] != 0
+      or any(row['size'] != 0 for row in positions)
+    ):
+      raise NotSupported(
+        'KuCoin spot margin snapshots are not supported on a unified account with debts, '
+        'margin in use or futures positions: they also limit its spot orders'
+      )
+    return balances
 
 
 @dataclass(frozen=True, kw_only=True)

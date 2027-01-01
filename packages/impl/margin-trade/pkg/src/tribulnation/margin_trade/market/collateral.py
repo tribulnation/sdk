@@ -1,6 +1,7 @@
 """The perpetual wallet's cross-margin bucket, and spot wallet balances."""
 
-from decimal import Decimal
+from collections.abc import Sequence
+from decimal import ROUND_DOWN, Decimal, localcontext
 from typed_margin_trade.info.spot_clearinghouse_state import SpotClearinghouseState
 from typed_margin_trade.schemas import ClearinghouseState
 from tribulnation.sdk.market import Balance, PerpCollateral
@@ -41,3 +42,31 @@ def cross_collateral(state: ClearinghouseState) -> PerpCollateral:
     leverage=summary['totalNtlPos'] / equity if equity > 0 else Decimal(0),
     margin_mode='cross',
   )
+
+
+def order_size_cap(
+  max_sizes: Sequence[Decimal],
+  *,
+  position: Decimal,
+  mark: Decimal,
+  leverage: Decimal,
+) -> Decimal:
+  """The free collateral that keeps an order of either side within `maxTradeSzs`.
+
+  An order is at most what closes `position` plus `free * leverage / mark` that opens
+  (any other price opens less). So what each side may open is its maximum less what it
+  closes, and the smaller of the two sides, times `mark / leverage`, is safe for both: the
+  caller's position may have changed side since.
+  Never negative: closing needs no margin, so it is not capped.
+
+  Args:
+    max_sizes: The largest buy and the largest sell, in base units.
+    position: The signed position.
+    mark: The mark price the sizes were computed at.
+    leverage: The leverage new orders open at.
+  """
+  buy, sell = max_sizes
+  opening = min(buy - max(-position, Decimal(0)), sell - max(position, Decimal(0)))
+  with localcontext() as ctx:
+    ctx.rounding = ROUND_DOWN
+    return max(opening, Decimal(0)) * mark / leverage

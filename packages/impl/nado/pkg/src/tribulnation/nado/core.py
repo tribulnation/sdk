@@ -1,7 +1,7 @@
 """Nado client ownership, request middleware, cached symbols and venue constants."""
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from functools import cached_property
 import asyncio
@@ -225,6 +225,12 @@ class Shared(SDK):
         self.symbols.clear()
         self.symbols.update(rows['symbols'])
     return self.symbols
+
+  async def refresh_symbols(self):
+    """Refetch the cached products when `margin()` last did over a minute ago."""
+    await self.reads.read(
+      ('symbols',), lambda: self.load_symbols(refetch=True), ttl=timedelta(minutes=1)
+    )
 
   async def listed(self, type: ProductType) -> list[str]:
     """The symbols of every product of one type, untradable ones included."""

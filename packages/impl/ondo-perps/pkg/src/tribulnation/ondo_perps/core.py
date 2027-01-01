@@ -28,6 +28,7 @@ from typed_ondo_perps.schemas import (
   FeeTier,
   FundingRate,
   MarginBalance,
+  MarketOrdersSummary,
   Position,
 )
 from typed_ondo_perps.streams.private.fills import FillsUpdate
@@ -202,17 +203,24 @@ class Shared(SDK):
     )
 
   async def leverage(self, market: str, *, ttl: timedelta | None) -> Decimal:
-    """The account's leverage on a perpetual.
+    """The account's leverage on a perpetual, from one request for every market, or from
+    the market's own if that leaves it out.
 
     Raises:
       MissingData: Ondo Perps sent none for the market.
     """
-    rows = await self.reads.read(
+    everything = await self.reads.read(
+      ('leverage',), lambda: self.call(self.client.positions.leverage), ttl=ttl
+    )
+    for row in everything:
+      if row['market'] == market:
+        return row['leverage']
+    own = await self.reads.read(
       ('leverage', market),
       lambda: self.call(lambda: self.client.positions.leverage(market)),
       ttl=ttl,
     )
-    for row in rows:
+    for row in own:
       if row['market'] == market:
         return row['leverage']
     raise missing(market, 'leverage')
@@ -228,3 +236,21 @@ class Shared(SDK):
     return await self.reads.read(
       ('margin',), lambda: self.call(self.client.margin_account.balance), ttl=ttl
     )
+
+  async def orders_summary(
+    self, market: str, *, ttl: timedelta | None
+  ) -> MarketOrdersSummary:
+    """What rests in a perpetual, from one request for every market.
+
+    Raises:
+      MissingData: Ondo Perps sent none for the market.
+    """
+    rows = await self.reads.read(
+      ('orders_summaries',),
+      lambda: self.call(self.client.margin_account.orders_summaries),
+      ttl=ttl,
+    )
+    for row in rows:
+      if row['market'] == market:
+        return row
+    raise missing(market, 'orders summary')

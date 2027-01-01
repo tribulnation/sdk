@@ -5,10 +5,11 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 import asyncio
 
-from typing_extensions import AsyncIterator, Literal, Sequence
+from typing_extensions import AsyncIterator, ClassVar, Literal, Sequence
 from tribulnation.sdk.core import PaginatedResponse
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
+  Collateral,
   FundingPayment,
   FundingRate,
   NextFunding,
@@ -26,7 +27,7 @@ from tribulnation.okx.core import number, present
 from .impl import account, history, limits, parse
 from .impl.instruments import perp_rules
 from .impl.market import OkxTradingMarket
-from .impl.mixin import ACCOUNT_INSTRUMENTS, INSTRUMENTS_TTL, LEVERAGE, POSITIONS
+from .impl.mixin import LEVERAGE, POSITIONS
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -36,6 +37,11 @@ class OkxPerpMarket(OkxTradingMarket, PerpMarket):
   Orders use cross margin. Nothing about its account and its orders has been seen on a
   live account: it follows OKX's documentation.
   """
+
+  COMPOSES_MARGIN: ClassVar[bool] = True
+  MARGIN_TURNS_AROUND: ClassVar[bool] = True
+  """In net mode OKX margins the orders against a position by what exceeds it. See
+  https://www.okx.com/help/futures-margin-calculation-rules."""
 
   @property
   def inst_type(self) -> Literal['SWAP', 'FUTURES']:
@@ -140,7 +146,7 @@ class OkxPerpMarket(OkxTradingMarket, PerpMarket):
     trading bots.
 
     Raises:
-      NotImplementedError: The account is not in futures mode, or this is an X-Perp.
+      NotSupported: The account is not in futures mode, or this is an X-Perp.
       MissingData: OKX sends no value for the equity or what is free.
     """
     account.check_perp_money(await self.account_config())
@@ -152,7 +158,7 @@ class OkxPerpMarket(OkxTradingMarket, PerpMarket):
     both spot orders and positions.
 
     Raises:
-      NotImplementedError: The account is not in futures mode, or this is an X-Perp.
+      NotSupported: The account is not in futures mode, or this is an X-Perp.
     """
     account.check_perp_money(await self.account_config())
     return f'{self.account_id}:spot:{account.settlement(self.instrument)}'
@@ -161,7 +167,7 @@ class OkxPerpMarket(OkxTradingMarket, PerpMarket):
     """Fetch the free collateral times the leverage.
 
     Raises:
-      NotImplementedError: The account is not in futures mode, or this is an X-Perp.
+      NotSupported: The account is not in futures mode, or this is an X-Perp.
     """
     collateral = await self.perp_collateral(ttl=ttl)
     return collateral.free_collateral * await self.leverage(ttl=ttl)
@@ -183,7 +189,7 @@ class OkxPerpMarket(OkxTradingMarket, PerpMarket):
 
     Raises:
       ValueError: `leverage` is not whole and positive, or above the contract's maximum.
-      NotImplementedError: The account is not in futures mode.
+      NotSupported: The account is not in futures mode.
     """
     value = whole_leverage(leverage)
     maximum = number((await self.current()).row['lever'])
@@ -215,38 +221,18 @@ class OkxPerpMarket(OkxTradingMarket, PerpMarket):
     Every market is answered from the same reads of the whole account, shared for `ttl`.
 
     Raises:
-      NotImplementedError: The account is not in futures mode, or cannot trade this
-        contract.
+      NotSupported: The account is not in futures mode, or cannot trade this contract.
     """
     account.check_perp_money(await self.account_config())
-    kind = self.inst_type
-    reads, client = self.cache.reads, self.client
     family = self.instrument.row['instFamily']
     rows, positions, orders, marks, tiers = await asyncio.gather(
-      reads.read(
-        (ACCOUNT_INSTRUMENTS, kind),
-        lambda: self.call_okx(lambda: client.account.instruments(kind)),
-        ttl=ttl,
-      ),
+      self.account_instruments(self.inst_type, ttl=ttl),
       self.account_positions(ttl=ttl),
       self.pending_orders(ttl=ttl),
-      self.mark_prices(kind, ttl=ttl),
-      reads.read(
-        ('tiers', kind, family),
-        lambda: self.call_okx(
-          lambda: client.public.position_tiers(
-            kind, td_mode='cross', inst_family=family
-          )
-        ),
-        ttl=INSTRUMENTS_TTL,
-      ),
+      self.mark_prices(self.inst_type, ttl=ttl),
+      self.position_tiers(self.inst_type, family),
     )
-    row = next((row for row in rows if row['instId'] == self.market_id), None)
-    if row is None:
-      raise NotImplementedError(
-        f'The position limit of {self.market_id} is not available: OKX does not list it '
-        'for this account'
-      )
+    row = limits.account_row(rows, self.market_id)
     mark = present(marks.get(self.market_id, ''), self.market_id, 'markPx')
     return limits.remaining_position_limit(
       row,
@@ -256,3 +242,41 @@ class OkxPerpMarket(OkxTradingMarket, PerpMarket):
       tiers=tiers,
       value=self.instrument.size * mark,
     )
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
+    """The cross pool of the settlement currency, for `margin()`.
+
+    Raises:
+      NotSupported: The account's modes do not serve perpetual orders, the position is
+        isolated, or the pool is not in the unit of the prices.
+    """
+    config, balance, positions = await asyncio.gather(
+      self.account_config(),
+      self.account_balance(ttl=ttl),
+      self.account_positions(ttl=ttl),
+    )
+    account.check_perp_margin(config, balance, positions, self.instrument)
+    return account.collateral(balance, self.instrument)
+
+  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+    """How much more position the account may open, for `margin()`: nothing beside a
+    reduce-only order that rests on the same side.
+
+    Raises:
+      NotSupported: OKX caps the open interest of the whole market, or does not send every
+        limit.
+    """
+    limit, orders, rows, tiers, leverage = await asyncio.gather(
+      self.remaining_position_limit(ttl=ttl),
+      self.pending_orders(ttl=ttl),
+      self.account_instruments(self.inst_type, ttl=ttl),
+      self.position_tiers(self.inst_type, self.instrument.row['instFamily']),
+      self.leverage(ttl=ttl),
+    )
+    limits.check_caps(limits.account_row(rows, self.market_id), tiers, leverage)
+    return limits.without_turning(limit, orders, self.market_id)
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The mark price, from the answer that the limits use."""
+    marks = await self.mark_prices(self.inst_type, ttl=ttl)
+    return present(marks.get(self.market_id, ''), self.market_id, 'markPx')

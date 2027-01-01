@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import timedelta
+from decimal import Decimal
 from functools import cached_property
 import asyncio
 
@@ -17,7 +18,12 @@ from typing_extensions import (
 )
 from typed_extended import Extended
 from typed_extended.core.networks import Network
-from typed_extended.account.schemas import AccountLeverage, Position as PositionRow
+from typed_extended.account.balance import Balance as BalanceRow
+from typed_extended.account.schemas import (
+  AccountLeverage,
+  Order as OrderRow,
+  Position as PositionRow,
+)
 from typed_extended.info.markets import Market as MarketRow
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
@@ -89,8 +95,8 @@ class Shared(SDK):
   )
   """One shared account stream per market, filtered to its fills."""
   reads: SharedReads = field(default_factory=SharedReads)
-  """Reads shared between markets and concurrent callers (`leverage()`, the all-market
-  reads of `remaining_position_limit()`)."""
+  """Reads of the whole sub-account or of every market, shared between markets and
+  concurrent callers."""
 
   @classmethod
   def new(
@@ -216,6 +222,30 @@ class Shared(SDK):
     """The sub-account's leverage on every perpetual, from one request shared for `ttl`."""
     return await self.reads.read(
       ('leverage',), lambda: self.call(self.client.account.leverage), ttl=ttl
+    )
+
+  async def market_leverage(self, name: str, *, ttl: timedelta | None) -> Decimal:
+    """The sub-account's leverage on one perpetual, from the read of every one.
+
+    Raises:
+      ValueError: The venue reports no leverage for the market.
+    """
+    for row in await self.leverages(ttl=ttl):
+      if row['market'] == name:
+        return row['leverage']
+    raise ValueError(f'Extended returned no leverage for {name}')
+
+  async def balance(self, *, ttl: timedelta | None) -> BalanceRow | None:
+    """The sub-account's balance and margin, from one request shared for `ttl`."""
+    return await self.reads.read(
+      ('balance',), lambda: self.call(self.client.account.balance), ttl=ttl
+    )
+
+  async def open_orders(self, *, ttl: timedelta | None) -> list[OrderRow]:
+    """Every open order of the sub-account, of every type and market (spot too), from one
+    request shared for `ttl`."""
+    return await self.reads.read(
+      ('orders',), lambda: self.call(self.client.account.open_orders), ttl=ttl
     )
 
   async def fresh(self, name: str) -> MarketRow:

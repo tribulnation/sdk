@@ -71,6 +71,8 @@ from tribulnation.sdk.market import (
   Position,
   PerpPosition,
   RemainingPositionLimit,
+  CashMargin,
+  LeveragedMargin,
   PerpCollateral,
   FundingRate,
   FundingPayment,
@@ -636,6 +638,18 @@ class ProxySpotMarket(ProxyMarket, SpotMarket):
     )
     return resp.balances
 
+  async def margin(self, *, ttl: timedelta | None = None) -> CashMargin:
+    """Forward the margin snapshot in one request; its methods run here.
+
+    Raises:
+      ValueError: The gateway is older than this request.
+      NetworkError: So is one of SDK 5.3 or earlier, but it only leaves the call to time out.
+    """
+    resp: codec.CashMarginResp = await self._conn.call(
+      codec.MarginReq(id=self._mid(), market_id=self.id, ttl=ttl)
+    )
+    return resp.margin
+
 
 @dataclass
 class ProxyMarginMarket(ProxyMarket, MarginMarket):
@@ -667,6 +681,18 @@ class ProxyMarginMarket(ProxyMarket, MarginMarket):
       codec.RemainingPositionLimitReq(id=self._mid(), market_id=self.id, ttl=ttl)
     )
     return resp.limit
+
+  async def margin(self, *, ttl: timedelta | None = None) -> LeveragedMargin:
+    """Forward the margin snapshot in one request; its methods run here.
+
+    Raises:
+      ValueError: The gateway is older than this request.
+      NetworkError: So is one of SDK 5.3 or earlier, but it only leaves the call to time out.
+    """
+    resp: codec.LeveragedMarginResp = await self._conn.call(
+      codec.MarginReq(id=self._mid(), market_id=self.id, ttl=ttl)
+    )
+    return resp.margin
 
   async def collateral_id(self) -> str:
     """Forward the collateral ID through the gateway, caching it after the first call."""

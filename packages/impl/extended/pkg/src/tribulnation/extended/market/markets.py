@@ -7,14 +7,21 @@ import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from typing_extensions import Any, AsyncContextManager, AsyncIterable, Sequence
-from tribulnation.sdk.core import OverflowPolicy, PaginatedResponse
+from typing_extensions import (
+  Any,
+  AsyncContextManager,
+  AsyncIterable,
+  ClassVar,
+  Sequence,
+)
+from tribulnation.sdk.core import NotSupported, OverflowPolicy, PaginatedResponse
 from tribulnation.sdk.util import inactive_fill, wait_final
 from tribulnation.sdk.market import (
   POSITION_LIMIT_TTL,
   Book,
   Candle,
   CandleInterval,
+  Collateral,
   Fees,
   FundingPayment,
   FundingRate,
@@ -45,6 +52,8 @@ class ExtendedPerpMarket(Public, PerpMarket):
   name: str
   """The venue's market name, e.g. `BTC-USD`."""
   CANDLE_INTERVALS = history.CANDLE_INTERVALS
+  COMPOSES_MARGIN: ClassVar[bool] = True
+  MARGIN_TURNS_AROUND: ClassVar[bool] = True
 
   @property
   def market_id(self) -> str:
@@ -224,15 +233,12 @@ class ExtendedPerpMarket(Public, PerpMarket):
     )
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
-    """The signed position and entry price."""
-    rows = await self.shared.call(
-      lambda: self.shared.client.account.positions([self.name])
-    )
-    return account.perp_position(rows, self.name)
+    """The signed position and entry price, from the read of every position."""
+    return account.perp_position(await self.shared.positions(ttl=ttl), self.name)
 
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
     """The sub-account's one cross bucket, whatever the market."""
-    return account.bucket(await self.shared.call(self.shared.client.account.balance))
+    return account.bucket(await self.shared.balance(ttl=ttl))
 
   async def collateral_id(self) -> str:
     """The sub-account's one cross pool, `<account_id>:perp`, for every market.
@@ -264,29 +270,55 @@ class ExtendedPerpMarket(Public, PerpMarket):
     Raises:
       ValueError: The venue reports no leverage for the market.
     """
-    market, rows, leverages = await asyncio.gather(
+    market, rows, leverage = await asyncio.gather(
       self.shared.live_market(self.name, ttl=ttl),
       self.shared.positions(ttl=ttl),
-      self.shared.leverages(ttl=ttl),
+      self.shared.market_leverage(self.name, ttl=ttl),
     )
-    for row in leverages:
-      if row['market'] == self.name:
-        return account.remaining_position_limit(market, rows, leverage=row['leverage'])
-    raise ValueError(f'Extended returned no leverage for {self.name}')
+    return account.remaining_position_limit(market, rows, leverage=leverage)
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> Collateral:
+    """The sub-account's one cross pool, for `margin()`.
+
+    The venue checks a market order at its own price: the best ask plus 0.5% to buy, the
+    best bid less 0.5% to sell (the mark plus or less 0.5% on an RFQ market). Size one with
+    that price.
+
+    Raises:
+      NotSupported: The market does not take every order now, or the sub-account only takes
+        reduce-only ones.
+    """
+    market, balance = await asyncio.gather(
+      self.shared.live_market(self.name, ttl=ttl), self.shared.balance(ttl=ttl)
+    )
+    if (reason := account.refusal(market, balance)) is not None:
+      raise NotSupported(f'A margin snapshot of {self.id} is not supported: {reason}')
+    return account.bucket(balance)
+
+  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+    """`remaining_position_limit()` less what open orders may add to the position, and no
+    more than one order may be worth, for `margin()`.
+
+    Raises:
+      NotSupported: The position is worth more than one order may be.
+    """
+    market, rows, orders, limits = await asyncio.gather(
+      self.shared.live_market(self.name, ttl=ttl),
+      self.shared.positions(ttl=ttl),
+      self.shared.open_orders(ttl=ttl),
+      self.remaining_position_limit(ttl=ttl),
+    )
+    return account.order_room(market, rows, orders, limits)
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The mark price, from the read of every market that the limits use."""
+    market = await self.shared.live_market(self.name, ttl=ttl)
+    return market['marketStats']['markPrice']
 
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
     """The sub-account's leverage setting on the market (the venue default until
-    changed), read per market and shared for the caller's `ttl`."""
-    name = self.name
-    rows = await self.shared.reads.read(
-      ('leverage', name),
-      lambda: self.shared.call(lambda: self.shared.client.account.leverage([name])),
-      ttl=ttl,
-    )
-    for row in rows:
-      if row['market'] == name:
-        return row['leverage']
-    raise ValueError(f'Extended returned no leverage for {name}')
+    changed), from the read of every market's, shared for the caller's `ttl`."""
+    return await self.shared.market_leverage(self.name, ttl=ttl)
 
   async def set_leverage(self, leverage: Decimal):
     """Set the sub-account's leverage on the market (`PATCH /user/leverage`).
@@ -307,8 +339,9 @@ class ExtendedPerpMarket(Public, PerpMarket):
     await self.shared.call(
       lambda: self.shared.client.account.update_leverage(name, leverage=leverage)
     )
-    self.shared.reads.forget(('leverage', name))
     self.shared.reads.forget(('leverage',))
+    # What a held position leaves free depends on it.
+    self.shared.reads.forget(('balance',))
     log.info('%s: leverage set to %s', self.id, leverage)
 
   async def index(self, *, settings: Settings = {}) -> Decimal:

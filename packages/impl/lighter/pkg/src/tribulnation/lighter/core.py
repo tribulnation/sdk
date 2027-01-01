@@ -25,6 +25,7 @@ from typed_lighter.api.markets.order_book_details import (
 )
 from typed_lighter.core.networks import Network
 from typed_lighter.scaling import Scaler
+from typed_lighter.schemas import MarketSelector
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
   AuthError,
@@ -47,6 +48,9 @@ USDC = 3
 """USDC's asset id: perpetuals settle margin, PnL, fees and funding in it."""
 FUNDING_INTERVAL = timedelta(hours=1)
 """Lighter settles funding every hour, on the hour."""
+DETAILS_TTL = timedelta(minutes=1)
+"""How long `margin()` reuses the market details: maximum leverage, order caps and whether
+the market takes orders, which Lighter changes rarely."""
 MAX_CLIENT_INDEX = 2**48
 """Client order indexes are uint48."""
 MASTER = 0
@@ -99,7 +103,7 @@ class Shared(SDK):
   )
   client_indexes: ClientIndexes = field(default_factory=ClientIndexes)
   trading_modes: dict[int, int] = field(default_factory=dict[int, int])
-  """`account_trading_mode` per account index, filled by `collateral_id()`."""
+  """`account_trading_mode` per account index, as the last `/account` answer had it."""
   public_index: int | None = None
   """Account for public account reads when the client has no credentials."""
   address: str | None = None
@@ -109,6 +113,11 @@ class Shared(SDK):
   """Master account index per resolved L1 address."""
   reads: SharedReads = field(default_factory=SharedReads)
   """Account-wide reads shared between markets and concurrent callers."""
+  snapshots: dict[MarketSelector, asyncio.Lock] = field(
+    default_factory=dict[MarketSelector, asyncio.Lock]
+  )
+  """Held while a `market_stats` snapshot is read: a connection refuses a second
+  subscription to a channel."""
 
   @classmethod
   def new(
@@ -262,6 +271,14 @@ class Shared(SDK):
           (d['market_id'], d) for d in details['spot_order_book_details'] or []
         )
 
+  async def refresh_details(self):
+    """Refetch the cached market details when `margin()` last did over `DETAILS_TTL` ago."""
+    await self.reads.read(
+      ('order_book_details',),
+      lambda: self.load_details(refetch=True),
+      ttl=DETAILS_TTL,
+    )
+
   async def perp(
     self, market_id: int, *, refetch: bool = False
   ) -> PerpsOrderBookDetail:
@@ -307,7 +324,10 @@ class Shared(SDK):
       ),
       ttl=ttl,
     )
-    return accounts['accounts'][0]
+    account = accounts['accounts'][0]
+    if (mode := account.get('account_trading_mode')) is not None:
+      self.trading_modes[index] = mode
+    return account
 
   async def volume_quota(self, *, ttl: timedelta | None) -> VolumeQuota | None:
     """The account's volume quota, `None` on a Standard account (see `QuotaLog`).

@@ -3,7 +3,15 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from typing_extensions import Any, AsyncIterator, Awaitable, Mapping, Sequence, cast
+from typing_extensions import (
+  Any,
+  AsyncIterator,
+  Awaitable,
+  ClassVar,
+  Mapping,
+  Sequence,
+  cast,
+)
 
 from typed_core.validation import validator
 from typed_kucoin.schemas import HfOrder
@@ -73,6 +81,8 @@ def batch_result(row: HfBatchAddOrderSyncResult) -> OrderResponse | Exception:
 @dataclass(frozen=True, kw_only=True)
 class SpotMarket(NativeMarket, SDKSpotMarket):
   """A Classic spot pair, trading from the spot `trade` account."""
+
+  COMPOSES_MARGIN: ClassVar[bool] = True
 
   @property
   def scope(self) -> Scope:

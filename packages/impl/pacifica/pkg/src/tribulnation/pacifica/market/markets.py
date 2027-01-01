@@ -228,6 +228,7 @@ class PacificaSpotMarket(NativeMarket, SpotMarket):
   the account's USDC when it has spot collateral, which leaves a negative balance."""
 
   KIND = 'spot'
+  COMPOSES_MARGIN: ClassVar[bool] = True
 
   @property
   def exchange_id(self) -> str:
@@ -258,6 +259,16 @@ class PacificaSpotMarket(NativeMarket, SpotMarket):
     base, quote = await account.balances(
       self.shared, m['base_asset'], COLLATERAL, ttl=ttl
     )
+    return SpotBalances(base=base, quote=quote)
+
+  async def margin_balances(self, *, ttl: timedelta | None) -> SpotBalances:
+    """The balances, the free base without deposits Pacifica holds back.
+
+    Raises:
+      NotSupported: Spot assets back the account's positions, orders or loan.
+    """
+    m = await self.shared.market(self.symbol, self.KIND)
+    base, quote = await account.margin_balances(self.shared, m['base_asset'], ttl=ttl)
     return SpotBalances(base=base, quote=quote)
 
 

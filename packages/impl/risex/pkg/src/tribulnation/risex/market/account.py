@@ -5,17 +5,22 @@ Every read here is public, keyed by the account's address, and shared between ma
 and concurrent callers for their `ttl`.
 """
 
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
+import asyncio
 
 from typing_extensions import Sequence
+from typed_risex.account.position import AccountPosition
 from typed_risex.account.positions import BuilderPosition
 from typed_risex.markets.all import MarketInfo
+from typed_risex.orders.open import OpenOrders
 from typed_risex.portfolio.details import PortfolioDetails
+from tribulnation.sdk.core import NotSupported
 from tribulnation.sdk.market import PerpCollateral, PerpPosition, RemainingPositionLimit
 from tribulnation.sdk.util import whole_leverage
 
-from ..core import Shared, wad
+from ..core import Shared, listed, wad
 
 ISOLATED = 1
 """The venue's `margin_mode` of an isolated position (`0` is cross)."""
@@ -65,6 +70,20 @@ async def perp_position(
   return PerpPosition()
 
 
+async def setting(
+  shared: Shared, market_id: int, *, ttl: timedelta | None
+) -> AccountPosition:
+  """The account's row of the market, with its leverage and margin mode even when flat."""
+  account = shared.require_account()
+  return await shared.reads.read(
+    ('position', account, market_id),
+    lambda: shared.call(
+      lambda: shared.client.account.position(market_id, account=account)
+    ),
+    ttl=ttl,
+  )
+
+
 async def leverage(shared: Shared, market_id: int, *, ttl: timedelta | None) -> Decimal:
   """The account's leverage on the market, which applies to new positions.
 
@@ -73,15 +92,7 @@ async def leverage(shared: Shared, market_id: int, *, ttl: timedelta | None) -> 
   initial margin was exactly 1/50 of its notional (2026-11-17). `portfolio.details`
   reads `0` for such markets, so it is not used.
   """
-  account = shared.require_account()
-  row = await shared.reads.read(
-    ('position', account, market_id),
-    lambda: shared.call(
-      lambda: shared.client.account.position(market_id, account=account)
-    ),
-    ttl=ttl,
-  )
-  return row['position']['leverage']
+  return (await setting(shared, market_id, ttl=ttl))['position']['leverage']
 
 
 async def set_leverage(shared: Shared, market_id: int, leverage: Decimal):
@@ -137,10 +148,10 @@ def bucket(d: PortfolioDetails) -> PerpCollateral:
   totals, and leverage `account_leverage`, the notional over equity.
 
   Raises:
-    NotImplementedError: The account holds an isolated position.
+    NotSupported: The account holds an isolated position.
   """
   if any(p['margin_mode'] == ISOLATED and p['size'] != 0 for p in d['positions']):
-    raise NotImplementedError(ISOLATED_UNOBSERVED)
+    raise NotSupported(ISOLATED_UNOBSERVED)
   s = d['summary']
   return PerpCollateral(
     equity=s['cross_margin_balance'],
@@ -176,3 +187,54 @@ def remaining_position_limit(
     position=size * mark,
     remaining=max(room, Decimal(0)) * mark,
   )
+
+
+async def resting(shared: Shared, *, ttl: timedelta | None) -> OpenOrders:
+  """Every resting order of the account, in every market, from one request."""
+  account = shared.require_account()
+  return await shared.reads.read(
+    ('orders', account),
+    lambda: shared.call(lambda: shared.client.orders.open(account=account)),
+    ttl=ttl,
+  )
+
+
+async def margin_funding(
+  shared: Shared, market_id: int, *, ttl: timedelta | None
+) -> PerpCollateral:
+  """The cross bucket, its free collateral at most the balance less the initial margin.
+
+  Raises:
+    NotSupported: An order of the account rests anywhere: whether the free collateral
+      counts it was not observed, and each side also reserves the worst price gap of its
+      orders, which no read has. Or the market is set to isolated margin, or to a leverage
+      it no longer allows, or does not take every order now. Or the account holds an
+      isolated position.
+  """
+  held, row, market, orders = await asyncio.gather(
+    collateral(shared, ttl=ttl),
+    setting(shared, market_id, ttl=ttl),
+    shared.live_market(market_id, ttl=ttl),
+    resting(shared, ttl=ttl),
+  )
+  position, maximum = row['position'], market['config']['max_leverage']
+  if not listed(market) or market['reduce_only']:
+    raise NotSupported(
+      f'No RISEx margin snapshot of market {market_id}: it does not take every order now'
+    )
+  if position['margin_mode'] == ISOLATED:
+    raise NotSupported(
+      f'No RISEx margin snapshot of market {market_id}: it is set to isolated margin'
+    )
+  if not 0 < position['leverage'] <= maximum:
+    raise NotSupported(
+      f'No RISEx margin snapshot of market {market_id}: its leverage is '
+      f'{position["leverage"]}, and the market allows up to {maximum}'
+    )
+  if orders['orders']:
+    raise NotSupported(
+      'No RISEx margin snapshot while an order of the account rests: what it reserves is '
+      'not known'
+    )
+  free = min(held.free_collateral, held.equity - held.initial_margin)
+  return replace(held, free_collateral=max(free, Decimal(0)))

@@ -9,7 +9,7 @@ from typing_extensions import Mapping, Sequence
 from typed_pacifica.account.info import AccountInfo
 from typed_pacifica.account.positions import Position as PositionRow
 from typed_pacifica.orders.open import OpenOrder
-from tribulnation.sdk.core import ApiError
+from tribulnation.sdk.core import ApiError, NotSupported
 from tribulnation.sdk.market import Balance, Fees, PerpCollateral, PerpPosition
 from tribulnation.sdk.util import whole_leverage
 
@@ -36,6 +36,22 @@ async def fees(shared: Shared) -> Fees:
   return Fees.symmetric(maker=info['maker_fee'], taker=info['taker_fee'])
 
 
+def resting(
+  orders: Sequence[OpenOrder], spot: Mapping[str, str], asset: str
+) -> Decimal:
+  """What the resting spot orders hold of an asset: a buy its value in USDC, a sell its
+  size."""
+  held = Decimal(0)
+  for o in orders:
+    if (base := spot.get(o['symbol'])) is not None:
+      left = o['initial_amount'] - o['filled_amount'] - o['cancelled_amount']
+      if asset == COLLATERAL and o['side'] == 'bid':
+        held += left * o['price']
+      elif asset == base and o['side'] == 'ask':
+        held += left
+  return held
+
+
 def parse_balance(
   info: AccountInfo,
   orders: Sequence[OpenOrder],
@@ -55,14 +71,7 @@ def parse_balance(
     spot: The base asset of every spot market, by symbol.
     asset: `USDC`, or a spot asset.
   """
-  held = Decimal(0)
-  for o in orders:
-    if (base := spot.get(o['symbol'])) is not None:
-      left = o['initial_amount'] - o['filled_amount'] - o['cancelled_amount']
-      if asset == COLLATERAL and o['side'] == 'bid':
-        held += left * o['price']
-      elif asset == base and o['side'] == 'ask':
-        held += left
+  held = resting(orders, spot, asset)
   if asset == COLLATERAL:
     total = info['balance']
     free = min(total - held, info['available_to_spend'])
@@ -81,6 +90,41 @@ async def balances(
     shared.info(ttl=ttl), shared.open_orders(ttl=ttl), shared.spot_assets()
   )
   return [parse_balance(info, orders, spot, asset) for asset in assets]
+
+
+async def margin_balances(
+  shared: Shared, base: str, *, ttl: timedelta | None
+) -> Sequence[Balance]:
+  """The balances of `base` and USDC, the free base without deposits Pacifica holds back.
+
+  Raises:
+    NotSupported: Spot assets back positions, orders or a loan: selling one takes margin
+      away, and Pacifica does not say when it refuses that.
+  """
+
+  async def fetch() -> tuple[Sequence[OpenOrder], AccountInfo]:
+    """The orders, then the account. The other way round, an order that fills in between
+    would be neither resting nor taken off the balance."""
+    return await shared.open_orders(ttl=None), await shared.info(ttl=None)
+
+  (orders, info), spot = await asyncio.gather(
+    shared.reads.read(('margin_balances',), fetch, ttl=ttl), shared.spot_assets()
+  )
+  cash = info['balance'] - resting(orders, spot, COLLATERAL) - info['pending_interest']
+  if info['spot_collateral'] > 0 and (info['total_margin_used'] > 0 or cash < 0):
+    raise NotSupported(
+      'Pacifica does not say how much of a spot asset can be sold while it backs '
+      'positions, orders or a loan'
+    )
+  held = parse_balance(info, orders, spot, base)
+  pending = sum(
+    (b['pending_balance'] for b in info['spot_balances'] if b['symbol'] == base),
+    Decimal(0),
+  )
+  return (
+    Balance(total=held.total, free=max(held.free - pending, Decimal(0))),
+    parse_balance(info, orders, spot, COLLATERAL),
+  )
 
 
 async def perp_position(

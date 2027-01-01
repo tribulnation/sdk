@@ -11,6 +11,7 @@ from typing_extensions import (
   AsyncContextManager,
   AsyncIterable,
   Awaitable,
+  ClassVar,
   Sequence,
 )
 from typed_ondo_perps.markets.list import PerpsMarket
@@ -30,6 +31,7 @@ from tribulnation.sdk.market import (
   PerpCollateral,
   PerpMarket,
   PerpPosition,
+  RemainingPositionLimit,
   Rules,
   Settings,
   Trade,
@@ -63,6 +65,7 @@ class OndoPerpMarket(Public, PerpMarket):
   symbol: str
   """Ondo Perps' market id, such as `XAU-USD.P`."""
   CANDLE_INTERVALS = frozenset(history.RESOLUTIONS)
+  COMPOSES_MARGIN: ClassVar[bool] = True
 
   @property
   def market_id(self) -> str:
@@ -359,6 +362,19 @@ class OndoPerpMarket(Public, PerpMarket):
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
     """The account's one cross-margin wallet, whatever the market."""
     return await account.collateral(self.shared, ttl=ttl)
+
+  async def margin_funding(self, *, ttl: timedelta | None) -> PerpCollateral:
+    """What funds new orders, for `margin()`: see `account.margin_funding`."""
+    return await account.margin_funding(self.shared, self.symbol, ttl=ttl)
+
+  async def margin_limits(self, *, ttl: timedelta | None) -> RemainingPositionLimit:
+    """How much each side may still open, for `margin()`: see `account.margin_limits`.
+    `remaining_position_limit()` does not have it."""
+    return await account.margin_limits(self.shared, await self.row(), ttl=ttl)
+
+  async def margin_mark(self, *, ttl: timedelta | None) -> Decimal:
+    """The mark price, for `margin()`."""
+    return await account.mark(self.shared, self.symbol, ttl=ttl)
 
   def funding_payments(
     self, start: datetime, end: datetime

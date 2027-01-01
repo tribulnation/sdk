@@ -17,7 +17,7 @@ from aiohttp.client_exceptions import ClientConnectionResetError
 
 from tribulnation.sdk.gateway.diagnostics import memory_snapshot
 from tribulnation.sdk.gateway.stream_failures import StreamFailureLog
-from tribulnation.sdk import TradingMarkets, Market, PerpMarket
+from tribulnation.sdk import NotSupported, TradingMarkets, Market, PerpMarket
 from tribulnation.sdk.market import (
   Book,
   Depth,
@@ -31,6 +31,8 @@ from tribulnation.sdk.market import (
   is_perp,
   is_margin,
   VolumeQuota,
+  CashMargin,
+  LeveragedMargin,
 )
 from tribulnation.sdk.market.types.book import reading_books_only
 
@@ -445,6 +447,14 @@ class Gateway:
             await self._margin_market(msg.market_id)
           ).remaining_position_limit(ttl=msg.ttl),
         )
+      case codec.MarginReq():
+        margin = await (await self._market(msg.market_id)).margin(ttl=msg.ttl)
+        if isinstance(margin, CashMargin):
+          return codec.CashMarginResp(id=msg.id, margin=margin)
+        elif isinstance(margin, LeveragedMargin):
+          return codec.LeveragedMarginResp(id=msg.id, margin=margin)
+        else:
+          raise NotSupported(f'The gateway cannot carry a {type(margin).__name__}')
       case codec.PlaceOrderReq():
         return codec.PlaceOrderResp(
           id=msg.id,

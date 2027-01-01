@@ -7,6 +7,7 @@ import asyncio
 from typing_extensions import Literal, Mapping, Sequence
 from typed_backpack.account.get import AccountSummary
 from typed_backpack.capital.balances import Balance as WalletBalance
+from typed_backpack.capital.collateral import CollateralSummary
 from tribulnation.sdk.core import MissingData
 from tribulnation.sdk.market import Balance, Fees, PerpCollateral, PerpPosition
 
@@ -77,6 +78,31 @@ async def balances(
   return [balance(asset) for asset in assets]
 
 
+async def margin_balances(
+  shared: Shared, *, base: str, quote: str, ttl: timedelta | None
+) -> Sequence[Balance]:
+  """`balances`, their free amounts at most what orders can take while the account's
+  equity also backs positions and debts.
+
+  A buy loses at most its cost in equity. A sale loses less than the asset is worth at
+  the mark, as it counts for its worth or less, so with equity in use its free amount is
+  what the available equity is worth. Without any in use, a sale needs none.
+  """
+  (held, cash), info = await asyncio.gather(
+    balances(shared, base, quote, ttl=ttl), equity_summary(shared, ttl=ttl)
+  )
+  available = max(info['netEquityAvailable'], Decimal(0))
+  free = held.free
+  if info['netEquityLocked'] > 0 or info['borrowLiability'] > 0:
+    for c in info['collateral']:
+      if c['symbol'] == base and c['collateralWeight'] > 0:
+        free = min(free, available / c['assetMarkPrice'])
+  return (
+    Balance(total=held.total, free=free),
+    Balance(total=cash.total, free=min(cash.free, available)),
+  )
+
+
 async def net_balances(shared: Shared) -> dict[str, Decimal]:
   """Everything the account holds or lends less what it owes, by asset."""
   held, loans = await asyncio.gather(
@@ -96,6 +122,13 @@ async def perp_position(
   return PerpPosition() if row is None else parse_position(row)
 
 
+async def equity_summary(shared: Shared, *, ttl: timedelta | None) -> CollateralSummary:
+  """The account's equity, what of it is in use, and the assets that make it up."""
+  return await shared.reads.read(
+    ('collateral',), lambda: shared.call(shared.client.capital.collateral), ttl=ttl
+  )
+
+
 async def collateral(shared: Shared, *, ttl: timedelta | None) -> PerpCollateral:
   """The account's one cross bucket, whatever the market, in USDC.
 
@@ -106,9 +139,7 @@ async def collateral(shared: Shared, *, ttl: timedelta | None) -> PerpCollateral
     MissingData: Backpack sent no margin fraction for an account with exposure.
   """
   info, positions = await asyncio.gather(
-    shared.reads.read(
-      ('collateral',), lambda: shared.call(shared.client.capital.collateral), ttl=ttl
-    ),
+    equity_summary(shared, ttl=ttl),
     shared.positions(ttl=ttl),
   )
   equity, fraction = info['netEquity'], info.get('marginFraction')

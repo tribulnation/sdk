@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from typing_extensions import Mapping
 from tribulnation.sdk.core import ApiError
+from tribulnation.sdk.market import RemainingPositionLimit
 from typed_dydx.indexer.schemas import PerpetualMarket, Subaccount
 
 
@@ -116,6 +117,35 @@ def free_collateral(
     value = abs(Decimal(position['size'])) * oracle_price(market)
     margin += value * account_imf(market, custom_imfs.get(int(market['clobPairId'])))
   return min(Decimal(account['equity']) - margin, Decimal(account['freeCollateral']))
+
+
+def maintenance_ratio(
+  account: Subaccount, markets: Mapping[str, PerpetualMarket]
+) -> Decimal:
+  """The maintenance margin over the equity, infinite without equity.
+
+  Each maintenance fraction is taken as listed: open interest scales the initial one only.
+
+  References:
+    - [Margin](https://docs.dydx.xyz/concepts/trading/margin)
+  """
+  margin, equity = Decimal(0), Decimal(account['equity'])
+  for position in account['openPerpetualPositions'].values():
+    market = markets[position['market']]
+    value = abs(Decimal(position['size'])) * oracle_price(market)
+    margin += value * market['maintenanceMarginFraction']
+  return margin / equity if equity > 0 else Decimal('Infinity')
+
+
+def open_interest_room(market: PerpetualMarket) -> RemainingPositionLimit:
+  """What the market's open interest may grow by before the chain raises its IMF, both
+  ways; `None` where it never does. The IMF of an order counts the open interest it adds."""
+  lower, upper = market.get('openInterestLowerCap'), market.get('openInterestUpperCap')
+  if lower is None or not upper:
+    return RemainingPositionLimit()
+  else:
+    room = max(lower - market['openInterest'] * oracle_price(market), Decimal(0))
+    return RemainingPositionLimit(long=room, short=room)
 
 
 def custom_imf_ppm(leverage: Decimal, market: PerpetualMarket) -> int:

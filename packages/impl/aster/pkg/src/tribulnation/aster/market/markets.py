@@ -784,6 +784,8 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
   """A spot pair in the spot wallet, separate from the futures wallet. Balances and
   fills are mainnet-only: testnet omits them."""
 
+  COMPOSES_MARGIN: ClassVar[bool] = True
+
   @property
   def scope(self) -> Scope:
     """The spot exchange."""
@@ -874,10 +876,10 @@ class SpotMarket(NativeMarket, SDKSpotMarket):
     """The base and quote balances: free plus locked in open orders, and the free part.
 
     Raises:
-      NotImplementedError: On testnet, whose account information omits funded
+      NotSupported: On testnet, whose account information omits funded
         balances.
     """
-    info = await self.shared.spot_account_info()
+    info = await self.shared.spot_account_info(ttl=ttl)
     row = await self.symbol_info()
     return SpotBalances(
       base=spot_balance(info, row['baseAsset']),

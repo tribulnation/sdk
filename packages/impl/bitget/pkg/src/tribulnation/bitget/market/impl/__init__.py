@@ -1,4 +1,5 @@
 from .account import (
+  check_spot_margin,
   classic_mix_account,
   coin_balance,
   perp_position,
@@ -35,6 +36,7 @@ __all__ = [
   'MarketMixin',
   'Product',
   'VenueMixin',
+  'check_spot_margin',
   'classic_mix_account',
   'coin_balance',
   'depth_stream',

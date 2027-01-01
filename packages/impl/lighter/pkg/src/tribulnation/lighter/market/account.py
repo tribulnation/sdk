@@ -8,12 +8,21 @@ from decimal import Decimal
 
 from typing_extensions import Literal
 from typed_lighter.api.account.get import DetailedAccount
-from typed_lighter.api.markets.order_book_details import PerpsOrderBookDetail
+from typed_lighter.api.markets.order_book_details import (
+  PerpsOrderBookDetail,
+  SpotOrderBookDetail,
+)
 from typed_lighter.schemas import AccountAsset, AccountPosition
-from tribulnation.sdk.market import Balance, PerpCollateral, PerpPosition
+from tribulnation.sdk.core import NotSupported
+from tribulnation.sdk.market import (
+  Balance,
+  PerpCollateral,
+  PerpPosition,
+  RemainingPositionLimit,
+)
 from tribulnation.sdk.util import whole_leverage
 
-from ..core import percent
+from ..core import USDC, percent
 
 CROSS, ISOLATED = 0, 1
 """Position margin modes."""
@@ -21,6 +30,9 @@ UNIFIED = 1
 """`account_trading_mode` of a unified account (USDC shared by spot and perps)."""
 FRACTION_UNITS = 10_000
 """Fixed-point initial margin fractions (market details, `L2UpdateLeverage`) are in 1e-4."""
+MAX_BUY_PRICE = Decimal('1.05')
+"""Highest price of a perpetual buy sent alone, times the mark (Lighter's fat-finger check,
+which a batch skips)."""
 
 
 def position_of(acct: DetailedAccount, market_id: int) -> AccountPosition | None:
@@ -201,3 +213,106 @@ def spot_balance(acct: DetailedAccount, asset_id: int) -> Balance:
     )
   else:
     return Balance(total=row['balance'], free=row['balance'] - row['locked_balance'])
+
+
+def perp_refusal(
+  acct: DetailedAccount,
+  market_id: int,
+  detail: PerpsOrderBookDetail,
+  *,
+  leverage: Decimal,
+) -> str | None:
+  """Why the account's reads do not say what it can order on a perpetual, for `margin()`;
+  `None` when they do.
+
+  Args:
+    leverage: The leverage the snapshot would size with.
+  """
+  config = detail.get('market_config')
+  allowed = min(
+    perp_leverage(acct, market_id, detail),
+    Decimal(FRACTION_UNITS) / detail['min_initial_margin_fraction'],
+  )
+  if detail['status'] != 'active' or (config and config.get('force_reduce_only')):
+    return 'the market does not take every order now'
+  elif margin_mode(acct, market_id, detail) == 'isolated':
+    return 'its margin is isolated'
+  elif any(
+    a['asset_id'] != USDC and a['margin_mode'] == 'enabled' and a['margin_balance'] > 0
+    for a in acct['assets']
+  ):
+    return 'assets other than USDC back the account'
+  elif acct['total_order_count'] > 0:
+    return 'open orders use margin that the account does not report'
+  elif cross_free(acct) < 0:
+    return 'the account is below its initial margin'
+  elif leverage > allowed:
+    return f'the market now allows {allowed:f}x at most'
+
+
+def order_room(
+  acct: DetailedAccount,
+  market_id: int,
+  detail: PerpsOrderBookDetail,
+  limits: RemainingPositionLimit,
+) -> RemainingPositionLimit:
+  """How much one order may open per direction under `order_quote_limit`, for `margin()`. An
+  order that turns the position around uses a part of that to close it, counted at the
+  highest price a buy sent alone may have: an order priced above it, a sell or a buy in a
+  batch, can be worth more than the limit.
+
+  Raises:
+    NotSupported: The position is worth more than one order may be.
+  """
+  p, cap = position_of(acct, market_id), detail['order_quote_limit']
+  value = abs(p['position_value']) * MAX_BUY_PRICE if p is not None else Decimal(0)
+  short = p is not None and p['sign'] < 0
+  long_cap, short_cap = (cap - value, cap) if short else (cap, cap - value)
+  if value > cap:
+    raise NotSupported(
+      f'No Lighter margin snapshot of market {market_id}: one order cannot close the '
+      'position'
+    )
+  return RemainingPositionLimit(
+    long=long_cap if limits.long is None else min(limits.long, long_cap),
+    short=short_cap if limits.short is None else min(limits.short, short_cap),
+  )
+
+
+def spot_refusal(
+  acct: DetailedAccount, detail: SpotOrderBookDetail, *assets: int
+) -> str | None:
+  """Why the account's reads do not say what it can spend of a pair's assets, for
+  `margin()`; `None` when they do."""
+  rows = [balance_of(acct, asset) for asset in assets]
+  if detail['status'] != 'active':
+    return 'the market does not take orders now'
+  elif acct['account_trading_mode'] != UNIFIED:
+    return 'the account is classic, and only unified ones are read'
+  elif any(
+    row is not None and row['asset_id'] != USDC and row['margin_mode'] != 'disabled'
+    for row in rows
+  ):
+    return (
+      'an asset of the pair also counts for perpetuals, and what is free is not read'
+    )
+  elif acct['total_order_count'] > 0:
+    return 'open orders may use margin that the account does not report'
+
+
+def spendable(acct: DetailedAccount, asset_id: int) -> Balance:
+  """An asset's balance with only what a spot order can surely spend as free, for
+  `margin()`.
+
+  Of USDC, which perpetuals share, that is the least of what the account holds, its cross
+  free collateral and its available balance, less what orders lock: the last alone counts
+  unrealized profit and the free margin of isolated positions.
+  """
+  balance, row = spot_balance(acct, asset_id), balance_of(acct, asset_id)
+  if row is not None and row['margin_mode'] == 'enabled':
+    free = min(acct['available_balance'], cross_free(acct), row['margin_balance'])
+    return Balance(
+      total=balance.total, free=max(free - row['locked_balance'], Decimal(0))
+    )
+  else:
+    return balance

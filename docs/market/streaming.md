@@ -257,6 +257,6 @@ async with sdk.depth_stream(market_id, queue_size=10_000, overflow='fail') as bo
 
 ---
 
-← [Collateral & Risk](collateral.md) · **Next:** [Client Order IDs](client-order-ids.md) →
+← [Margin Snapshots](margin.md) · **Next:** [Client Order IDs](client-order-ids.md) →
 
 <!-- /next -->

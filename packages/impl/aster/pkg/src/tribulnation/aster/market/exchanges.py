@@ -148,7 +148,7 @@ class SpotExchange(Public, SDKSpotExchange):
   async def balance(self, asset: str, /, *, ttl: timedelta | None = None) -> Balance:
     """One asset's balance by symbol (`USDT`): free plus locked, and the free part.
     Mainnet only: testnet account information omits funded balances."""
-    return spot_balance(await self.shared.spot_account_info(), asset)
+    return spot_balance(await self.shared.spot_account_info(ttl=ttl), asset)
 
   async def market(self, market_id: str, /) -> SpotMarket:
     """Resolve a trading symbol."""

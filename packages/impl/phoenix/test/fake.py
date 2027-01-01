@@ -258,7 +258,9 @@ class Venue:
         }
       ),
     )
+    self.capabilities: Row = {'riskIncreasingTrade': {'immediate': True}}
     snapshot: Row = {
+      'capabilities': {'state': 'active', 'capabilities': self.capabilities},
       'makerFeeOverrideMultiplier': Decimal('0.5'),
       'takerFeeOverrideMultiplier': Decimal(1),
       'subaccounts': list(accounts),

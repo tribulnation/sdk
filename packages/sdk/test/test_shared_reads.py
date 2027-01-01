@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 
 from tribulnation.sdk.core import RateLimited, SharedReads
+from tribulnation.sdk.core.concurrency import grouped_reads
 
 SECOND = timedelta(seconds=1)
 
@@ -185,3 +186,42 @@ async def test_forget_drops_a_fresh_request_too():
   counter.release.set()
   assert await fresh == 1
   assert await reads.read('k', counter.fetch, ttl=SECOND) == 2
+
+
+async def test_a_group_asks_again_after_a_failure():
+  """Failures are not kept, within a group either."""
+  reads, asked = SharedReads(), 0
+
+  async def fetch() -> int:
+    nonlocal asked
+    asked += 1
+    if asked == 1:
+      raise ValueError('refused')
+    else:
+      return asked
+
+  with grouped_reads(None):
+    with pytest.raises(ValueError):
+      await reads.read('k', fetch, ttl=None)
+    assert await reads.read('k', fetch, ttl=None) == 2
+    assert await reads.read('k', fetch, ttl=None) == 2
+
+
+async def test_a_task_outliving_its_group_reads_afresh():
+  """It inherits the group, whose answers must not serve it for ever."""
+  reads, asked, over = SharedReads(), 0, asyncio.Event()
+
+  async def fetch() -> int:
+    nonlocal asked
+    asked += 1
+    return asked
+
+  async def later() -> int:
+    await over.wait()
+    return await reads.read('k', fetch, ttl=None)
+
+  with grouped_reads(None):
+    assert await reads.read('k', fetch, ttl=None) == 1
+    task = asyncio.create_task(later())
+  over.set()
+  assert await task == 2
