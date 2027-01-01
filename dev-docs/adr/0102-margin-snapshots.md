@@ -29,7 +29,7 @@ units is not a quantity, and closing a position is possible with nothing free.
 2. **A venue opts in.** `margin()` raises `NotSupported` until the venue sets
    `COMPOSES_MARGIN`, after checking that its reads make a sound snapshot on every account it
    accepts. The composition itself is the SDK's; a venue adds only what its reads lack, or
-   refuses an account, in `margin_balances`, `margin_funding`, `margin_rate`,
+   refuses an account, in `margin_balances`, `margin_orders`, `margin_funding`, `margin_rate`,
    `margin_limits`, `margin_mark` and `margin_maintenance_ratio`. A venue package released before this keeps
    its default, so it says "not supported" instead of guessing.
 3. **The position may differ from the snapshot's**, e.g. after a fill. `position` in the
@@ -91,7 +91,10 @@ units is not a quantity, and closing a position is possible with nothing free.
        read alone would ask again. It still comes from a request sent after the call.
     2. The position is read first. The other parts come from the same answer, or from
        requests sent after it arrived, so a fill in the position is always in the free
-       collateral too.
+       collateral too. **Only resting orders are read before it** (`margin_orders`), on a
+       venue whose free collateral leaves out what they use: Lighter. Everything else is then
+       newer than the list. An order that fills in between counts twice, which is too low.
+       The other way round it could be missing from both, which is too high.
     3. With a `ttl`, the markets of one account share their account-wide answers. Where the
        venue's position read covers only some markets, as Hyperliquid's covers one dex,
        only those share: another position read is newer than the answers it would reuse.
@@ -114,6 +117,7 @@ units is not a quantity, and closing a position is possible with nothing free.
    out of `position`; reading them would cost each snapshot a request. When they close all of
    it, the position given is 0, as after a fill that closed it. The snapshot cannot tell the
    two apart, so it offers an order that opens, also where `turns_around` is false.
+   Lighter's snapshot reads them for their margin, and the caller still leaves them out.
 4. **Several orders on one side of the limits.** Holds add up; room under the limits is the
    caller's to share out.
 5. **The margin of an order that is being replaced.** The snapshot counts it as used. What a
@@ -140,6 +144,10 @@ units is not a quantity, and closing a position is possible with nothing free.
 7. **Closing orders that hold only their loss, or only the loss beyond the margin they free.**
    Rejected: in simulations of the venues' published formulas, both let orders placed
    together overspend.
+8. **Reading the resting orders after the position, and the account once more after them.** It
+   needs no hook, and saves a request while nothing rests. Rejected: an account that quotes
+   always has orders, and would send a second account request, the most expensive one, for
+   every snapshot.
 
 ## Consequences
 

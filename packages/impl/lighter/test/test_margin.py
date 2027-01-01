@@ -1,25 +1,27 @@
 """`margin()` on perpetuals and spot: the figures, the accounts it refuses, its requests."""
 
 import asyncio
-from dataclasses import dataclass, field
+import random
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from typing_extensions import Any, AsyncIterator, cast
+from typing_extensions import Any, AsyncIterator, Literal, cast
 
 from typed_core.util import Stream, StreamManager
 from typed_lighter import Lighter
 from tribulnation.lighter.core import DETAILS_TTL, Shared
 from tribulnation.lighter.market import stats
 from tribulnation.lighter.market.markets import LighterPerpMarket, LighterSpotMarket
-from tribulnation.sdk.core import NotSupported
+from tribulnation.sdk.core import MissingData, NotSupported
 
 D = Decimal
 TTL = timedelta(seconds=5)
 UNCAPPED = D(2**56)
 ETH, LIT, USDC = 1, 2, 3
+SIDES: list[tuple[Literal['buy', 'sell'], int]] = [('buy', 1), ('sell', -1)]
 
 
 def position(market: int = 1, *, size: str = '0', **fields: Any) -> dict[str, Any]:
@@ -53,11 +55,35 @@ def asset(asset_id: int, balance: str, **fields: Any) -> dict[str, Any]:
   return {**row, **fields}
 
 
+def order(
+  qty: str, price: str = '100', market: int = 1, **fields: Any
+) -> dict[str, Any]:
+  """A limit order on the book: positive buys, negative sells."""
+  row: dict[str, Any] = {
+    'market_index': market,
+    'initial_base_amount': abs(D(qty)),
+    'remaining_base_amount': abs(D(qty)),
+    'price': D(price),
+    'is_ask': D(qty) < 0,
+    'type': 'limit',
+    'status': 'open',
+    'reduce_only': False,
+  }
+  return {**row, **fields}
+
+
+def waiting(qty: str, price: str, type: str, **fields: Any) -> dict[str, Any]:
+  """An untriggered reduce-only order; `price` is the worst it accepts."""
+  return order(qty, price, type=type, status='pending', reduce_only=True, **fields)
+
+
 def unified(**fields: Any) -> dict[str, Any]:
   """A unified account: 1100 USDC of cross value, 1000 of it free, and 30 LIT."""
   row: dict[str, Any] = {
     'account_trading_mode': 1,
     'total_order_count': 0,
+    'total_isolated_order_count': 0,
+    'pending_order_count': 0,
     'available_balance': D(1000),
     'cross_asset_value': D(1100),
     'cross_initial_margin_requirement': D(100),
@@ -106,6 +132,14 @@ class Venue:
   perp: dict[str, Any] = field(default_factory=perp_detail)
   spot: dict[str, Any] = field(default_factory=lambda: spot_detail(2049, LIT))
   open_interest_limit: Decimal = UNCAPPED
+  orders: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+  listing: dict[str, Any] = field(default_factory=dict[str, Any])
+  """What the orders answer has besides or instead of `orders`."""
+  filled: dict[str, Any] | None = None
+  """What the account becomes once the orders were listed."""
+  marks: dict[int, Decimal] = field(default_factory=lambda: {1: D(100), 2: D(100)})
+  account_index: int | None = 7
+  """The credentials' account; `None` for a client that only knows the index."""
   requests: list[str] = field(default_factory=list[str])
   subscribed: bool = False
 
@@ -114,6 +148,13 @@ class Venue:
     self.requests.append('account')
     await asyncio.sleep(0)
     return {'accounts': [self.account]}
+
+  async def active(self, *, account_index: int) -> dict[str, Any]:
+    """`/accountActiveOrders`, for every market."""
+    self.requests.append('orders')
+    await asyncio.sleep(0)
+    self.account = self.filled or self.account
+    return {'orders': list(self.orders), **self.listing}
 
   async def details(self) -> dict[str, Any]:
     """`/orderBookDetails`."""
@@ -127,7 +168,6 @@ class Venue:
   def market_stats(self, selector: Any) -> StreamManager[Any, Any, Any]:
     """`market_stats/all`, refusing a second subscription as the connection does."""
     row = {
-      'mark_price': D(100),
       'open_interest': D(1_000),
       'open_interest_limit': self.open_interest_limit,
     }
@@ -142,7 +182,12 @@ class Venue:
       async def frames() -> AsyncIterator[Any]:
         """The snapshot."""
         await asyncio.sleep(0.01)
-        yield {'market_stats': {str(i): {**row, 'market_id': i} for i in (1, 2)}}
+        yield {
+          'market_stats': {
+            str(i): {**row, 'market_id': i, 'mark_price': mark}
+            for i, mark in self.marks.items()
+          }
+        }
 
       async def unsubscribe():
         """Leave the channel."""
@@ -156,14 +201,21 @@ class Venue:
   def shared(self) -> Shared:
     """One account over these transports."""
     client = SimpleNamespace(
-      account_index=7,
+      account_index=self.account_index,
       api=SimpleNamespace(
-        account=SimpleNamespace(get=self.get),
+        account=SimpleNamespace(
+          get=self.get, orders=SimpleNamespace(active=self.active)
+        ),
         markets=SimpleNamespace(order_book_details=self.details),
       ),
       streams=SimpleNamespace(market_stats=self.market_stats),
     )
-    return Shared(client=cast(Lighter, client))
+    return Shared(client=cast(Lighter, client), public_index=7)
+
+  def rest(self, *orders: dict[str, Any]):
+    """Rest these orders, and count them in the account."""
+    self.orders = list(orders)
+    self.account['total_order_count'] = len(orders)
 
 
 async def opened(venue: Venue) -> Shared:
@@ -257,7 +309,6 @@ async def test_perp_refuses_a_position_one_order_cannot_close():
 @pytest.mark.parametrize(
   ('fields', 'reason'),
   [
-    ({'total_order_count': 1}, 'open orders'),
     ({'positions': [position(margin_mode=1)]}, 'isolated'),
     ({'cross_asset_value': D('99.99')}, 'initial margin'),
     (
@@ -327,23 +378,23 @@ async def test_the_collateral_id_follows_the_accounts_mode():
 
 @pytest.mark.parametrize('ttl', [None, TTL])
 async def test_perp_requests(ttl: timedelta | None, monkeypatch: pytest.MonkeyPatch):
-  """The account and the statistics once each, and the details once a minute."""
+  """The orders, then the account, then the statistics, and the details once a minute."""
   now = [1000.0]
   monkeypatch.setattr(asyncio.get_running_loop(), 'time', lambda: now[0])
   venue = Venue()
   monkeypatch.setattr(asyncio, 'sleep', no_sleep(asyncio.sleep))
   market = await perp(venue)
   await market.margin(ttl=ttl)
-  assert venue.requests[0] == 'account'
-  assert sorted(venue.requests) == ['account', 'details', 'stats/all']
+  assert venue.requests[:2] == ['orders', 'account']
+  assert sorted(venue.requests) == ['account', 'details', 'orders', 'stats/all']
   venue.requests.clear()
   now[0] += 10
   await market.margin(ttl=ttl)
-  assert sorted(venue.requests) == ['account', 'stats/all']
+  assert sorted(venue.requests) == ['account', 'orders', 'stats/all']
   venue.requests.clear()
   now[0] += DETAILS_TTL.total_seconds()
   await market.margin(ttl=ttl)
-  assert sorted(venue.requests) == ['account', 'details', 'stats/all']
+  assert sorted(venue.requests) == ['account', 'details', 'orders', 'stats/all']
 
 
 def no_sleep(sleep: Any) -> Any:
@@ -357,19 +408,47 @@ def no_sleep(sleep: Any) -> Any:
 
 
 async def test_markets_share_the_requests_of_one_ttl():
-  """Perpetuals and spot of one account send no more than one perpetual; without a `ttl`
-  each reads the account and the statistics for itself, in turn."""
+  """Perpetuals of one account send no more than one does, and a pair read after them
+  nothing; without a `ttl` each reads for itself, in turn."""
   venue = Venue()
   shared = await opened(venue)
   markets = [LighterPerpMarket(shared=shared, market_index=i) for i in (1, 2)]
   pair = LighterSpotMarket(
     shared=shared, market_index=2049, base_asset=LIT, quote_asset=USDC
   )
-  await asyncio.gather(*(m.margin(ttl=TTL) for m in (*markets, pair)))
-  assert sorted(venue.requests) == ['account', 'details', 'stats/all']
+  await asyncio.gather(*(m.margin(ttl=TTL) for m in markets))
+  await pair.margin(ttl=TTL)
+  assert sorted(venue.requests) == ['account', 'details', 'orders', 'stats/all']
   venue.requests.clear()
   await asyncio.gather(*(m.margin() for m in markets))
-  assert sorted(venue.requests) == ['account', 'account', 'stats/all', 'stats/all']
+  assert sorted(venue.requests) == sorted(2 * ['account', 'orders', 'stats/all'])
+
+
+async def test_a_perpetual_after_a_pair_reads_the_account_again():
+  """What the pair stored is older than the orders."""
+  venue = Venue()
+  market = await perp(venue)
+  pair = LighterSpotMarket(
+    shared=market.shared, market_index=2049, base_asset=LIT, quote_asset=USDC
+  )
+  await pair.margin(ttl=TTL)
+  assert sorted(venue.requests) == ['account', 'details']
+  venue.requests.clear()
+  await market.margin(ttl=TTL)
+  assert venue.requests == ['orders', 'account', 'stats/all']
+
+
+async def test_requests_do_not_depend_on_what_rests():
+  """The same for one market and for two, with orders in both."""
+  venue = Venue(account=unified(positions=[position(1), position(2)]))
+  venue.rest(order('1'), order('-1', market=2))
+  shared = await opened(venue)
+  markets = [LighterPerpMarket(shared=shared, market_index=i) for i in (1, 2)]
+  await markets[0].margin()
+  assert sorted(venue.requests) == ['account', 'details', 'orders', 'stats/all']
+  venue.requests.clear()
+  await asyncio.gather(*(m.margin(ttl=timedelta(0)) for m in markets))
+  assert sorted(venue.requests) == ['account', 'orders', 'stats/all']
 
 
 @pytest.mark.parametrize('ttl', [None, TTL])
@@ -388,6 +467,378 @@ async def test_a_snapshot_waits_for_the_subscription_of_an_older_read(
   assert venue.requests.count('stats/all') == 2
 
 
+async def sized(
+  venue: Venue, price: str = '100', position: str = '0'
+) -> tuple[Decimal, Decimal]:
+  """What a buy and a sell can have on the perpetual."""
+  margin = await (await perp(venue)).margin()
+  buy, sell = (margin.available_qty(side, D(price), D(position)) for side, _ in SIDES)
+  return buy, sell
+
+
+@pytest.mark.parametrize(
+  ('orders', 'buy', 'sell'),
+  [
+    ([order('60')], 40, 100),
+    ([order('-60')], 100, 40),
+    ([order('60'), order('-30')], 40, 70),
+    ([order('60', '99'), order('-60', '101')], 40, D('39.4')),
+    ([order('100')], 0, 100),
+    ([order('100'), order('-100')], 0, 0),
+    ([order('120'), order('-110')], 0, 0),  # the mark rose since they were placed
+  ],
+)
+async def test_resting_bids_and_asks_count_apart(orders: Any, buy: Any, sell: Any):
+  """1000 free at 10x opens 100 at the mark on each side, less what rests on that side, at
+  the higher of its price and the mark."""
+  venue = Venue()
+  venue.rest(*orders)
+  assert await sized(venue) == (buy, sell)
+
+
+@pytest.mark.parametrize(
+  ('resting', 'used'),
+  [
+    (order('10', '110'), 210),  # margined at its price, and loses 10 a unit on filling
+    (order('10', '90'), 100),
+    (order('10', filled_base_amount=D(4), remaining_base_amount=D(6)), 100),
+    (order('10', remaining_base_amount=D(60)), 600),  # a modify raised it
+    (order('10', reduce_only=True), 100),
+    (waiting('10', '110', 'stop-loss-limit'), 110),  # not what it could lose
+    (waiting('10', '110', 'stop-loss'), 110),
+    (waiting('10', '90', 'take-profit-limit'), 100),
+    (waiting('10', '90', 'take-profit'), 100),
+    (order('10', '110', status='pending'), 110),
+    (order('10', '110', type='twap'), 110),
+  ],
+)
+async def test_what_each_kind_of_order_uses(resting: dict[str, Any], used: int):
+  """Untriggered ones count too, and all at the size they were placed with."""
+  venue = Venue()
+  venue.rest(resting)
+  margin = await (await perp(venue)).margin()
+  assert margin.funding.free_collateral == 1000
+  assert margin.limits.long == (1000 - used) * 10
+  assert margin.available_qty('sell', D(100), D(0)) == 100
+
+
+@pytest.mark.parametrize('sign', [1, -1])
+async def test_orders_that_close_the_position_use_its_margin(sign: int):
+  """Up to the position they use nothing at the mark; past it, what they open."""
+  venue = Venue(account=unified(positions=[position(size=str(20 * sign))]))
+
+  async def used(*orders: dict[str, Any]) -> Decimal:
+    """What the closing side uses, where the other one is full."""
+    venue.rest(order(str(100 * sign)), *orders)
+    margin = await (await perp(venue)).margin()
+    return 1000 - margin.funding.free_collateral
+
+  assert await used(order(str(-20 * sign))) == 0
+  assert await used(order(str(-20 * sign), '105')) == (10 if sign > 0 else 110)
+  assert await used(order(str(-12 * sign)), order(str(-12 * sign))) == 40
+  # A take-profit and a stop for the whole position: one of them counts in full.
+  take = waiting(str(-20 * sign), '100', 'take-profit')
+  stop = waiting('0', '100', 'stop-loss', is_ask=sign > 0)
+  assert await used(take, stop) == 200
+
+
+async def test_a_stop_for_the_whole_position_uses_nothing_without_one():
+  """Size 0 is the position's size."""
+  venue = Venue()
+  venue.rest(order('60'), waiting('0', '110', 'stop-loss', is_ask=False))
+  assert await sized(venue) == (40, 100)
+
+
+async def test_closing_stays_possible_with_the_adding_side_full():
+  """The testnet accepted it; what rests to close is left out of the position given."""
+  venue = Venue(account=unified(positions=[position(size='20')]))
+  venue.rest(order('100'))
+  assert await sized(venue, position='20') == (0, 120)
+  venue.rest(order('100'), order('-20'))
+  assert (await sized(venue, position='0'))[1] == 100
+
+
+async def test_a_heavier_side_and_the_order_cap_hold_together():
+  """The lower of the two; what rests does not count towards one order's value."""
+  venue = Venue(account=unified(cross_asset_value=D(10_100)))
+  venue.rest(order('300'))
+  assert await sized(venue) == (200, 200)
+  venue.rest(order('900'))
+  assert await sized(venue) == (100, 200)
+  venue.account['positions'] = [position(size='-50')]
+  venue.rest(order('900'))
+  margin = await (await perp(venue)).margin()
+  assert (margin.limits.long, margin.limits.short) == (14_750, 20_000)
+
+
+async def test_resting_orders_come_off_the_open_interest_room():
+  """Each side's own, as `limits` asks of orders sized together."""
+  venue = Venue(open_interest_limit=D(4_000_000_000))
+  venue.rest(order('10'), order('-20'))
+  margin = await (await perp(venue)).margin()
+  assert (margin.limits.long, margin.limits.short) == (2_000, 1_000)
+
+
+@pytest.mark.parametrize(
+  ('entry', 'orders', 'used'),
+  [
+    (position(2), [order('30', market=2), order('-10', market=2)], 300),
+    (position(2), [order('30', market=2), order('-40', market=2)], 400),
+    (position(2, size='20'), [order('-50', market=2)], 300),
+    (position(2, initial_margin_fraction=D(20)), [order('30', market=2)], 600),
+    # Isolated: the position closes nothing for free.
+    (position(2, size='20', margin_mode=1), [order('-50', market=2)], 500),
+    # Its maximum fell to 50x since the account set 100x.
+    (position(2, initial_margin_fraction=D(1)), [order('50', market=2)], 100),
+  ],
+)
+async def test_other_markets_take_their_larger_side(
+  entry: dict[str, Any], orders: Any, used: int
+):
+  """Off both sides here."""
+  venue = Venue(account=unified(positions=[position(), entry]))
+  venue.rest(*orders)
+  assert await sized(venue) == (100 - D(used) / 10, 100 - D(used) / 10)
+
+
+async def test_another_markets_orders_count_at_its_own_mark():
+  """Not at this one's."""
+  venue = Venue(account=unified(positions=[position(), position(2)]))
+  venue.marks[2] = D(500)
+  venue.rest(order('10', '400', market=2))
+  assert await sized(venue) == (50, 50)
+
+
+async def test_resting_spot_bids_take_what_they_lock():
+  """Their USDC, which the cross figures still have; asks lock no USDC."""
+  venue = Venue()
+  venue.account['assets'] = [asset(USDC, '1100', locked_balance=D(300))]
+  venue.rest(order('150', '2', market=2049), order('-9', '2', market=2049))
+  assert await sized(venue) == (70, 70)
+
+
+@pytest.mark.parametrize(
+  ('account', 'orders', 'reason'),
+  [
+    ({'positions': [position(), position(2)]}, [order('101', market=2)], 'more margin'),
+    ({'positions': [position(size='20')]}, [order('-121')], 'more margin'),
+    ({'positions': [position(size='-20')]}, [order('121')], 'more margin'),
+    ({}, [order('1', '0.5', market=70_000)], 'binary option'),
+  ],
+)
+async def test_refuses_orders_that_leave_no_sound_figure(
+  account: dict[str, Any], orders: Any, reason: str
+):
+  """With more used than is free, Lighter may refuse even an order that closes."""
+  venue = Venue(account=unified(**account))
+  venue.rest(*orders)
+  market = await perp(venue)
+  with pytest.raises(NotSupported, match=reason):
+    await market.margin()
+
+
+async def test_more_on_the_adding_side_than_is_free_does_not_stop_a_close():
+  """Only the side that closes has to fit."""
+  venue = Venue(account=unified(positions=[position(size='20')]))
+  venue.rest(order('150'))
+  assert await sized(venue, position='20') == (0, 120)
+
+
+@pytest.mark.parametrize(
+  ('account', 'listing', 'orders'),
+  [
+    ({}, {'next_cursor': 'more'}, [order('1')]),
+    ({}, {'orders': []}, [order('1')]),
+    ({'positions': []}, {}, [order('1')]),
+    ({}, {}, [order('1', market=2)]),  # no entry for that market
+    ({'positions': [position(initial_margin_fraction=D(0))]}, {}, [order('1')]),
+  ],
+)
+async def test_incomplete_answers_raise(
+  account: dict[str, Any], listing: dict[str, Any], orders: Any
+):
+  """An order, or the leverage of its market, is missing."""
+  venue = Venue(account=unified(**account), listing=listing)
+  venue.rest(*orders)
+  market = await perp(venue)
+  with pytest.raises(MissingData):
+    await market.margin()
+
+
+async def test_a_market_with_orders_needs_its_mark():
+  """The statistics lack the other market."""
+  venue = Venue(account=unified(positions=[position(), position(2)]))
+  del venue.marks[2]
+  venue.rest(order('1', market=2))
+  with pytest.raises(MissingData):
+    await (await perp(venue)).margin()
+
+
+async def test_without_credentials_only_accounts_without_orders():
+  """Their list is private: it is not asked for, and an account with any is refused."""
+  venue = Venue(account_index=None)
+  assert await sized(venue) == (100, 100)
+  assert 'orders' not in venue.requests
+  venue.rest(order('1'))
+  with pytest.raises(NotSupported, match='API key'):
+    await (await perp(venue)).margin()
+
+
+@pytest.mark.parametrize('ttl', [None, TTL])
+async def test_a_fill_between_the_reads_counts_twice(ttl: timedelta | None):
+  """The orders are older than the account, also with an account answer that could be reused:
+  what filled is in the list and in the position, never in neither."""
+  venue = Venue()
+  venue.rest(order('30'), order('10'))
+  market = await perp(venue)
+  await market.shared.account(ttl=TTL)
+  venue.filled = unified(  # the bid for 30
+    positions=[position(size='30')],
+    cross_initial_margin_requirement=D(400),
+    total_order_count=1,
+  )
+  margin = await market.margin(ttl=ttl)
+  assert margin.counted_position == 30
+  assert margin.available_qty('buy', D(100), D(30)) == 30  # 60 with the new list
+  assert margin.available_qty('sell', D(100), D(30)) == 30 + 70
+
+
+@pytest.mark.parametrize('count', ['total_isolated_order_count', 'pending_order_count'])
+async def test_orders_that_the_total_leaves_out_count(count: str):
+  """Lighter does not say that its total has the isolated and the untriggered ones."""
+  venue = Venue(
+    account=unified(positions=[position(), position(2, margin_mode=1)], **{count: 1})
+  )
+  venue.orders = [order('90', market=2)]
+  assert await sized(venue) == (10, 10)
+  venue.orders = []
+  with pytest.raises(MissingData):
+    await (await perp(venue)).margin()
+
+
+async def test_orders_that_all_filled_do_not_count():
+  """The account answer is the newer one, and has none left."""
+  venue = Venue()
+  venue.orders = [order('60')]
+  assert await sized(venue) == (100, 100)
+
+
+def placed(venue: Venue, sign: int, qty: Decimal, price: Decimal) -> Decimal:
+  """What Lighter's published formula leaves after an order on market 1: `TAV - IMR - M_other
+  - M_current`, with twice the position off the side against it."""
+  account = venue.account
+  left = account['cross_asset_value'] - account['cross_initial_margin_requirement']
+  for p in account['positions']:
+    market, mark = p['market_id'], venue.marks[p['market_id']]
+    fraction = p['initial_margin_fraction'] / 100
+    sides = {1: D(0), -1: D(0)}
+    for o in venue.orders:
+      if o['market_index'] == market:
+        size = o['initial_base_amount'] or p['position']
+        sides[-1 if o['is_ask'] else 1] += size * o['price'] * fraction
+    if market == 1:
+      sides[sign] += qty * price * fraction
+    sides[-p['sign']] -= 2 * p['position'] * mark * fraction
+    left -= sides[sign] if market == 1 else max(sides.values())
+  return left
+
+
+async def test_never_more_than_the_published_formula(monkeypatch: pytest.MonkeyPatch):
+  """Random accounts: each side alone, and what opens leaves the account healthy if it fills
+  at once, also with a bid and an ask from one snapshot."""
+  monkeypatch.setattr(asyncio, 'sleep', no_sleep(asyncio.sleep))
+  rng = random.Random(1401)
+  tolerance, opened_some, at_limit = D('1e-15'), 0, 0
+
+  def number(low: float, high: float) -> Decimal:
+    """A random figure."""
+    return D(str(round(rng.uniform(low, high), 3)))
+
+  for _ in range(1_500):
+    marks = {1: number(50, 150), 2: number(50, 150)}
+    rows, requirement = list[dict[str, Any]](), D(0)
+    for market, mark in marks.items():
+      size, percent = (
+        number(-20, 20) * rng.choice([0, 1]),
+        D(rng.choice([2, 5, 10, 20])),
+      )
+      requirement += abs(size) * mark * percent / 100
+      rows.append(
+        position(
+          market,
+          size=str(size),
+          position_value=abs(size) * mark,
+          initial_margin_fraction=percent,
+        )
+      )
+    venue = Venue(marks=marks)
+    venue.account = unified(
+      positions=rows,
+      cross_initial_margin_requirement=requirement,
+      cross_asset_value=requirement + number(0, 1_000),
+    )
+    orders = list[dict[str, Any]]()
+    for _ in range(rng.randrange(6)):
+      market = rng.choice([1, 2])
+      qty, price = str(number(-30, 30)), str(marks[market] * number(0.8, 1.2))
+      kind = rng.choice(['limit', 'limit', 'stop-loss-limit', 'take-profit'])
+      orders.append(
+        order(qty, price, market)
+        if kind == 'limit'
+        else waiting(
+          rng.choice([qty, '0']),
+          price,
+          kind,
+          market=market,
+          is_ask=rng.choice([True, False]),
+        )
+      )
+    venue.rest(*orders)
+    try:
+      margin = await (await perp(venue)).margin()
+    except NotSupported:
+      continue
+    mark, size = marks[1], rows[0]['position'] * rows[0]['sign']
+    fraction = rows[0]['initial_margin_fraction'] / 100
+    free = venue.account['cross_asset_value'] - requirement
+    quotes = list[tuple[Decimal, Decimal, Decimal, Decimal, Decimal]]()
+    for side, sign in SIDES:
+      price = mark * number(0.6, 1.9)
+      resting = sum(
+        (
+          o['initial_base_amount'] or abs(size)
+          for o in orders
+          if o['market_index'] == 1 and o['is_ask'] == (sign < 0)
+        ),
+        D(0),
+      )
+      against = max(-sign * size - resting, D(0))
+      given = -sign * against if against or sign * size < 0 else size
+      qty = margin.available_qty(side, price, given)
+      opening = max(qty - against, D(0))
+      cost = mark * fraction + max(sign * (price - mark), D(0))
+      if qty > 0:
+        assert placed(venue, sign, qty, price) >= -tolerance
+      if opening > 0:
+        opened_some += 1
+        at_limit += placed(venue, sign, qty * D('1.02'), price) < 0
+        assert free - opening * cost >= -tolerance
+      quotes.append((qty, price, given, against, opening * cost))
+    (bid, bid_price, bid_given, _, bid_used), (_, price, given, against, _) = quotes
+    held = margin.hold(bid, bid_price, bid_given).amount
+    rest = replace(
+      margin,
+      funding=replace(
+        margin.funding, free_collateral=margin.funding.free_collateral - held
+      ),
+    )
+    opening = rest.available_qty('sell', price, given) - against
+    if opening > 0:
+      cost = mark * fraction + max(mark - price, D(0))
+      assert free - bid_used - opening * cost >= -tolerance
+  assert opened_some > 1_000 and at_limit > 100
+
+
 async def test_spot_figures():
   """A buy spends the free USDC; a sell what is held, up to the caller's position."""
   margin = await (await spot(Venue())).margin()
@@ -401,18 +852,37 @@ async def test_spot_figures():
   assert margin.available_qty('sell', D(2), D(50)) == 30
 
 
+def pnl(amount: int) -> dict[str, Any]:
+  """A cross position with that unrealized PnL."""
+  return position(unrealized_pnl=D(amount), margin_mode=0)
+
+
+WITH_ETH: dict[str, Any] = {
+  'cross_asset_value': D(1100 + 900),
+  'cross_initial_margin_requirement': D(900),
+  'assets': [
+    asset(USDC, '1100'),
+    asset(LIT, '30'),
+    asset(ETH, '0', margin_mode='enabled', margin_balance=D(1)),
+  ],
+}
+"""ETH that Lighter values at 900 backs the account too, and positions need 900."""
+
+
 @pytest.mark.parametrize(
   ('fields', 'free'),
   [
     ({'available_balance': D(400)}, 400),
-    ({'available_balance': D(5000), 'cross_asset_value': D(500)}, 400),
-    ({'available_balance': D(5000), 'cross_asset_value': D(5000)}, 1100),
+    ({'available_balance': D(5000), 'positions': [pnl(-600)]}, 400),
+    ({'available_balance': D(5000), 'positions': [pnl(3900)]}, 1100),
+    ({'available_balance': D(5000), **WITH_ETH}, 200),
     ({'assets': [asset(USDC, '1100', locked_balance=D(300))]}, 700),
-    ({'cross_asset_value': D(50)}, 0),
+    ({'positions': [pnl(-1050)]}, 0),
   ],
 )
 async def test_spot_spends_the_least_of_the_usdc_figures(fields: Any, free: int):
-  """Unrealized profit and isolated positions' free margin do not buy."""
+  """Unrealized profit, isolated positions' free margin and coins used as margin do not
+  buy."""
   margin = await (await spot(Venue(account=unified(**fields)))).margin()
   assert margin.quote.free_collateral == free
 
@@ -441,7 +911,12 @@ async def test_spot_refuses_an_asset_that_also_backs_perpetuals():
 
 @pytest.mark.parametrize(
   ('fields', 'reason'),
-  [({'total_order_count': 1}, 'open orders'), ({'account_trading_mode': 0}, 'classic')],
+  [
+    ({'total_order_count': 1}, 'open orders'),
+    ({'total_isolated_order_count': 1}, 'open orders'),
+    ({'pending_order_count': 1}, 'open orders'),
+    ({'account_trading_mode': 0}, 'classic'),
+  ],
 )
 async def test_spot_refuses_accounts(fields: dict[str, Any], reason: str):
   """Open orders may hold perpetual margin; classic balances are not read."""
