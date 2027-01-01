@@ -53,8 +53,19 @@ def cross_free(acct: DetailedAccount) -> Decimal:
   return acct['cross_asset_value'] - acct['cross_initial_margin_requirement']
 
 
-def cross_bucket(acct: DetailedAccount) -> PerpCollateral:
-  """The cross-margin bucket, from the account's cross figures."""
+def order_free(acct: DetailedAccount, order_share: Decimal) -> Decimal:
+  """What new orders may use of `cross_free`, with coins counted as they count for orders.
+
+  Args:
+    order_share: See `Shared.order_share`.
+  """
+  coins = acct['cross_asset_value'] - usdc_equity(acct)
+  return cross_free(acct) - coins * (1 - order_share)
+
+
+def cross_bucket(acct: DetailedAccount, order_share: Decimal) -> PerpCollateral:
+  """The cross-margin bucket, from the account's cross figures. Free collateral is
+  `order_free`."""
   equity = acct['cross_asset_value']
   notional = sum(
     (abs(p['position_value']) for p in acct['positions'] if p['margin_mode'] == CROSS),
@@ -62,7 +73,7 @@ def cross_bucket(acct: DetailedAccount) -> PerpCollateral:
   )
   return PerpCollateral(
     equity=equity,
-    free_collateral=cross_free(acct),
+    free_collateral=order_free(acct, order_share),
     initial_margin=acct['cross_initial_margin_requirement'],
     maintenance_margin=acct['cross_maintenance_margin_requirement'],
     leverage=notional / equity if equity > 0 else Decimal(0),
@@ -87,16 +98,6 @@ def isolated_bucket(p: AccountPosition, detail: PerpsOrderBookDetail) -> PerpCol
     leverage=notional / equity if equity > 0 else Decimal(0),
     margin_mode='isolated',
   )
-
-
-def market_bucket(
-  acct: DetailedAccount, market_id: int, detail: PerpsOrderBookDetail
-) -> PerpCollateral:
-  """The bucket backing a market: its isolated position's, else cross."""
-  p = position_of(acct, market_id)
-  if p is not None and p['margin_mode'] == ISOLATED:
-    return isolated_bucket(p, detail)
-  return cross_bucket(acct)
 
 
 def perp_leverage(
@@ -175,6 +176,17 @@ def balance_of(acct: DetailedAccount, asset_id: int) -> AccountAsset | None:
   return next((a for a in acct['assets'] if a['asset_id'] == asset_id), None)
 
 
+def usdc_equity(acct: DetailedAccount) -> Decimal:
+  """The account's USDC and the unrealized PnL of its cross positions: its cross equity
+  less the coins used as margin."""
+  row = balance_of(acct, USDC)
+  pnl = sum(
+    (p['unrealized_pnl'] for p in acct['positions'] if p['margin_mode'] == CROSS),
+    Decimal(0),
+  )
+  return pnl + (row['margin_balance'] if row else Decimal(0))
+
+
 def usdc_free(acct: DetailedAccount) -> Decimal:
   """What the account's USDC and the unrealized PnL of its cross positions leave above the
   cross initial requirement and what spot bids lock; negative when they do not cover them.
@@ -183,12 +195,8 @@ def usdc_free(acct: DetailedAccount) -> Decimal:
   count as nothing here: Lighter's figures value them above what new orders may use.
   """
   row = balance_of(acct, USDC)
-  usdc = row['margin_balance'] - row['locked_balance'] if row else Decimal(0)
-  pnl = sum(
-    (p['unrealized_pnl'] for p in acct['positions'] if p['margin_mode'] == CROSS),
-    Decimal(0),
-  )
-  return usdc + pnl - acct['cross_initial_margin_requirement']
+  locked = row['locked_balance'] if row else Decimal(0)
+  return usdc_equity(acct) - locked - acct['cross_initial_margin_requirement']
 
 
 def spot_balance(acct: DetailedAccount, asset_id: int) -> Balance:

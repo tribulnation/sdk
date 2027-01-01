@@ -112,7 +112,8 @@ class LighterPerpExchange(Public, PerpExchange):
     """The cross bucket, or the bucket backing a market."""
     if market_id is not None:
       return await (await self.market(market_id)).perp_collateral(ttl=ttl)
-    return account.cross_bucket(await self.shared.account(ttl=ttl))
+    acct = await self.shared.account(ttl=ttl)
+    return account.cross_bucket(acct, await self.shared.order_share(acct))
 
 
 @dataclass(frozen=True, kw_only=True)

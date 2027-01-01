@@ -27,6 +27,7 @@ from typed_lighter.core.networks import Network
 from typed_lighter.scaling import Scaler
 from tribulnation.sdk import SDK
 from tribulnation.sdk.core import (
+  ApiError,
   AuthError,
   ManagedResource,
   SharedReads,
@@ -49,6 +50,8 @@ FUNDING_INTERVAL = timedelta(hours=1)
 """Lighter settles funding every hour, on the hour."""
 MAX_CLIENT_INDEX = 2**48
 """Client order indexes are uint48."""
+ASSETS_TTL = timedelta(hours=1)
+"""How long the ratios at which assets count as margin are reused: they rarely change."""
 MASTER = 0
 """`account_type` of an L1 address's master account (sub-accounts are `1`, pools `2`-`4`)."""
 DepthSource = Literal['order_book', 'bbo']
@@ -308,6 +311,39 @@ class Shared(SDK):
       ttl=ttl,
     )
     return accounts['accounts'][0]
+
+  async def order_share(self, acct: DetailedAccount) -> Decimal:
+    """How much of the value that Lighter's account figures give to coins used as margin
+    (ETH) counts for new orders; 1 when only USDC backs the account.
+
+    The figures value a coin at its liquidation threshold, and new orders at its lower
+    loan-to-value. With several coins it is the lowest share of them, never too high.
+
+    Raises:
+      ApiError: Lighter gives no ratios for a coin of the account.
+    """
+    coins = [
+      a['asset_id']
+      for a in acct['assets']
+      if a['asset_id'] != USDC
+      and a['margin_mode'] == 'enabled'
+      and a['margin_balance'] > 0
+    ]
+    if not coins:
+      return Decimal(1)
+    answer = await self.reads.read(
+      ('assetDetails',),
+      lambda: self.call(self.client.api.markets.asset_details),
+      ttl=ASSETS_TTL,
+    )
+    shares = {
+      a['asset_id']: a['loan_to_value'] / a['liquidation_threshold']
+      for a in answer['asset_details']
+      if a['liquidation_threshold'] > 0
+    }
+    if any(coin not in shares for coin in coins):
+      raise ApiError('Lighter gives no loan-to-value for a coin that backs the account')
+    return min(shares[coin] for coin in coins)
 
   async def volume_quota(self, *, ttl: timedelta | None) -> VolumeQuota | None:
     """The account's volume quota, `None` on a Standard account (see `QuotaLog`).

@@ -16,6 +16,7 @@ from tribulnation.lighter.core import ClientIndexes, Shared
 from tribulnation.lighter.market import account, books, history
 from tribulnation.lighter.market.markets import LighterPerpMarket
 from tribulnation.lighter.market.common import Side, parse_trades
+from tribulnation.sdk.core import ApiError
 from tribulnation.sdk.market import Balance, Trade
 
 ACCOUNT = 476
@@ -220,7 +221,7 @@ DETAIL = cast(
 
 def test_isolated_bucket_from_allocated_margin_and_fractions():
   """Equity is allocation plus uPnL; requirements are the fractions of position value."""
-  bucket = account.market_bucket(detailed(), 4095, DETAIL)
+  bucket = account.isolated_bucket(position(), DETAIL)
   assert bucket.margin_mode == 'isolated'
   assert bucket.equity == Decimal('25.472840')
   assert bucket.initial_margin == Decimal('5.42792')
@@ -230,7 +231,7 @@ def test_isolated_bucket_from_allocated_margin_and_fractions():
 
 def test_cross_free_excludes_isolated_free_margin():
   """`available_balance` adds isolated free margin; the cross bucket must not."""
-  bucket = account.cross_bucket(detailed())
+  bucket = account.cross_bucket(detailed(), Decimal(1))
   assert bucket.free_collateral == Decimal('3957.086742')
   assert bucket.leverage == 0
 
@@ -250,6 +251,28 @@ def test_leverage_ignores_an_unset_fraction():
   assert account.perp_leverage(acct, 4095, DETAIL) == 20
 
 
+def ratios(asset_id: int, loan_to_value: str, threshold: str) -> dict[str, Any]:
+  """One asset's collateral ratios."""
+  return {
+    'asset_id': asset_id,
+    'loan_to_value': Decimal(loan_to_value),
+    'liquidation_threshold': Decimal(threshold),
+  }
+
+
+RATIOS = AsyncMock(
+  return_value={
+    'asset_details': [
+      ratios(1, '0.8', '0.9'),
+      ratios(2, '0', '0'),
+      ratios(3, '1', '1'),
+      ratios(14, '0.7', '0.85'),
+    ]
+  }
+)
+"""`assetDetails`, as on mainnet."""
+
+
 def perp_market(*accounts: DetailedAccount) -> tuple[LighterPerpMarket, AsyncMock]:
   """Market 4095 over a stub client returning one account per `account.get` call."""
   get = AsyncMock(side_effect=[{'accounts': [a]} for a in accounts])
@@ -263,7 +286,7 @@ def perp_market(*accounts: DetailedAccount) -> tuple[LighterPerpMarket, AsyncMoc
     account_index=ACCOUNT,
     api=SimpleNamespace(
       account=SimpleNamespace(get=get),
-      markets=SimpleNamespace(order_book_details=details),
+      markets=SimpleNamespace(order_book_details=details, asset_details=RATIOS),
     ),
   )
   shared = Shared(client=cast(Lighter, client))
@@ -332,6 +355,57 @@ def usdc(**fields: Any) -> dict[str, Any]:
   }
   row.update(fields)
   return row
+
+
+def coin(asset_id: int = 1, **fields: Any) -> dict[str, Any]:
+  """A balance row of a coin enabled as margin."""
+  return usdc(
+    asset_id=asset_id, locked_balance=Decimal(0), margin_balance=Decimal(1), **fields
+  )
+
+
+@pytest.mark.parametrize(
+  ('coins', 'free'),
+  [([coin()], '650'), ([coin(), coin(14)], '591.1764705882352941176470588')],
+  ids=['eth', 'eth-and-weeth'],
+)
+async def test_coins_count_at_their_loan_to_value_for_new_orders(
+  coins: list[dict[str, Any]], free: str
+):
+  """Of 1,010 cross equity, 100 is USDC, 10 profit and 900 coins at the liquidation
+  threshold. 1,000 of ETH at 90% is worth 800 to an order at 80%."""
+  acct = detailed(
+    cross_asset_value=Decimal(1010),
+    cross_initial_margin_requirement=Decimal(260),
+    positions=[
+      position(margin_mode=0, unrealized_pnl=Decimal(10)),
+      position(market_id=7),
+    ],
+    assets=[usdc(margin_balance=Decimal(100)), *coins],
+  )
+  market, _ = perp_market(acct, acct)
+  RATIOS.reset_mock()
+  bucket = await market.perp_collateral()
+  assert bucket.equity == 1010
+  assert bucket.free_collateral == pytest.approx(Decimal(free))
+  assert await market.available_notional() == pytest.approx(Decimal(free) * 10)
+  assert RATIOS.await_count == 1
+
+
+async def test_ratios_are_read_for_coins_used_as_margin_only():
+  """USDC, a coin not enabled and one not put up as margin need none; a coin without ratios
+  raises, never counted in full."""
+  spare = coin()
+  spare['margin_balance'] = Decimal(0)
+  other = coin(5)
+  other['margin_mode'] = 'disabled'
+  market, _ = perp_market()
+  RATIOS.reset_mock()
+  assert await market.shared.order_share(detailed(assets=[usdc(), spare, other])) == 1
+  assert RATIOS.await_count == 0
+  for unknown in (2, 99):
+    with pytest.raises(ApiError):
+      await market.shared.order_share(detailed(assets=[coin(unknown)]))
 
 
 def test_unified_margin_balance_is_available_balance_net_of_locks():
