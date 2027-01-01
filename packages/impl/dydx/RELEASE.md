@@ -1,3 +1,14 @@
+# tribulnation-dydx 0.25.2
+
+Requires the same as 0.25.1.
+
+Fixed:
+
+1. **`perp_collateral()`, `available_notional()` and `leverage()` no longer wait forever for the
+   chain.** They read the subaccount's leverage settings over gRPC without a time limit, so an
+   endpoint that stopped answering hung them, and every later read on the same connection. Now
+   they raise `NetworkError` after 10 s, and the next read opens a new connection.
+
 # tribulnation-dydx 0.25.1
 
 Requires SDK >=5.0.0,<6, typed-dydx >=3.8.0, typed-core >=0.11.0, google-cloud-bigquery

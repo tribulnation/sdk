@@ -12,6 +12,8 @@ from typing_extensions import Any, cast
 
 from typed_dydx import Dydx
 from typed_dydx.protos.dydxprotocol import clob
+from tribulnation.sdk.core import NetworkError
+from tribulnation.dydx.market.impl import mixin
 from tribulnation.dydx.market.impl.mixin import Shared
 from tribulnation.dydx.market.market import Market
 
@@ -34,8 +36,25 @@ def perpetual(ticker: str, pair: int) -> dict[str, Any]:
 
 
 @dataclass
+class Grpc:
+  """A gRPC client: a new channel after each `close`."""
+
+  channel: object = field(default_factory=object)
+  closed: int = 0
+
+  def close(self):
+    """Close the channel; the next use opens another."""
+    self.closed += 1
+    self.channel = object()
+
+
+@dataclass
 class Venue:
   """The indexer and the chain, counting each request."""
+
+  grpc: Grpc = field(default_factory=Grpc)
+  dead: object = None
+  """A channel on which the chain never answers."""
 
   custom: dict[int, int] = field(default_factory=dict[int, int])
   """The subaccount's own margin fractions, in ppm by CLOB pair."""
@@ -72,6 +91,8 @@ class Venue:
   async def leverage(self, address: str, *, number: int) -> clob.QueryLeverageResponse:
     """The subaccount's leverage settings."""
     await self.record(f'leverage {number}')
+    if self.grpc.channel is self.dead:
+      await asyncio.Event().wait()
     return clob.QueryLeverageResponse(
       clob_pair_leverage=[
         clob.ClobPairLeverageInfo(clob_pair_id=pair, custom_imf_ppm=ppm)
@@ -89,7 +110,7 @@ class Venue:
     """ETH and BTC of one subaccount, with the market list cached and nothing counted."""
     client = SimpleNamespace(
       indexer=SimpleNamespace(data=self),
-      chain=SimpleNamespace(clob=self),
+      chain=SimpleNamespace(clob=self, grpc_client=self.grpc),
       node=SimpleNamespace(
         require_wallet=lambda: None, update_leverage=self.update_leverage
       ),
@@ -171,3 +192,21 @@ async def test_set_leverage_drops_the_shared_settings():
   assert await eth.leverage(ttl=TTL) == 10
   await eth.set_leverage(Decimal(5))
   assert await eth.leverage(ttl=TTL) == 5
+
+
+async def test_a_dead_chain_connection_is_replaced(monkeypatch: pytest.MonkeyPatch):
+  """Every read waiting on it fails once the limit passes, and the connection is closed once;
+  the next read, even with a `ttl`, goes over a new one and answers."""
+  monkeypatch.setattr(mixin, 'CHAIN_TIMEOUT', 0.05)
+  venue = Venue()
+  eth, btc = await venue.markets()
+  venue.dead = venue.grpc.channel
+  results = await asyncio.gather(
+    eth.perp_collateral(ttl=TTL),
+    btc.perp_collateral(ttl=TTL),
+    btc.leverage(),
+    return_exceptions=True,
+  )
+  assert [type(r) for r in results] == [NetworkError] * 3
+  assert venue.grpc.closed == 1
+  assert (await eth.perp_collateral(ttl=TTL)).free_collateral == 980
