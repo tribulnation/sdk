@@ -1,6 +1,7 @@
 # tribulnation-gmx 0.1.0
 
 First release. Requires SDK >=5.0.0,<6 and typed-gmx >=0.1.0.
+It needs Python 3.11 or newer.
 
 1. Market: GMX's perpetuals on Arbitrum whose pool has USDC as its short token, exchange
    `arbitrum-usdc` (support `partial`), and its testnet as `gmx_testnet`. A market's id is the

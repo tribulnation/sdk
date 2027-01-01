@@ -2,6 +2,8 @@
 
 Requires SDK >=5.0.0,<6 and typed-bitget >=0.6.5 (unchanged).
 
+Requires **Python 3.11 or newer** (was 3.10).
+
 A minor release: `depth_stream` reads the channel that suits `levels`, and books have a time.
 
 Changed:
