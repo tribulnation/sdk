@@ -2,6 +2,8 @@
 
 Requires SDK >=5.0.0,<6, typed-hyperliquid >=2.6.0, sqlalchemy >=2.0 and sqltypes >=0.1.11 (unchanged).
 
+Requires **Python 3.11 or newer** (was 3.10).
+
 A minor release: `depth_stream(levels=1)` reads the best bid/offer feed
 ([ADR 0099](../../../dev-docs/adr/0099-one-level-streams-read-the-bbo-feed.md)).
 
