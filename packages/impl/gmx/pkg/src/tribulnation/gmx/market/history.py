@@ -48,13 +48,13 @@ def trade_of(shared: Shared, listing: Listing, event: Event) -> ExchangeTrade | 
         amount=scaled(fee, COLLATERAL_DECIMALS), asset=shared.network.collateral
       ),
       details=event,
-      market_id=shared.market_id(listing.symbol),
+      market_id=shared.market_id(listing.address),
     )
 
 
 async def fills(shared: Shared, events: Sequence[Event]) -> Sequence[ExchangeTrade]:
   """The fills among executed orders, on the markets served and in USDC."""
-  listings = await shared.listings()
+  listings = await shared.markets()
   found: list[ExchangeTrade] = []
   for event in events:
     listing = listings.get(event.get('marketAddress', ''))
@@ -68,11 +68,16 @@ async def fills(shared: Shared, events: Sequence[Event]) -> Sequence[ExchangeTra
 
 
 async def trades_history(
-  shared: Shared, symbol: str | None, *, start: datetime, end: datetime
+  shared: Shared, market_token: str | None, *, start: datetime, end: datetime
 ) -> AsyncIterable[Sequence[ExchangeTrade]]:
-  """The wallet's fills in `[start, end]`, newest first, on one market or on every one."""
-  address = None if symbol is None else (await shared.market(symbol)).address
-  pages = shared.executions(market_address=address, since=start, until=end)
+  """The wallet's fills in `[start, end]`, newest first, on one market or on every one.
+
+  Raises:
+    ValueError: GMX does not list the market, so its fills cannot be read.
+  """
+  if market_token is not None:
+    await shared.market(market_token)
+  pages = shared.executions(market_address=market_token, since=start, until=end)
   async for page in pages:
     trades = await fills(shared, page)
     yield [trade for trade in trades if trade.time is not None and trade.time >= start]
@@ -80,10 +85,10 @@ async def trades_history(
 
 @asynccontextmanager
 async def trades_stream(
-  shared: Shared, symbol: str, *, queue_size: int, overflow: OverflowPolicy
+  shared: Shared, market_token: str, *, queue_size: int, overflow: OverflowPolicy
 ) -> AsyncIterator[AsyncIterable[Trade]]:
   """The wallet's new fills on a market. The queue holds those of every market."""
-  market_id = shared.market_id(symbol)
+  market_id = shared.market_id(market_token)
   async with shared.new_executions.subscribe(
     queue_size=queue_size, overflow=overflow
   ) as events:

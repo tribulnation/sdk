@@ -67,14 +67,32 @@ INSIDE_SPREAD_VENUES = frozenset({'gate'})
 the book: a side worse than the book's must still match it (ADR 0095)."""
 
 # Bitget UTA coin is an explicitly deferred product, and Coinbase INTX perpetuals were
-# dropped ahead of their Advanced Trade retirement (ADR 0031). gTrade serves USDC on
-# Arbitrum only: every other chain and collateral is a separate exchange.
+# dropped ahead of their Advanced Trade retirement (ADR 0031). gTrade and GMX serve
+# USDC on Arbitrum only: every other chain and collateral is a separate exchange. GMX's
+# `perp` is left out too: its rows are indexes, not markets, and each pool of an index has
+# its own ID.
 # Keep their Catalogue rows visible as exclusions; never infer scope from discovery
 # failures or automatically exclude other unrecognized exchange IDs.
 CATALOGUE_EXCLUSIONS = frozenset(
   {
     ('bitget', 'perp', 'coin'),
     ('coinbase', 'perp', 'intx'),
+    ('gmx', 'perp', 'arbitrum-arb'),
+    ('gmx', 'perp', 'arbitrum-btc'),
+    ('gmx', 'perp', 'arbitrum-gmx'),
+    ('gmx', 'perp', 'arbitrum-sol'),
+    ('gmx', 'perp', 'arbitrum-tbtc'),
+    ('gmx', 'perp', 'arbitrum-usde'),
+    ('gmx', 'perp', 'arbitrum-usdg'),
+    ('gmx', 'perp', 'arbitrum-weth'),
+    ('gmx', 'perp', 'avalanche-btc'),
+    ('gmx', 'perp', 'avalanche-eth'),
+    ('gmx', 'perp', 'avalanche-usdc'),
+    ('gmx', 'perp', 'avalanche-usdt'),
+    ('gmx', 'perp', 'avalanche-wavax'),
+    ('gmx', 'perp', 'avalanche-xaut0'),
+    ('gmx', 'perp', 'megaeth-usdm'),
+    ('gmx', 'perp', 'perp'),
     ('gtrade', 'perp', 'arbitrum-dai'),
     ('gtrade', 'perp', 'arbitrum-gns'),
     ('gtrade', 'perp', 'arbitrum-weth'),
@@ -232,7 +250,7 @@ NAMESPACE_IDS: dict[tuple[str, str], Callable[[str], bool]] = {
     re.fullmatch(r'arbitrum-usdc:[^:/]+/USD', m)
   ),
   ('gmx', 'arbitrum-usdc'): lambda m: bool(
-    re.fullmatch(r'arbitrum-usdc:[^:/\s]+/USD \[[^:\s]+-USDC\]', m)
+    re.fullmatch(r'arbitrum-usdc:0x[0-9a-fA-F]{40}', m)
   ),
   ('mexc', 'perp'): lambda m: bool(re.fullmatch(r'[^_:]+_[^_:]+', m)),
 }
@@ -262,10 +280,7 @@ def valid_market_id(
     market: Native market ID.
     exchanges: Exchange IDs the venue reported.
   """
-  if exchange not in exchanges or not market or market != market.strip():
-    return False
-  if venue != 'gmx' and any(c.isspace() for c in market):
-    # GMX's symbols have a space before the pool, `ETH/USD [WETH-USDC]`.
+  if exchange not in exchanges or not market or any(c.isspace() for c in market):
     return False
   if market.startswith(f'{venue}:') or (exchange and market.startswith(f'{exchange}:')):
     # Part of the market ID, not SDK qualification: Hyperliquid's HIP-3 symbols, and

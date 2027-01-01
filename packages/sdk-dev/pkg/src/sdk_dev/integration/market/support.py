@@ -159,11 +159,14 @@ CASES: Mapping[str, Sequence[CandleCase]] = {
     CandleCase(market_id='perp:BTC_USDT', page=2000),
   ],
   'gmx': [
-    CandleCase(market_id='arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', page=None)
+    CandleCase(
+      market_id='arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703',
+      page=None,
+    )
   ],
   'gmx_testnet': [
     CandleCase(
-      market_id='arbitrum-sepolia-usdc:arbitrum-sepolia-usdc:BTC/USD [BTC-USDC.SG]',
+      market_id='arbitrum-sepolia-usdc:arbitrum-sepolia-usdc:0x3A83246bDDD60c4e71c91c10D9A66Fd64399bBCf',
       page=None,
     )
   ],

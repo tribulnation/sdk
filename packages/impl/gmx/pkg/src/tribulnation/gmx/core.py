@@ -20,6 +20,7 @@ from typing_extensions import (
   Sequence,
   TypeVar,
 )
+from eth_utils.address import is_checksum_address
 from typed_gmx import GMX
 from typed_gmx.api.markets.list import Market
 from typed_gmx.api.markets.tickers import MarketTicker
@@ -85,13 +86,13 @@ class Shared(SDK):
   )
   """Each market's book, by address: the client takes one subscription to it at a time."""
   leverages: dict[str, Decimal] = field(default_factory=dict[str, Decimal])
-  """The leverage `set_leverage` last set on each market, by symbol."""
+  """The leverage `set_leverage` last set on each market, by address."""
   sent: dict[str, Sent] = field(default_factory=dict[str, Sent])
   """The orders this client signed or found again, by client order ID."""
   locks: defaultdict[str, asyncio.Lock] = field(
     default_factory=lambda: defaultdict[str, asyncio.Lock](asyncio.Lock)
   )
-  """One order at a time is placed on each market, by symbol."""
+  """One order at a time is placed on each market, by address."""
   sending: asyncio.Lock = field(default_factory=asyncio.Lock)
   """One transaction of the wallet at a time is numbered and sent through the node."""
   seen: Seen = field(default_factory=Seen)
@@ -203,29 +204,30 @@ class Shared(SDK):
       raise AuthError('GMX orders need the wallet `private_key`')
     return self.client.address
 
-  def market_id(self, symbol: str) -> str:
-    """The market ID of a symbol: `arbitrum-usdc:ETH/USD [WETH-USDC]`."""
-    return f'{self.network.exchange_id}:{symbol}'
+  def market_id(self, market_token: str) -> str:
+    """The market ID of a market token's address."""
+    return f'{self.network.exchange_id}:{market_token}'
 
-  def missing(self, symbol: str, *, field: str) -> MissingData:
+  def missing(self, market_token: str, *, field: str) -> MissingData:
     """The error for a `field` GMX does not have now for a market."""
-    id = self.market_id(symbol)
+    id = self.market_id(market_token)
     return MissingData(
       f'GMX has no current {field} for {id}', market_id=id, field=field
     )
 
-  def symbol_of(self, market_id: str) -> str:
-    """The symbol of a market ID.
+  def market_token_of(self, market_id: str) -> str:
+    """The market token's address in a market ID.
 
     Raises:
-      ValueError: The ID is not of this venue's exchange.
+      ValueError: The ID is not of this venue's exchange, or has no checksummed address.
     """
-    exchange, _, symbol = market_id.partition(':')
-    if exchange != self.network.exchange_id:
+    exchange, _, market_token = market_id.partition(':')
+    if exchange != self.network.exchange_id or not is_checksum_address(market_token):
       raise ValueError(
-        f'GMX market ids look like {self.market_id("ETH/USD [WETH-USDC]")}: {market_id!r}'
+        f'GMX market ids are {self.market_id("0x…")}, with the checksummed address of the '
+        f"pool's market token, not GMX's name of the market: {market_id!r}"
       )
-    return symbol
+    return market_token
 
   async def rows(self, *, ttl: timedelta | None) -> Sequence[Market]:
     """Every pool as GMX lists it, swap-only ones included."""
@@ -233,7 +235,7 @@ class Shared(SDK):
     return await self.reads.read('rows', lambda: self.call(api.markets.list), ttl=ttl)
 
   async def markets(self, *, refetch: bool = False) -> Mapping[str, Listing]:
-    """Every perpetual of the exchange by symbol, those that take no orders included."""
+    """Every perpetual of the exchange by address, those that take no orders included."""
 
     async def fetch() -> dict[str, Listing]:
       """Read the markets, their settings and the tokens they follow."""
@@ -247,20 +249,20 @@ class Shared(SDK):
 
     return await self.reads.read('markets', fetch, ttl=None if refetch else MARKETS_TTL)
 
-  async def market(self, symbol: str, *, refetch: bool = False) -> Listing:
-    """One market by symbol, also when it takes no orders.
+  async def market(self, market_token: str, *, refetch: bool = False) -> Listing:
+    """One market by address, also when it takes no orders.
 
     Raises:
       ValueError: The exchange has no such market.
     """
-    listing = (await self.markets(refetch=refetch)).get(symbol)
+    listing = (await self.markets(refetch=refetch)).get(market_token)
     if listing is None:
-      raise ValueError(f'GMX has no market {self.market_id(symbol)!r}')
+      raise ValueError(f'GMX has no market {self.market_id(market_token)!r}')
     return listing
 
-  async def chain_pool(self, symbol: str) -> Pool:
-    """One market by symbol, without GMX's API: from the chain, with the names and decimals
-    of GMX's oracle, which is another server. Markets that GMX delisted are there too.
+  async def chain_pool(self, market_token: str) -> Pool:
+    """One market by address, without GMX's API: from the chain, with the decimals of
+    GMX's oracle, which is another server. Markets that GMX delisted are there too.
 
     Raises:
       ValueError: The exchange has no such market.
@@ -270,28 +272,26 @@ class Shared(SDK):
       """Read them in one go."""
       return await self.call(lambda: read_pools(self.client, self.network))
 
-    pool = (await self.reads.read('chain_pools', fetch, ttl=POOLS_TTL)).get(symbol)
+    pool = (await self.reads.read('chain_pools', fetch, ttl=POOLS_TTL)).get(
+      market_token
+    )
     if pool is None:  # It may be new.
-      pool = (await self.reads.read('chain_pools', fetch, ttl=None)).get(symbol)
+      pool = (await self.reads.read('chain_pools', fetch, ttl=None)).get(market_token)
     if pool is None:
-      raise ValueError(f'GMX has no market {self.market_id(symbol)!r}')
+      raise ValueError(f'GMX has no market {self.market_id(market_token)!r}')
     return pool
 
-  async def pool(self, symbol: str) -> Pool:
-    """One market by symbol, from the chain when GMX's API does not answer.
+  async def pool(self, market_token: str) -> Pool:
+    """One market by address, from the chain when GMX's API does not answer.
 
     Raises:
       ValueError: The exchange has no such market.
     """
     try:
-      return await self.market(symbol)
+      return await self.market(market_token)
     except Error as error:
       log.warning("GMX's API did not list its markets, reading the chain: %s", error)
-      return await self.chain_pool(symbol)
-
-  async def listings(self) -> Mapping[str, Listing]:
-    """The markets of the exchange by address."""
-    return {row.address: row for row in (await self.markets()).values()}
+      return await self.chain_pool(market_token)
 
   async def pools(self) -> Mapping[str, tuple[str, str]]:
     """The long and short token of every pool, by the address in lower case."""

@@ -63,7 +63,7 @@ def route_of(settings: Settings) -> Route:
   return route
 
 
-def placement_of(symbol: str, order: Order, settings: Settings) -> Placement:
+def placement_of(market_token: str, order: Order, settings: Settings) -> Placement:
   """What the caller asks for, checked.
 
   Raises:
@@ -80,7 +80,7 @@ def placement_of(symbol: str, order: Order, settings: Settings) -> Placement:
   if not qty.is_finite() or not price.is_finite() or qty == 0 or price <= 0:
     raise ValueError(f'GMX orders need a size and a positive price: {order}')
   return Placement(
-    symbol=symbol,
+    market_token=market_token,
     qty=qty,
     price=price,
     reduce_only=settings.get('reduce_only', False),
@@ -91,7 +91,7 @@ def placement_of(symbol: str, order: Order, settings: Settings) -> Placement:
 
 async def place_order(
   shared: Shared,
-  symbol: str,
+  market_token: str,
   order: Order,
   *,
   settings: Settings,
@@ -105,13 +105,13 @@ async def place_order(
   is needed: GMX can keep the refused order under the old one. An order without an ID gets a
   random one, which the errors name. They are those of `GMXPerpMarket.place_order`.
   """
-  placement = placement_of(symbol, order, settings)
+  placement = placement_of(market_token, order, settings)
   shared.require_key()
   own = route_of(settings) == 'rpc'
   # Another transaction of the wallet would take the number of this one.
-  async with shared.locks[symbol], shared.sending if own else nullcontext():
+  async with shared.locks[market_token], shared.sending if own else nullcontext():
     try:
-      pool = await (shared.chain_pool if own else shared.market)(symbol)
+      pool = await (shared.chain_pool if own else shared.market)(market_token)
       # Before the position is read: an order mined later leaves no room for this one.
       slot = await chain.next_slot(shared) if own else None
       sent = (
@@ -280,10 +280,10 @@ async def plan(
   if position is not None and not same_side:
     change = prepare.close(pool, position, placement)
   elif placement.reduce_only:
-    name = shared.market_id(placement.symbol)
+    name = shared.market_id(placement.market_token)
     raise OrderRejected(f'{name} has no position to reduce. Nothing was sent')
   else:
-    listing = await shared.market(placement.symbol)
+    listing = await shared.market(placement.market_token)
     if tickers is None:
       tickers = await shared.tickers(ttl=None)
     ticker = tickers.get(listing.address)

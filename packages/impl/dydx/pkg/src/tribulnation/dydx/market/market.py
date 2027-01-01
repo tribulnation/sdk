@@ -130,10 +130,7 @@ class Market(MarketMixin, PerpMarket):
 
   @wrap_exceptions
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
-    positions = await self.indexer.data.list_parent_positions(
-      self.address,
-      parent_subaccount=self.shared.parent_subaccount,
-    )
+    positions = await self.shared.parent_positions(ttl=ttl)
     # Scope to the addressed subaccount. The parent exchange (subaccount == parent) keeps
     # the parent-aggregate view; a child exchange filters down to just that child.
     market_positions = [
@@ -198,24 +195,16 @@ class Market(MarketMixin, PerpMarket):
     The market's fraction is its base one scaled up by open interest (see
     `effective_imf`), from the cached market list (shared with `rules()`), which
     `rules(refetch=True)`, tickers and perpetual stats reload. The subaccount's setting
-    is read from the chain on every call, so a `set_leverage()` shows once its
-    transaction is in a block. `ttl` is accepted and ignored, like on every dYdX read.
+    is read from the chain, shared for `ttl`, so a `set_leverage()` shows once its
+    transaction is in a block.
 
     Raises:
       ValueError: The venue does not list this market.
       AuthError: No address is configured.
     """
-    address = self.address
     market = await self.cached_market()
-    pair = int(market['clobPairId'])
-    settings = await self.call_dydx(
-      lambda: self.client.chain.clob.leverage(address, number=self.subaccount)
-    )
-    custom = next(
-      (e.custom_imf_ppm for e in settings.clob_pair_leverage if e.clob_pair_id == pair),
-      None,
-    )
-    return account_leverage(market, custom)
+    custom = await self.custom_imfs(self.subaccount, ttl=ttl)
+    return account_leverage(market, custom.get(int(market['clobPairId'])))
 
   async def set_leverage(self, leverage: Decimal):
     """Set the subaccount's leverage here with a signed `MsgUpdateLeverage`.
@@ -240,11 +229,14 @@ class Market(MarketMixin, PerpMarket):
     pair = int(market['clobPairId'])
     node = self.client.node
     wrap_exceptions(node.require_wallet)()
-    await self.call_dydx(
-      lambda: node.update_leverage(
-        {pair: ppm}, subaccount=self.subaccount, simulate=True
+    try:
+      await self.call_dydx(
+        lambda: node.update_leverage(
+          {pair: ppm}, subaccount=self.subaccount, simulate=True
+        )
       )
-    )
+    finally:
+      self.shared.reads.forget(('leverage', self.subaccount))
     log.info('%s: leverage set to %s', self.id, leverage)
 
   async def place_order(
@@ -298,7 +290,13 @@ class Market(MarketMixin, PerpMarket):
     from .exchange import Exchange
 
     exchange = Exchange(shared=self.shared, subaccount=self.subaccount)
-    return await exchange.perp_collateral()
+    return await exchange.perp_collateral(ttl=ttl)
+
+  async def available_notional(self, *, ttl: timedelta | None = None) -> Decimal:
+    """The subaccount's free collateral times `leverage()`, in that order: the first reloads
+    the market list that the second reads."""
+    free = (await self.perp_collateral(ttl=ttl)).free_collateral
+    return free * await self.leverage(ttl=ttl)
 
   async def next_funding(self, *, ttl: timedelta | None = None) -> NextFunding:
     return await next_funding(self)

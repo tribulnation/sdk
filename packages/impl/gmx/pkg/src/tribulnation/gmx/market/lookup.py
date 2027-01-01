@@ -201,7 +201,7 @@ async def end_of(shared: Shared, key: str) -> TradeAction | None:
   return next((row for row in await events_of(shared, key) if is_end(row)), None)
 
 
-async def just_created(shared: Shared, pool: Pool, key: str) -> bool:
+async def just_created(shared: Shared, market_token: str, key: str) -> bool:
   """Whether GMX's indexer has an order of the wallet on this market as open, and so new
   that a node may not show it yet."""
   events = await events_of(shared, key)
@@ -210,7 +210,7 @@ async def just_created(shared: Shared, pool: Pool, key: str) -> bool:
   first = events[-1]
   return (
     first['account'].lower() == shared.require_address().lower()
-    and first['marketAddress'] == pool.address
+    and first['marketAddress'] == market_token
     and datetime.now(timezone.utc) - first['timestamp'] <= LAG
   )
 
@@ -249,7 +249,7 @@ async def settled_position(
     orders, positions = await asyncio.gather(
       shared.orders(), shared.positions(ttl=None)
     )
-    own = [s for s in shared.sent.values() if s.placement.symbol == pool.symbol]
+    own = [s for s in shared.sent.values() if s.placement.market_token == pool.address]
     unresolved = [str(s) for s in own if not s.settled and not in_slot(s, slot)]
     ended = {sent.key for sent in own if sent.end is not None}
     unresolved += [
@@ -271,7 +271,7 @@ async def settled_position(
       unresolved = ['The last fill is not in the position yet']
     if loop.time() > end:
       raise ApiError(
-        f'An earlier order on {shared.market_id(pool.symbol)} is unresolved: '
+        f'An earlier order on {shared.market_id(pool.address)} is unresolved: '
         f'{", ".join(unresolved)}. Nothing was sent'
       )
     await asyncio.sleep(POLL)

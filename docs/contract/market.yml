@@ -91,7 +91,7 @@ methods:
         evedex: {market_id: 'evedex:perp:BTCUSD', bid: '60123', ask: '60124'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', bid: '60120.4', ask: '60126.4'}
         bitstamp: {market_id: 'bitstamp:spot:BTC/USD', bid: '60123.00', ask: '60124.10'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', bid: '60122.7', ask: '60123.9'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', bid: '60122.7', ask: '60123.9'}
         phoenix: {market_id: 'phoenix:perp:BTC', bid: '60123', ask: '60124'}
       callTemplate: |
         book = await sdk.depth('{{ constants[accounts[0]].market_id }}', levels=5)
@@ -162,7 +162,7 @@ methods:
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', ticks: [{bid: '60120.4', ask: '60126.4'}, {bid: '60121.5', ask: '60127.5'}, {bid: '60119.3', ask: '60125.3'}, {bid: '60120.4', ask: '60126.4'}]}
         bitstamp: {market_id: 'bitstamp:spot:BTC/USD', ticks: [{bid: '60123.40', ask: '60124.00'}, {bid: '60123.50', ask: '60124.00'}, {bid: '60122.90', ask: '60123.60'}, {bid: '60123.10', ask: '60123.90'}]}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', ticks: [{bid: '60122.7', ask: '60123.9'}, {bid: '60123.8', ask: '60125.0'}, {bid: '60121.6', ask: '60122.8'}, {bid: '60122.7', ask: '60123.9'}]}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', ticks: [{bid: '60122.7', ask: '60123.9'}, {bid: '60123.8', ask: '60125.0'}, {bid: '60121.6', ask: '60122.8'}, {bid: '60122.7', ask: '60123.9'}]}
         phoenix: {market_id: 'phoenix:perp:BTC', ticks: [{bid: '60123', ask: '60124'}, {bid: '60124', ask: '60125'}, {bid: '60122', ask: '60123'}, {bid: '60123', ask: '60124'}]}
       callTemplate: |
         async with sdk.depth_stream('{{ constants[accounts[0]].market_id }}') as books:
@@ -234,7 +234,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', instrument_id: 'XAU-USD.P', fee_asset: 'USDC', tick_size: '0.01', step_size: '0.001'}
         evedex: {market_id: 'evedex:perp:BTCUSD', instrument_id: 'BTCUSD', fee_asset: 'usdt', tick_size: '0.1', step_size: '0.001'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', instrument_id: 'arbitrum-usdc:BTC/USD', fee_asset: 'USDC', tick_size: '0.1', step_size: '0.00001'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', instrument_id: 'arbitrum-usdc:BTC/USD [BTC-USDC]', fee_asset: 'USDC', tick_size: '1E-22', step_size: '1E-8'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', instrument_id: 'arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', fee_asset: 'USDC', tick_size: '1E-22', step_size: '1E-8'}
         phoenix: {market_id: 'phoenix:perp:BTC', instrument_id: 'BTC', fee_asset: 'USDC', tick_size: '1', step_size: '0.0001'}
       callTemplate: |
         rules = await sdk.rules('{{ constants[accounts[0]].market_id }}')
@@ -306,7 +306,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P'}
         evedex: {market_id: 'evedex:perp:BTCUSD'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703'}
         phoenix: {market_id: 'phoenix:perp:BTC'}
       callTemplate: |
         fees = await sdk.fees('{{ constants[accounts[0]].market_id }}')
@@ -434,7 +434,7 @@ methods:
         evedex: {exchange_id: 'evedex:perp', markets: [{key: 'BTCUSD', last: '60123', bid: '60123', ask: '60124'}]}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', markets: [{key: 'arbitrum-usdc:BTC/USD', last: '60123.4', bid: null, ask: null}]}
         bitstamp: {exchange_id: 'bitstamp:spot', markets: [{key: 'BTC/USD', last: '60123.40', bid: '60123.00', ask: '60124.10'}]}
-        gmx: {exchange_id: 'gmx:arbitrum-usdc', markets: [{key: 'arbitrum-usdc:BTC/USD [BTC-USDC]', last: '60123.4', bid: null, ask: null}]}
+        gmx: {exchange_id: 'gmx:arbitrum-usdc', markets: [{key: 'arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', last: '60123.4', bid: null, ask: null}]}
         phoenix: {exchange_id: 'phoenix:perp', markets: [{key: 'BTC', quote_volume_24h: '31200000'}]}
       callTemplate: |
         snapshot = await sdk.tickers('{{ constants[accounts[0]].exchange_id }}')
@@ -523,7 +523,7 @@ methods:
         evedex: {exchange_id: 'evedex:perp', key: 'BTCUSD', index: '60120', mark: '60125', funding: '0.000013', open_interest: '812.4'}
         gtrade: {exchange_id: 'gtrade:arbitrum-usdc', key: 'arbitrum-usdc:BTC/USD', index: '60120.1', mark: '60125.5', funding: null, open_interest: '4.9'}
         bitstamp: {exchange_id: 'bitstamp:perp', key: 'BTC/USD-PERP', index: '60120.00', mark: '60125.50', funding: null, open_interest: '812.4'}
-        gmx: {exchange_id: 'gmx:arbitrum-usdc', key: 'arbitrum-usdc:BTC/USD [BTC-USDC]', index: '60123.2', mark: '60123.2', funding: null, open_interest: '235.4'}
+        gmx: {exchange_id: 'gmx:arbitrum-usdc', key: 'arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', index: '60123.2', mark: '60123.2', funding: null, open_interest: '235.4'}
         aster: {exchange_id: 'aster:perp', key: 'BTCUSDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: '812.4'}
         bingx: {exchange_id: 'bingx:perp', key: 'BTC-USDT', index: '60120.00', mark: '60125.50', funding: '0.0001', open_interest: null}
         phoenix: {exchange_id: 'phoenix:perp', key: 'BTC', index: '60120', mark: '60125', funding: '0.000013', open_interest: '81.4'}
@@ -584,7 +584,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', price: '3600.00', qty: '0.01'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec', price: '59500', qty: '0.01'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', price: '59500', qty: '0.01'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', order_id: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', price: '60200', qty: '0.01'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', order_id: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', price: '60200', qty: '0.01'}
         phoenix: {market_id: 'phoenix:perp:BTC', order_id: '59500:18446744073707612344', price: '59500', qty: '0.01'}
       callTemplate: |
         state = await sdk.query_order('{{ constants[accounts[0]].market_id }}', '{{ constants[accounts[0]].order_id }}')
@@ -641,7 +641,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', price: '3600.00', qty: '0.01'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec', price: '59500', qty: '0.01'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', price: '59500', qty: '0.01'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', order_id: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', price: '59500', qty: '0.01'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', order_id: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', price: '59500', qty: '0.01'}
         phoenix: {market_id: 'phoenix:perp:BTC', order_id: '59500:18446744073707612344', price: '59500', qty: '0.01'}
       callTemplate: |
         orders = await sdk.open_orders('{{ constants[accounts[0]].market_id }}')
@@ -699,7 +699,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', price1: '3638.55', qty1: '0.01', price2: '3637.20', qty2: '-0.02', fee_asset: 'USDC'}
         evedex: {market_id: 'evedex:perp:BTCUSD', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'usdt'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', price1: '60123.4', qty1: '0.01', price2: '60050.2', qty2: '-0.02', fee_asset: 'USDC'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', price1: '60123.4', qty1: '0.01', price2: '60050.2', qty2: '-0.02', fee_asset: 'USDC'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', price1: '60123.4', qty1: '0.01', price2: '60050.2', qty2: '-0.02', fee_asset: 'USDC'}
         phoenix: {market_id: 'phoenix:perp:BTC', price1: '60123', qty1: '0.01', price2: '60050', qty2: '-0.02', fee_asset: 'USDC'}
       callTemplate: |
         trades = []
@@ -766,7 +766,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', ticks: [{price: '3638.55', qty: '0.01'}, {price: '3638.56', qty: '-0.02'}, {price: '3638.57', qty: '0.05'}]}
         evedex: {market_id: 'evedex:perp:BTCUSD', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', ticks: [{price: '60123.4', qty: '0.01'}, {price: '60124.1', qty: '-0.02'}, {price: '60125.3', qty: '0.05'}]}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', ticks: [{price: '60123.4', qty: '0.01'}, {price: '60124.1', qty: '-0.02'}, {price: '60125.3', qty: '0.05'}]}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', ticks: [{price: '60123.4', qty: '0.01'}, {price: '60124.1', qty: '-0.02'}, {price: '60125.3', qty: '0.05'}]}
         phoenix: {market_id: 'phoenix:perp:BTC', ticks: [{price: '60123', qty: '0.01'}, {price: '60124', qty: '-0.02'}, {price: '60125', qty: '0.05'}]}
       callTemplate: |
         async with sdk.trades_stream('{{ constants[accounts[0]].market_id }}') as trades:
@@ -819,7 +819,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', size: '0.014'}
         evedex: {market_id: 'evedex:perp:BTCUSD', size: '0.014'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', size: '0.014'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', size: '0.014'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', size: '0.014'}
         hyperliquid: {market_id: 'hyperliquid::BTC', size: '0.014'}
         lighter: {market_id: 'lighter:perp:1', size: '0.014'}
         margin-trade: {market_id: 'margin-trade:perp:BTC', size: '0.014'}
@@ -927,7 +927,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', notional: '162400.00'}
         evedex: {market_id: 'evedex:perp:BTCUSD', notional: '81200.00'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', notional: '81200.00'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', notional: '80675.94'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', notional: '80675.94'}
         hyperliquid: {market_id: 'hyperliquid::BTC', notional: '81200.00'}
         lighter: {market_id: 'lighter:perp:1', notional: '81200.00'}
         margin-trade: {market_id: 'margin-trade:perp:BTC', notional: '81200.00'}
@@ -977,7 +977,7 @@ methods:
         okx: {market_id: 'okx:perp:BTC-USDT-SWAP', long: "Decimal('4986000.00')", short: "Decimal('5000000.00')"}
         gate: {market_id: 'gate:perp:BTC_USDT', long: "Decimal('4986000.00')", short: "Decimal('5000000.00')"}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', long: "Decimal('4000000.00')", short: "Decimal('4000000.00')"}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', long: "Decimal('48498989.67')", short: "Decimal('48237901.74')"}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', long: "Decimal('48498989.67')", short: "Decimal('48237901.74')"}
         hyperliquid: {market_id: 'hyperliquid::BTC', long: "Decimal('148600.00')", short: "Decimal('150000.00')"}
         lighter: {market_id: 'lighter:perp:1', long: "None", short: "None"}
         margin-trade: {market_id: 'margin-trade:perp:BTC', long: "None", short: "None"}
@@ -1068,7 +1068,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', collateral_id: 'ondo-perps:perp'}
         evedex: {market_id: 'evedex:perp:BTCUSD', collateral_id: 'evedex:perp'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', collateral_id: 'gtrade:arbitrum-usdc'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', collateral_id: 'gmx:arbitrum-usdc'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', collateral_id: 'gmx:arbitrum-usdc'}
         hyperliquid: {market_id: 'hyperliquid::BTC', collateral_id: 'hyperliquid:spot:0'}
         lighter: {market_id: 'lighter:perp:1', collateral_id: 'lighter:spot:3'}
         margin-trade: {market_id: 'margin-trade:perp:BTC', collateral_id: 'margin-trade:perp'}
@@ -1114,7 +1114,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663', type: MARKET}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', order_id: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', type: MARKET}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', order_id: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', type: MARKET}
         phoenix: {market_id: 'phoenix:perp:BTC', order_id: '60000:18446744073707612345'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id: 'OABC12-DE345-FGHI61'}
       callTemplate: |
@@ -1168,7 +1168,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id1: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', order_id2: 'B1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R7'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id1: '5316911983139663', order_id2: '5316911983139664', type: MARKET}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', order_id1: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', order_id2: '0xa81d4627c81e4ab6039d75f2ea8b160c4d93e7a5b2086f1cd47a9e30b85d621f', type: MARKET}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', order_id1: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', order_id2: '0xa81d4627c81e4ab6039d75f2ea8b160c4d93e7a5b2086f1cd47a9e30b85d621f', type: MARKET}
         phoenix: {market_id: 'phoenix:perp:BTC', order_id1: '60000:18446744073707612345', order_id2: '59500:18446744073707612344'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id1: 'OABC12-DE345-FGHI61', order_id2: 'OABC12-DE345-FGHI62'}
       callTemplate: |
@@ -1227,7 +1227,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id: '00483:8ea0f9fa29101942ff321425ec'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id: '5316911983139663'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', order_id: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', order_id: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35'}
         phoenix: {market_id: 'phoenix:perp:BTC', order_id: '60000:18446744073707612345'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id: 'OABC12-DE345-FGHI61'}
       callTemplate: |
@@ -1282,7 +1282,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', order_id1: 'A1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R6', order_id2: 'B1B2C3D4E5F6G7H8J9K0L1M2N3P4Q5R7'}
         evedex: {market_id: 'evedex:perp:BTCUSD', order_id1: '00483:8ea0f9fa29101942ff321425ec', order_id2: '00483:ff96987b2e82e00d336ad19b3f'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', order_id1: '5316911983139663', order_id2: '5316911983139664'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', order_id1: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', order_id2: '0xa81d4627c81e4ab6039d75f2ea8b160c4d93e7a5b2086f1cd47a9e30b85d621f'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', order_id1: '0x3c7b1e5b0f3c7a18e6d24b9f51c08a73de64f2b1907c5a3e8d1f6b20c497ae35', order_id2: '0xa81d4627c81e4ab6039d75f2ea8b160c4d93e7a5b2086f1cd47a9e30b85d621f'}
         phoenix: {market_id: 'phoenix:perp:BTC', order_id1: '60000:18446744073707612345', order_id2: '59500:18446744073707612344'}
         kraken: {market_id: 'kraken:spot:XBTUSD', order_id1: 'OABC12-DE345-FGHI61', order_id2: 'OABC12-DE345-FGHI62'}
       callTemplate: |
@@ -1445,7 +1445,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P'}
         evedex: {market_id: 'evedex:perp:BTCUSD'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703'}
         phoenix: {market_id: 'phoenix:perp:BTC'}
         kraken: {market_id: 'kraken:spot:XBTUSD'}
       callTemplate: |
@@ -1502,7 +1502,7 @@ methods:
         evedex: {market_id: 'evedex:perp:BTCUSD', index: '60120'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', index: '60120.1'}
         bitstamp: {market_id: 'bitstamp:perp:BTC/USD-PERP', index: '60120.00'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', index: '60123.2'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', index: '60123.2'}
         phoenix: {market_id: 'phoenix:perp:BTC', index: '60120'}
       callTemplate: |
         price = await sdk.index('{{ constants[accounts[0]].market_id }}')
@@ -1729,7 +1729,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', size: '0.5', entry_price: '3610.40', liquidation_price: "None"}
         evedex: {market_id: 'evedex:perp:BTCUSD', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', size: '0.5', entry_price: '58230', liquidation_price: "Decimal('52987.3')"}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', size: '0.5', entry_price: '58230', liquidation_price: "None"}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', size: '0.5', entry_price: '58230', liquidation_price: "None"}
         phoenix: {market_id: 'phoenix:perp:BTC', size: '0.5', entry_price: '58230', liquidation_price: "None"}
       callTemplate: |
         pos = await sdk.perp_position('{{ constants[accounts[0]].market_id }}')
@@ -1831,7 +1831,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', leverage: '20', free: '8120.00', notional: '162400.00'}
         evedex: {market_id: 'evedex:perp:BTCUSD', leverage: '10', free: '8120.00', notional: '81200.00'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', leverage: '10', free: '8120.00', notional: '81200.00'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', leverage: '10', free: '8116.00', notional: '80675.94'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', leverage: '10', free: '8116.00', notional: '80675.94'}
         kraken: {market_id: 'kraken:perp:PF_XBTUSD', leverage: '50', free: '7640.00', notional: '382000.00'}
         bybit: {market_id: 'bybit:perp:BTCUSDT', leverage: '10', free: '8120.00', notional: '81200.00'}
         phoenix: {market_id: 'phoenix:perp:BTC', leverage: '40', free: '8120.00', notional: '324800.00'}
@@ -1864,7 +1864,7 @@ methods:
         ondo-perps: {market_id: 'ondo-perps:perp:XAU-USD.P', leverage: '20'}
         evedex: {market_id: 'evedex:perp:BTCUSD', leverage: '10'}
         gtrade: {market_id: 'gtrade:arbitrum-usdc:arbitrum-usdc:BTC/USD', leverage: '10'}
-        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:BTC/USD [BTC-USDC]', leverage: '10'}
+        gmx: {market_id: 'gmx:arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703', leverage: '10'}
         margin-trade: {market_id: 'margin-trade:perp:BTC', leverage: '5'}
         bybit: {market_id: 'bybit:perp:BTCUSDT', leverage: '5'}
         bitget: {market_id: 'bitget:usdt:BTCUSDT', leverage: '5'}

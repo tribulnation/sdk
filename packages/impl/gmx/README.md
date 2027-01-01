@@ -23,7 +23,8 @@ Market data is tested on both. Start on the testnet, or with a small order.
 from tribulnation.gmx import GMXMarket
 
 async with GMXMarket.new() as venue:
-  market = await venue.perp.market('arbitrum-usdc:ETH/USD [WETH-USDC]')
+  # ETH/USD [WETH-USDC]
+  market = await venue.perp.market('arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336')
   rules = await market.rules()
 ```
 
@@ -86,9 +87,10 @@ await market.cancel_order(id, settings={'gmx': {'route': 'rpc'}})
 
 What it covers:
 
-1. One exchange, `arbitrum-usdc`, with market ids like `arbitrum-usdc:ETH/USD [WETH-USDC]`: GMX's
-   name, with its pool. Only pools with USDC as their short token. An asset can have several, each
-   with its own position.
+1. One exchange, `arbitrum-usdc`, with the address of the pool's market token as market id:
+   `arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336` is `ETH/USD [WETH-USDC]`. GMX's
+   name of a market is in `rules().details['market']['symbol']`. Only pools with USDC as their
+   short token. An asset can have several, each with its own position.
 2. Public data: discovery, rules, the last fill as ticker, index and open interest, the room left
    on each side, and GMX's price impact as an order book (`depth`, `depth_stream`). It is
    indicative and for opening: nobody's orders rest there. The testnet has none. No candles or

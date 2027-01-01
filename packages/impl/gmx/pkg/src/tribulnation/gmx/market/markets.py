@@ -65,14 +65,15 @@ class Details(TypedDict):
 class GMXPerpMarket(Public, PerpMarket):
   """A perpetual whose pool has USDC as its short token, margined in it."""
 
-  symbol: str
-  """GMX's name of the market (`ETH/USD [WETH-USDC]`)."""
+  market_token: str
+  """The address of the pool's market token, checksummed: GMX's own ID of the market. Its
+  name is in `rules().details`."""
   ESTIMATE_FEEDS = ()
 
   @property
   def market_id(self) -> str:
-    """The exchange and GMX's symbol, `arbitrum-usdc:ETH/USD [WETH-USDC]`."""
-    return self.shared.market_id(self.symbol)
+    """The exchange and the market token's address, `arbitrum-usdc:0x…`."""
+    return self.shared.market_id(self.market_token)
 
   @property
   def exchange_id(self) -> str:
@@ -91,7 +92,7 @@ class GMXPerpMarket(Public, PerpMarket):
     Raises:
       NotSupported: On the testnet, which has no book.
     """
-    return await depth.depth(self.shared, self.symbol, levels=levels)
+    return await depth.depth(self.shared, self.market_token, levels=levels)
 
   def depth_stream(
     self,
@@ -109,7 +110,11 @@ class GMXPerpMarket(Public, PerpMarket):
       NotSupported: On the testnet, which has no book.
     """
     return depth.depth_stream(
-      self.shared, self.symbol, levels=levels, queue_size=queue_size, overflow=overflow
+      self.shared,
+      self.market_token,
+      levels=levels,
+      queue_size=queue_size,
+      overflow=overflow,
     )
 
   async def rules(self, *, refetch: bool = False) -> Rules:
@@ -122,7 +127,7 @@ class GMXPerpMarket(Public, PerpMarket):
     and the funding and borrowing rates of each side."""
     ttl = None if refetch else MARKETS_TTL
     listing, tickers, closed = await asyncio.gather(
-      self.shared.market(self.symbol, refetch=refetch),
+      self.shared.market(self.market_token, refetch=refetch),
       self.shared.tickers(ttl=ttl),
       self.shared.closed_markets(ttl=ttl),
     )
@@ -147,11 +152,11 @@ class GMXPerpMarket(Public, PerpMarket):
       MissingData: GMX has no price now.
     """
     pool, prices = await asyncio.gather(
-      self.shared.pool(self.symbol), self.shared.prices()
+      self.shared.pool(self.market_token), self.shared.prices()
     )
     price = prices.get(pool.index_token)
     if price is None:
-      raise self.shared.missing(self.symbol, field='index')
+      raise self.shared.missing(self.market_token, field='index')
     return pool.price((price['min'] + price['max']) // 2)
 
   async def remaining_position_limit(
@@ -163,15 +168,12 @@ class GMXPerpMarket(Public, PerpMarket):
     Raises:
       MissingData: GMX has no current figure.
     """
-    listing, tickers = await asyncio.gather(
-      self.shared.market(self.symbol), self.shared.tickers(ttl=ttl)
-    )
-    ticker = tickers.get(listing.address)
+    ticker = (await self.shared.tickers(ttl=ttl)).get(self.market_token)
     if ticker is None:
-      raise self.shared.missing(self.symbol, field='capacity')
+      raise self.shared.missing(self.market_token, field='capacity')
     long, short = ticker['capacityLong'], ticker['capacityShort']
     if 'stale' in (long['marketDataStatus'], short['marketDataStatus']):
-      raise self.shared.missing(self.symbol, field='capacity')
+      raise self.shared.missing(self.market_token, field='capacity')
     return RemainingPositionLimit(
       long=scaled(long['availableLiquidity'], USD_DECIMALS),
       short=scaled(short['availableLiquidity'], USD_DECIMALS),
@@ -205,12 +207,12 @@ class GMXPerpMarket(Public, PerpMarket):
 
     One that reduces and was made elsewhere has the size it takes off the position while it
     is open, and what it filled after: 0 when it was cancelled."""
-    return await states.query_order(self.shared, self.symbol, id=id)
+    return await states.query_order(self.shared, self.market_token, id=id)
 
   async def open_orders(self) -> Sequence[OrderState]:
     """The wallet's orders that wait or rest on the market, those placed elsewhere too. The
     price is the trigger of a limit or stop order."""
-    return await states.open_orders(self.shared, self.symbol)
+    return await states.open_orders(self.shared, self.market_token)
 
   def random_client_order_id(self) -> str:
     """A fresh client order id: 32 hexadecimal digits."""
@@ -242,7 +244,11 @@ class GMXPerpMarket(Public, PerpMarket):
         with its client order id; it may still fill.
     """
     return await orders.place_order(
-      self.shared, self.symbol, order, settings=settings.get('gmx', {}), confirm=confirm
+      self.shared,
+      self.market_token,
+      order,
+      settings=settings.get('gmx', {}),
+      confirm=confirm,
     )
 
   async def replace_order(
@@ -271,21 +277,23 @@ class GMXPerpMarket(Public, PerpMarket):
         may be cancelled, and may still execute.
     """
     route = orders.route_of(settings.get('gmx', {}))
-    return await cancels.cancel_order(self.shared, self.symbol, id=id, route=route)
+    return await cancels.cancel_order(
+      self.shared, self.market_token, id=id, route=route
+    )
 
   async def cancel_open_orders(self, *, settings: Settings = {}) -> Any:
     """Cancel every limit and stop order on the market. When a cancel fails the others are
     still tried, and then its error is raised. A market order is left alone: it ends by
     itself."""
     route = orders.route_of(settings.get('gmx', {}))
-    return await cancels.cancel_open_orders(self.shared, self.symbol, route=route)
+    return await cancels.cancel_open_orders(self.shared, self.market_token, route=route)
 
   def trades_history(self, start: datetime, end: datetime) -> PaginatedResponse[Trade]:
     """The wallet's fills, liquidations included, newest first. The price includes the
     price impact. The fee is the position fee less a referral discount: borrowing and
     funding are in `details`, and what sending and executing the order cost is in none."""
     return PaginatedResponse(
-      history.trades_history(self.shared, self.symbol, start=start, end=end)
+      history.trades_history(self.shared, self.market_token, start=start, end=end)
     )
 
   def trades_stream(
@@ -299,13 +307,13 @@ class GMXPerpMarket(Public, PerpMarket):
     list is read every 2.5 seconds, once for all markets. A fill that GMX lists more than
     five minutes late is missed: `trades_history` has it."""
     return history.trades_stream(
-      self.shared, self.symbol, queue_size=queue_size, overflow=overflow
+      self.shared, self.market_token, queue_size=queue_size, overflow=overflow
     )
 
   async def fees(self, *, refetch: bool = False) -> Fees:
     """The market's higher position fee, on every fill: an order that makes longs and
     shorts more even pays less. Sending and executing an order costs a fixed amount more."""
-    return await account.fees(self.shared, self.symbol, refetch=refetch)
+    return await account.fees(self.shared, self.market_token, refetch=refetch)
 
   async def perp_position(self, *, ttl: timedelta | None = None) -> PerpPosition:
     """The wallet's position, at the average price of its fills. GMX's own entry price
@@ -315,7 +323,7 @@ class GMXPerpMarket(Public, PerpMarket):
       NotImplementedError: A long and a short are open, or a position has another
         collateral than USDC.
     """
-    return await account.perp_position(self.shared, self.symbol, ttl=ttl)
+    return await account.perp_position(self.shared, self.market_token, ttl=ttl)
 
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
     """Not supported: each position has its own collateral."""
@@ -335,7 +343,7 @@ class GMXPerpMarket(Public, PerpMarket):
     Raises:
       LeverageNotSet: None was set since this client started.
     """
-    return account.leverage(self.shared, self.symbol)
+    return account.leverage(self.shared, self.market_token)
 
   async def set_leverage(self, leverage: Decimal):
     """Set the leverage this client opens at, in memory: set it again after a restart.
@@ -343,7 +351,7 @@ class GMXPerpMarket(Public, PerpMarket):
     Raises:
       ValueError: The market does not take it.
     """
-    await account.set_leverage(self.shared, self.symbol, leverage)
+    await account.set_leverage(self.shared, self.market_token, leverage)
     log.info('%s: leverage set to %s', self.id, leverage)
 
   async def available_notional(self, *, ttl: timedelta | None = None) -> Decimal:
@@ -354,4 +362,4 @@ class GMXPerpMarket(Public, PerpMarket):
     Raises:
       LeverageNotSet: No leverage was set.
     """
-    return await account.available_notional(self.shared, self.symbol, ttl=ttl)
+    return await account.available_notional(self.shared, self.market_token, ttl=ttl)
