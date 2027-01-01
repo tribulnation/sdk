@@ -30,15 +30,25 @@ class AsterMarket(Public, TradingVenue):
     ]
 
   async def exchange(self, exchange_id: str, /) -> SpotExchange | PerpExchange:
-    """Resolve `spot` or `perp`."""
+    """Resolve `spot` or a perpetual exchange (see `perp_exchange`)."""
     if exchange_id == 'spot':
       return self.spot
-    if exchange_id == 'perp':
-      return self.perp
-    raise ValueError(f'Unknown Aster exchange: {exchange_id}')
+    elif exchange_id.partition('.')[0] == 'perp':
+      return await self.perp_exchange(exchange_id)
+    else:
+      raise ValueError(f'Unknown Aster exchange: {exchange_id}')
 
   async def perp_exchange(self, exchange_id: str, /) -> PerpExchange:
-    """Resolve `perp`."""
-    if exchange_id != 'perp':
+    """Resolve `perp`, or `perp.<asset>` (`perp.USD1`): the same contracts, with the pool of
+    that margin asset as its collateral. `PerpMarket.collateral_id()` names them so.
+
+    Raises:
+      ValueError: There is no such exchange, or no contract is margined in the asset.
+    """
+    name, _, asset = exchange_id.partition('.')
+    if exchange_id == 'perp':
+      return self.perp
+    elif name == 'perp' and asset in await self.shared.contract_assets():
+      return PerpExchange(shared=self.shared, asset=asset)
+    else:
       raise ValueError(f'Unknown Aster perpetual exchange: {exchange_id}')
-    return self.perp

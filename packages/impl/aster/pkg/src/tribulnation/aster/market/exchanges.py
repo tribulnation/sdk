@@ -36,8 +36,8 @@ from ..core import Public
 from .markets import (
   PerpMarket,
   SpotMarket,
-  cross_collateral,
   exchange_trade,
+  pool_collateral,
   spot_balance,
   spot_trade_rows,
   trade_windows,
@@ -214,12 +214,16 @@ class SpotExchange(Public, SDKSpotExchange):
 
 @dataclass(frozen=True, kw_only=True)
 class PerpExchange(Public, SDKPerpExchange):
-  """Aster linear perpetuals: one cross-margin bucket, plus isolated positions."""
+  """Aster linear perpetuals: one cross-margin bucket, or one per margin asset in
+  Single-Asset mode, plus isolated positions."""
+
+  asset: str | None = None
+  """The margin asset whose pool `perp_collateral()` reads; `None` is USDT's."""
 
   @property
   def exchange_id(self) -> str:
-    """The perpetual exchange ID."""
-    return 'perp'
+    """`perp`, or `perp.<asset>` for one asset's pool. Its markets are on `perp`."""
+    return 'perp' if self.asset is None else f'perp.{self.asset}'
 
   async def markets(self) -> Sequence[str]:
     """List perpetual contracts currently trading."""
@@ -328,7 +332,10 @@ class PerpExchange(Public, SDKPerpExchange):
   async def perp_collateral(
     self, market_id: str | None = None, /, *, ttl: timedelta | None = None
   ) -> PerpCollateral:
-    """Read the cross-margin bucket, or a market's own (cross or isolated) bucket."""
+    """Read the cross-margin bucket, or a market's own (cross or isolated) bucket.
+
+    Without a market, in Single-Asset mode, it is the pool of `asset`."""
     if market_id is not None:
       return await (await self.market(market_id)).perp_collateral(ttl=ttl)
-    return cross_collateral(await self.shared.futures_account(ttl=ttl))
+    account = await self.shared.futures_account(ttl=ttl)
+    return await pool_collateral(self.shared, account, self.asset or 'USDT')

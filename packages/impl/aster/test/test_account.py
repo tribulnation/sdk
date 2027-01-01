@@ -10,6 +10,7 @@ from typing_extensions import Any
 
 import pytest
 from typed_aster.futures.account.info_with_join_margin import InfoWithJoinMargin
+from typed_aster.futures.account.multi_assets_margin import MultiAssetsMargin
 from typed_aster.futures.market.exchange_info import ExchangeInfoEndpoint
 from typed_aster.futures.market.funding_info import FundingInfoEndpoint
 from typed_aster.futures.market.open_interest import OpenInterestEndpoint
@@ -26,10 +27,10 @@ from tribulnation.aster.market.exchanges import SpotExchange
 from tribulnation.aster.market.markets import (
   PerpMarket,
   SpotMarket,
-  cross_collateral,
   isolated_collateral,
+  joint_collateral,
 )
-from tribulnation.sdk.core import MissingData
+from tribulnation.sdk.core import ApiError, MissingData, NetworkError
 from tribulnation.sdk.market import (
   Balance,
   PerpCollateral,
@@ -166,7 +167,22 @@ def position(symbol: str, **fields: Any) -> Any:
   return row
 
 
-def account(*positions: Any, **totals: str) -> Any:
+def asset(name: str, **fields: str) -> Any:
+  """One margin asset's row, by default with the figures of the totals of `account`."""
+  row: dict[str, Any] = {
+    'asset': name,
+    'walletBalance': Decimal(980),
+    'unrealizedProfit': Decimal(20),
+    'marginBalance': Decimal(1000),
+    'maintMargin': Decimal(30),
+    'initialMargin': Decimal(150),
+    'availableBalance': Decimal(800),
+  }
+  row.update({k: Decimal(v) for k, v in fields.items()})
+  return row
+
+
+def account(*positions: Any, assets: list[Any] | None = None, **totals: str) -> Any:
   """A join-margin account view with invented totals."""
   row: dict[str, Any] = {
     'feeTier': 0,
@@ -185,10 +201,12 @@ def account(*positions: Any, **totals: str) -> Any:
     'totalCrossUnPnl': Decimal(20),
     'availableBalance': Decimal(800),
     'maxWithdrawAmount': Decimal(800),
-    'assets': [],
+    'assets': [asset('USDT')],
     'positions': list(positions),
   }
   row.update({k: Decimal(v) for k, v in totals.items()})
+  if assets:
+    row['assets'] = assets
   return row
 
 
@@ -210,7 +228,7 @@ SHORT = position(
 
 def test_cross_bucket_uses_join_margin_totals():
   """Equity, margins and free balance are the account totals; notional is unsigned."""
-  assert cross_collateral(account(LONG, SHORT, position('SOLUSDT'))) == PerpCollateral(
+  assert joint_collateral(account(LONG, SHORT, position('SOLUSDT'))) == PerpCollateral(
     equity=Decimal(1000),
     free_collateral=Decimal(800),
     initial_margin=Decimal(150),
@@ -232,7 +250,7 @@ def test_cross_bucket_excludes_isolated_positions():
     initialMargin=Decimal(50),
     maintMargin=Decimal(5),
   )
-  bucket = cross_collateral(
+  bucket = joint_collateral(
     account(LONG, isolated, totalInitialMargin='170', totalMaintMargin='29')
   )
   assert (bucket.equity, bucket.initial_margin, bucket.maintenance_margin) == (
@@ -295,7 +313,7 @@ def test_buckets_match_venue_figures_with_live_isolated_shape():
     maxWithdrawAmount='999.6',
   )
   isolated_margin = Decimal('6.05')  # positionRisk's isolatedMargin for the row
-  bucket = cross_collateral(venue)
+  bucket = joint_collateral(venue)
   assert bucket == PerpCollateral(
     equity=venue['totalCrossWalletBalance'] + venue['totalCrossUnPnl'],
     free_collateral=Decimal('999.6'),
@@ -316,7 +334,7 @@ def test_buckets_match_venue_figures_with_live_isolated_shape():
 
 def test_buckets_without_equity_report_zero_leverage():
   """Leverage is notional over positive equity, else zero, as on other venues."""
-  assert cross_collateral(account(LONG, totalMarginBalance='0')).leverage == 0
+  assert joint_collateral(account(LONG, totalMarginBalance='0')).leverage == 0
   drained = position('SOLUSDT', isolated=True, notional=Decimal(10))
   assert isolated_collateral(drained).leverage == 0
   assert isolated_collateral(drained).free_collateral == 0
@@ -325,6 +343,27 @@ def test_buckets_without_equity_report_zero_leverage():
 def perp(symbol: str = 'BTCUSDT') -> PerpMarket:
   """A mainnet perpetual over a credential-free client; requests are mocked."""
   return PerpMarket(shared=AsterMarket.new(public=True).shared, symbol=symbol)
+
+
+@pytest.fixture(autouse=True)
+def asset_mode(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
+  """The contracts' margin assets, and an account in Single-Asset mode."""
+  rows = [
+    {'symbol': s, 'marginAsset': a, 'status': status, 'contractType': 'PERPETUAL'}
+    for s, a, status in (
+      ('BTCUSDT', 'USDT', 'TRADING'),
+      ('ETHUSDT', 'USDT', 'TRADING'),
+      ('SOLUSDT', 'USDT', 'TRADING'),
+      ('XAUUSD1', 'USD1', 'TRADING'),
+      ('OLDUSD1', 'USD1', 'SETTLING'),
+    )
+  ]
+  monkeypatch.setattr(
+    ExchangeInfoEndpoint, 'exchange_info', AsyncMock(return_value={'symbols': rows})
+  )
+  mode = AsyncMock(return_value={'multiAssetsMargin': False})
+  monkeypatch.setattr(MultiAssetsMargin, 'multi_assets_margin', mode)
+  return mode
 
 
 ISOLATED_LONG: dict[str, Any] = {
@@ -404,11 +443,121 @@ async def test_hedge_mode_and_missing_rows_are_not_guessed(
     await perp('ETHUSDT').perp_collateral()
 
 
-def risk(leverage: int) -> list[dict[str, Any]]:
+GOLD = position(
+  'XAUUSD1',
+  positionAmt=Decimal('0.1'),
+  notional=Decimal(400),
+  initialMargin=Decimal(80),
+)
+OLD = position(
+  'OLDUSD1',
+  isolated=True,
+  positionAmt=Decimal(1),
+  isolatedWallet=Decimal(10),
+  initialMargin=Decimal(5),
+  maintMargin=Decimal(1),
+)
+
+
+def two_pools() -> Any:
+  """USDT with a BTC position, and USD1 with a cross gold one and an isolated one on a
+  contract that closed."""
+  usd1 = asset(
+    'USD1',
+    marginBalance='210',
+    availableBalance='115',
+    initialMargin='85',
+    maintMargin='5',
+  )
+  return account(LONG, GOLD, OLD, assets=[asset('USDT'), usd1])
+
+
+async def test_each_margin_asset_has_its_own_pool_in_single_asset_mode(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  """A USD1 contract has USD1's figures and positions, and a USDT one USDT's."""
+  view = AsyncMock(return_value=two_pools())
+  monkeypatch.setattr(InfoWithJoinMargin, 'info_with_join_margin', view)
+  gold, btc = perp('XAUUSD1'), perp()
+  assert await gold.perp_collateral() == PerpCollateral(
+    equity=Decimal(200),
+    free_collateral=Decimal(115),
+    initial_margin=Decimal(80),
+    maintenance_margin=Decimal(4),
+    leverage=Decimal(2),
+    margin_mode='cross',
+  )
+  usdt = await btc.perp_collateral()
+  assert (usdt.equity, usdt.free_collateral) == (1000, 800)
+  assert usdt.leverage == Decimal('1.2')
+  assert await AsterMarket(shared=btc.shared).perp.perp_collateral() == usdt
+  assert await gold.collateral_id() == 'aster:perp.USD1'
+  venue = AsterMarket(shared=btc.shared)
+  for market in (gold, btc):
+    pool = (await market.collateral_id()).removeprefix('aster:')
+    assert await venue.collateral(pool) == await market.perp_collateral()
+  for unknown in ('perp.BNB', 'perp.', 'spot.USD1', 'swap'):
+    with pytest.raises(ValueError, match='Unknown Aster'):
+      await venue.exchange(unknown)
+  assert await btc.collateral_id() == 'aster:perp'
+
+
+async def test_margin_assets_share_one_pool_in_multi_assets_mode(
+  asset_mode: AsyncMock, monkeypatch: pytest.MonkeyPatch
+):
+  """Every contract has the account totals, under one ID."""
+  asset_mode.return_value = {'multiAssetsMargin': True}
+  view = AsyncMock(return_value=account(LONG, GOLD, totalMarginBalance='1200'))
+  monkeypatch.setattr(InfoWithJoinMargin, 'info_with_join_margin', view)
+  gold = perp('XAUUSD1')
+  bucket = await gold.perp_collateral()
+  assert (bucket.equity, bucket.free_collateral) == (1200, 800)
+  assert bucket.leverage == Decimal(1600) / Decimal(1200)
+  assert await gold.collateral_id() == 'aster:perp'
+  assert asset_mode.await_count == 1
+
+
+async def test_figures_that_cannot_be_read_raise(
+  asset_mode: AsyncMock, monkeypatch: pytest.MonkeyPatch
+):
+  """No asset row, no contract and no mode: another pool's figures are never used."""
+  view = AsyncMock(return_value=account(GOLD, position('NEWUSD1')))
+  monkeypatch.setattr(InfoWithJoinMargin, 'info_with_join_margin', view)
+  monkeypatch.setattr(Risk, 'risk', AsyncMock(return_value=risk(5, 'XAUUSD1')))
+  with pytest.raises(ApiError, match='USD1'):
+    await perp('XAUUSD1').perp_collateral()
+  with pytest.raises(ApiError, match='USD1'):
+    await perp('XAUUSD1').available_notional()
+  with pytest.raises(MissingData, match='does not list'):
+    await perp('NEWUSD1').collateral_id()
+  asset_mode.side_effect = NetworkError('down')
+  with pytest.raises(NetworkError):
+    await perp('XAUUSD1').collateral_id()
+
+
+@pytest.mark.parametrize('multi', [False, True])
+async def test_available_notional_is_sized_by_the_margin_assets_own_figure(
+  multi: bool, asset_mode: AsyncMock, monkeypatch: pytest.MonkeyPatch
+):
+  """In both modes: on testnet, a USD1 contract took orders up to USD1's own figure, below
+  the account's total in Multi-Assets mode."""
+  asset_mode.return_value = {'multiAssetsMargin': multi}
+  view = AsyncMock(return_value=two_pools())
+  monkeypatch.setattr(InfoWithJoinMargin, 'info_with_join_margin', view)
+  monkeypatch.setattr(Risk, 'risk', AsyncMock(return_value=risk(3, 'XAUUSD1')))
+  monkeypatch.setattr(
+    RemainingOpenableNotionalValue,
+    'remaining_openable_notional_value',
+    AsyncMock(return_value={'remainingOpenableNotionalValue': Decimal(-1)}),
+  )
+  assert await perp('XAUUSD1').available_notional() == 345
+
+
+def risk(leverage: int, symbol: str = 'BTCUSDT') -> list[dict[str, Any]]:
   """The `positionRisk` row `leverage()` reads."""
   return [
     {
-      'symbol': 'BTCUSDT',
+      'symbol': symbol,
       'leverage': leverage,
       'marginType': 'cross',
       'positionSide': 'BOTH',
@@ -440,7 +589,9 @@ async def test_available_notional_applies_bracket_and_open_interest_caps(
   monkeypatch.setattr(
     InfoWithJoinMargin,
     'info_with_join_margin',
-    AsyncMock(return_value=account(row, availableBalance=available)),
+    AsyncMock(
+      return_value=account(row, assets=[asset('USDT', availableBalance=available)])
+    ),
   )
   cap = AsyncMock(return_value={'remainingOpenableNotionalValue': Decimal(remaining)})
   monkeypatch.setattr(

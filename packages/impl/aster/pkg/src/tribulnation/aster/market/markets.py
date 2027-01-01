@@ -20,7 +20,11 @@ from typing_extensions import (
 )
 from pydantic import TypeAdapter, ValidationError
 from typed_aster.futures import Futures
-from typed_aster.futures.account.schemas import FuturesAccount, FuturesAccountPosition
+from typed_aster.futures.account.schemas import (
+  FuturesAccount,
+  FuturesAccountAsset,
+  FuturesAccountPosition,
+)
 from typed_aster.futures.position.risk import PositionRisk
 from typed_aster.futures.trade.place_order import Request as FuturesOrderRequest
 from typed_aster.futures.trade.schemas import FuturesOrder
@@ -341,32 +345,92 @@ def notional_leverage(notional: Decimal, equity: Decimal) -> Decimal:
   return notional / equity if equity > 0 else Decimal(0)
 
 
-def cross_collateral(account: FuturesAccount) -> PerpCollateral:
-  """The cross-margin bucket from the join-margin account view.
+def asset_row(account: FuturesAccount, asset: str) -> FuturesAccountAsset:
+  """The account's row of one margin asset.
 
-  The account totals value every margin asset in USDT (Multi-Assets mode included).
-  Isolated positions' own margin, initial and maintenance requirements are taken out
-  of them, and leverage counts only cross positions' notional. Free collateral is the
-  account's `availableBalance`.
+  Raises:
+    ApiError: The account lists no row for the asset.
   """
-  isolated = [p for p in account['positions'] if p['isolated']]
-  equity = account['totalMarginBalance'] - sum(
-    (isolated_equity(p) for p in isolated), Decimal(0)
+  row = next((r for r in account['assets'] if r['asset'] == asset), None)
+  if row is None:
+    raise ApiError(f'Aster account information omits {asset}')
+  return row
+
+
+def joint_collateral(account: FuturesAccount) -> PerpCollateral:
+  """The cross-margin bucket in Multi-Assets mode, in USDT: every margin asset backs every
+  cross position."""
+  return cross_collateral(
+    account['positions'],
+    equity=account['totalMarginBalance'],
+    free=account['availableBalance'],
+    initial=account['totalInitialMargin'],
+    maintenance=account['totalMaintMargin'],
   )
+
+
+def asset_collateral(
+  account: FuturesAccount, asset: str, positions: Sequence[FuturesAccountPosition]
+) -> PerpCollateral:
+  """The cross-margin bucket of one asset in Single-Asset mode, in that asset.
+
+  Args:
+    positions: The positions of the contracts margined in the asset.
+  """
+  row = asset_row(account, asset)
+  return cross_collateral(
+    positions,
+    equity=row['marginBalance'],
+    free=row['availableBalance'],
+    initial=row['initialMargin'],
+    maintenance=row['maintMargin'],
+  )
+
+
+def cross_collateral(
+  positions: Sequence[FuturesAccountPosition],
+  *,
+  equity: Decimal,
+  free: Decimal,
+  initial: Decimal,
+  maintenance: Decimal,
+) -> PerpCollateral:
+  """The cross-margin bucket of the positions that share the given figures.
+
+  Isolated positions' own margin, initial and maintenance requirements are taken out of
+  them, and leverage counts only cross positions' notional.
+  """
+  isolated = [p for p in positions if p['isolated']]
+  cross_equity = equity - sum((isolated_equity(p) for p in isolated), Decimal(0))
   notional = sum(
-    (abs(p['notional']) for p in account['positions'] if not p['isolated']),
-    Decimal(0),
+    (abs(p['notional']) for p in positions if not p['isolated']), Decimal(0)
   )
   return PerpCollateral(
-    equity=equity,
-    free_collateral=account['availableBalance'],
-    initial_margin=account['totalInitialMargin']
-    - sum((p['initialMargin'] for p in isolated), Decimal(0)),
-    maintenance_margin=account['totalMaintMargin']
+    equity=cross_equity,
+    free_collateral=free,
+    initial_margin=initial - sum((p['initialMargin'] for p in isolated), Decimal(0)),
+    maintenance_margin=maintenance
     - sum((p['maintMargin'] for p in isolated), Decimal(0)),
-    leverage=notional_leverage(notional, equity),
+    leverage=notional_leverage(notional, cross_equity),
     margin_mode='cross',
   )
+
+
+async def pool_collateral(
+  shared: Shared, account: FuturesAccount, asset: str
+) -> PerpCollateral:
+  """The cross-margin bucket that backs contracts margined in `asset`: the joint one in
+  Multi-Assets mode, else the asset's own."""
+  if await shared.multi_assets():
+    return joint_collateral(account)
+  else:
+    positions = [
+      p
+      for p in account['positions']
+      if (p['positionAmt'] or p['isolatedWallet'] or p['initialMargin'])
+      and await shared.margin_asset(p['symbol']) == asset
+    ]
+    return asset_collateral(account, asset, positions)
 
 
 def isolated_collateral(row: FuturesAccountPosition) -> PerpCollateral:
@@ -1089,27 +1153,42 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
 
   async def collateral_id(self) -> str:
     """The futures wallet, `<account_id>:perp`: separate from the spot wallet, and the
-    source of new margin in either margin mode (see `available_notional`)."""
-    return f'{self.account_id}:perp'
+    source of new margin in either margin mode (see `available_notional`).
+
+    In Single-Asset mode a contract margined in another asset than USDT has its own pool,
+    `<account_id>:perp.<asset>`, e.g. `perp.USD1`."""
+    asset = await self.shared.margin_asset(self.symbol)
+    if asset == 'USDT' or await self.shared.multi_assets():
+      return f'{self.account_id}:perp'
+    else:
+      return f'{self.account_id}:perp.{asset}'
 
   async def perp_collateral(self, *, ttl: timedelta | None = None) -> PerpCollateral:
     """The bucket backing this one-way position: cross, or its own isolated margin.
 
-    Both come from the join-margin account view; see `cross_collateral` and
-    `isolated_collateral`. Leverage is the used leverage, notional over equity.
+    Both come from the join-margin account view; see `pool_collateral` and
+    `isolated_collateral`. Leverage is the used leverage, notional over equity. Figures are
+    in the contract's margin asset, but in USDT for the cross bucket in Multi-Assets mode. Its free
+    collateral can then be above what a contract in another asset may use: size with
+    `available_notional`.
 
     Raises:
       NotImplementedError: The symbol is in hedge mode.
     """
     account = await self.shared.futures_account(ttl=ttl)
     row = one_way_row(account['positions'], self.symbol)
-    return isolated_collateral(row) if row['isolated'] else cross_collateral(account)
+    if row['isolated']:
+      return isolated_collateral(row)
+    else:
+      asset = await self.shared.margin_asset(self.symbol)
+      return await pool_collateral(self.shared, account, asset)
 
   async def available_notional(self, *, ttl: timedelta | None = None) -> Decimal:
     """The free cross balance times `leverage()`, capped by the venue's notional caps.
 
-    New margin comes from the account's `availableBalance` in either margin mode, so
-    isolated positions are sized against it too. Two venue caps also apply: the room
+    New margin comes from the `availableBalance` of the contract's margin asset in either
+    margin mode, so isolated positions are sized against it too. In Multi-Assets mode
+    Aster counts the other assets in that figure. Two venue caps also apply: the room
     left in the leverage bracket (`maxNotional` at the current leverage, less the
     position's own notional) and the symbol's remaining open-interest allowance at that
     leverage (`Shared.open_interest_allowance`, reused for 15 minutes and paced across
@@ -1119,9 +1198,10 @@ class PerpMarket(NativeMarket, SDKPerpMarket):
     leverage = await self.leverage(ttl=ttl)
     account = await self.shared.futures_account(ttl=ttl)
     row = one_way_row(account['positions'], self.symbol)
+    funds = asset_row(account, await self.shared.margin_asset(self.symbol))
     remaining = await self.open_interest_allowance(int(leverage))
     caps = [
-      account['availableBalance'] * leverage,
+      funds['availableBalance'] * leverage,
       row['maxNotional'] - abs(row['notional']),
     ]
     if remaining is not None:
