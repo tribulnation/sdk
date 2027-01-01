@@ -178,6 +178,9 @@ or set `KUCOIN_ORDER_TRANSPORT=rest`; the argument wins over the variable.
   KuCoin's `availableBalance`: a net unrealized loss on cross positions lowers it, and a net profit
   does not raise it. KuCoin's other figure, `availableMargin`, counts that profit, so this
   one can be lower.
+- While an isolated position is open, `available_notional()` uses that position's spare
+  margin, but orders go out on cross margin. KuCoin does not say how it treats such an
+  order, so the figure may be too high then.
 - `collateral_id()` is the USDT futures pool, `<account>:perp`, separate from spot
   (`<account>:spot:<asset>`). USDC-settled contracts raise `NotImplementedError`: their
   pool is a second futures balance the exchange ID cannot name.
