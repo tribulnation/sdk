@@ -74,3 +74,6 @@ Upgrading:
 2. Before using estimates, upgrade gTrade to 0.1.1 and Extended to 0.9.0: older ones give them from
    indicative depth instead of raising `NotImplementedError`. Elsewhere, the versions in item 4 of
    Changed are what makes estimates combine several feeds.
+3. Upgrade Hyperliquid to 0.26.0 and dYdX to 0.25.1 if you act on `perp_collateral()` there. Older
+   ones can understate Hyperliquid's liquidation risk, and overstate dYdX's free collateral where
+   you lowered your own leverage.
