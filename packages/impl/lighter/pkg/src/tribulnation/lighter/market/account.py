@@ -308,19 +308,36 @@ def spot_refusal(
     return 'open orders may use margin that the account does not report'
 
 
+def usdc_free(acct: DetailedAccount) -> Decimal:
+  """What the account's USDC and the unrealized PnL of its cross positions leave above the
+  cross initial requirement and what spot bids lock; negative when they do not cover them.
+
+  The same as `cross_free` less the locks on an account with no other margin asset. Others
+  count as nothing here: Lighter's figures value them above what new orders may use.
+  """
+  row = balance_of(acct, USDC)
+  usdc = row['margin_balance'] - row['locked_balance'] if row else Decimal(0)
+  pnl = sum(
+    (p['unrealized_pnl'] for p in acct['positions'] if p['margin_mode'] == CROSS),
+    Decimal(0),
+  )
+  return usdc + pnl - acct['cross_initial_margin_requirement']
+
+
 def spendable(acct: DetailedAccount, asset_id: int) -> Balance:
   """An asset's balance with only what a spot order can surely spend as free, for
   `margin()`.
 
-  Of USDC, which perpetuals share, that is the least of what the account holds, its cross
-  free collateral and its available balance, less what orders lock: the last alone counts
-  unrealized profit and the free margin of isolated positions.
+  Of USDC, which perpetuals share, that is the least of what the account holds, its
+  available balance, each less what orders lock, and `usdc_free`: the available balance
+  alone counts unrealized profit, the free margin of isolated positions and other margin
+  assets.
   """
   balance, row = spot_balance(acct, asset_id), balance_of(acct, asset_id)
   if row is not None and row['margin_mode'] == 'enabled':
-    free = min(acct['available_balance'], cross_free(acct), row['margin_balance'])
+    held = min(acct['available_balance'], row['margin_balance']) - row['locked_balance']
     return Balance(
-      total=balance.total, free=max(free - row['locked_balance'], Decimal(0))
+      total=balance.total, free=max(min(held, usdc_free(acct)), Decimal(0))
     )
   else:
     return balance

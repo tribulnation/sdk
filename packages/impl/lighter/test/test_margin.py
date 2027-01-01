@@ -852,18 +852,37 @@ async def test_spot_figures():
   assert margin.available_qty('sell', D(2), D(50)) == 30
 
 
+def pnl(amount: int) -> dict[str, Any]:
+  """A cross position with that unrealized PnL."""
+  return position(unrealized_pnl=D(amount), margin_mode=0)
+
+
+WITH_ETH: dict[str, Any] = {
+  'cross_asset_value': D(1100 + 900),
+  'cross_initial_margin_requirement': D(900),
+  'assets': [
+    asset(USDC, '1100'),
+    asset(LIT, '30'),
+    asset(ETH, '0', margin_mode='enabled', margin_balance=D(1)),
+  ],
+}
+"""ETH that Lighter values at 900 backs the account too, and positions need 900."""
+
+
 @pytest.mark.parametrize(
   ('fields', 'free'),
   [
     ({'available_balance': D(400)}, 400),
-    ({'available_balance': D(5000), 'cross_asset_value': D(500)}, 400),
-    ({'available_balance': D(5000), 'cross_asset_value': D(5000)}, 1100),
+    ({'available_balance': D(5000), 'positions': [pnl(-600)]}, 400),
+    ({'available_balance': D(5000), 'positions': [pnl(3900)]}, 1100),
+    ({'available_balance': D(5000), **WITH_ETH}, 200),
     ({'assets': [asset(USDC, '1100', locked_balance=D(300))]}, 700),
-    ({'cross_asset_value': D(50)}, 0),
+    ({'positions': [pnl(-1050)]}, 0),
   ],
 )
 async def test_spot_spends_the_least_of_the_usdc_figures(fields: Any, free: int):
-  """Unrealized profit and isolated positions' free margin do not buy."""
+  """Unrealized profit, isolated positions' free margin and coins used as margin do not
+  buy."""
   margin = await (await spot(Venue(account=unified(**fields)))).margin()
   assert margin.quote.free_collateral == free
 
