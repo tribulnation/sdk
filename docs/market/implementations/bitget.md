@@ -78,7 +78,10 @@ dropped).
     margin sell has borrowed count until it fills or is cancelled: read net exposure from
     the margin market.
   - `collateral()` is the unified pool, as on `usdt`, and `collateral_id()` is
-    `<account>:usdt`; resolving `<account>:margin` gives the same pool.
+    `<account>:usdt`; resolving `<account>:margin` gives the same pool. The pool is in USD.
+    `hold()` and `available_notional()` count 1 USDT or 1 USDC as 1 USD, which is off by about
+    0.1%, either way. On a pair quoted in BTC or ETH (`ETHBTC`) they convert at its index
+    price. Through the gateway, `hold()` does not convert: there it is in BTC or ETH.
   - `leverage()` is the account's listed cross `MARGIN` setting for the pair, else 1.
   - `interest_payments(start, end)` is the borrow interest on the base coin: the UTA
     ledger's `INTEREST_SETTLEMENT_OUT` rows (`/api/v3/account/financial-records`, every
