@@ -34,6 +34,7 @@ from typed_dydx.indexer.schemas import (
   SubaccountsNotification as ParentSubaccountNotification,
 )
 from typed_dydx.node.orders.types import Flags, TimeInForce
+from typed_dydx.protos.dydxprotocol import clob as clob_proto
 from typed_dydx.protos.dydxprotocol import feetiers as feetiers_proto
 from tribulnation.sdk.core import (
   ManagedResource,
@@ -57,6 +58,10 @@ if TYPE_CHECKING:
   from .socket_fills import SocketItem
 
 T = TypeVar('T')
+
+CHAIN_TIMEOUT = 10.0
+"""Seconds the chain may take to answer with a subaccount's leverage settings. The gRPC
+client sets no limit of its own."""
 
 TradesSource = Literal['indexer', 'node', 'socket', 'fastest']
 
@@ -383,6 +388,28 @@ class ExchangeMixin(SDK):
     """Retry individual translated requests through the caller's SDK context."""
     return await fn()
 
+  async def leverage_settings(
+    self, address: str, subaccount: int
+  ) -> clob_proto.QueryLeverageResponse:
+    """A subaccount's leverage settings on the chain.
+
+    Without an answer within `CHAIN_TIMEOUT` the connection is closed, so the next chain
+    query opens another: one that died silently would hang every later query too. Other
+    chain queries in flight on it fail as a dropped connection. No order is sent over it.
+
+    Raises:
+      NetworkError: No answer within `CHAIN_TIMEOUT`.
+    """
+    chain = self.client.chain
+    channel = chain.grpc_client.channel
+    try:
+      async with asyncio.timeout(CHAIN_TIMEOUT):
+        return await chain.clob.leverage(address, number=subaccount)
+    except TimeoutError as e:
+      if chain.grpc_client.channel is channel:
+        chain.grpc_client.close()
+      raise NetworkError(f'No answer from the chain within {CHAIN_TIMEOUT:g} s') from e
+
   async def custom_imfs(
     self, subaccount: int, *, ttl: timedelta | None
   ) -> dict[int, int]:
@@ -391,9 +418,7 @@ class ExchangeMixin(SDK):
     address = self.address
     settings = await self.shared.reads.read(
       ('leverage', subaccount),
-      lambda: self.call_dydx(
-        lambda: self.client.chain.clob.leverage(address, number=subaccount)
-      ),
+      lambda: self.call_dydx(lambda: self.leverage_settings(address, subaccount)),
       ttl=ttl,
     )
     return {e.clob_pair_id: e.custom_imf_ppm for e in settings.clob_pair_leverage}

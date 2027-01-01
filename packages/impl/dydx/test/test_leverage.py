@@ -86,7 +86,10 @@ def market(
     Dydx,
     SimpleNamespace(
       indexer=SimpleNamespace(data=data),
-      chain=SimpleNamespace(clob=SimpleNamespace(leverage=data.leverage)),
+      chain=SimpleNamespace(
+        clob=SimpleNamespace(leverage=data.leverage),
+        grpc_client=SimpleNamespace(channel=None),
+      ),
       node=SimpleNamespace(
         require_wallet=require_wallet, update_leverage=data.update_leverage
       ),
