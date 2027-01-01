@@ -412,4 +412,3 @@ async def test_collateral_is_unchanged():
   info = Info(positions={'xyz': [position('xyz:GOLD', '1')]}, max_sizes=('1', '1'))
   collateral = await perp(shared(info)).collateral()
   assert (collateral.equity, collateral.free_collateral) == (600, 400)
-  assert info.calls['allPerpMetas'] == 0

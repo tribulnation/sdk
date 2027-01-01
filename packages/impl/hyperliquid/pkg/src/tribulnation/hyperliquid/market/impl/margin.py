@@ -1,39 +1,23 @@
 """What `margin()` adds to the account reads: the accounts it refuses, and the venue's own order size as a cap."""
 
-from collections.abc import Collection
 from dataclasses import replace
 from datetime import timedelta
 from decimal import ROUND_DOWN, Decimal, localcontext
 import asyncio
 
-from typed_hyperliquid.info.clearinghouse_state import ClearinghouseState
-
 from tribulnation.sdk.core import NotSupported
 from tribulnation.sdk.market import Collateral, SpotBalances
 
 from tribulnation.hyperliquid.core import wrap_exceptions
-from .collateral import perp_market_collateral, spot_collateral, spot_market_balances
+from .collateral import (
+  perp_market_collateral,
+  spot_collateral,
+  spot_market_balances,
+  token_states,
+)
 from .leverage import cross_allowed, perp_leverage
-from .mixin import PerpMarketMixin, Shared, SpotMarketMixin
+from .mixin import PerpMarketMixin, SpotMarketMixin
 from .perps_position import parse_position
-
-
-async def token_states(
-  shared: Shared, tokens: Collection[int], *, ttl: timedelta | None
-) -> dict[str | None, ClearinghouseState]:
-  """The account's state on every perpetual dex whose collateral is one of `tokens`.
-
-  One small request per dex, shared by every market of the account.
-
-  Args:
-    tokens: Spot token indices.
-    ttl: How old a shared answer may be; `None` asks afresh (see `SharedReads`).
-  """
-  dexs = [d for d, token in (await shared.dex_tokens()).items() if token in tokens]
-  states = await asyncio.gather(
-    *(shared.clearinghouse_state(dex, ttl=ttl) for dex in dexs)
-  )
-  return dict(zip(dexs, states))
 
 
 def order_size_cap(
@@ -118,8 +102,9 @@ async def perp_margin_funding(
 async def perp_margin_ratio(self: PerpMarketMixin, *, ttl: timedelta | None) -> Decimal:
   """The maintenance ratio of the token's pool, over every dex that shares it.
 
-  `perp_market_collateral` counts the maintenance margin of the market's dex only.
-  `perp_margin_funding` refuses isolated margin, which would not be part of the equity.
+  The same as `perp_market_collateral`'s, which cannot be used here: it raises `ApiError` for
+  the account modes that `perp_margin_funding` refuses with `NotSupported`, at the same time.
+  Isolated margin is refused there too, so the whole balance is the equity.
 
   References:
     - [Account abstraction modes](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes)

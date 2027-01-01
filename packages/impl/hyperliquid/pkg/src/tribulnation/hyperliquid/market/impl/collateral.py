@@ -121,18 +121,18 @@ def spot_collateral(spot_state: Any, token_idx: int, /) -> tuple[Decimal, Decima
 
 
 async def token_states(
-  shared: Shared, token: int, *, ttl: timedelta | None
-) -> list[ClearinghouseState]:
-  """The account's state on every perpetual dex whose collateral is `token`.
+  shared: Shared, tokens: Collection[int], *, ttl: timedelta | None
+) -> dict[str | None, ClearinghouseState]:
+  """The account's state on every perpetual dex whose collateral is one of `tokens`.
 
   One small request per dex, `DEX_CONCURRENCY` at once, shared by every market of the
   account.
 
   Args:
-    token: The spot token index.
+    tokens: Spot token indices.
     ttl: How old a shared answer may be; `None` asks afresh (see `SharedReads`).
   """
-  dexs = [dex for dex, t in (await shared.dex_tokens()).items() if t == token]
+  dexs = [dex for dex, t in (await shared.dex_tokens()).items() if t in tokens]
   limit = asyncio.Semaphore(DEX_CONCURRENCY)
 
   async def read(dex: str | None) -> ClearinghouseState:
@@ -140,7 +140,7 @@ async def token_states(
     async with limit:
       return await shared.clearinghouse_state(dex, ttl=ttl)
 
-  return await asyncio.gather(*(read(dex) for dex in dexs))
+  return dict(zip(dexs, await asyncio.gather(*(read(dex) for dex in dexs))))
 
 
 async def _unified_cross_collateral(
@@ -157,13 +157,13 @@ async def _unified_cross_collateral(
   collateral_token_idx = perp_meta['collateralToken']
 
   states, spot_state = await asyncio.gather(
-    token_states(self.shared, collateral_token_idx, ttl=ttl),
+    token_states(self.shared, {collateral_token_idx}, ttl=ttl),
     self.shared.spot_clearinghouse_state(ttl=ttl),
   )
 
   spot_total, free_collateral = spot_collateral(spot_state, collateral_token_idx)
   return cross_collateral(
-    states, spot_total=spot_total, free_collateral=free_collateral
+    states.values(), spot_total=spot_total, free_collateral=free_collateral
   )
 
 
