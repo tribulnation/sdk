@@ -1,82 +1,91 @@
-"""Kraken Futures feeds as SDK values: whole books and own fills."""
+"""The derivatives channels of Kraken's unified WebSocket as SDK values: whole books and own
+fills."""
 
-from typing_extensions import AsyncIterable, AsyncIterator
+from decimal import Decimal
+from typing_extensions import AsyncIterable, AsyncIterator, Sequence
+from zlib import crc32
 
 from tribulnation.sdk.core import NetworkError
 from tribulnation.sdk.market import Book, Trade
 
-from typed_kraken.futures_trading.ws import BookLevel, BookMessage, FillsMessage, WsFill
+from typed_kraken.futures_streams.market_data.book import BookMessage
+from typed_kraken.futures_streams.private.executions import ExecutionsMessage
+from typed_kraken.schemas import FuturesBookLevel, FuturesExecutionTradeEvent
+
+from .depth import BookDepth
 
 
-def levels(rows: list[BookLevel]) -> list[Book.Entry]:
-  """Book entries of a snapshot side."""
-  return [Book.Entry(row['price'], row['qty']) for row in rows]
+def entries(levels: Sequence[FuturesBookLevel]) -> list[Book.Entry]:
+  """One side of a push."""
+  return [Book.Entry(level['price'], level['qty']) for level in levels]
 
 
-async def fold_futures_books(
-  messages: AsyncIterable[BookMessage], symbol: str
+def digits(number: Decimal) -> str:
+  """A number as the checksum reads it: without the dot and the leading zeros."""
+  return f'{number:f}'.replace('.', '').lstrip('0')
+
+
+def checksum(book: Book) -> int:
+  """Kraken's checksum of a book: over its 10 best asks, then its 10 best bids."""
+  top = [*book.asks[:10], *book.bids[:10]]
+  return crc32(''.join(digits(e.price) + digits(e.qty) for e in top).encode())
+
+
+async def fold_perp_books(
+  messages: AsyncIterable[BookMessage], depth: BookDepth
 ) -> AsyncIterator[Book]:
-  """Fold the `book` feed's snapshot and per-level updates into whole books.
+  """Fold the `book` channel's snapshot and updates into whole books.
 
-  Each update carries one level's new size (0 removes it) and the product's next
-  `seq`. A skipped `seq` means a lost update: the stream fails with `NetworkError`, so
-  subscribers reconnect and start from a fresh snapshot rather than a wrong book.
-  Updates before the snapshot are skipped: after reopening a book, those of the previous
-  subscription can still be on their way. Each yielded book is `Book.frozen`.
+  As on Spot (see `fold_books`), a level that better ones push out of the subscribed depth
+  is not removed, so the book is cut after each update. Updates before the snapshot are
+  skipped: after reopening a book, those of the previous subscription can still be on their
+  way. Each yielded book is `Book.frozen`.
 
   Raises:
-    NetworkError: An update arrived out of sequence.
+    NetworkError: The book differs from Kraken's checksum, so an update was lost. Pushes
+      have no sequence numbers. Subscribers reconnect and start from a fresh snapshot.
   """
   book: Book | None = None
-  seq = 0
   async for message in messages:
-    if message['feed'] == 'book_snapshot':
-      book = Book(
-        bids=levels(message['bids']),
-        asks=levels(message['asks']),
-        time=message['timestamp'],
+    for data in message['data']:
+      levels = Book(
+        bids=entries(data['bids']), asks=entries(data['asks']), time=data['timestamp']
       )
-      seq = message['seq']
-    elif book is None:
-      continue
-    elif message['seq'] != seq + 1:
-      raise NetworkError(
-        f'Kraken Futures book {symbol} out of sequence: got {message["seq"]} after {seq}'
-      )
-    else:
-      entry = [Book.Entry(message['price'], message['qty'])]
-      if message['side'] == 'buy':
-        book.update(Book(bids=entry, time=message['timestamp']))
+      if message['type'] == 'snapshot':
+        book = levels
+      elif book is None:
+        continue
       else:
-        book.update(Book(asks=entry, time=message['timestamp']))
-      seq = message['seq']
-    yield book.frozen()
+        book.update(levels)
+        book = book.limit(depth)
+      if checksum(book) != data['checksum']:
+        raise NetworkError(f'Kraken book {data["symbol"]} differs from its checksum')
+      yield book.frozen()
 
 
-async def futures_fills(messages: AsyncIterable[FillsMessage]) -> AsyncIterator[WsFill]:
-  """The fills of the `fills` feed after subscribing; the snapshot of past ones is skipped."""
+async def perp_fills(
+  messages: AsyncIterable[ExecutionsMessage],
+) -> AsyncIterator[FuturesExecutionTradeEvent]:
+  """The fills among the pushes of the `executions` channel."""
   async for message in messages:
-    if message['feed'] == 'fills':
-      for fill in message['fills']:
-        yield fill
+    for event in message.get('data', []):
+      if event['exec_type'] == 'trade':
+        yield event
 
 
-def parse_ws_fill(fill: WsFill) -> Trade:
-  """An own fill from the feed, its fee included."""
-  qty = fill['qty'] if fill['buy'] else -fill['qty']
+def parse_execution(event: FuturesExecutionTradeEvent) -> Trade:
+  """An own fill, its fee included."""
   fee = None
-  if (paid := fill.get('fee_paid')) is not None and (
-    currency := fill.get('fee_currency')
-  ) is not None:
-    fee = Trade.Fee(amount=paid, asset=currency)
+  if fees := event.get('fees'):
+    fee = Trade.Fee(amount=fees[0]['qty'], asset=fees[0]['asset'])
   return Trade(
-    id=fill['fill_id'],
-    order_id=fill['order_id'],
-    client_order_id=fill.get('cli_ord_id'),
-    price=fill['price'],
-    qty=qty,
-    time=fill['time'],
-    maker=fill['fill_type'] == 'maker',
+    id=event['exec_id'],
+    order_id=event['order_id'],
+    client_order_id=event.get('cl_ord_id'),
+    price=event['last_price'],
+    qty=event['last_qty'] if event['side'] == 'buy' else -event['last_qty'],
+    time=event['timestamp'],
+    maker=event['liquidity_ind'] == 'm',
     fee=fee,
-    details=fill,
+    details=event,
   )

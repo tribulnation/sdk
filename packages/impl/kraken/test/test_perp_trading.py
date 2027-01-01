@@ -4,14 +4,20 @@ Futures venue (`fake_futures`)."""
 from datetime import timedelta
 from decimal import Decimal
 import asyncio
-from typing_extensions import Any, AsyncIterator, Callable
+from typing_extensions import Any, Callable
 
 import pytest
 
-from tribulnation.sdk import ApiError, NetworkError, OrderNotFound, OrderRejected
+from tribulnation.sdk import (
+  ApiError,
+  AuthError,
+  NetworkError,
+  OrderNotFound,
+  OrderRejected,
+)
 from tribulnation.sdk.market import Fees, OrderResponse, Trade
 from tribulnation.kraken.market.impl.perp_account import leverage_of
-from tribulnation.kraken.market.impl.perp_streams import fold_futures_books
+from tribulnation.kraken.market.impl.mixin import Shared
 from tribulnation.kraken.market.perp_exchange import PerpExchange
 from tribulnation.kraken.market.perp_market import PerpMarket, next_hour
 
@@ -411,32 +417,45 @@ async def test_reopened_book_waits_for_its_snapshot(venue: Venue):
 
 
 @pytest.mark.asyncio
-async def test_book_gap_fails_the_stream():
-  """A skipped `seq` fails the stream rather than serving a wrong book."""
+async def test_a_lost_update_fails_the_stream(venue: Venue):
+  """The book no longer matches Kraken's checksum: an error, and not a wrong book."""
+  fake, market_on = venue
+  del fake.pushes[1]
+  market = market_on()
+  async with market:
+    async with market.depth_stream(queue_size=10, overflow='fail') as books:
+      stream = aiter(books)
+      await asyncio.wait_for(anext(stream), 5)
+      with pytest.raises(NetworkError, match='checksum'):
+        await asyncio.wait_for(anext(stream), 5)
 
-  async def messages() -> AsyncIterator[dict[str, Any]]:
-    yield {
-      'feed': 'book_snapshot',
-      'product_id': SYMBOL,
-      'seq': 1,
-      'timestamp': None,
-      'bids': [{'price': Decimal(1), 'qty': Decimal(1)}],
-      'asks': [],
-    }
-    yield {
-      'feed': 'book',
-      'product_id': SYMBOL,
-      'side': 'buy',
-      'seq': 3,
-      'price': Decimal(1),
-      'qty': Decimal(0),
-      'timestamp': None,
-    }
 
-  books = fold_futures_books(messages(), SYMBOL)  # type: ignore[arg-type]
-  await anext(books)
-  with pytest.raises(NetworkError):
-    await anext(books)
+@pytest.mark.asyncio
+async def test_without_a_spot_key(venue: Venue):
+  """Only the fills stream needs it, and says so when it opens."""
+  _, market_on = venue
+  market = market_on(spot_key=False)
+  async with market:
+    with pytest.raises(AuthError, match='KRAKEN_API_KEY'):
+      async with market.trades_stream():
+        pass
+    async with market.depth_stream(levels=1) as books:
+      book = await asyncio.wait_for(anext(aiter(books)), 5)
+      assert len(book.bids) == 1
+    placed = await market.place_order(
+      {'type': 'POST_ONLY', 'qty': Decimal(100), 'price': Decimal('0.0270')}
+    )
+    await market.cancel_order(placed.id)
+
+
+@pytest.mark.asyncio
+async def test_the_demo_environment_has_no_streams():
+  """An error: the only streams there are would be the live ones."""
+  shared = Shared.new(venue='kraken_testnet', public=True)
+  market = PerpMarket(shared=shared, symbol=SYMBOL)
+  with pytest.raises(NotImplementedError):
+    async with market.depth_stream():
+      pass
 
 
 def test_next_hour():

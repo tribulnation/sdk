@@ -4,6 +4,9 @@
 
 1. Status: proposed; implemented, not release-verified. Amends [0020](0020-kraken-public-perpetuals.md).
 2. Date: 2026-11-17
+3. Amended 2026-12-31: Kraken shuts down the Futures WebSocket v1 on 1 March 2027, so
+   perpetual streams use its unified WebSocket, which takes the Spot API key and has no demo
+   environment.
 
 ## Context
 
@@ -24,12 +27,13 @@ account.
    1. Perpetuals (the `PF_` contracts ADR 0020 admits) with a Futures API key:
       `futures_api_key` and `futures_private_key` on `accounts.Kraken`, defaulting to
       `KRAKEN_FUTURES_API_KEY` and `KRAKEN_FUTURES_PRIVATE_KEY`. Without them perpetuals
-      stay public-only. Account reads (position, collateral, leverage, available
+      have only public data and the fills stream. Account reads (position, collateral, leverage, available
       notional, open orders, order status, fills, funding payments, fees) and orders
       (place, place several via `batchorder`, edit in place via `editorder`, cancel,
-      cancel several) use REST. `depth_stream` folds the WebSocket `book` feed
-      (snapshot plus deltas, sequence-checked; a gap fails the stream), and
-      `trades_stream` is the private `fills` feed.
+      cancel several) use REST. `depth_stream` folds the unified WebSocket's
+      `book` channel (snapshot plus changed levels; a book that differs from Kraken's
+      checksum fails the stream), and `trades_stream` is its private `executions`
+      channel, which needs the Spot API key: without one it raises `AuthError`.
    2. Spot pairs with the Spot API key over REST: `AddOrder`, `AmendOrder` (same txid;
       Kraken's new total is the filled part plus the new size), `CancelOrder`,
       `QueryOrders`, and `balances` from `BalanceEx` (`balance`, and
@@ -38,7 +42,7 @@ account.
       `CancelAll`. Spot collateral IDs are `<account>:spot:<internal asset id>`
       (`kraken:spot:ZUSD`); the Futures pool is `<account>:perp` (ADR 0051).
    3. `kraken_testnet` is Kraken's Futures demo environment, with its own Futures keys
-      (`KRAKEN_FUTURES_TESTNET_*`) and no Spot.
+      (`KRAKEN_FUTURES_TESTNET_*`), no Spot and no streams.
    4. A Kraken account needs Spot keys only when it has no Futures keys; a
       Futures-only account builds a public Spot side.
 2. **Order types.** `LIMIT` is a GTC limit, `POST_ONLY` a post-only limit, and `MARKET`
@@ -98,11 +102,11 @@ account.
 ## Consequences
 
 Kraken perpetuals and Spot pairs become tradeable through the SDK. `tribulnation-kraken`
-requires typed-kraken 0.6.0 or newer. The `kraken` key joins the shared Market
+requires typed-kraken 0.7.0 or newer. The `kraken` key joins the shared Market
 `Settings`, and `kraken_testnet` joins the venue IDs and the gateway protocol schema.
 
 Order placement, editing, cancellation and the private feeds are verified against
-in-memory fakes of each venue (signed Futures REST, the Futures WebSocket feeds and
+in-memory fakes of each venue (signed Futures REST, the unified WebSocket and
 Spot REST). Kraken Spot has no testnet. Release still requires the change-scoped live
 read-suite and consistency evidence (ADR 0033): Market reads for both products,
 including the read-only account methods with a Futures key at `min_mode = "private"`

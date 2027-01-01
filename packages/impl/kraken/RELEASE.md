@@ -1,3 +1,26 @@
+# tribulnation-kraken 0.15.0
+
+Requires SDK >=5.0.0,<6 and typed-kraken >=0.7.0 (was >=0.6.4).
+
+**Upgrade before 1 March 2027 if you stream perpetuals.** Kraken shuts down its Futures
+WebSocket that day, and older versions of this package stop receiving books and fills.
+
+**The perpetual `trades_stream` now needs a Spot API key.** Kraken's new WebSocket does not take
+Futures keys. If your account has only `futures_api_key`/`futures_private_key`, also give it
+`api_key`/`private_key` (or `KRAKEN_API_KEY`/`KRAKEN_PRIVATE_KEY`) from the same Kraken account,
+with WebSocket turned on. Without them the stream raises `AuthError` when it opens. Books, orders
+and account reads work as before.
+
+Changed, all for perpetuals:
+
+1. **`depth_stream` and `trades_stream` use Kraken's unified WebSocket.** Every book is checked
+   against Kraken's checksum, and a lost update fails the stream with `NetworkError`, as before.
+2. **`depth_stream` subscribes at the smallest of 10, 25, 100, 500 or 1000 levels** holding
+   `levels`, instead of the whole book. A book has at most 1000 levels per side, also without
+   `levels` or with more.
+3. **`kraken_testnet` has no streams.** Kraken offers none for its Futures demo environment, so
+   they raise `NotImplementedError`.
+
 # tribulnation-kraken 0.14.0
 
 Requires SDK >=5.0.0,<6 and typed-kraken >=0.6.4 (was >=0.6.3).

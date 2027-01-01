@@ -20,11 +20,15 @@ covers only what is Kraken-specific.
 ## Account
 
 Mainnet only for Spot, which has no testnet; `kraken_testnet` is the Futures demo
-environment (perpetuals only). `validate` toggles pydantic validation of API responses.
+environment (perpetuals only, without streams). `validate` toggles pydantic validation of API responses.
 A public `accounts.Kraken(public=True)` account is read-only: market data works without
 credentials. Spot balances, orders, open orders and fills need a Spot API key
 (`api_key`/`private_key`); perpetual account reads and orders need the separate Futures
 API key (`futures_api_key`/`futures_private_key`). One account can hold both.
+
+The perpetual fills stream needs the Spot API key too, from the same Kraken account and with
+WebSocket turned on: Kraken's new WebSocket does not take Futures keys. Without it,
+`trades_stream` raises `AuthError` when it opens; books and orders work.
 
 ## Exchange & ID conventions
 
@@ -59,6 +63,13 @@ API key (`futures_api_key`/`futures_private_key`). One account can hold both.
   funding history and candles without a key; with the Futures key they also trade
   (`lmt`, `post`, `ioc`, batches, in-place edits) and read positions, the
   multi-collateral pool, leverage, fees, fills and funding payments.
+- Perpetual streams use Kraken's unified WebSocket, which replaces the Futures one it shuts
+  down on 1 March 2027. `depth_stream` uses the same fixed depths as Spot (1000 levels per
+  side without `levels`) and checks every book against Kraken's checksum: a lost update fails
+  the stream with `NetworkError`. `trades_stream` is the account-wide `executions` channel, with
+  fees. Books and fills are timed by Kraken.
+- Kraken takes 25 requests a second on a connection, and the client sends at most 20. When you
+  subscribe to many perpetual books at once, each 20 after the first 20 add about a second.
 - Perpetual book sizes, ticker sizes, volume and open interest are already base units.
   Rules use the native price tick and `10 ** -contractValueTradePrecision` quantity
   step. USD fees resolve to `ZUSD`; standard rates and maximum order size are unknown.
