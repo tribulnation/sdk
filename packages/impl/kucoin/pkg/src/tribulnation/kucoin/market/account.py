@@ -75,9 +75,11 @@ def cross_collateral(
 ) -> PerpCollateral:
   """The cross pool of one settlement currency.
 
-  Equity and free collateral are the overview's `accountEquity` and `availableBalance`;
-  initial margin its position plus order margin. Maintenance margin and leverage sum the
-  open cross positions settled in the currency (`posMaint`, `|markValue|`).
+  Equity and free collateral are the overview's `accountEquity` and `availableBalance`,
+  which takes off the cross positions' net unrealized loss and leaves out their net
+  profit. Initial margin is its position plus order margin. Maintenance margin and
+  leverage sum the open cross positions settled in the currency (`posMaint`,
+  `|markValue|`).
   """
   currency = account['currency']
   open_rows = [
