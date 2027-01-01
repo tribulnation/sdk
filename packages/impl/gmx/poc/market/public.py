@@ -3,7 +3,7 @@
 #
 # The market data half of the SDK `market` surface over `typed_gmx`, one method per cell, each run live through the package without credentials. The rules, and how a typed-client issue is reported in `typed-client-issues.md`, are in `.agents/skills/sdk-poc/SKILL.md`.
 #
-# GMX's perpetuals trade against a pool, at the oracle price plus a price impact, on Arbitrum. The one exchange is `arbitrum-usdc`, the pools whose short token is native USDC, with market ids like `arbitrum-usdc:ETH/USD [WETH-USDC]`.
+# GMX's perpetuals trade against a pool, at the oracle price plus a price impact, on Arbitrum. The one exchange is `arbitrum-usdc`, the pools whose short token is native USDC, with market ids like `arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336`: the address of the market token, here of `ETH/USD [WETH-USDC]`.
 
 # %%
 import asyncio
@@ -21,7 +21,12 @@ testnet = await GMXMarket.new(venue='gmx_testnet').__aenter__()
 client = venue.shared.client
 """The typed client, for the venue's own answers beside the mapped ones."""
 perp = venue.perp
-MARKETS = [f'arbitrum-usdc:{name}/USD [WETH-USDC]' for name in ('ETH', 'kPEPE', 'GOLD')]
+MARKETS = [
+  'arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336',
+  'arbitrum-usdc:0x0Bb2a83F995E1E1eae9D7fDCE68Ab1ac55b2cc85',
+  'arbitrum-usdc:0x0Df2BE76F517BCF0000AbfFcB6344B3b2aC4Cc4f',
+]
+"""ETH, kPEPE and GOLD, each on the pool of WETH and USDC."""
 
 end = datetime.now(timezone.utc)
 start = end - timedelta(days=1)
@@ -64,9 +69,9 @@ listed = await perp.markets()
 # %% [markdown]
 # ## `market`
 #
-# Another spelling, exchange or pool is refused.
+# GMX's name, an address without its checksum, and another pool are refused.
 #
-# Live: `gmx:arbitrum-usdc:arbitrum-usdc:ETH/USD [WETH-USDC]` opens; the bare symbol and a USDG pool raise `ValueError`.
+# Live, 2026-12-31: `gmx:arbitrum-usdc:arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336` opens; the three others raise `ValueError`.
 
 
 # %%
@@ -78,7 +83,11 @@ async def opened(market_id: str) -> str:
     return f'ValueError: {error}'
 
 
-REFUSED = ('ETH/USD [WETH-USDC]', 'arbitrum-usdc:XRP/USD [USDG-USDG]')
+REFUSED = (
+  'arbitrum-usdc:ETH/USD [WETH-USDC]',
+  MARKETS[0].lower(),
+  'arbitrum-usdc:0xc9ED746D613eEfC0F196658f6030e90482593004',
+)
 [await opened(id) for id in (MARKETS[0], *REFUSED)]
 
 # %% [markdown]
@@ -150,7 +159,7 @@ stats = await perp.perp_stats()
     )
   )
   for row in await client.api.markets.tickers()
-  if f'arbitrum-usdc:{row["symbol"]}' in MARKETS
+  if f'arbitrum-usdc:{row["marketTokenAddress"]}' in MARKETS
 }
 
 # %% [markdown]

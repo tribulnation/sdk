@@ -11,7 +11,7 @@ from tribulnation.gmx.market.markets import GMXPerpMarket
 from tribulnation.sdk.core import AuthError, LeverageNotSet
 from tribulnation.sdk.market import Trade
 
-from .conftest import ETH, Venue
+from .conftest import ETH, PEPE, Venue, eth_row
 from .wallet import (
   ETH_MARKET,
   KEY,
@@ -96,7 +96,7 @@ async def test_leverage_is_kept_by_this_client(trader: GMXPerpMarket, gmx: GMXMa
     with pytest.raises(ValueError, match='up to 200.00'):
       await other.set_leverage(Decimal(leverage))
   with pytest.raises(LeverageNotSet):
-    await (await gmx.perp.market(ETH.replace('ETH/', 'kPEPE/'))).available_notional()
+    await (await gmx.perp.market(PEPE)).available_notional()
 
 
 async def test_account_reads_need_an_address(eth: GMXPerpMarket):
@@ -165,6 +165,18 @@ async def test_fills_of_other_collateral_are_left_out(
     everywhere = await gmx.perp.trades_history(None, NOW - DAY, NOW + DAY)
     assert [trade.market_id for trade in everywhere] == [ETH, ETH]
     assert len(await gmx.perp.trades_history(ETH, NOW - DAY, NOW + DAY)) == 2
+
+
+async def test_fills_of_a_market_gmx_does_not_list(
+  venue: Venue, trader: GMXPerpMarket, wallet: Wallet
+):
+  """An error, and not an empty history."""
+  fill(wallet)
+  venue.answers['GET /v1/markets'].remove(eth_row(venue.answers['GET /v1/markets']))
+  trader.shared.reads.forget('markets')
+  trader.shared.reads.forget('rows')
+  with pytest.raises(ValueError, match='has no market'):
+    await trader.trades_history(NOW - DAY, NOW + DAY)
 
 
 async def test_the_trades_stream_has_each_new_fill_once(

@@ -93,7 +93,7 @@ class Report(Public, SDKReport):
     # Orders last: one that is made meanwhile shows, and one that ends changes the rest.
     before = await shared.orders()
     wallet, rows, listings = await asyncio.gather(
-      shared.balances(ttl=None), shared.positions(ttl=None), shared.listings()
+      shared.balances(ttl=None), shared.positions(ttl=None), shared.markets()
     )
     orders = await shared.orders()
     keys = {row['orderKey'] for row in orders}
@@ -123,7 +123,7 @@ class Report(Public, SDKReport):
       one_position(shared, listing, rows)
       amounts[row['addresses']['collateralToken']] += row['numbers']['collateralAmount']
       held = position_of(listing, row)
-      positions[shared.market_id(listing.symbol)] = Position(
+      positions[shared.market_id(listing.address)] = Position(
         size=held.size, avg_price=held.entry_price or Decimal(0)
       )
     balances = {

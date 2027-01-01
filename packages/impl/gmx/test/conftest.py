@@ -88,11 +88,11 @@ class Recording(TypedDict):
 RECORDED: Recording = json.loads((Path(__file__).parent / 'recorded.json').read_text())
 """GMX's own answers on 2026-12-27, cut to a few markets, and one frame of its stream."""
 
-ETH = 'arbitrum-usdc:ETH/USD [WETH-USDC]'
-PEPE = 'arbitrum-usdc:kPEPE/USD [WETH-USDC]'
-XRP = 'arbitrum-usdc:XRP/USD [WETH-USDC]'
-"""The one without room to open."""
 ETH_ADDRESS = '0x70d95587d40A2caf56bd97485aB3Eec10Bee6336'
+ETH = f'arbitrum-usdc:{ETH_ADDRESS}'
+PEPE = 'arbitrum-usdc:0x0Bb2a83F995E1E1eae9D7fDCE68Ab1ac55b2cc85'
+XRP = 'arbitrum-usdc:0x0CCB4fAa6f1F1B30911619f1184082aB4E25813c'
+"""The one without room to open."""
 
 
 def eth_row(rows: list[Row]) -> Row:
