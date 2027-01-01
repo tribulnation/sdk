@@ -217,6 +217,11 @@ dropped).
   maximum leverage (`available` of the futures wallet on Classic, the pool's
   `free_collateral` on UTA).
   **`remaining_position_limit`** reads no limits and returns `None` both ways (the SDK default, ADR 0062); Bitget's position tiers are not read.
+  - Bitget says it also [reserves the next funding fee](https://www.bitget.com/support/articles/12560603895767)
+    of a long while the funding rate is positive. No field reports it, so `free_collateral` can
+    be too high by the longs' value times their funding rate, and `available_notional` by
+    that times the leverage. With longs worth 5 times the equity at a rate of 0.01%, it is
+    0.05% of the equity. Leave room for it when you order near the limit.
 - **Fees** on trades are reported the SDK's way, positive when charged: Classic signs a
   fee charged negative and is flipped, UTA already agrees. A fill charged in several
   coins reports the first coin only.
