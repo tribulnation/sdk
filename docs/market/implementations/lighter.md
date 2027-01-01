@@ -188,6 +188,11 @@ async with sdk.depth_stream('lighter:perp:1', settings={'lighter': {'depth_sourc
 - Trade times are the trade's block timestamp, a few seconds before execution.
 - Perpetual collateral: the exchange bucket is cross margin; a market held in isolated
   margin reports its own bucket.
+- When a coin such as ETH backs the account, free collateral and `available_notional` count
+  it at its loan-to-value (80% for ETH), as Lighter does for new orders. Equity counts it at
+  its liquidation threshold (90%), as Lighter's own figures do. With several coins, all
+  count at the lowest ratio between the two, so the free figure can be too low. The ratios are
+  read once an hour, and only for an account that holds such a coin.
 - `perp_position().liquidation_price` is the account position's `liquidation_price`,
   `None` where Lighter writes `0` (flat entries, and cross longs the collateral covers).
   Small cross shorts in large accounts read prices far above the mark (ADR 0068).

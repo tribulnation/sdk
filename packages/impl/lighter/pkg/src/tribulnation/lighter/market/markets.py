@@ -255,7 +255,11 @@ class LighterPerpMarket(MarketBase, PerpMarket):
     acct, detail = await asyncio.gather(
       self.shared.account(ttl=ttl), self.shared.perp(self.market_index)
     )
-    return account.market_bucket(acct, self.market_index, detail)
+    position = account.position_of(acct, self.market_index)
+    if position is not None and position['margin_mode'] == account.ISOLATED:
+      return account.isolated_bucket(position, detail)
+    else:
+      return account.cross_bucket(acct, await self.shared.order_share(acct))
 
   async def leverage(self, *, ttl: timedelta | None = None) -> Decimal:
     """`1 / initial margin fraction`: the account's configured fraction for this
@@ -321,12 +325,12 @@ class LighterPerpMarket(MarketBase, PerpMarket):
   async def available_notional(self, *, ttl: timedelta | None = None) -> Decimal:
     """Free cross collateral times `leverage()`. Kept over the mode-aware default:
     isolated positions are funded from cross collateral, not their own bucket. Both
-    come from one `/account` answer."""
+    come from one `/account` answer. Coins used as margin count at their loan-to-value."""
     acct, detail = await asyncio.gather(
       self.shared.account(ttl=ttl), self.shared.perp(self.market_index)
     )
     leverage = account.perp_leverage(acct, self.market_index, detail)
-    return account.cross_free(acct) * leverage
+    return account.order_free(acct, await self.shared.order_share(acct)) * leverage
 
   async def index(self, *, settings: Settings = {}) -> Decimal:
     """The market's index price, fresh from `orderBookDetails`."""
