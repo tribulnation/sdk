@@ -1,3 +1,39 @@
+# tribulnation-dydx 0.25.1
+
+Requires SDK >=5.0.0,<6, typed-dydx >=3.8.0, typed-core >=0.11.0, google-cloud-bigquery
+~=3.41.0, asyncer, sqlalchemy >=2.0 and sqltypes (unchanged).
+
+Requires **Python 3.11 or newer** (was 3.10).
+
+Fixed:
+
+1. **`perp_collateral().free_collateral` and `available_notional()` count the margin the chain
+   asks for.** They took the indexer's `freeCollateral`, which margins every position at its
+   market's base fraction. The chain uses a larger one where you lowered your own leverage
+   (`set_leverage()`) or where open interest is above the market's lower cap. With such a
+   position both figures were too high, and an order sized by them could be refused. Without
+   one they are as before. `initial_margin` changes with them, and `free_collateral` is 0
+   when the equity is below it.
+2. **`perp_collateral()` uses current oracle prices and open interest.** It read them from the
+   market list cached at the first call, so `maintenance_margin` and `leverage` drifted from
+   the real ones in a long-running process.
+
+Changed:
+
+1. **The account reads honour `ttl`** ([ADR 0054](../../../dev-docs/adr/0054-caller-chosen-read-staleness.md)).
+   They ignored it. With one, `perp_collateral()`, `available_notional()`, `leverage()` and
+   `perp_position()` of every market share one request each for the subaccount, the market list,
+   the leverage settings and the positions. Without one, every call asks afresh, as before.
+   `set_leverage()` drops the shared leverage settings, but its transaction still has to reach a
+   block: a read with a `ttl` before that can keep the old setting for the `ttl`. Read without
+   one to see the change.
+
+`perp_collateral()` now also requests the market list and, from the chain, the leverage
+settings, so it needs the chain endpoint as `leverage()` does. The three requests run at the same
+time. If you poll many markets, pass a `ttl`.
+
+---
+
 # tribulnation-dydx 0.25.0
 
 Requires SDK >=5.0.0,<6 (was >=4.6.0) and typed-dydx >=3.8.0, typed-core >=0.11.0,

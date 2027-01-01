@@ -2,6 +2,8 @@
 
 Requires tribulnation-sdk >=5.0.0,<6 and typed-extended >=0.2.2 (unchanged).
 
+Requires **Python 3.11 or newer** (was 3.10).
+
 A minor release: `depth_stream(levels=1)` reads the best bid/offer feed
 ([ADR 0099](../../../dev-docs/adr/0099-one-level-streams-read-the-bbo-feed.md)).
 

@@ -55,18 +55,20 @@ def state_of_event(pool: Pool, event: TradeAction) -> OrderState:
   )
 
 
-async def query_order(shared: Shared, symbol: str, *, id: str) -> OrderState | None:
+async def query_order(
+  shared: Shared, market_token: str, *, id: str
+) -> OrderState | None:
   """An order on a market by its key, open or done; `None` when GMX has none."""
-  address, pool = shared.require_address(), await shared.pool(symbol)
+  address, pool = shared.require_address(), await shared.pool(market_token)
   for sent in list(shared.sent.values()):
-    if sent.key == id and sent.placement.symbol == symbol:
+    if sent.key == id and sent.placement.market_token == market_token:
       await refresh(shared, sent)
       return state_of_sent(pool, sent, id)
   events = await events_of(shared, id)
   end = next((row for row in events if is_end(row)), None)
   if end is None:
     # The chain has the size left of an open order, and the indexer can be behind it.
-    for order in await open_orders(shared, symbol):
+    for order in await open_orders(shared, market_token):
       if order.id == id:
         return order
   last = end or next(iter(events), None)
@@ -78,9 +80,9 @@ async def query_order(shared: Shared, symbol: str, *, id: str) -> OrderState | N
     return state_of_event(pool, last)
 
 
-async def open_orders(shared: Shared, symbol: str) -> Sequence[OrderState]:
+async def open_orders(shared: Shared, market_token: str) -> Sequence[OrderState]:
   """The wallet's waiting and resting orders on a market, from the chain."""
-  pool = await shared.pool(symbol)
+  pool = await shared.pool(market_token)
   orders, positions = await asyncio.gather(shared.orders(), shared.positions(ttl=None))
   return [
     state_of(shared, pool, row, positions)
@@ -107,7 +109,7 @@ def state_of(
   opens = numbers['orderType'] in INCREASES
   price = numbers['triggerPrice'] or numbers['acceptablePrice']
   if not price:
-    id = shared.market_id(pool.symbol)
+    id = shared.market_id(pool.address)
     raise MissingData(
       f'GMX order {row["orderKey"]} on {id} has no price', market_id=id, field='price'
     )

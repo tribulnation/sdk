@@ -72,9 +72,14 @@ is set aside, so do not spend it elsewhere.
 
 ## IDs
 
-- One exchange, `arbitrum-usdc`: the chain and the collateral. Market ids repeat it before GMX's
-  own name, with the pool in brackets: `arbitrum-usdc:ETH/USD [WETH-USDC]`. A full id is
-  `gmx:arbitrum-usdc:arbitrum-usdc:ETH/USD [WETH-USDC]`. **The space is part of it.**
+- One exchange, `arbitrum-usdc`: the chain and the collateral. Market ids repeat it before the
+  address of the pool's market token, GMX's own id of the market:
+  `arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336` is `ETH/USD [WETH-USDC]`. A full id is
+  `gmx:arbitrum-usdc:arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336`.
+- **Write the address with its checksum**, the upper and lower case letters GMX gives it. Another
+  spelling or GMX's name of the market raises `ValueError`.
+- To find a market by name, look it up in [GMX's list](https://arbitrum.gmxapi.io/v1/markets), as
+  `marketTokenAddress`. The name of one you have is `rules().details['market']['symbol']`.
 - On the testnet the exchange is `arbitrum-sepolia-usdc`, and the collateral a test token,
   `USDC.SG`.
 - **One asset can have several markets**, one for each pool: `SOL/USD [SOL-USDC]` and
@@ -219,7 +224,7 @@ answer. You choose the route on each call.
 | Your node and GMX's oracle | Yes | Yes | Yes |
 | GMX's API | **Yes**: room in the market, listed price, leverage limits, balances | No | No |
 
-- The oracle, which has the prices, market names and sessions, and the indexer, which has the fills,
+- The oracle, which has the prices, token decimals and sessions, and the indexer, which has the fills,
   are other servers than the API. If only the indexer is down, an order is placed, but how it ended
   is unknown, a cancel cannot be confirmed, and the next order on that market is refused for about
   30 seconds after the earlier one got on the chain.

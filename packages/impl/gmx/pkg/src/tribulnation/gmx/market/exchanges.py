@@ -79,7 +79,7 @@ class GMXPerpExchange(Public, PerpExchange):
 
   async def markets(self) -> Sequence[str]:
     """Every market that takes new orders."""
-    return [self.shared.market_id(row.symbol) for row in await self.selected(None)]
+    return [self.shared.market_id(row.address) for row in await self.selected(None)]
 
   async def market(self, market_id: str, /) -> GMXPerpMarket:
     """A market by ID, also one that takes no new orders.
@@ -87,8 +87,8 @@ class GMXPerpExchange(Public, PerpExchange):
     Raises:
       ValueError: The ID is malformed, unknown, or of a pool with another short token.
     """
-    pool = await self.shared.pool(self.shared.symbol_of(market_id))
-    return GMXPerpMarket(shared=self.shared, symbol=pool.symbol)
+    pool = await self.shared.pool(self.shared.market_token_of(market_id))
+    return GMXPerpMarket(shared=self.shared, market_token=pool.address)
 
   async def selected(self, markets: Collection[str] | None) -> Sequence[Listing]:
     """The listings of `markets`, or every one that takes new orders when `None`.
@@ -99,7 +99,9 @@ class GMXPerpExchange(Public, PerpExchange):
     if markets is None:
       return [row for row in (await self.shared.markets()).values() if row.listed]
     else:
-      return [await self.shared.market(self.shared.symbol_of(id)) for id in markets]
+      return [
+        await self.shared.market(self.shared.market_token_of(id)) for id in markets
+      ]
 
   async def last_fills(self) -> Mapping[str, int]:
     """The price of the last fill of the past 24 hours, by address, in GMX's units."""
@@ -144,7 +146,7 @@ class GMXPerpExchange(Public, PerpExchange):
       self.shared.reads.read('volumes', self.volumes, ttl=ttl),
     )
     return {
-      self.shared.market_id(row.symbol): Ticker(
+      self.shared.market_id(row.address): Ticker(
         last=scaled(last[row.address], USD_DECIMALS - row.decimals)
         if row.address in last
         else None,
@@ -179,11 +181,11 @@ class GMXPerpExchange(Public, PerpExchange):
       if ticker is not None:
         price = scaled(ticker['markPrice'], USD_DECIMALS)
         interest = ticker['longInterestInTokens'] + ticker['shortInterestInTokens']
-        stats[self.shared.market_id(row.symbol)] = PerpStats(
+        stats[self.shared.market_id(row.address)] = PerpStats(
           index=price, mark=price, open_interest=scaled(interest, row.decimals)
         )
       elif markets is not None:
-        raise self.shared.missing(row.symbol, field='index')
+        raise self.shared.missing(row.address, field='index')
     return stats
 
   async def perp_collateral(
@@ -225,6 +227,8 @@ class GMXPerpExchange(Public, PerpExchange):
     self, market_id: str | None, /, start: datetime, end: datetime
   ) -> AsyncIterable[Sequence[Trade]]:
     """The wallet's fills, of one market or every market."""
-    symbol = None if market_id is None else self.shared.symbol_of(market_id)
-    async for page in history.trades_history(self.shared, symbol, start=start, end=end):
+    market_token = None if market_id is None else self.shared.market_token_of(market_id)
+    async for page in history.trades_history(
+      self.shared, market_token, start=start, end=end
+    ):
       yield page

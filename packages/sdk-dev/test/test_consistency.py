@@ -220,10 +220,15 @@ async def test_absent_catalogue_market_is_visible_but_not_a_release_gate(
     (
       'gmx',
       'arbitrum-usdc',
+      'arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703',
       'arbitrum-usdc:BTC/USD [BTC-USDC]',
-      'arbitrum-usdc:BTC/USD [BTC-USDG]',
     ),
-    ('gmx', 'arbitrum-usdc', 'arbitrum-usdc:BTC/USD [BTC-USDC]', 'BTC/USD [BTC-USDC]'),
+    (
+      'gmx',
+      'arbitrum-usdc',
+      'arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703',
+      '0x47c031236e19d024b42f8AE6780E44A573170703',
+    ),
     ('mexc', 'perp', 'BTC_USDT', 'BTCUSDT'),
     ('dydx', 'perp', 'BTC-USD', 'BTC-USDC'),
   ],
@@ -397,6 +402,8 @@ async def test_product_exclusions_are_explicit_not_inferred_from_missing_discove
   assert not consistency.catalogue_excluded('coinbase', 'spot', 'intx')
   assert consistency.catalogue_excluded('gtrade', 'perp', 'base-usdc')
   assert not consistency.catalogue_excluded('gtrade', 'perp', 'arbitrum-usdc')
+  assert consistency.catalogue_excluded('gmx', 'perp', 'perp')
+  assert not consistency.catalogue_excluded('gmx', 'perp', 'arbitrum-usdc')
   monkeypatch.setattr(
     consistency, 'CATALOGUE_EXCLUSIONS', frozenset({('fixture', 'perp', 'future')})
   )

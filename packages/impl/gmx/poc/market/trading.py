@@ -17,7 +17,7 @@ from tribulnation.gmx.network import VenueId
 from tribulnation.sdk.core import Error
 from tribulnation.sdk.market import Order
 
-TESTNET_BTC = 'arbitrum-sepolia-usdc:BTC/USD [BTC-USDC.SG]'
+TESTNET_BTC = 'arbitrum-sepolia-usdc:0x3A83246bDDD60c4e71c91c10D9A66Fd64399bBCf'
 CONFIRM = timedelta(seconds=30)
 """With it, `place_order` returned after 5 to 8 seconds on the testnet."""
 
@@ -73,7 +73,7 @@ fees
 # %%
 refused: dict[str, str] = {}
 markets: dict[VenueId, str] = {
-  'gmx': 'arbitrum-usdc:ETH/USD [WETH-USDC]',
+  'gmx': 'arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336',
   'gmx_testnet': TESTNET_BTC,
 }
 for venue_id, id in markets.items():
@@ -189,7 +189,7 @@ await btc.cancel_open_orders()
 
 # %%
 async with GMXMarket.new() as public:
-  eth = await public.perp.market('arbitrum-usdc:ETH/USD [WETH-USDC]')
+  eth = await public.perp.market('arbitrum-usdc:0x70d95587d40A2caf56bd97485aB3Eec10Bee6336')
   unsupported: list[str] = []
   for kind in ('LIMIT', 'POST_ONLY'):
     try:

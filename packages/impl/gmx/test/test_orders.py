@@ -110,6 +110,8 @@ async def test_the_callers_price_is_signed(
     await on.set_leverage(Decimal(5))
     await on.place_order(order(qty, price))
   assert int(wallet.signed['numbers']['acceptablePrice']) == signed
+  assert on.market_id == market
+  assert market == f'arbitrum-usdc:{wallet.signed["addresses"]["market"]}'
 
 
 async def test_without_confirm_it_does_not_wait_for_the_fill(
@@ -886,6 +888,24 @@ async def test_cancel_open_orders(trader: GMXPerpMarket, wallet: Wallet):
   wallet.orders.append(resting(8, market=WETH))
   assert len(await trader.cancel_open_orders()) == 2
   assert [order.key for order in wallet.orders] == [key_of(7), key_of(8)]
+
+
+async def test_orders_of_another_market(venue: Venue, wallet: Wallet):
+  """Reads and cancels only see those of the pool that the ID names."""
+  wallet.orders = [resting(5)]
+  wallet.event(resting(5), 'OrderCreated')
+  async with venue.market(private_key=KEY) as gmx:
+    eth, pepe = [await gmx.perp.market(id) for id in (ETH, PEPE)]
+    assert [order.id for order in await eth.open_orders()] == [key_of(5)]
+    assert await eth.query_order(key_of(5)) is not None
+    assert await pepe.open_orders() == []
+    assert await pepe.query_order(key_of(5)) is None
+    for route in ('api', 'rpc'):
+      settings: Settings = {'gmx': {'route': route}}
+      with pytest.raises(OrderNotFound):
+        await pepe.cancel_order(key_of(5), settings=settings)
+      assert await pepe.cancel_open_orders(settings=settings) == []
+  assert wallet.submissions == [] and len(wallet.orders) == 1
 
 
 async def test_cancel_open_orders_tries_all(
