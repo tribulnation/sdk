@@ -1,0 +1,270 @@
+{
+  "payload": {
+    "account_mode": "public",
+    "account_venue": "gmx",
+    "bitget_uta": null,
+    "checks": [
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "report.test_snapshot_can_be_fetched[null, null]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "report.test_snapshot_time_is_tz_aware[null, null]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "report.test_snapshot_balances_are_finite_decimals[null, null]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "unsupported",
+        "failed": 0,
+        "id": "market.test_candle_values_are_decimals_and_ordered[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", null]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "unsupported",
+        "failed": 0,
+        "id": "market.test_candles_are_unique_aligned_and_bounded[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", null]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "unsupported",
+        "failed": 0,
+        "id": "market.test_candles_can_be_fetched[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", null]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "unsupported",
+        "failed": 0,
+        "id": "market.test_window_straddling_two_pages_respects_contract[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", null]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": null,
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"exchanges\"]",
+        "network": "mainnet",
+        "passed": 1,
+        "skipped": 0
+      },
+      {
+        "exclusion": null,
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"markets\"]",
+        "network": "mainnet",
+        "passed": 1,
+        "skipped": 0
+      },
+      {
+        "exclusion": null,
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"depth\"]",
+        "network": "mainnet",
+        "passed": 1,
+        "skipped": 0
+      },
+      {
+        "exclusion": null,
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"depth_stream\"]",
+        "network": "mainnet",
+        "passed": 1,
+        "skipped": 0
+      },
+      {
+        "exclusion": null,
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"rules\"]",
+        "network": "mainnet",
+        "passed": 1,
+        "skipped": 0
+      },
+      {
+        "exclusion": null,
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"tickers\"]",
+        "network": "mainnet",
+        "passed": 1,
+        "skipped": 0
+      },
+      {
+        "exclusion": null,
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"index\"]",
+        "network": "mainnet",
+        "passed": 1,
+        "skipped": 0
+      },
+      {
+        "exclusion": "unsupported",
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"next_funding\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "unsupported",
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"funding_rates\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": null,
+        "failed": 0,
+        "id": "market.test_public_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"perp_stats\"]",
+        "network": "mainnet",
+        "passed": 1,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"fees\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"open_orders\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "order_lifecycle",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"query_order\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"trades_history\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "unsupported",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"funding_payments\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"position\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"perp_position\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "unsupported",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"collateral\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "unsupported",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"perp_collateral\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"leverage\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"available_notional\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"remaining_position_limit\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "public_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"collateral_id\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "spot_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"balances\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      },
+      {
+        "exclusion": "spot_only",
+        "failed": 0,
+        "id": "market.test_account_read[\"arbitrum-usdc:arbitrum-usdc:0x47c031236e19d024b42f8AE6780E44A573170703\", \"collateral_ids\"]",
+        "network": "mainnet",
+        "passed": 0,
+        "skipped": 0
+      }
+    ],
+    "completed": true,
+    "private_account_venue": null,
+    "scope": "surfaces",
+    "venue": "gmx",
+    "version": 5
+  }
+}
