@@ -3,6 +3,8 @@
 Requires SDK >=5.0.0,<6, typed-dydx >=3.8.0, typed-core >=0.11.0, google-cloud-bigquery
 ~=3.41.0, asyncer, sqlalchemy >=2.0 and sqltypes (unchanged).
 
+Requires **Python 3.11 or newer** (was 3.10).
+
 Fixed:
 
 1. **`perp_collateral().free_collateral` and `available_notional()` count the margin the chain
