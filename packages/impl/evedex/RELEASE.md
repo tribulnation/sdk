@@ -2,6 +2,8 @@
 
 Requires SDK >=5.0.0,<6 and typed-evedex >=0.4.0 (unchanged).
 
+Requires **Python 3.11 or newer** (was 3.10).
+
 Changed:
 
 1. **The browser login's own exceptions are internal.** `SessionHeld`, `WrongWallet` and
