@@ -148,12 +148,18 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
   plus locked; free collateral is the free quote balance. Spot balances and trade
   history are mainnet-only: testnet omits them, so they raise `NotImplementedError`.
 - Perpetual position and collateral support one-way (not hedge-mode) positions.
-  `perp_collateral` reads the join-margin account, whose totals value every margin
-  asset in USDT. The cross bucket is those totals less isolated positions' own margin
-  and requirements; its leverage is the cross positions' notional over equity. An
+  `perp_collateral` reads the join-margin account. In Multi-Assets mode all margin assets
+  back every contract, and the cross bucket is the account totals, in USDT. In Single-Asset
+  mode each contract has only its own margin asset (USDT, USD1, USDC or U), and the bucket
+  is that asset's row, in that asset. Isolated positions' own margin and requirements are
+  taken out; leverage is the cross positions' notional over equity. The mode is read at
+  most once a minute, so a change can take that long to show. In Multi-Assets mode a contract
+  in another asset than USDT can use a little less than the joint free collateral (1,265 of
+  1,290 on testnet): size it with `available_notional`, which uses its own limit. An
   isolated market reports its position's own margin (isolated wallet plus unrealized
   PnL), with any margin above its initial margin as free collateral. The exchange-level
-  `perp_collateral()` is the cross bucket. Both buckets were verified against a live
+  `perp_collateral()` is the cross bucket, USDT's in Single-Asset mode. Exchange
+  `perp.<asset>` (`perp.USD1`) has the same contracts and reads that asset's. Both buckets were verified against a live
   isolated position on testnet (2026-10-08): the isolated equity matches
   `positionRisk`'s `isolatedMargin` and the cross equity matches the account's
   `totalCrossWalletBalance` plus `totalCrossUnPnl`. Aster rejects isolated margin in
@@ -175,8 +181,9 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
   `place_order` never changes it, except when Aster refuses an order because the setting
   is above the symbol's current maximum (`-2027`, after Aster lowers a maximum): it then
   lowers the setting to bracket 1's `initialLeverage` and resends the order once (ADR 0055).
-- Perpetual `available_notional` is the account's `availableBalance` times
-  `leverage()`, in either margin mode (new margin comes from the available balance),
+- Perpetual `available_notional` is the `availableBalance` of the contract's margin asset
+  times `leverage()`, in either margin mode (new margin comes from the available balance).
+  In Multi-Assets mode Aster counts the other assets in it, in the contract's own asset. It is
   capped by the room left in the leverage bracket at that leverage (`maxNotional` less
   the position's own notional) and by the symbol's remaining open-interest allowance
   (`remainingOpenableNotionalValue`). It is the same-direction room; reducing or
@@ -203,8 +210,11 @@ async with sdk.depth_stream('aster:perp:BTCUSDT', settings={'aster': {'depth_sou
 - Spot `balances` total each asset's free plus locked amounts, with the free part as
   `free`; mainnet only, as testnet omits funded balances. Spot and futures wallets are
   separate, so a spot asset's collateral ID is `<account>:spot:<asset>` (`aster:spot:USDT`)
-  and every perpetual's `collateral_id()` is the futures wallet, `<account>:perp`
-  (ADR 0051).
+  and a perpetual's `collateral_id()` is the futures wallet, `<account>:perp`
+  (ADR 0051). In Single-Asset mode, contracts margined in another asset than USDT have
+  their own pool, e.g. `<account>:perp.USD1`, which `sdk.collateral(id)` resolves.
+- Perpetual `hold()` can be too low for a sell below the mark price: Aster asks for margin
+  at a higher price than the order's.
 - Unsupported, raising `NotImplementedError`: hedge-mode positions and exchange-wide
   perpetual trade history.
 - Public reads, the account reads, and perpetual order placement and cancellation are

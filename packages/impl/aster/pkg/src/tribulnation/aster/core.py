@@ -31,6 +31,7 @@ from typed_aster.spot.market.exchange_info import SpotSymbol
 from tribulnation.sdk.core import (
   AuthError,
   ManagedResource,
+  MissingData,
   OverflowPolicy,
   SDK,
   SharedReads,
@@ -63,6 +64,8 @@ symbols' allowances every `ALLOWANCE_TTL`, 2 requests a minute at most."""
 ALLOWANCE_QUEUE = timedelta(minutes=2)
 """How long a symbol asking for a new allowance keeps its place in the queue for turns,
 so one no longer polled (e.g. after a leverage change) stops holding up the others."""
+MODE_TTL = timedelta(minutes=1)
+"""How long the account's Multi-Assets mode is reused, whatever `ttl` a caller gives."""
 AllowanceKey = tuple[str, str, int]
 """`SharedReads` key of a symbol's open-interest allowance: `ALLOWANCE`, symbol, leverage."""
 
@@ -160,6 +163,8 @@ class Shared(SDK):
   """Root SDK account key; `None` when built directly, reporting `venue_id` instead."""
   spot: dict[str, SpotSymbol] = field(default_factory=dict[str, SpotSymbol])
   perp: dict[str, FuturesSymbol] = field(default_factory=dict[str, FuturesSymbol])
+  margin_assets: dict[str, str] = field(default_factory=dict[str, str])
+  """Margin asset of every contract, those closed for trading included."""
   lock: asyncio.Lock = field(default_factory=asyncio.Lock)
   books: dict[tuple[Scope, str, DepthSource, int], Subscription[Book]] = field(
     default_factory=dict[tuple[Scope, str, DepthSource, int], Subscription[Book]]
@@ -237,6 +242,9 @@ class Shared(SDK):
     async with self.lock:
       if refetch or not self.perp:
         info = await self.call(self.client.futures.market.exchange_info)
+        self.margin_assets.update(
+          (r['symbol'], r['marginAsset']) for r in info['symbols']
+        )
         self.perp.clear()
         self.perp.update(
           (r['symbol'], r)
@@ -244,6 +252,35 @@ class Shared(SDK):
           if r['status'] == 'TRADING' and r['contractType'] == 'PERPETUAL'
         )
     return self.perp
+
+  async def margin_asset(self, symbol: str) -> str:
+    """The asset a contract's margin is in, such as `USDT` or `USD1`.
+
+    Raises:
+      MissingData: Aster does not list the contract.
+    """
+    if symbol not in self.margin_assets:
+      await self.perp_symbols(refetch=True)
+    if symbol not in self.margin_assets:
+      raise MissingData(
+        'Aster does not list the contract', market_id=symbol, field='marginAsset'
+      )
+    return self.margin_assets[symbol]
+
+  async def contract_assets(self) -> set[str]:
+    """Every asset that some contract's margin is in."""
+    await self.perp_symbols()
+    return set(self.margin_assets.values())
+
+  async def multi_assets(self) -> bool:
+    """Whether all margin assets back every contract together (Multi-Assets mode), rather
+    than each contract its own margin asset alone."""
+    mode = await self.reads.read(
+      ('multi_assets',),
+      lambda: self.call(self.client.futures.account.multi_assets_margin),
+      ttl=MODE_TTL,
+    )
+    return mode['multiAssetsMargin']
 
   async def spot_account_info(self) -> AccountInfo:
     """Read the spot account's balances.
