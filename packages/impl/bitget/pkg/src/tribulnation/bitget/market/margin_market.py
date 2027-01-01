@@ -8,7 +8,7 @@ from typing_extensions import (
   Literal,
   Sequence,
 )
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -17,6 +17,7 @@ from tribulnation.sdk.market import (
   Book,
   Candle,
   CandleInterval,
+  Hold,
   InterestPayment,
   MarginMarket as _MarginMarket,
   Order,
@@ -49,6 +50,9 @@ from .impl.parse import MARGIN, PERP, perp_exchange_id, parse_margin_rules
 DEFAULT_LEVERAGE = Decimal(1)
 """`leverage()` when the account lists no cross setting for the pair: the most
 conservative multiple, so free collateral is never over-committed."""
+
+STABLES = ('USDT', 'USDC')
+"""Quotes counted as 1 USD in the unified pool."""
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -177,6 +181,36 @@ class MarginMarket(MarketMixin, _MarginMarket):
       and c['marginMode'] == 'crossed'
     ]
     return rows[0] if rows else DEFAULT_LEVERAGE
+
+  async def quote_value(self) -> Decimal:
+    """What one quote coin counts for in the pool, which is in USD: 1 for a stablecoin,
+    else its index price in USDT, one public request."""
+    quote = (await self.margin_instrument(self.symbol))['quoteCoin']
+    if quote in STABLES:
+      return Decimal(1)
+    else:
+      prices = await self.call(
+        lambda: self.client.classic.mix.market.symbol_price(
+          f'{quote}USDT', product_type=PERP, validate=self.validate
+        )
+      )
+      return Decimal(prices[0]['indexPrice'])
+
+  async def hold(
+    self, *, qty: Decimal, price: Decimal, ttl: timedelta | None = None
+  ) -> Hold:
+    """What an order holds of the pool, in its USD: `MarginMarket.hold` times
+    `quote_value()`. A closing order holds nothing, and reads no price."""
+    hold = await super().hold(qty=qty, price=price, ttl=ttl)
+    if hold.amount > 0:
+      return replace(hold, amount=hold.amount * await self.quote_value())
+    else:
+      return hold
+
+  async def available_notional(self, *, ttl: timedelta | None = None) -> Decimal:
+    """The notional the pool's free margin can open, in the pair's quote coin."""
+    notional = await super().available_notional(ttl=ttl)
+    return notional / await self.quote_value()
 
   def interest_payments(
     self, start: datetime, end: datetime

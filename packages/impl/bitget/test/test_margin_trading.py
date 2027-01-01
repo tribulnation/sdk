@@ -21,7 +21,7 @@ from tribulnation.bitget.market.impl.account import (
 )
 from tribulnation.sdk import AuthError
 from tribulnation.sdk.core import Subscription
-from tribulnation.sdk.market import Order, Settings
+from tribulnation.sdk.market import MarginMarket as AnyMarginMarket, Order, Settings
 
 if TYPE_CHECKING:
   from typed_bitget.uta.account.assets import AccountAsset
@@ -214,6 +214,61 @@ async def test_leverage_is_the_listed_cross_setting_else_one(
     {'category': 'MARGIN', 'symbol': PAIR, 'marginMode': 'crossed', 'leverage': '3'}
   )
   assert await margin.leverage() == 3
+
+
+async def quoted_in(
+  margin: MarginMarket, quote: str, monkeypatch: pytest.MonkeyPatch
+) -> tuple[AnyMarginMarket, list[str]]:
+  """`LIT` against `quote`, and the symbols its index price was asked for: 50,000 USDT."""
+  rows = dict(await margin.margin_instruments())
+  rows[f'LIT{quote}'] = {**rows[PAIR], 'symbol': f'LIT{quote}', 'quoteCoin': quote}
+  margin.cache.margin = rows
+  asked: list[str] = []
+
+  async def prices(
+    self: Any, symbol: str, *, product_type: str, **_: Any
+  ) -> list[dict[str, Any]]:
+    """The index price of a perpetual."""
+    assert product_type == 'USDT-FUTURES'
+    asked.append(symbol)
+    return [{'indexPrice': Decimal(50_000)}]
+
+  api = margin.client.classic.mix.market
+  monkeypatch.setattr(type(api), 'symbol_price', prices)
+  venue = BitgetMarket(account=margin.account, cache=margin.cache)
+  return await venue.margin_market(f'margin:LIT{quote}'), asked
+
+
+async def test_a_pair_quoted_in_btc_holds_the_pools_usd(
+  margin: MarginMarket, monkeypatch: pytest.MonkeyPatch
+):
+  """The pool is in USD: 10 LIT at 0.0001 BTC hold 50 of it, and its 800 open 0.016 BTC."""
+  pair, asked = await quoted_in(margin, 'BTC', monkeypatch)
+  hold = await pair.hold(qty=Decimal(10), price=Decimal('0.0001'))
+  assert (hold.collateral_id, hold.amount) == ('bg:usdt', 50)
+  assert await pair.available_notional() == Decimal('0.016')
+  assert asked == ['BTCUSDT'] * 2
+
+
+async def test_a_closing_order_asks_for_no_price(
+  margin_fake: 'FakeMargin', margin: MarginMarket, monkeypatch: pytest.MonkeyPatch
+):
+  """It holds nothing, whatever the quote is worth."""
+  pair, asked = await quoted_in(margin, 'BTC', monkeypatch)
+  margin_fake.lit.free = Decimal(10)
+  assert (await pair.hold(qty=Decimal(-10), price=Decimal('0.0001'))).amount == 0
+  assert asked == []
+
+
+@pytest.mark.parametrize('quote', ['USDT', 'USDC'])
+async def test_a_stablecoin_counts_as_one_usd(
+  margin: MarginMarket, quote: str, monkeypatch: pytest.MonkeyPatch
+):
+  """It is not converted, and sends no request for a price."""
+  pair, asked = await quoted_in(margin, quote, monkeypatch)
+  assert (await pair.hold(qty=Decimal(10), price=Decimal(2))).amount == 20
+  assert await pair.available_notional() == 800
+  assert asked == []
 
 
 async def test_a_classic_account_cannot_open_a_margin_market(
