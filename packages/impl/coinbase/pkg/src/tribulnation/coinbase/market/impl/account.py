@@ -19,9 +19,15 @@ async def brokerage_account(self: ExchangeMixin, asset: str, /) -> V3Account | N
 
 
 async def position(self: MarketMixin) -> Position:
-  """Fetch the spot position: the base asset's brokerage balance."""
+  """Fetch the spot position: the base asset's brokerage balance, holds included, since a
+  resting sell still owns its base until it fills."""
   account = await brokerage_account(self, self.product_id.split('-')[0])
-  return Position(size=account['available_balance']['value'] if account else Decimal(0))
+  if account is None:
+    return Position(size=Decimal(0))
+  else:
+    return Position(
+      size=account['available_balance']['value'] + account['hold']['value']
+    )
 
 
 async def collateral(self: MarketMixin) -> Collateral:
