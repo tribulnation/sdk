@@ -1,5 +1,5 @@
 # Local SDK evidence: aster
 
-Run completed: 2026-12-28T19:15:26.838524+00:00
+Run completed: 2027-01-01T13:17:26.378295+00:00
 
 This records a trusted local run, not cryptographic proof. Release policy must separately validate required check coverage and statuses.

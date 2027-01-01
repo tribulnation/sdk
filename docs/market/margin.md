@@ -255,7 +255,7 @@ no order is open. It sends 2 requests instead of 3.
 
 | Venue | Kind | Why |
 | --- | --- | --- |
-| Aster | Perpetuals | It does not document how resting orders count towards the position limit, nor what an order that turns around holds. Its limit is also read only every 15 minutes |
+| Aster | Perpetuals | It can hold more margin for a sell than the order's own price needs, and no published figure says when. On its testnet, an ETH sell at 1,600 was held as if at 1,800 |
 | Backpack | Perpetuals | Its position read does not say whether a position is isolated |
 | BingX | Perpetuals | It does not say in which currency some contracts are priced, nor what its limits count |
 | Bitget | Perpetuals, margin | It names safety ratios in its margin formula without publishing them, and its reads leave out a funding reserve |

@@ -124,7 +124,7 @@ async with sdk.depth_stream('hl::ETH', settings={'hyperliquid': {'depth_source':
   (`total - hold`, the same figure as the cross bucket's `free_collateral`) times
   `leverage()`. It overrides the SDK default (`collateral().free_collateral × leverage()`)
   because an isolated position is opened from that account pool, not from its own
-  bucket, and because it needs one request instead of the mode-aware collateral's four.
+  bucket, and because it needs far fewer requests than the mode-aware collateral.
   Like the old figure, it does not check the account abstraction mode.
 - **`remaining_position_limit`** (perp) is nothing either way while the coin is listed by
   `perpsAtOpenInterestCap` (reduce-only for everyone), else the margin table's bound at
@@ -151,15 +151,21 @@ async with sdk.depth_stream('hl::ETH', settings={'hyperliquid': {'depth_source':
   on other modes. In unified mode, the real equity backing perps is the **spot collateral token
   balance** (determined by `perp_meta['collateralToken']`, USDC for the default DEX), not
   `crossMarginSummary.accountValue` (which only reflects USDC deposited into the perps engine).
-  Fields: `equity=spot_collateral_balance` (its spot `total`), `free_collateral=total-hold`
+  The cross positions of every dex with that token share the balance, so it reads one
+  `clearinghouseState` per such dex (weight 2 each; shared for `ttl`).
+  Fields: `equity` is the token's spot `total` less the `marginUsed` of isolated positions,
+  which backs only them; `free_collateral=total-hold`
   for the collateral token (what backs positions and open orders is held, so this matches
   Hyperliquid's "available to trade"; `tokenToAvailableAfterMaintenance` only nets out
-  maintenance margin and overstates it), `initial_margin=equity-free_collateral` (the hold),
-  `maintenance_margin=crossMaintenanceMarginUsed`, `leverage=totalNtlPos/equity`,
-  `margin_mode='cross'`. `Market.perp_collateral()` is **mode-aware**: it finds the asset in
+  maintenance margin and overstates it), `initial_margin=equity-free_collateral` (the hold
+  without isolated margin), `maintenance_margin` = Σ`crossMaintenanceMarginUsed` and
+  `leverage` = Σ`totalNtlPos/equity` over those dexes, `margin_mode='cross'`. So
+  `maintenance_ratio` is Hyperliquid's
+  [unified account ratio](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes)
+  for the token. `Market.perp_collateral()` is **mode-aware**: it finds the asset in
   `assetPositions` and branches on the position's leverage type — a cross position reports the
   same cross pool, while an **isolated** position gets its own bucket from that position's
-  `rawUsd + unrealizedPnl` (equity), `marginUsed` (= `initial_margin`), and
+  `marginUsed` (`equity`, PnL included), `positionValue / leverage` (`initial_margin`), and
   `margin_mode='isolated'`. HL gives no isolated maintenance figure directly, so it is
   approximated as `positionValue / (2 · maxLeverage)` (half the initial-margin fraction at max
   leverage).

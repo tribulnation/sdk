@@ -403,12 +403,12 @@
         "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"DRAMUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
         "code": "ok",
@@ -475,12 +475,12 @@
         "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"EWYUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
         "code": "ok",
@@ -539,12 +539,12 @@
         "status": "deferred"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"HANMIUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
         "code": "ok",
@@ -627,20 +627,20 @@
         "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"KODEX200USDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"KORUUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
         "code": "ok",
@@ -667,12 +667,12 @@
         "status": "deferred"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"LGELUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
         "code": "ok",
@@ -827,12 +827,12 @@
         "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"NAVERUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
         "code": "ok",
@@ -1051,20 +1051,20 @@
         "status": "deferred"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"SAMSUNGEMUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"SAMSUNGUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
         "code": "coverage_deferred",
@@ -1083,36 +1083,36 @@
         "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"SKDDUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"SKHYNIXUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"SKHYUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
-        "code": "coverage_deferred",
+        "code": "ok",
         "id": "[\"catalogue_coverage\",\"perp\",\"SKUUUSDC\"]",
         "missing_data": null,
         "quotes": [],
         "rfq": null,
-        "status": "deferred"
+        "status": "pass"
       },
       {
         "code": "ok",
@@ -3152,14 +3152,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.0036943",
-            "after_bid": "0.0036936",
-            "ask": "0.0036943",
+            "after_ask": "0.0037093",
+            "after_bid": "0.0037084",
+            "ask": "0.0037093",
             "attempt": 1,
-            "before_ask": "0.0036944",
-            "before_bid": "0.0036936",
-            "bid": "0.0036936",
-            "elapsed_seconds": 0.9881863165646791,
+            "before_ask": "0.0037094",
+            "before_bid": "0.0037086",
+            "bid": "0.0037084",
+            "elapsed_seconds": 1.0699622919782996,
             "ticker_ids_match": true
           }
         ],
@@ -3172,14 +3172,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "0.00953",
-            "after_bid": "0.00950",
-            "ask": "0.00953",
+            "after_ask": "0.01115",
+            "after_bid": "0.01112",
+            "ask": "0.01115",
             "attempt": 1,
-            "before_ask": "0.00953",
-            "before_bid": "0.00950",
-            "bid": "0.00950",
-            "elapsed_seconds": 1.0910577662289143,
+            "before_ask": "0.01115",
+            "before_bid": "0.01112",
+            "bid": "0.01112",
+            "elapsed_seconds": 1.0916435243561864,
             "ticker_ids_match": true
           }
         ],
@@ -3192,14 +3192,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "31.44",
-            "after_bid": "31.39",
-            "ask": "31.44",
+            "after_ask": "29.32",
+            "after_bid": "29.24",
+            "ask": "29.32",
             "attempt": 1,
-            "before_ask": "31.44",
-            "before_bid": "31.39",
-            "bid": "31.39",
-            "elapsed_seconds": 0.9775478970259428,
+            "before_ask": "29.32",
+            "before_bid": "29.24",
+            "bid": "29.24",
+            "elapsed_seconds": 1.1563611282035708,
             "ticker_ids_match": true
           }
         ],
@@ -3212,14 +3212,14 @@
         "missing_data": null,
         "quotes": [
           {
-            "after_ask": "48367.0",
-            "after_bid": "48365.8",
-            "ask": "48367.0",
+            "after_ask": "49441.7",
+            "after_bid": "49441.0",
+            "ask": "49441.7",
             "attempt": 1,
-            "before_ask": "48366.5",
-            "before_bid": "48365.8",
-            "bid": "48365.8",
-            "elapsed_seconds": 0.9901250433176756,
+            "before_ask": "49441.7",
+            "before_bid": "49441.0",
+            "bid": "49441.0",
+            "elapsed_seconds": 1.0092969220131636,
             "ticker_ids_match": true
           }
         ],
@@ -3273,6 +3273,7 @@
           "XPDUSDC",
           "XPTUSDC",
           "BZUSDC",
+          "EWYUSDC",
           "EWJUSDC",
           "NVDAUSDC",
           "AMDUSDC",
@@ -3291,6 +3292,8 @@
           "MUUSDC",
           "ORCLUSDC",
           "TSMUSDC",
+          "SKHYNIXUSDC",
+          "DRAMUSDC",
           "HYPEUSDC",
           "LITUSDC",
           "TRUMPUSDC",
@@ -3328,12 +3331,15 @@
           "VIRTUALUSDC",
           "SPCXUSDC",
           "CBRSUSDC",
+          "SAMSUNGUSDC",
           "REUSDC",
           "UBUSDC",
           "BTWUSDC",
           "ZHIPUUSDC",
           "VELVETUSDC",
+          "SKHYUSDC",
           "SOXLUSDC",
+          "KORUUSDC",
           "SOXSUSDC",
           "XLEUSDC",
           "ALLOUSDC",
@@ -3356,9 +3362,16 @@
           "GIGADEVUSDC",
           "UNITREEUSDC",
           "AAOIUSDC",
+          "SKDDUSDC",
+          "SKUUUSDC",
           "NBISUSDC",
           "OUSTUSDC",
           "NETUSDC",
+          "NAVERUSDC",
+          "LGELUSDC",
+          "HANMIUSDC",
+          "SAMSUNGEMUSDC",
+          "KODEX200USDC",
           "WDCUSDC",
           "ZHONGJIUSDC",
           "SHOPUSDC",

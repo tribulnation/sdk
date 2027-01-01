@@ -90,6 +90,7 @@ async def test_the_callers_price_is_signed(
     await on.set_leverage(Decimal(5))
     await on.place_order(order(qty, price), settings=RPC)
   assert wallet.orders[0].acceptable == signed
+  assert market == f'arbitrum-usdc:{wallet.orders[0].market}'
 
 
 async def test_a_close_without_the_api_or_usdc(

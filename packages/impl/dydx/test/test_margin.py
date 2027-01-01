@@ -336,9 +336,8 @@ async def test_existing_reads_share_with_a_ttl_only():
     assert (await m.position()).size == 3
     assert (await m.collateral()).free_collateral == 950
     assert await m.leverage() == 10
-  assert sorted(venue.requests) == sorted(
-    ['leverage 0', 'positions', 'subaccount 0'] * 2
-  )
+  collateral = ['leverage 0', 'markets', 'subaccount 0']
+  assert sorted(venue.requests) == sorted(['leverage 0', 'positions', *collateral] * 2)
   venue.requests.clear()
   for _ in range(2):
     await m.position(ttl=TTL)

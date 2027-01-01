@@ -1,10 +1,12 @@
 # tribulnation-gmx 0.1.0
 
 First release. Requires SDK >=5.0.0,<6 and typed-gmx >=0.1.0.
+It needs Python 3.11 or newer.
 
 1. Market: GMX's perpetuals on Arbitrum whose pool has USDC as its short token, exchange
-   `arbitrum-usdc` (support `partial`), and its testnet as `gmx_testnet`. Market data needs no
-   credentials. A wallet's address reads its account, and its private key trades.
+   `arbitrum-usdc` (support `partial`), and its testnet as `gmx_testnet`. A market's id is the
+   address of its pool's market token, as in the catalogue, not GMX's name of it. Market data needs
+   no credentials. A wallet's address reads its account, and its private key trades.
 2. **Orders have run on GMX's testnet only. None has been placed on Arbitrum itself.** On
    2026-12-27, opening 10 to 20 USD at a time, these worked through this package:
    - Opening, adding, closing in part and whole, on both sides. Each order filled and returned in
@@ -41,4 +43,4 @@ First release. Requires SDK >=5.0.0,<6 and typed-gmx >=0.1.0.
 7. No candles or funding: longs and shorts pay different rates, which are in `rules().details`.
 8. Report: `snapshot()` from the wallet's address, without its ETH.
 9. `GMXMarket` works with SDK 5.0.0 and later. The `gmx` account of `MarketSDK`, the `gmx` key of
-   `Settings` and the `gmx` extra need an SDK release later than 5.2.0.
+   `Settings` and the `gmx` extra need SDK 5.4.0.

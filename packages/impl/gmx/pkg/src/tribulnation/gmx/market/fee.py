@@ -71,7 +71,7 @@ async def quote_fee(shared: Shared, tickers: Mapping[str, MarketTicker]) -> Orde
     ApiError: No market has room, or GMX asks for another kind of fee.
   """
   owner, network = shared.require_key(), shared.network
-  listings = await shared.listings()
+  listings = await shared.markets()
   room = {
     address: ticker['capacityLong']['availableLiquidity']
     for address, ticker in tickers.items()
@@ -79,14 +79,14 @@ async def quote_fee(shared: Shared, tickers: Mapping[str, MarketTicker]) -> Orde
   }
   if not room:
     raise ApiError('GMX quotes no fee now: it lists no market. Nothing was sent')
-  symbol = listings[max(room, key=lambda address: room[address])].symbol
+  roomiest = listings[max(room, key=lambda address: room[address])]
   prepare = shared.client.api.orders.txns.prepare
   quote = await shared.call(
     lambda: prepare(
       {
         'mode': 'express',
         'from': owner,
-        'symbol': symbol,
+        'symbol': roomiest.market['symbol'],
         'kind': 'increase',
         'orderType': 'market',
         'direction': 'long',

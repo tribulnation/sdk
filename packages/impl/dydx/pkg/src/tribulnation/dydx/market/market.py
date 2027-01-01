@@ -382,6 +382,12 @@ class Market(MarketMixin, PerpMarket):
     exchange = Exchange(shared=self.shared, subaccount=self.subaccount)
     return await exchange.perp_collateral(ttl=ttl)
 
+  async def available_notional(self, *, ttl: timedelta | None = None) -> Decimal:
+    """The subaccount's free collateral times `leverage()`, in that order: the first reloads
+    the market list that the second reads."""
+    free = (await self.perp_collateral(ttl=ttl)).free_collateral
+    return free * await self.leverage(ttl=ttl)
+
   async def next_funding(self, *, ttl: timedelta | None = None) -> NextFunding:
     return await next_funding(self)
 

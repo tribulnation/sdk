@@ -18,7 +18,7 @@ async with GMXMarket.new() as public:
     {
       'eventName': {'_eq': 'OrderExecuted'},
       'orderType': {'_eq': 2},
-      'marketAddress': {'_in': list(await public.shared.listings())},
+      'marketAddress': {'_in': list(await public.shared.markets())},
     },
     order_by=[{'timestamp': 'desc'}],
     limit=400,
