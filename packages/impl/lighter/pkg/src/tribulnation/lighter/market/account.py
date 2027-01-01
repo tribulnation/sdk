@@ -13,7 +13,7 @@ from typed_lighter.schemas import AccountAsset, AccountPosition
 from tribulnation.sdk.market import Balance, PerpCollateral, PerpPosition
 from tribulnation.sdk.util import whole_leverage
 
-from ..core import percent
+from ..core import USDC, percent
 
 CROSS, ISOLATED = 0, 1
 """Position margin modes."""
@@ -175,13 +175,36 @@ def balance_of(acct: DetailedAccount, asset_id: int) -> AccountAsset | None:
   return next((a for a in acct['assets'] if a['asset_id'] == asset_id), None)
 
 
+def usdc_free(acct: DetailedAccount) -> Decimal:
+  """What the account's USDC and the unrealized PnL of its cross positions leave above the
+  cross initial requirement and what spot bids lock; negative when they do not cover them.
+
+  The same as `cross_free` less the locks on an account with no other margin asset. Others
+  count as nothing here: Lighter's figures value them above what new orders may use.
+  """
+  row = balance_of(acct, USDC)
+  usdc = row['margin_balance'] - row['locked_balance'] if row else Decimal(0)
+  pnl = sum(
+    (p['unrealized_pnl'] for p in acct['positions'] if p['margin_mode'] == CROSS),
+    Decimal(0),
+  )
+  return usdc + pnl - acct['cross_initial_margin_requirement']
+
+
 def spot_balance(acct: DetailedAccount, asset_id: int) -> Balance:
   """One asset's spot balance on a unified account, zero when it holds none.
 
-  A margin-enabled asset (USDC) lives in `margin_balance`, shared with perps. Resting
-  bids lock `locked_balance`, which `available_balance` does not reflect, so a spot order
-  can spend `available_balance - locked_balance`. Any other asset is its spot balance
-  less what resting orders lock.
+  USDC lives in `margin_balance`, shared with perps. Free is the least of what is held and
+  of `available_balance`, each less what resting bids lock, and `usdc_free`:
+  `available_balance` alone counts unrealized profit, the free margin of isolated positions
+  and other margin assets.
+
+  Another asset enabled as margin (ETH) is its `balance` and `margin_balance` together,
+  less what resting orders lock. Lighter does not publish how much of it the perpetuals
+  need, nor the margin that orders use, so none of it is free unless no order rests and
+  USDC alone covers the perpetuals.
+
+  Any other asset is its spot balance less what resting orders lock.
 
   Raises:
     NotImplementedError: The account is in classic mode, whose separate spot balances
@@ -194,10 +217,16 @@ def spot_balance(acct: DetailedAccount, asset_id: int) -> Balance:
   row = balance_of(acct, asset_id)
   if row is None:
     return Balance(total=Decimal(0), free=Decimal(0))
-  elif row['margin_mode'] == 'enabled':
+  elif row['margin_mode'] == 'enabled' and asset_id == USDC:
+    held = min(acct['available_balance'], row['margin_balance']) - row['locked_balance']
     return Balance(
-      total=row['margin_balance'],
-      free=max(acct['available_balance'] - row['locked_balance'], Decimal(0)),
+      total=row['margin_balance'], free=max(min(held, usdc_free(acct)), Decimal(0))
+    )
+  elif row['margin_mode'] == 'enabled':
+    total = row['balance'] + row['margin_balance']
+    unneeded = acct['total_order_count'] == 0 and usdc_free(acct) >= 0
+    return Balance(
+      total=total, free=total - row['locked_balance'] if unneeded else Decimal(0)
     )
   else:
     return Balance(total=row['balance'], free=row['balance'] - row['locked_balance'])

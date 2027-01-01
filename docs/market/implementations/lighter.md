@@ -206,10 +206,18 @@ async with sdk.depth_stream('lighter:perp:1', settings={'lighter': {'depth_sourc
   both ways) less `open_interest` (one side's notional in USDC). Lighter publishes no
   per-account cap. Near the cap the figure is racy: other accounts take the same room.
 - Spot `balances` support unified accounts only; classic accounts raise
-  `NotImplementedError`. A margin-enabled asset (USDC) totals its `margin_balance`, shared
-  with perpetuals, and frees `available_balance - locked_balance`; any other asset is its
-  spot `balance`, less `locked_balance`. Spot rules and collateral IDs name assets by
-  numeric id (`<account>:spot:3` is USDC).
+  `NotImplementedError`. Spot rules and collateral IDs name assets by numeric id
+  (`<account>:spot:3` is USDC).
+  - USDC totals its `margin_balance`, shared with perpetuals. `free` is what it and the
+    unrealized PnL of cross positions leave above the cross initial margin, less
+    `locked_balance`, and never more than what is held or available. Other assets that back
+    your perpetuals are not counted, so it can be less than Lighter lets you spend.
+  - Another asset you enabled as margin, such as ETH, totals its `balance` and
+    `margin_balance`. Lighter does not publish how much of it your perpetuals need, so `free`
+    is the unlocked quantity only when they need none of it: no order of any kind rests, and
+    your USDC and unrealized PnL cover the cross initial margin. Otherwise `free` is 0, which
+    can be less than Lighter lets you sell.
+  - Any other asset is its spot `balance`, less `locked_balance`.
 - A perpetual's `collateral_id()` follows the account's trading mode, read once and
   cached: spot USDC (`<account>:spot:3`) on a unified account, whose perpetual margin is
   that balance, and `<account>:perp` on a classic one. Isolated positions return the same

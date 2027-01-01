@@ -204,6 +204,7 @@ def detailed(**fields: Any) -> DetailedAccount:
     'cross_asset_value': Decimal('3957.086742'),
     'cross_initial_margin_requirement': Decimal('0'),
     'cross_maintenance_margin_requirement': Decimal('0'),
+    'total_order_count': 0,
     'positions': [position()],
     'assets': [],
   }
@@ -339,6 +340,69 @@ def test_unified_margin_balance_is_available_balance_net_of_locks():
   assert account.spot_balance(acct, 3) == Balance(
     total=Decimal('3987.38'), free=Decimal('3963.38')
   )
+
+
+@pytest.mark.parametrize(
+  ('available', 'pnl', 'initial', 'free'),
+  [
+    ('5000', '100', '0', '3963.38'),
+    ('3000', '0', '987.38', '2976'),
+    ('3500', '0', '987.38', '2976'),
+    ('1000', '0', '0', '976'),
+    ('0', '-10', '4000', '0'),
+  ],
+  ids=['profit', 'margin', 'isolated or coins', 'available', 'short'],
+)
+def test_free_usdc_is_what_cross_positions_leave(
+  available: str, pnl: str, initial: str, free: str
+):
+  """`available_balance` also counts profit, isolated positions' free margin and other
+  margin assets: none of it is USDC that a spot order can surely spend."""
+  acct = detailed(
+    available_balance=Decimal(available),
+    cross_initial_margin_requirement=Decimal(initial),
+    positions=[position(margin_mode=0, unrealized_pnl=Decimal(pnl)), position()],
+    assets=[usdc()],
+  )
+  assert account.spot_balance(acct, 3).free == Decimal(free)
+
+
+@pytest.mark.parametrize(
+  ('fields', 'free'),
+  [
+    ({}, '1.5'),
+    ({'cross_initial_margin_requirement': Decimal('3963.38')}, '1.5'),
+    ({'cross_initial_margin_requirement': Decimal('3963.39')}, '0'),
+    ({'total_order_count': 1}, '0'),
+  ],
+  ids=['flat', 'usdc covers', 'usdc short', 'an order rests'],
+)
+def test_a_coin_enabled_as_margin_is_free_only_if_perps_need_none(
+  fields: dict[str, Any], free: str
+):
+  """ETH as margin counts ETH, never the account's USDC figure."""
+  eth = usdc(
+    asset_id=1,
+    balance=Decimal('0.25'),
+    margin_balance=Decimal('1.75'),
+    locked_balance=Decimal('0.5'),
+  )
+  acct = detailed(assets=[usdc(), eth], **fields)
+  assert account.spot_balance(acct, 1) == Balance(total=Decimal(2), free=Decimal(free))
+
+
+@pytest.mark.parametrize(
+  ('mode', 'pnl', 'free'), [(0, '-1', '0'), (0, '1', '2'), (1, '-1', '2')]
+)
+def test_cross_pnl_counts_towards_what_usdc_covers(mode: int, pnl: str, free: str):
+  """A cross loss can make the coin needed; an isolated position has its own margin."""
+  eth = usdc(asset_id=1, margin_balance=Decimal(2), locked_balance=Decimal(0))
+  acct = detailed(
+    assets=[usdc(), eth],
+    positions=[position(margin_mode=mode, unrealized_pnl=Decimal(pnl))],
+    cross_initial_margin_requirement=Decimal('3963.38'),
+  )
+  assert account.spot_balance(acct, 1).free == Decimal(free)
 
 
 def test_spot_only_assets_are_their_balance_net_of_locks():
