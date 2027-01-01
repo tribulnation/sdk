@@ -265,23 +265,27 @@ guarantee ordering. `volume` is `baseTokenVolume`, `quote_volume` is
 
 ## Venue-specific semantics
 
-- **`leverage`** = `1 / effective_IMF`: the market's initial-margin fraction, adjusted
-  upward by open-interest caps per the dYdX margining docs. dYdX has no per-account
-  leverage setting, so it is the same for every subaccount, cross (parent, `< 128`) or
-  isolated (child): an isolated market only changes which subaccount's collateral backs
-  the position. The open interest and oracle price come from the cached market list
-  shared with `rules()`; `refetch=True` reloads it.
-- **`available_notional`** is the SDK default: the addressed subaccount's
-  `freeCollateral` (its `perp_collateral().free_collateral`) × `leverage()`.
+- **`leverage`** = `1 / IMF`, the larger of two initial-margin fractions: the market's,
+  adjusted upward by open-interest caps per the dYdX margining docs, and the subaccount's
+  own setting for the market (`set_leverage`), read from the chain (shared for `ttl`). The open
+  interest and oracle price come from the cached market list shared with `rules()`;
+  `refetch=True` reloads it.
+- **`available_notional`** is the addressed subaccount's
+  `perp_collateral().free_collateral` × `leverage()`, both at the current open interest.
 - **`remaining_position_limit`** reads no limits and returns `None` both ways (the SDK default, ADR 0062): dYdX's `openInterestLowerCap`/`UpperCap`
   scale margin requirements rather than cap positions.
 - **`collateral_id`** is the addressed subaccount's pool: `<account>:perp` for the parent,
   `<account>:perp.<N>` for child subaccount `N`. Orders are margined by that subaccount's
   own free collateral; nothing moves collateral between subaccounts on placement
   (ADR 0051).
-- **`perp_collateral`** returns the addressed subaccount's bucket. `equity` and
-  `free_collateral` come straight from the indexer `get_subaccount` fields;
-  `initial_margin` = `equity - free_collateral` (what dYdX's UI shows as "margin usage");
+- **`perp_collateral`** returns the addressed subaccount's bucket. `equity` comes
+  straight from the indexer's `get_subaccount`. `initial_margin` is what the chain asks for:
+  Σ`|notional|·IMF`, with the same IMF as `leverage`, and never less than the indexer's
+  own figure, which takes every market at its base IMF.
+  `free_collateral` = `equity - initial_margin`, and 0 below it. A call reads the
+  subaccount, the market list and, from the chain, the leverage settings. With a `ttl` the
+  markets of one subaccount share all three, `available_notional` and `leverage` included,
+  and `perp_position` shares the parent's position list;
   `maintenance_margin` = Σ`|notional|·effective_mmf` and `leverage` = Σ`|notional|/equity`
   over the subaccount's open positions, priced at each market's `oraclePrice`. `margin_mode`
   is `'cross'` when the subaccount is `< 128` (parent) else `'isolated'` (child). dYdX
