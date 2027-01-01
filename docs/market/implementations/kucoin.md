@@ -174,7 +174,13 @@ or set `KUCOIN_ORDER_TRANSPORT=rest`; the argument wins over the variable.
 - `perp_collateral()` is the cross pool of the contract's settlement currency: equity and
   free collateral from the futures account overview, initial margin its position plus
   order margin, maintenance margin the sum of the open cross positions' `posMaint`.
-  An isolated position reports its own margin instead.
+  An isolated position reports its own margin instead. The pool's free collateral is
+  KuCoin's `availableBalance`: a net unrealized loss on cross positions lowers it, and a net profit
+  does not raise it. KuCoin's other figure, `availableMargin`, counts that profit, so this
+  one can be lower.
+- While an isolated position is open, `available_notional()` uses that position's spare
+  margin, but orders go out on cross margin. KuCoin does not say how it treats such an
+  order, so the figure may be too high then.
 - `collateral_id()` is the USDT futures pool, `<account>:perp`, separate from spot
   (`<account>:spot:<asset>`). USDC-settled contracts raise `NotImplementedError`: their
   pool is a second futures balance the exchange ID cannot name.
@@ -225,6 +231,10 @@ WebSocket (`wss://wsapi-push.kucoin.com`, signature-authenticated). With `mode =
   USDC-settled alike: both draw on the one pool, so USDC held in the account margins
   USDT contracts (at USDC's collateral ratio, `1` up to 40M USD on 2026-11-27). Spot
   markets keep their per-asset IDs, `<account>:spot:<asset>`.
+  The pool is in USD, and KuCoin converts each contract's margin at its currency's USD index
+  price. The SDK does not: `hold()`, and `available_notional()` on cross margin, count 1 USDT
+  or 1 USDC as 1 USD. While the stablecoin is above 1 USD, `hold()` is too low and
+  `available_notional()` too high by that much, so leave some collateral unused.
 - `leverage()`/`set_leverage()` read and change the contract's leverage
   (`/api/ua/v2/unified/account/leverage`, `modify-leverage`); a contract with no cross
   setting raises `LeverageNotSet`. `available_notional()` is available margin times it.
